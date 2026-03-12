@@ -64,6 +64,8 @@ offline_queue:
 
 # ─── Central Server Communication (Verification Report: Redis Streams) ────────
 central:
+  # API key for authenticating with central server (set via register_edge_node.py)
+  api_key: ""  # PASTE YOUR API KEY HERE after running register_edge_node.py
   redis:
     host: "192.168.30.10"        # Central server IP (VLAN 30)
     port: 6379
@@ -78,19 +80,16 @@ central:
     url: "https://192.168.30.10:8000/api/v1/attendance/event"
     timeout_sec: 5
 
-# ─── Timetable Auto Start/Stop (Roadmap Phase 2 feature, pre-configured here) ─
+# ─── Timetable Sync (v2.1 — fetches schedule from central server) ─────────────
 timetable:
-  enabled: true
+  sync_enabled: true
+  sync_url: "http://central:8000/api/v1/timetable/today"
+  department: "AIML"
+  year: 2
+  section: "A"
+  sync_interval_sec: 300          # re-fetch every 5 minutes
+  fallback_session_id: "manual"   # if central server is unreachable
   timezone: "Asia/Kolkata"
-  schedule:
-    - day: "Mon-Fri"
-      periods:
-        - { start: "08:00", end: "09:00", subject: "Engineering Maths",    class_id: "CSE-A" }
-        - { start: "09:00", end: "10:00", subject: "Data Structures",       class_id: "CSE-A" }
-        - { start: "10:15", end: "11:15", subject: "Digital Circuits",      class_id: "CSE-A" }
-        - { start: "11:15", end: "12:15", subject: "Operating Systems",     class_id: "CSE-A" }
-        - { start: "13:00", end: "14:00", subject: "Computer Networks",     class_id: "CSE-A" }
-        - { start: "14:00", end: "15:00", subject: "Database Management",   class_id: "CSE-A" }
 
 # ─── Prometheus Metrics (Performance Upgrade Plan §4) ─────────────────────────
 metrics:
