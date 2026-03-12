@@ -1,0 +1,36 @@
+# requirements.txt — SmartClass Edge Node v2.0
+# Ref: Analysis doc §5 Dependencies & Environment
+# Replaces: torch==1.9.1+cpu, insightface, RetinaFace, etc.
+#
+# Install: pip install -r requirements.txt
+# On RPi5 (Bookworm): pip install --break-system-packages -r requirements.txt
+
+# ── Core inference ─────────────────────────────────────────────────────────
+onnxruntime-gpu>=1.17.0      # CUDA for RTX 4050; swap to onnxruntime on RPi5
+opencv-python>=4.9.0         # Full build (not headless) for local webcam testing
+numpy>=1.26.0
+
+# ── Tracking ───────────────────────────────────────────────────────────────
+scipy>=1.12.0                 # linear_sum_assignment for Hungarian matching
+
+# ── Embedding index ────────────────────────────────────────────────────────
+faiss-cpu>=1.7.4              # On RPi5 install from: pip install faiss-cpu
+
+# ── Messaging & offline queue ─────────────────────────────────────────────
+redis>=5.0.0                  # redis-py with async support
+# Note: hiredis is optional but speeds up parsing: pip install hiredis
+
+# ── Config & utilities ────────────────────────────────────────────────────
+pyyaml>=6.0.1
+
+# ── Monitoring ─────────────────────────────────────────────────────────────
+prometheus-client>=0.20.0
+psutil>=5.9.0
+
+# ── INT8 quantization (run on build machine only, not on RPi5) ────────────
+# onnxruntime-tools>=1.17.0  # uncomment on build machine for quantize_models.py
+aiofiles>=23.2
+jinja2>=3.1
+
+# Reports
+fpdf2>=2.7

@@ -1,0 +1,143 @@
+# docker-compose.yml — SmartClass Local Test Stack
+# Ref: 02_IMPLEMENTATION_ROADMAP.md §Phase 0
+#      "Central server stack deployed (PostgreSQL + Redis + FastAPI)"
+#
+# Starts:
+#   - edge       : the RPi5 edge pipeline (uses test video instead of RTSP)
+#   - redis      : Redis 7 with Streams (VLAN 30 central broker)
+#   - postgres   : PostgreSQL 16 central database
+#   - api        : FastAPI central server (skeleton)
+#   - prometheus : Prometheus scraping edge + api metrics
+#
+# Usage:
+#   docker compose up -d
+#   docker compose logs -f edge
+
+version: "3.9"
+
+services:
+
+  # ── Redis 7 (Streams) — central message broker ─────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: sc_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+        --save 60 1
+        --loglevel notice
+        --maxmemory 512mb
+        --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sc_net
+
+  # ── PostgreSQL 16 — central database ───────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: sc_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       smartclass
+      POSTGRES_USER:     sc_user
+      POSTGRES_PASSWORD: sc_password_change_in_prod
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./services/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sc_user -d smartclass"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sc_net
+
+  # ── FastAPI Central API skeleton ───────────────────────────────────────────
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    container_name: sc_api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://sc_user:sc_password_change_in_prod@postgres:5432/smartclass
+      REDIS_URL:    redis://redis:6379
+    depends_on:
+      redis:    { condition: service_healthy }
+      postgres: { condition: service_healthy }
+    networks:
+      - sc_net
+
+  # ── Edge Node (test mode — uses synthetic frames) ──────────────────────────
+  edge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sc_edge
+    restart: unless-stopped
+    volumes:
+      - ./config:/opt/smartclass/config:ro
+      - ./models:/opt/smartclass/models:ro
+      - ./data:/opt/smartclass/data
+      - ./logs:/opt/smartclass/logs
+    environment:
+      REDIS_PASSWORD: ""
+    ports:
+      - "9100:9100"    # Prometheus metrics
+    depends_on:
+      redis: { condition: service_healthy }
+    networks:
+      - sc_net
+    # Override CMD for testing without real cameras:
+    command: >
+      python src/benchmark.py
+        --config /opt/smartclass/config/edge_config.yaml
+        --frames 500
+
+  # ── Streamlit Admin Dashboard ────────────────────────────────────────────
+  dashboard:
+    build:
+      context: ./services/dashboard
+      dockerfile: Dockerfile
+    container_name: sc_dashboard
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      - api
+    networks:
+      - sc_net
+
+  # ── Prometheus ─────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: sc_prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - sc_net
+
+volumes:
+  redis_data:
+  pg_data:
+
+networks:
+  sc_net:
+    driver: bridge
