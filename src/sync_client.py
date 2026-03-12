@@ -1,0 +1,166 @@
+"""
+sync_client.py — Edge Node Sync Client
+
+Polls the central server for timetable schedule and FAISS index updates.
+Runs in background threads, hot-swaps FAISS index in memory on update.
+
+Ref: docs/07_TIMETABLE_SESSION_AUTOMATION.md
+     docs/08_STUDENT_ENROLLMENT_PIPELINE.md
+"""
+
+import hashlib
+import json
+import logging
+import os
+import threading
+import time
+import urllib.request
+from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+
+class FaissIndexRef:
+    """Thread-safe mutable reference to a FAISS index + student map."""
+
+    def __init__(self, index=None, student_map: Optional[dict] = None):
+        self._lock = threading.Lock()
+        self.index = index
+        self.student_map = student_map or {}
+
+    def swap(self, new_index, new_map: dict):
+        with self._lock:
+            self.index = new_index
+            self.student_map = new_map
+
+    def get(self):
+        with self._lock:
+            return self.index, self.student_map
+
+
+class SyncClient:
+    """Periodically syncs timetable schedule and FAISS index from central server."""
+
+    def __init__(self, config: dict, faiss_index_ref: FaissIndexRef, api_key: str = ""):
+        self._timetable_cfg = config.get("timetable", {})
+        self._faiss_sync_cfg = config.get("faiss_sync", {})
+        self._faiss_cfg = config.get("faiss", {})
+        self._api_key = api_key
+        self._faiss_index_ref = faiss_index_ref
+        self._current_schedule = None
+        self._running = True
+
+    def start(self):
+        if self._timetable_cfg.get("sync_enabled", False):
+            t = threading.Thread(target=self._timetable_loop, daemon=True,
+                                 name="timetable-sync")
+            t.start()
+            logger.info("Timetable sync thread started (interval=%ds)",
+                        self._timetable_cfg.get("sync_interval_sec", 300))
+        if self._faiss_sync_cfg.get("sync_enabled", False):
+            t = threading.Thread(target=self._faiss_loop, daemon=True,
+                                 name="faiss-sync")
+            t.start()
+            logger.info("FAISS sync thread started (interval=%ds)",
+                        self._faiss_sync_cfg.get("sync_interval_sec", 600))
+
+    def stop(self):
+        self._running = False
+
+    @property
+    def current_schedule(self) -> Optional[dict]:
+        return self._current_schedule
+
+    def _headers(self) -> dict:
+        h = {"Accept": "application/json"}
+        if self._api_key:
+            h["X-API-Key"] = self._api_key
+        return h
+
+    def _timetable_loop(self):
+        interval = self._timetable_cfg.get("sync_interval_sec", 300)
+        url = self._timetable_cfg.get("sync_url", "")
+        dept = self._timetable_cfg.get("department", "")
+        year = self._timetable_cfg.get("year", 2)
+        section = self._timetable_cfg.get("section", "A")
+
+        full_url = f"{url}?department={dept}&year={year}&section={section}"
+
+        while self._running:
+            try:
+                req = urllib.request.Request(full_url, headers=self._headers())
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    data = json.loads(resp.read())
+                    self._current_schedule = data
+                    logger.info("Timetable synced: %d periods",
+                                len(data.get("periods", [])))
+            except Exception as e:
+                logger.warning("Timetable sync failed: %s", e)
+            time.sleep(interval)
+
+    def _faiss_loop(self):
+        interval = self._faiss_sync_cfg.get("sync_interval_sec", 600)
+        index_url = self._faiss_sync_cfg.get("sync_url", "")
+        map_url = self._faiss_sync_cfg.get("student_map_url", "")
+        checksum_path = self._faiss_sync_cfg.get(
+            "sync_checksum_path", "data/faiss_checksum.sha256"
+        )
+        index_path = self._faiss_cfg.get("index_path", "data/faiss_index.bin")
+        map_path = self._faiss_cfg.get("student_map_path", "data/student_map.json")
+
+        while self._running:
+            try:
+                # Download index
+                req = urllib.request.Request(index_url, headers={
+                    **self._headers(), "Accept": "application/octet-stream"
+                })
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    index_bytes = resp.read()
+
+                new_checksum = hashlib.sha256(index_bytes).hexdigest()
+                old_checksum = ""
+                if os.path.exists(checksum_path):
+                    with open(checksum_path, "r") as f:
+                        old_checksum = f.read().strip()
+
+                if new_checksum == old_checksum:
+                    logger.debug("FAISS index unchanged, skipping.")
+                    time.sleep(interval)
+                    continue
+
+                # Atomic write index
+                os.makedirs(os.path.dirname(index_path) or ".", exist_ok=True)
+                tmp_path = index_path + ".tmp"
+                with open(tmp_path, "wb") as f:
+                    f.write(index_bytes)
+                os.replace(tmp_path, index_path)
+
+                # Download student map
+                req2 = urllib.request.Request(map_url, headers=self._headers())
+                with urllib.request.urlopen(req2, timeout=10) as resp2:
+                    map_data = resp2.read()
+                tmp_map = map_path + ".tmp"
+                os.makedirs(os.path.dirname(map_path) or ".", exist_ok=True)
+                with open(tmp_map, "wb") as f:
+                    f.write(map_data)
+                os.replace(tmp_map, map_path)
+
+                # Hot-swap in memory
+                try:
+                    import faiss
+                    new_index = faiss.read_index(index_path)
+                    self._faiss_index_ref.swap(new_index, json.loads(map_data))
+                    logger.info("FAISS index updated: %d vectors, checksum=%s",
+                                new_index.ntotal, new_checksum[:12])
+                except ImportError:
+                    logger.warning("faiss not installed — index saved to disk only")
+
+                # Save checksum
+                os.makedirs(os.path.dirname(checksum_path) or ".", exist_ok=True)
+                with open(checksum_path, "w") as f:
+                    f.write(new_checksum)
+
+            except Exception as e:
+                logger.warning("FAISS sync failed: %s", e)
+
+            time.sleep(interval)

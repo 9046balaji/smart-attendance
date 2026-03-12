@@ -65,6 +65,7 @@ class EventSender:
         self._redis_cfg    = config.get("redis", {})
         self._http_cfg     = config.get("http_fallback", {})
         self._queue_cfg    = config.get("offline_queue", {})
+        self._api_key      = config.get("api_key", os.getenv("EDGE_API_KEY", ""))
         self._db_path      = self._queue_cfg.get("db_path",
                                                   "/opt/smartclass/data/offline_queue.db")
 
@@ -135,7 +136,8 @@ class EventSender:
             req  = urllib.request.Request(
                 url, data=data,
                 headers={"Content-Type": "application/json",
-                         "X-Device-ID": self._device_id},
+                         "X-Device-ID": self._device_id,
+                         "X-API-Key": self._api_key},
                 method="POST",
             )
             ctx = self._ssl_ctx
