@@ -17,7 +17,7 @@ reccomanded files
 
 data
 scripts
-
+tests
 _backup
 image-search-engine/assets/uploaded_images/*
 !image-search-engine/assets/uploaded_images/.gitkeep
