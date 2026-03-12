@@ -1,0 +1,105 @@
+# /opt/smartclass/config/edge_config.yaml
+# SmartClass Attendance v2.0 — Edge Node Configuration
+# See: 02_IMPLEMENTATION_ROADMAP.md (Phase 0) and 03_PERFORMANCE_UPGRADE_PLAN.md (Strategy 2)
+
+# ─── Device Identity ────────────────────────────────────────────────────────
+device:
+  id_file: config/device_id.txt   # unique edge node ID (e.g. ROOM-A101)
+  room_id: "A101"
+  building: "MainBlock"
+  floor: 1
+
+# ─── Camera Sources ──────────────────────────────────────────────────────────
+# Up to 4 streams per edge node (CCTV + SmartBoard cameras per PRD §3)
+cameras:
+  - id: "cam_webcam"
+    url: 0                        # Local webcam (integer device index)
+    role: "primary"
+    enabled: true
+
+# ─── Models (Performance Upgrade Plan — Config B: SCRFD-2.5GF + MobileFaceNet) ─
+models:
+  detection:
+    path: models/buffalo_sc/det_500m.onnx       # SCRFD-500M (FP32 for local testing)
+    input_size: [640, 640]
+    conf_threshold: 0.45
+    nms_threshold: 0.4
+  recognition:
+    path: models/buffalo_sc/w600k_mbf.onnx      # MobileFaceNet (FP32 for local testing)
+    input_size: [112, 112]
+    embedding_dim: 512
+    cosine_threshold: 0.65   # Verification Report §4: recommended threshold
+
+# ─── ONNX Runtime Session Options (Performance Upgrade Plan — Strategy 2) ────
+onnxruntime:
+  providers:
+    - CUDAExecutionProvider      # RTX 4050 GPU
+    - CPUExecutionProvider       # fallback
+  session_options:
+    intra_op_num_threads: 4     # All 4 Cortex-A76 cores
+    inter_op_num_threads: 1
+    graph_optimization_level: ORT_ENABLE_ALL
+    enable_mem_pattern: true
+    enable_cpu_mem_arena: true
+
+# ─── Adaptive Frame Skipping (Performance Upgrade Plan — Strategy 4) ─────────
+pipeline:
+  detect_every_n_frames: 3       # Run full detection every 3 frames
+  recognize_every_m_frames: 5    # Run recognition every 5 frames
+  max_unrecognized_tracks: 50    # Limit simultaneous recognition calls
+  attendance_cooldown_sec: 30    # Mark same student absent again only after 30s
+
+# ─── FAISS Index (Edge Storage) ───────────────────────────────────────────────
+faiss:
+  index_path: data/faiss_index.bin
+  student_map_path: data/student_map.json
+  index_type: "Flat"             # IVFFlat for >10k; Flat is fine for 15k (per Roadmap)
+
+# ─── Offline Buffer (Resilience — Verification Report §3 & Security Plan) ────
+offline_queue:
+  db_path: data/offline_queue.db
+  max_pending: 50000
+  retry_interval_sec: 30
+  max_backoff_sec: 300
+
+# ─── Central Server Communication (Verification Report: Redis Streams) ────────
+central:
+  redis:
+    host: "192.168.30.10"        # Central server IP (VLAN 30)
+    port: 6379
+    password: ""                 # Set via env: REDIS_PASSWORD
+    stream_name: "attendance_stream"
+    tls: true
+    mtls:                        # mTLS — Security/Compliance Plan
+      cert: /opt/smartclass/certs/edge.crt
+      key:  /opt/smartclass/certs/edge.key
+      ca:   /opt/smartclass/certs/ca.crt
+  http_fallback:
+    url: "https://192.168.30.10:8000/api/v1/attendance/event"
+    timeout_sec: 5
+
+# ─── Timetable Auto Start/Stop (Roadmap Phase 2 feature, pre-configured here) ─
+timetable:
+  enabled: true
+  timezone: "Asia/Kolkata"
+  schedule:
+    - day: "Mon-Fri"
+      periods:
+        - { start: "08:00", end: "09:00", subject: "Engineering Maths",    class_id: "CSE-A" }
+        - { start: "09:00", end: "10:00", subject: "Data Structures",       class_id: "CSE-A" }
+        - { start: "10:15", end: "11:15", subject: "Digital Circuits",      class_id: "CSE-A" }
+        - { start: "11:15", end: "12:15", subject: "Operating Systems",     class_id: "CSE-A" }
+        - { start: "13:00", end: "14:00", subject: "Computer Networks",     class_id: "CSE-A" }
+        - { start: "14:00", end: "15:00", subject: "Database Management",   class_id: "CSE-A" }
+
+# ─── Prometheus Metrics (Performance Upgrade Plan §4) ─────────────────────────
+metrics:
+  enabled: true
+  port: 9100
+
+# ─── Logging ──────────────────────────────────────────────────────────────────
+logging:
+  level: INFO
+  file: logs/edge.log
+  max_bytes: 10485760   # 10 MB
+  backup_count: 5
