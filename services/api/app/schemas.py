@@ -1,8 +1,11 @@
 """Pydantic schemas for request / response validation."""
 
-from datetime import datetime
-from typing import Optional
-from pydantic import BaseModel, Field
+import re
+from datetime import date, datetime
+from typing import Literal, Optional
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 # ── Attendance Event ─────────────────────────────────────────────────────────
@@ -55,6 +58,7 @@ class AttendanceOverrideIn(BaseModel):
     student_id: str
     session_id: str           # UUID of the session
     status: str = Field(pattern=r"^(present|absent)$")
+    reason: Optional[str] = Field(None, max_length=200)
 
 
 class AttendanceOverrideOut(BaseModel):
@@ -95,3 +99,271 @@ class DashboardStats(BaseModel):
     sessions_today: int
     active_devices: int
     recent_events: list[AttendanceEventOut]
+
+
+# ── Timetable (Doc 07) ──────────────────────────────────────────────────────
+
+class TimetableSlotCreate(BaseModel):
+    """One period entry parsed from the timetable XLSX."""
+    department: str
+    year: int
+    section: str
+    day_of_week: int           # 0=Mon … 5=Sat
+    period: int                # 1–8
+    start_time: str            # "HH:MM"
+    end_time: str              # "HH:MM"
+    subject_code: Optional[str] = None
+    subject_name: str
+    room_id: Optional[str] = None
+    faculty_name: Optional[str] = None
+    is_lab: bool = False
+    effective_from: date
+
+
+class TimetableSlotOut(TimetableSlotCreate):
+    """Timetable slot as returned from the database."""
+    id: int
+
+
+class TimetableImportResponse(BaseModel):
+    status: str
+    sheets_processed: int
+    slots_created: int
+    warnings: list[str]
+
+
+class TodayScheduleSlot(BaseModel):
+    period: int
+    start_time: str
+    end_time: str
+    subject: str
+    room_id: Optional[str] = None
+    faculty: Optional[str] = None
+    session_id: Optional[str] = None
+    session_status: Optional[str] = None   # "active" | "ended" | "pending"
+
+
+# ── Student Enrollment (Doc 08) ─────────────────────────────────────────────
+
+class StudentImport(BaseModel):
+    """Single student record parsed from XLSX or CSV import."""
+    id: str
+    name: str
+    department: Optional[str] = None
+    year: Optional[int] = None
+    section: Optional[str] = None
+
+
+class StudentImportResponse(BaseModel):
+    """Response from bulk student import endpoint."""
+    status: str
+    total_processed: int
+    inserted: int
+    updated: int
+    skipped: int
+    warnings: list[str]
+    sections_found: list[str]
+
+
+class StudentOutEnhanced(BaseModel):
+    """Enhanced student record with face-enrollment status."""
+    id: str
+    name: str
+    department: Optional[str] = None
+    year: Optional[int] = None
+    section: Optional[str] = None
+    enrolled_at: Optional[datetime] = None
+    is_active: bool = True
+    has_face_enrolled: bool = False
+
+    model_config = {"from_attributes": True}
+
+
+class StudentStats(BaseModel):
+    """Aggregate enrollment statistics."""
+    total_students: int
+    with_face_enrolled: int
+    without_face_enrolled: int
+    by_department: dict[str, int]
+    by_year: dict[str, int]
+    by_section: dict[str, int]
+
+
+class FaceEnrollResponse(BaseModel):
+    """Response from single-student face enrollment."""
+    student_id: str
+    photo_path: str
+    embedding_dim: int
+    faiss_index_updated: bool
+    faces_detected: int
+    message: str
+
+
+class TodayScheduleResponse(BaseModel):
+    date: date
+    day: str
+    section: str
+    periods: list[TodayScheduleSlot]
+
+
+class SyncSessionsRequest(BaseModel):
+    date: date
+    department: Optional[str] = None
+    year: Optional[int] = None
+    section: Optional[str] = None
+
+
+class SyncSessionsResponse(BaseModel):
+    sessions_created: int
+    sessions_skipped: int
+    details: list[dict]
+
+
+# ── Attendance Summary (Doc 09) ──────────────────────────────────────────────
+
+class SubjectAttendance(BaseModel):
+    """Attendance counts for one student in one subject."""
+    attended: int
+    conducted: int
+    percentage: float
+
+
+class StudentSummary(BaseModel):
+    """One student's complete attendance breakdown."""
+    id: str
+    name: str
+    subjects: dict[str, SubjectAttendance]
+    total_percentage: float
+
+
+class SubjectInfo(BaseModel):
+    """Metadata for a subject appearing in the summary."""
+    code: str
+    name: str
+    total_sessions: int
+
+
+class AttendanceSummaryResponse(BaseModel):
+    """Full section attendance summary returned by the summary endpoint."""
+    department: str
+    year: int
+    section: str
+    from_date: date
+    to_date: date
+    subjects: list[SubjectInfo]
+    students: list[StudentSummary]
+    section_average: float
+    below_75_count: int
+    below_85_count: int
+
+
+class AttendanceAlert(BaseModel):
+    """A single student flagged for low attendance."""
+    student_id: str
+    student_name: str
+    department: str
+    year: int
+    section: str
+    overall_percentage: float
+    subjects_below: list[dict]
+
+
+class AttendanceAlertResponse(BaseModel):
+    """Response for the low-attendance alerts endpoint."""
+    threshold: float
+    total_alerts: int
+    alerts: list[AttendanceAlert]
+
+
+# ── Authentication & Users (Doc 10) ─────────────────────────────────────────
+
+class UserCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=50, pattern=r"^[a-zA-Z0-9_]+$")
+    email: EmailStr
+    full_name: str = Field(min_length=2, max_length=100)
+    password: str = Field(min_length=8, max_length=128)
+    role: Literal["admin", "faculty", "viewer"] = "viewer"
+    department: Optional[str] = None
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_strength(cls, v: str) -> str:
+        errors: list[str] = []
+        if not re.search(r"[A-Z]", v):
+            errors.append("uppercase letter")
+        if not re.search(r"[a-z]", v):
+            errors.append("lowercase letter")
+        if not re.search(r"\d", v):
+            errors.append("digit")
+        if not re.search(r'[!@#$%^&*(),.?":{}|<>]', v):
+            errors.append("special character")
+        if errors:
+            raise ValueError(f"Password must contain: {', '.join(errors)}")
+        return v
+
+
+class UserOut(BaseModel):
+    id: UUID
+    username: str
+    email: str
+    full_name: str
+    role: str
+    department: Optional[str] = None
+    is_active: bool
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserUpdate(BaseModel):
+    role: Optional[Literal["admin", "faculty", "viewer"]] = None
+    department: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class Token(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+
+
+class TokenRefresh(BaseModel):
+    refresh_token: str
+
+
+class ChangePassword(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password_strength(cls, v: str) -> str:
+        errors: list[str] = []
+        if not re.search(r"[A-Z]", v):
+            errors.append("uppercase letter")
+        if not re.search(r"[a-z]", v):
+            errors.append("lowercase letter")
+        if not re.search(r"\d", v):
+            errors.append("digit")
+        if not re.search(r'[!@#$%^&*(),.?":{}|<>]', v):
+            errors.append("special character")
+        if errors:
+            raise ValueError(f"Password must contain: {', '.join(errors)}")
+        return v
+
+
+class LoginForm(BaseModel):
+    username: str
+    password: str
+
+
+class AuditLogOut(BaseModel):
+    id: UUID
+    user_id: Optional[UUID] = None
+    action: str
+    resource: str
+    resource_id: Optional[str] = None
+    details: Optional[dict] = None
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
