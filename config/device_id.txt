@@ -1,0 +1,3 @@
+# auto-generated on first run by scripts/setup.sh
+# override by setting SMARTCLASS_DEVICE_ID env var
+EDGE-PLACEHOLDER
