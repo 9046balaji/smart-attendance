@@ -95,6 +95,7 @@ from .timetable import (
     session_scheduler,
     upsert_timetable_slots,
 )
+from .routes_v2 import router as phase1_router
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +143,9 @@ app = FastAPI(
     description="Central attendance aggregation server for SmartClass edge nodes",
     lifespan=lifespan,
 )
+
+# ── Phase 1 VFSTR routes ────────────────────────────────────────────────────
+app.include_router(phase1_router, tags=["Phase 1 — VFSTR"])
 
 # ── Rate limiter (slowapi) ───────────────────────────────────────────────────
 limiter = Limiter(key_func=get_remote_address)
