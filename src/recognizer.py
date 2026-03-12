@@ -1,0 +1,110 @@
+# /opt/smartclass/src/recognizer.py
+"""
+recognizer.py — MobileFaceNet Face Recognizer (ONNX Runtime)
+SmartClass Attendance v2.0 — Edge Node
+
+Ref: imp.md §2 — MobileFaceNet (INT8 Quantized), 512-dim facial embeddings
+     03_PERFORMANCE_UPGRADE_PLAN.md §Strategy 1 — Config B: w600k_mbf.onnx
+     03_PERFORMANCE_UPGRADE_PLAN.md §Strategy 3 — INT8 quantization
+     01_VERIFICATION_REPORT.md #4  — MobileFaceNet replaces ResNet-50 on edge
+
+New file replacing: face_recognition/arcface/ (PyTorch) from original repo.
+"""
+
+import cv2
+import numpy as np
+import onnxruntime as ort
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+class MobileFaceNetRecognizer:
+    """
+    Extracts 512-dimensional L2-normalized face embeddings using
+    w600k_mbf.onnx (MobileFaceNet trained on WebFace600K with ArcFace loss).
+
+    Input:  aligned 112×112 BGR float32 crop (from face_align.py)
+    Output: 512-dim unit-norm float32 embedding vector
+    """
+
+    def __init__(self, model_path: str, session_options: dict):
+        sess_opts = self._build_session_options(session_options)
+        providers  = session_options.get("providers", ["CPUExecutionProvider"])
+
+        logger.info("Loading recognizer: %s | providers: %s", model_path, providers)
+        self._session = ort.InferenceSession(model_path, sess_options=sess_opts,
+                                             providers=providers)
+
+        self._input_name  = self._session.get_inputs()[0].name
+        self._output_name = self._session.get_outputs()[0].name
+
+        logger.info("Recognizer ready. Input: %s", self._session.get_inputs()[0].shape)
+
+    def get_embedding(self, aligned_face: np.ndarray) -> np.ndarray:
+        """
+        Compute L2-normalized 512-dim embedding from an aligned 112×112 face crop.
+
+        Args:
+            aligned_face: float32 BGR (H=112, W=112, C=3) from face_align.align_face()
+
+        Returns:
+            embedding: float32 numpy array, shape (512,), unit norm
+        """
+        blob = self._preprocess(aligned_face)
+        raw  = self._session.run([self._output_name], {self._input_name: blob})[0]
+        emb  = raw.flatten().astype(np.float32)
+        # L2 normalize
+        norm = np.linalg.norm(emb)
+        if norm > 1e-6:
+            emb /= norm
+        return emb
+
+    def get_embeddings_batch(self, aligned_faces: list[np.ndarray]) -> np.ndarray:
+        """
+        Batch inference for enrollment augmentation pipeline.
+        Returns array shape (N, 512), each row unit-normalized.
+        """
+        if not aligned_faces:
+            return np.zeros((0, 512), dtype=np.float32)
+
+        blobs = np.concatenate([self._preprocess(f) for f in aligned_faces], axis=0)
+        raw   = self._session.run([self._output_name], {self._input_name: blobs})[0]
+        embs  = raw.astype(np.float32)
+        norms = np.linalg.norm(embs, axis=1, keepdims=True)
+        norms = np.maximum(norms, 1e-6)
+        return embs / norms
+
+    # ── Internal helpers ──────────────────────────────────────────────────────
+
+    @staticmethod
+    def _preprocess(face: np.ndarray) -> np.ndarray:
+        """
+        Normalize aligned BGR crop to float32 and transpose to NCHW.
+        ArcFace training normalization: (pixel - 127.5) / 128.0
+        """
+        rgb   = face[:, :, ::-1].astype(np.float32)  # BGR → RGB
+        normed = (rgb - 127.5) / 128.0
+        blob  = np.transpose(normed, (2, 0, 1))[np.newaxis]  # (1, 3, 112, 112)
+        return blob
+
+    @staticmethod
+    def _build_session_options(opts: dict) -> ort.SessionOptions:
+        so = ort.SessionOptions()
+        so.intra_op_num_threads = opts.get("session_options", {}).get("intra_op_num_threads", 4)
+        so.inter_op_num_threads = opts.get("session_options", {}).get("inter_op_num_threads", 1)
+        so.enable_mem_pattern   = opts.get("session_options", {}).get("enable_mem_pattern", True)
+        so.enable_cpu_mem_arena = opts.get("session_options", {}).get("enable_cpu_mem_arena", True)
+
+        level_str = opts.get("session_options", {}).get(
+            "graph_optimization_level", "ORT_ENABLE_ALL"
+        )
+        level_map = {
+            "ORT_DISABLE_ALL":     ort.GraphOptimizationLevel.ORT_DISABLE_ALL,
+            "ORT_ENABLE_BASIC":    ort.GraphOptimizationLevel.ORT_ENABLE_BASIC,
+            "ORT_ENABLE_EXTENDED": ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED,
+            "ORT_ENABLE_ALL":      ort.GraphOptimizationLevel.ORT_ENABLE_ALL,
+        }
+        so.graph_optimization_level = level_map.get(level_str,
+                                                     ort.GraphOptimizationLevel.ORT_ENABLE_ALL)
+        return so
