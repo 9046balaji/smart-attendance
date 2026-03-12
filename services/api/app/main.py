@@ -96,6 +96,8 @@ from .timetable import (
     upsert_timetable_slots,
 )
 from .routes_v2 import router as phase1_router
+from .routes_phase2 import router as phase2_router
+from .routes_mooc import router as mooc_router
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +148,10 @@ app = FastAPI(
 
 # ── Phase 1 VFSTR routes ────────────────────────────────────────────────────
 app.include_router(phase1_router, tags=["Phase 1 — VFSTR"])
+
+# ── Phase 2 Attendance Engine & MOOC routes ─────────────────────────────────
+app.include_router(phase2_router)
+app.include_router(mooc_router)
 
 # ── Rate limiter (slowapi) ───────────────────────────────────────────────────
 limiter = Limiter(key_func=get_remote_address)
