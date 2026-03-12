@@ -1,0 +1,160 @@
+# /opt/smartclass/src/capture.py
+"""
+capture.py — Multi-Camera RTSP Capture
+SmartClass Attendance v2.0 — Edge Node
+
+Ref: 02_IMPLEMENTATION_ROADMAP.md §Phase 0 folder structure (src/capture.py)
+     PRD §3 Scope: Multi-camera per classroom (CCTV + Smart Board, up to 4 streams)
+
+Each camera runs in its own thread so one stream's lag never blocks another.
+Frames are placed on a bounded queue; the pipeline consumes at its own rate.
+"""
+
+import cv2
+import queue
+import sys
+import threading
+import time
+import logging
+from dataclasses import dataclass, field
+from typing import Optional
+import numpy as np
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class Frame:
+    """Single captured frame with provenance metadata."""
+    camera_id: str
+    frame_num: int
+    timestamp: float          # Unix epoch seconds
+    image: np.ndarray
+
+
+class RTSPCameraThread(threading.Thread):
+    """
+    Dedicated reader thread for one RTSP/USB camera.
+    Silently reconnects on stream loss — edge node never dies due to a single
+    camera disconnect (Verification Report §11: offline resilience).
+    """
+
+    RECONNECT_DELAY_SEC = 5
+    MAX_QUEUE_SIZE = 10       # Keep only latest frames; stale frames are dropped
+
+    def __init__(self, camera_cfg: dict, output_queue: queue.Queue):
+        super().__init__(daemon=True, name=f"cam-{camera_cfg['id']}")
+        self.camera_id: str = camera_cfg["id"]
+        # Support integer webcam indices (e.g. url: 0)
+        raw_url = camera_cfg["url"]
+        if isinstance(raw_url, int) or (isinstance(raw_url, str) and raw_url.isdigit()):
+            self.url = int(raw_url)
+        else:
+            self.url = raw_url
+        self.enabled: bool = camera_cfg.get("enabled", True)
+        self.output_queue = output_queue
+        self._stop_event = threading.Event()
+        self._frame_num = 0
+
+    def run(self) -> None:
+        if not self.enabled:
+            logger.info("[%s] Camera disabled in config — skipping.", self.camera_id)
+            return
+
+        while not self._stop_event.is_set():
+            cap = self._open_stream()
+            if cap is None:
+                time.sleep(self.RECONNECT_DELAY_SEC)
+                continue
+
+            logger.info("[%s] Stream opened: %s", self.camera_id, self.url)
+            while not self._stop_event.is_set():
+                ret, raw = cap.read()
+                if not ret:
+                    logger.warning("[%s] Stream lost — reconnecting in %ds.",
+                                   self.camera_id, self.RECONNECT_DELAY_SEC)
+                    break
+
+                self._frame_num += 1
+                frame = Frame(
+                    camera_id=self.camera_id,
+                    frame_num=self._frame_num,
+                    timestamp=time.time(),
+                    image=raw,
+                )
+                # Non-blocking put: drop oldest frame if queue full
+                try:
+                    self.output_queue.put_nowait(frame)
+                except queue.Full:
+                    try:
+                        self.output_queue.get_nowait()  # discard oldest
+                    except queue.Empty:
+                        pass
+                    self.output_queue.put_nowait(frame)
+
+            cap.release()
+            if not self._stop_event.is_set():
+                time.sleep(self.RECONNECT_DELAY_SEC)
+
+    def stop(self) -> None:
+        self._stop_event.set()
+
+    def _open_stream(self) -> Optional[cv2.VideoCapture]:
+        if isinstance(self.url, int):
+            # Local webcam: use DirectShow on Windows for reliability
+            backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
+            cap = cv2.VideoCapture(self.url, backend)
+        else:
+            cap = cv2.VideoCapture(self.url, cv2.CAP_FFMPEG)
+        # Reduce internal buffer: we want the latest frame, not buffered ones
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        if not cap.isOpened():
+            logger.error("[%s] Failed to open: %s", self.camera_id, self.url)
+            return None
+        return cap
+
+
+class MultiCameraCapture:
+    """
+    Manages N camera threads and exposes a unified frame queue.
+
+    Usage:
+        capture = MultiCameraCapture(cameras_config)
+        capture.start()
+        while True:
+            frame = capture.get_frame(timeout=0.5)
+            if frame:
+                process(frame)
+        capture.stop()
+    """
+
+    def __init__(self, cameras_config: list[dict]):
+        self._frame_queue: queue.Queue[Frame] = queue.Queue(
+            maxsize=RTSPCameraThread.MAX_QUEUE_SIZE * max(len(cameras_config), 1)
+        )
+        self._threads: list[RTSPCameraThread] = [
+            RTSPCameraThread(cfg, self._frame_queue)
+            for cfg in cameras_config
+        ]
+
+    def start(self) -> None:
+        for t in self._threads:
+            t.start()
+        logger.info("MultiCameraCapture: started %d camera thread(s).", len(self._threads))
+
+    def stop(self) -> None:
+        for t in self._threads:
+            t.stop()
+        for t in self._threads:
+            t.join(timeout=3)
+        logger.info("MultiCameraCapture: all threads stopped.")
+
+    def get_frame(self, timeout: float = 0.5) -> Optional[Frame]:
+        try:
+            return self._frame_queue.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    @property
+    def active_cameras(self) -> list[str]:
+        return [t.camera_id for t in self._threads if t.is_alive()]
