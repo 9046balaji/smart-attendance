@@ -1,293 +1,170 @@
 """
-SmartClass Admin Dashboard — Streamlit Frontend
+SmartClass v2.1 — Dashboard Entry Point
 
-Connects to the FastAPI central server to display real-time attendance,
-manage sessions, apply manual overrides, and download XLSX reports.
+Login gate -> RBAC sidebar navigation -> tab router.
+All HTTP calls go through api_client.  All tabs are separate modules.
 """
 
+from __future__ import annotations
+
 import os
-from datetime import date, datetime, timedelta
 
-import pandas as pd
-import requests
 import streamlit as st
+from streamlit_autorefresh import st_autorefresh
 
-API_URL = os.getenv("API_URL", "http://localhost:8000")
+from config import (
+    BRANDING,
+    CUSTOM_CSS,
+    REFRESH_DEFAULTS,
+    ROLE_TABS,
+    TAB_ICONS,
+)
+from api_client import get_api
+
+# -- Lazy tab imports ----------------------------------------------------------
+from tabs import (
+    overview,
+    attendance,
+    sessions,
+    override,
+    students,
+    timetable,
+    summary,
+    devices,
+    users,
+    audit,
+)
+
+TAB_RENDERERS = {
+    "Overview": overview.render,
+    "Attendance": attendance.render,
+    "Sessions": sessions.render,
+    "Override": override.render,
+    "Students": students.render,
+    "Timetable": timetable.render,
+    "Summary": summary.render,
+    "Devices": devices.render,
+    "Users": users.render,
+    "Audit Log": audit.render,
+}
+
+# -- Page config (must be first Streamlit call) --------------------------------
 
 st.set_page_config(
-    page_title="SmartClass Attendance",
-    page_icon="🎓",
+    page_title=BRANDING["title"],
+    page_icon=BRANDING["icon"],
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-
-# ── Helpers ──────────────────────────────────────────────────────────────────
-
-def api_get(path: str, params: dict | None = None):
-    try:
-        r = requests.get(f"{API_URL}{path}", params=params, timeout=10)
-        r.raise_for_status()
-        return r.json()
-    except requests.ConnectionError:
-        st.error(f"Cannot connect to API at {API_URL}. Is the server running?")
-        return None
-    except Exception as e:
-        st.error(f"API error: {e}")
-        return None
+st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
-def api_post(path: str, json_body: dict):
-    try:
-        r = requests.post(f"{API_URL}{path}", json=json_body, timeout=10)
-        r.raise_for_status()
-        return r.json()
-    except requests.ConnectionError:
-        st.error(f"Cannot connect to API at {API_URL}.")
-        return None
-    except requests.HTTPError as e:
-        st.error(f"API error {e.response.status_code}: {e.response.text}")
-        return None
+# ==============================================================================
+#  Login Gate
+# ==============================================================================
 
-
-# ── Sidebar Filters ──────────────────────────────────────────────────────────
-
-st.sidebar.title("SmartClass")
-st.sidebar.markdown("---")
-st.sidebar.subheader("Filters")
-
-date_from = st.sidebar.date_input("From Date", value=date.today())
-date_to = st.sidebar.date_input("To Date", value=date.today())
-room_filter = st.sidebar.text_input("Room ID", placeholder="e.g. A101")
-student_filter = st.sidebar.text_input("Student ID / Name", placeholder="Search…")
-
-st.sidebar.markdown("---")
-if st.sidebar.button("Refresh Data", use_container_width=True):
-    st.rerun()
-
-
-# ── Tabs ─────────────────────────────────────────────────────────────────────
-
-tab_overview, tab_attendance, tab_sessions, tab_override, tab_devices = st.tabs(
-    ["📊 Overview", "📋 Attendance", "📅 Sessions", "✏️ Override", "📡 Devices"]
-)
-
-# ═════════════════════════════════════════════════════════════════════════════
-#  Tab 1 — Overview
-# ═════════════════════════════════════════════════════════════════════════════
-
-with tab_overview:
-    st.header("Today's Overview")
-
-    stats = api_get("/api/v1/dashboard/stats")
-
-    if stats:
-        col1, col2, col3, col4 = st.columns(4)
-        col1.metric("🟢 Students Present", stats["present_today"])
-        col2.metric("📨 Events Today", stats["total_events_today"])
-        col3.metric("📅 Sessions Today", stats["sessions_today"])
-        col4.metric("📡 Active Devices", stats["active_devices"])
-
-        st.markdown("---")
-        st.subheader("Recent Attendance Events")
-
-        if stats["recent_events"]:
-            df = pd.DataFrame(stats["recent_events"])
-            display_cols = ["created_at", "student_name", "student_id",
-                          "room_id", "confidence", "device_id"]
-            display_cols = [c for c in display_cols if c in df.columns]
-            st.dataframe(
-                df[display_cols],
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "created_at": st.column_config.DatetimeColumn("Time", format="HH:mm:ss"),
-                    "confidence": st.column_config.NumberColumn("Confidence", format="%.3f"),
-                },
-            )
-        else:
-            st.info("No events recorded today yet.")
-
-
-# ═════════════════════════════════════════════════════════════════════════════
-#  Tab 2 — Attendance Events
-# ═════════════════════════════════════════════════════════════════════════════
-
-with tab_attendance:
-    st.header("Attendance Events")
-
-    params: dict = {
-        "date_from": str(date_from),
-        "date_to": str(date_to),
-        "limit": 500,
-    }
-    if room_filter:
-        params["room_id"] = room_filter
-    if student_filter:
-        params["student_id"] = student_filter
-
-    events = api_get("/api/v1/attendance/events", params)
-
-    if events is not None:
-        if events:
-            df = pd.DataFrame(events)
-            st.write(f"**{len(df)} events** found")
-
-            st.dataframe(
-                df,
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "created_at": st.column_config.DatetimeColumn("Timestamp"),
-                    "confidence": st.column_config.NumberColumn("Confidence", format="%.4f"),
-                },
-            )
-
-            # ── XLSX Download ────────────────────────────────────────
-            st.markdown("---")
-            report_params = {"date_from": str(date_from), "date_to": str(date_to)}
-            if room_filter:
-                report_params["room_id"] = room_filter
-
-            try:
-                resp = requests.get(
-                    f"{API_URL}/api/v1/attendance/report",
-                    params=report_params,
-                    timeout=30,
-                )
-                if resp.status_code == 200:
-                    st.download_button(
-                        "⬇ Download XLSX Report",
-                        data=resp.content,
-                        file_name=f"attendance_{date_from}_{date_to}.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        use_container_width=True,
-                    )
-            except Exception:
-                st.warning("Could not generate report. Check API connection.")
-        else:
-            st.info("No events match the current filters.")
-
-
-# ═════════════════════════════════════════════════════════════════════════════
-#  Tab 3 — Sessions
-# ═════════════════════════════════════════════════════════════════════════════
-
-with tab_sessions:
-    st.header("Class Sessions")
-
-    sess_params = {}
-    if room_filter:
-        sess_params["room_id"] = room_filter
-
-    sessions = api_get("/api/v1/sessions", sess_params)
-
-    if sessions is not None:
-        if sessions:
-            df = pd.DataFrame(sessions)
-            st.dataframe(
-                df,
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "started_at": st.column_config.DatetimeColumn("Started"),
-                    "ended_at": st.column_config.DatetimeColumn("Ended"),
-                    "event_count": st.column_config.NumberColumn("Events"),
-                },
-            )
-        else:
-            st.info("No sessions found.")
-
+def _show_login_page():
+    """Render a centred login form."""
+    st.markdown(
+        f"<h1 style='text-align:center'>{BRANDING['icon']} {BRANDING['title']}</h1>"
+        f"<p style='text-align:center;color:#666'>{BRANDING['subtitle']}</p>",
+        unsafe_allow_html=True,
+    )
     st.markdown("---")
-    st.subheader("Create New Session")
-    with st.form("new_session"):
-        c1, c2, c3 = st.columns(3)
-        new_room = c1.text_input("Room ID", value="A101")
-        new_class = c2.text_input("Class ID", value="CSE-A")
-        new_subject = c3.text_input("Subject", value="")
-        submitted = st.form_submit_button("Create Session", use_container_width=True)
-        if submitted and new_room and new_class:
-            result = api_post("/api/v1/sessions", {
-                "room_id": new_room,
-                "class_id": new_class,
-                "subject": new_subject or None,
-            })
+
+    col1, col2, col3 = st.columns([1, 2, 1])
+    with col2:
+        with st.form("login_form"):
+            username = st.text_input("Username")
+            password = st.text_input("Password", type="password")
+            submitted = st.form_submit_button(
+                "Log In", use_container_width=True, type="primary"
+            )
+
+        if submitted:
+            if not username or not password:
+                st.warning("Enter both username and password.")
+                return
+            api = get_api()
+            result = api.login(username, password)
             if result:
-                st.success(f"Session created: {result['id']}")
                 st.rerun()
 
 
-# ═════════════════════════════════════════════════════════════════════════════
-#  Tab 4 — Manual Override
-# ═════════════════════════════════════════════════════════════════════════════
-
-with tab_override:
-    st.header("Manual Attendance Override")
-    st.caption("Use this to mark a student present or absent if the camera missed them.")
-
-    # Student search
-    search_q = st.text_input("Search student by name or ID")
-    if search_q:
-        students = api_get("/api/v1/students", {"search": search_q, "limit": 20})
-        if students:
-            student_df = pd.DataFrame(students)
-            st.dataframe(student_df[["id", "name"]], hide_index=True, use_container_width=True)
-
-    st.markdown("---")
-
-    with st.form("override_form"):
-        c1, c2, c3 = st.columns(3)
-        ov_student = c1.text_input("Student ID", placeholder="LFW-0001")
-        ov_session = c2.text_input("Session UUID", placeholder="paste session id")
-        ov_status = c3.selectbox("Status", ["present", "absent"])
-        ov_submit = st.form_submit_button("Apply Override", use_container_width=True)
-
-        if ov_submit and ov_student and ov_session:
-            result = api_post("/api/v1/attendance/override", {
-                "student_id": ov_student,
-                "session_id": ov_session,
-                "status": ov_status,
-            })
-            if result:
-                st.success(
-                    f"Override applied: {ov_student} → **{ov_status}** "
-                    f"(marked at {result['marked_at']})"
-                )
+if not st.session_state.get("authenticated"):
+    _show_login_page()
+    st.stop()
 
 
-# ═════════════════════════════════════════════════════════════════════════════
-#  Tab 5 — Edge Devices
-# ═════════════════════════════════════════════════════════════════════════════
+# ==============================================================================
+#  Sidebar (only shown when authenticated)
+# ==============================================================================
 
-with tab_devices:
-    st.header("Edge Devices")
+role = st.session_state.get("role", "viewer")
+display_name = st.session_state.get(
+    "display_name", st.session_state.get("username", "")
+)
+visible_tabs = ROLE_TABS.get(role, ROLE_TABS["viewer"])
 
-    devices = api_get("/api/v1/devices")
+with st.sidebar:
+    # -- Branding --------------------------------------------------------------
+    logo_path = BRANDING.get("logo_path", "")
+    if logo_path and os.path.exists(logo_path):
+        st.image(logo_path, width=80)
+    st.markdown(f"## {BRANDING['icon']} {BRANDING['title']}")
+    st.caption(BRANDING["subtitle"])
+    st.divider()
 
-    if devices is not None:
-        if devices:
-            df = pd.DataFrame(devices)
+    # -- User info -------------------------------------------------------------
+    st.markdown(f"**{display_name}**  \n`{role}`")
+    st.divider()
 
-            # Compute status based on last_seen
-            now = datetime.utcnow()
-            for i, row in df.iterrows():
-                if row.get("last_seen"):
-                    try:
-                        seen = datetime.fromisoformat(str(row["last_seen"]).replace("Z", "+00:00"))
-                        delta = (now - seen.replace(tzinfo=None)).total_seconds()
-                        df.at[i, "status"] = "🟢 Online" if delta < 300 else "🔴 Offline"
-                    except Exception:
-                        df.at[i, "status"] = "⚪ Unknown"
-                else:
-                    df.at[i, "status"] = "⚪ Never seen"
+    # -- Navigation ------------------------------------------------------------
+    nav_options = [f"{TAB_ICONS.get(t, '')} {t}" for t in visible_tabs]
+    selected_nav = st.radio(
+        "Navigate", nav_options, key="nav_radio", label_visibility="collapsed"
+    )
+    selected_tab = selected_nav.split(" ", 1)[1] if " " in selected_nav else selected_nav
 
-            st.dataframe(
-                df[["device_id", "room_id", "building", "floor", "last_seen", "status"]],
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "last_seen": st.column_config.DatetimeColumn("Last Seen"),
-                },
-            )
-        else:
-            st.info("No edge devices registered yet. Devices register automatically when they send their first event.")
+    st.divider()
+
+    # -- Auto-refresh slider ---------------------------------------------------
+    default_interval = REFRESH_DEFAULTS.get(selected_tab, 0)
+    refresh_sec = st.slider(
+        "Auto-refresh (sec)",
+        min_value=0,
+        max_value=60,
+        value=default_interval,
+        step=5,
+        help="0 = disabled",
+        key="refresh_interval",
+    )
+    if refresh_sec > 0:
+        st_autorefresh(interval=refresh_sec * 1000, key="auto_refresh")
+
+    st.divider()
+
+    # -- Health indicator ------------------------------------------------------
+    api = get_api()
+    health = api.get("/api/v1/health")
+    if health:
+        st.markdown("API Online")
+    else:
+        st.markdown("API Offline")
+
+    # -- Logout ----------------------------------------------------------------
+    if st.button("Logout", use_container_width=True):
+        st.session_state.clear()
+        st.rerun()
+
+
+# ==============================================================================
+#  Tab Router
+# ==============================================================================
+
+renderer = TAB_RENDERERS.get(selected_tab)
+if renderer:
+    renderer()
+else:
+    st.error(f"Unknown tab: {selected_tab}")
