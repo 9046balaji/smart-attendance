@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  .glass {
+    @apply bg-primary-slate/60 backdrop-blur-md border border-white/10;
+  }
+  
+  .glass-card {
+    @apply glass rounded-xl shadow-lg;
+  }
+
+  .text-glow-cyan {
+    text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+  }
+
+  .text-glow-violet {
+    text-shadow: 0 0 10px rgba(124, 58, 237, 0.5);
+  }
+
+  .mesh-bg {
+    background-color: #0a0f1e;
+    background-image: 
+      radial-gradient(at 40% 20%, hsla(258,82%,65%,0.15) 0px, transparent 50%),
+      radial-gradient(at 80% 0%, hsla(189,100%,50%,0.15) 0px, transparent 50%),
+      radial-gradient(at 0% 50%, hsla(258,82%,65%,0.15) 0px, transparent 50%);
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0f1e; 
+}
+::-webkit-scrollbar-thumb {
+  background: #1f2937; 
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #374151; 
+}
