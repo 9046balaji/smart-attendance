@@ -15,6 +15,9 @@ data.csv
 docs
 reccomanded files
 
+backup
+frontend/node_modules
+
 data
 scripts
 tests
