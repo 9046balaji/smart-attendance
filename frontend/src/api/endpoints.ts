@@ -4,6 +4,7 @@ export const ENDPOINTS = {
     REFRESH: '/auth/refresh',
     ME: '/auth/me',
     USERS: '/auth/users',
+    LOGOUT: '/auth/logout',
   },
   DASHBOARD: {
     STATS: '/api/v1/dashboard/stats',
@@ -33,6 +34,21 @@ export const ENDPOINTS = {
     SYNC: '/api/v1/timetable/sync-sessions',
     TODAY: '/api/v1/timetable/today',
   },
+  ANALYTICS: {
+    WEEKLY_TREND: '/api/v1/analytics/weekly-trend',
+    DAY_OF_WEEK: '/api/v1/analytics/day-of-week',
+    PERIOD_ANALYSIS: '/api/v1/analytics/period-analysis',
+    FACULTY_LOAD: '/api/v1/analytics/faculty-load',
+  },
   DEVICES: '/api/v1/devices',
   AUDIT: '/api/v1/audit',
+  NOTIFICATIONS: {
+    LIST: '/api/v1/notifications',
+    SEND: '/api/v1/notifications/send',
+    SMS_CREDITS: '/api/v1/notifications/sms-credits',
+  },
+  MOOC: {
+    LIST: '/api/v1/mooc',
+    IMPORT: '/api/v1/mooc/import',
+  },
 }
