@@ -44,9 +44,9 @@ export const ROLES = {
 }
 
 export const ROLE_PAGES = {
-  superadmin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-portal', 'mooc', 'users', 'audit'],
-  admin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-portal', 'mooc', 'users'],
+  superadmin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student/portal', 'mooc', 'users', 'audit'],
+  admin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student/portal', 'mooc', 'users'],
   faculty: ['overview', 'attendance', 'sessions', 'override', 'timetable', 'summary', 'compliance', 'leave-od', 'notifications'],
   viewer: ['overview', 'attendance', 'summary', 'analytics'],
-  student: ['attendance', 'student-portal'],
+  student: ['attendance', 'student/portal'],
 }

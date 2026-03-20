@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { AttendanceEvent, DashboardStats } from '@/types/api'
+import { useQuery } from '@tanstack/react-query'
+import { AttendanceEvent, DashboardStats, Device } from '@/types/api'
 import { api } from '@/api/client'
 import { ENDPOINTS } from '@/api/endpoints'
 
@@ -35,4 +36,28 @@ export function useRealtime() {
   }, [])
 
   return { events, stats }
+}
+
+export function useDeviceStatus(intervalMs = 15000) {
+  const devicesQuery = useQuery<Device[]>({
+    queryKey: ['devices', 'status'],
+    queryFn: async () => (await api.get<Device[]>(ENDPOINTS.DEVICES)).data,
+    refetchInterval: intervalMs,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  })
+
+  const devices = devicesQuery.data ?? []
+  const onlineCount = devices.filter((d) => d.status === 'online').length
+  const offlineCount = devices.filter((d) => d.status !== 'online').length
+
+  return {
+    devices,
+    onlineCount,
+    offlineCount,
+    offlineAlerts: offlineCount,
+    isLoading: devicesQuery.isLoading,
+    error: devicesQuery.error,
+    refetch: devicesQuery.refetch,
+  }
 }

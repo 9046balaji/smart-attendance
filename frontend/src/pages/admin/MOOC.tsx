@@ -190,17 +190,38 @@ const ImportModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
     maxSize: 5 * 1024 * 1024,
   })
 
-  const validateFile = async (_uploadedFile: File) => {
+  const validateFile = async (uploadedFile: File) => {
     setIsValidating(true)
-    // Mock validation - in real implementation, parse Excel and validate
-    setTimeout(() => {
-      setPreviewData([
-        { student_id: '241FA18002', course_name: 'Machine Learning', platform: 'coursera', credits: 3, status: 'completed', completion_date: '2025-03-15', certificate_url: 'https://coursera.org/cert/abc', valid: true },
-        { student_id: '231FA04015', course_name: 'Data Structures', platform: 'nptel', credits: 4, status: 'enrolled', valid: true },
-        { student_id: '221FA05120', course_name: 'Web Development', platform: 'swayam', credits: 2, status: 'dropped', valid: true },
-      ])
+    try {
+      const text = await uploadedFile.text()
+      const lines = text.split(/\r?\n/).filter(Boolean)
+
+      if (lines.length <= 1) {
+        setPreviewData([])
+        return
+      }
+
+      const [, ...rows] = lines
+      const parsed = rows.slice(0, 50).map((row) => {
+        const [student_id, course_name, platform, credits, status, completion_date, certificate_url] = row.split(',')
+        const valid = Boolean(student_id && course_name && platform && credits && status)
+        return {
+          student_id: student_id?.trim() || '',
+          course_name: course_name?.trim() || '',
+          platform: platform?.trim() || 'other',
+          credits: Number(credits?.trim() || 0),
+          status: status?.trim() || 'enrolled',
+          completion_date: completion_date?.trim() || undefined,
+          certificate_url: certificate_url?.trim() || undefined,
+          valid,
+          errors: valid ? [] : ['Missing required columns'],
+        }
+      })
+
+      setPreviewData(parsed)
+    } finally {
       setIsValidating(false)
-    }, 1000)
+    }
   }
 
   const handleSubmit = () => {

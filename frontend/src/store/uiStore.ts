@@ -9,6 +9,7 @@ interface UIState {
   toggleSidebar: () => void
   setSidebarCollapsed: (collapsed: boolean) => void
   setActiveAlerts: (count: number) => void
+  setAlerts: (count: number) => void
   incrementAlerts: () => void
   decrementAlerts: () => void
   addNotification: (notification: Notification) => void
@@ -42,6 +43,10 @@ export const useUIStore = create<UIState>()(
         
         setActiveAlerts: (count: number) => set({ 
           activeAlerts: count 
+        }),
+
+        setAlerts: (count: number) => set({
+          activeAlerts: count
         }),
         
         incrementAlerts: () => set((state) => ({ 

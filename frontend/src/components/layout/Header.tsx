@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '@/store/authStore'
 import { useUIStore } from '@/store/uiStore'
+import { useDeviceStatus } from '@/hooks/useRealtime'
 import { cn } from '@/utils/cn'
 import { getRoleLabel } from '@/utils/roleGuard'
 import {
@@ -32,7 +33,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/leave-od': 'Leave & OD Requests',
   '/notifications': 'Notifications',
   '/analytics': 'Analytics Dashboard',
-  '/student-portal': 'Student Portal',
+  '/student/portal': 'Student Portal',
   '/mooc': 'MOOC Tracking',
   '/users': 'User Management',
   '/audit': 'Audit Log',
@@ -402,15 +403,17 @@ const UserDropdown = ({
 // Main Header Component
 export const Header = (): JSX.Element => {
   const { user, logout } = useAuthStore()
-  const { toggleSidebar } = useUIStore()
+  const { toggleSidebar, setAlerts } = useUIStore()
   const location = useLocation()
   const time = useClock()
+  const { offlineAlerts } = useDeviceStatus()
   
   // Get current page title
   const pageTitle = PAGE_TITLES[location.pathname] || 'Dashboard'
   
-  // Mock device status - in real app, this would come from a hook
-  const offlineAlerts = 2
+  useEffect(() => {
+    setAlerts(offlineAlerts)
+  }, [offlineAlerts, setAlerts])
   
   const handleLogout = () => {
     logout()

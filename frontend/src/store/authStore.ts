@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, devtools } from 'zustand/middleware'
 import { api } from '@/api/client'
+import { setToken, clearToken } from '@/api/client'
 import { ENDPOINTS } from '@/api/endpoints'
 import type { AuthUser, LoginCredentials } from '@/types/api'
 
@@ -44,6 +45,7 @@ export const useAuthStore = create<AuthState>()(
 
             const { access_token } = response.data
             set({ token: access_token })
+            setToken(access_token)
 
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
@@ -72,6 +74,7 @@ export const useAuthStore = create<AuthState>()(
 
             const { access_token } = response.data
             set({ token: access_token })
+            setToken(access_token)
 
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
@@ -104,7 +107,7 @@ export const useAuthStore = create<AuthState>()(
               isAuthenticated: false,
               isLoading: false,
             })
-            localStorage.removeItem('access_token')
+            clearToken()
           }
         },
 
@@ -131,6 +134,7 @@ export const useAuthStore = create<AuthState>()(
             const response = await api.post<{ access_token: string }>(ENDPOINTS.AUTH.REFRESH)
             const { access_token } = response.data
             set({ token: access_token })
+            setToken(access_token)
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
           } catch (error) {
             throw error
@@ -148,9 +152,3 @@ export const useAuthStore = create<AuthState>()(
     )
   )
 )
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('auth:logout', () => {
-    useAuthStore.getState().logout()
-  })
-}

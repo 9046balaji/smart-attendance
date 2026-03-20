@@ -3,9 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { Toaster } from 'react-hot-toast';
 import { lazy, Suspense } from 'react';
+import { useEffect } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PrivateRoute } from '@/components/common/PrivateRoute';
 import { useAuthStore } from '@/store/authStore';
+import { useNavigate } from 'react-router-dom';
 
 // ─── auth ───────────────────────────────────────────────────────
 const Login = lazy(() => import('@/pages/auth').then(m => ({ default: m.Login })));
@@ -61,10 +63,21 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 // Auth listener for handling logout events
-const AuthListener = () => {
-  // TODO: Implement auth logout listener when auth store dispatches 'auth:logout' event
+function AuthListener() {
+  const navigate = useNavigate();
+  const { logout } = useAuthStore();
+
+  useEffect(() => {
+    const handleLogout = () => {
+      logout();
+      navigate('/login', { replace: true });
+    };
+    window.addEventListener('auth:logout', handleLogout);
+    return () => window.removeEventListener('auth:logout', handleLogout);
+  }, [navigate, logout]);
+
   return null;
-};
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -81,6 +94,7 @@ function App() {
   return (
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
+        <AuthListener />
         <Suspense fallback={<LoadingFallback />}>
           <Routes>
             {/* ── Public Routes ── */}
@@ -200,8 +214,6 @@ function App() {
         {/* React Query Devtools (dev only) */}
         {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
         
-        {/* Auth listener */}
-        <AuthListener />
       </QueryClientProvider>
     </BrowserRouter>
   );

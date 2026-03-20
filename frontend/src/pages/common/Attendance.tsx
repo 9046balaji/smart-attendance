@@ -2,32 +2,29 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Search, Filter, Download, UserCheck, UserX, Clock, Calendar } from 'lucide-react';
 import { format } from 'date-fns';
-
-// Mock Data
-const MOCK_ATTENDANCE = [
-  { id: "241FA18002", name: "Rahul Kumar", status: "Present", time: "08:55 AM", matchScore: "98.5%", method: "Face ID" },
-  { id: "241FA18025", name: "Sneha Reddy", status: "Present", time: "09:02 AM", matchScore: "95.2%", method: "Face ID" },
-  { id: "231FA04112", name: "Amit Sharma", status: "Absent", time: "-", matchScore: "-", method: "-" },
-  { id: "241FA18088", name: "Priya Patel", status: "Late", time: "09:15 AM", matchScore: "92.1%", method: "Face ID" },
-  { id: "241FA18091", name: "Kiran Rao", status: "Present", time: "08:50 AM", matchScore: "99.1%", method: "Face ID" },
-  { id: "241FA18105", name: "Vikram Singh", status: "Present", time: "08:58 AM", matchScore: "97.4%", method: "Face ID" },
-  { id: "241FA18120", name: "Ananya Desai", status: "Absent", time: "-", matchScore: "-", method: "-" },
-];
+import { useAttendanceEvents, useExportReport, type AttendanceFilters } from '@/hooks/useAttendance';
 
 export default function Attendance() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [filters, setFilters] = useState<AttendanceFilters>({ page: 1, per_page: 25 });
+  const { data, isLoading } = useAttendanceEvents(filters);
+  const exportReport = useExportReport();
 
-  const filteredData = MOCK_ATTENDANCE.filter(student => {
-    const matchesSearch = student.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          student.id.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === 'All' || student.status === statusFilter;
+  const rows = data?.items ?? [];
+
+  const filteredData = rows.filter((student) => {
+    const name = (student.student_name || '').toLowerCase();
+    const sid = student.student_id.toLowerCase();
+    const matchesSearch = name.includes(searchQuery.toLowerCase()) || sid.includes(searchQuery.toLowerCase());
+    const normalized = student.status === 'present' ? 'Present' : student.status === 'absent' ? 'Absent' : 'Late';
+    const matchesStatus = statusFilter === 'All' || normalized === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
-  const presentCount = MOCK_ATTENDANCE.filter(s => s.status === 'Present').length;
-  const absentCount = MOCK_ATTENDANCE.filter(s => s.status === 'Absent').length;
-  const lateCount = MOCK_ATTENDANCE.filter(s => s.status === 'Late').length;
+  const presentCount = rows.filter((s) => s.status === 'present').length;
+  const absentCount = rows.filter((s) => s.status === 'absent').length;
+  const lateCount = rows.filter((s) => s.status === 'late').length;
 
   return (
     <div className="min-h-screen bg-[#0a0f1e] text-slate-200 p-8 pb-20 font-sans">
@@ -42,7 +39,10 @@ export default function Attendance() {
             </p>
           </div>
           <div className="flex gap-3 w-full md:w-auto">
-             <button className="flex items-center px-4 py-2 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors text-sm">
+             <button
+               onClick={() => exportReport(filters as Record<string, unknown>, 'attendance_report.xlsx')}
+               className="flex items-center px-4 py-2 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors text-sm"
+             >
                <Download className="w-4 h-4 mr-2" /> Export CSV
              </button>
              <button className="flex items-center px-4 py-2 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors text-sm">
@@ -55,7 +55,7 @@ export default function Attendance() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="bg-white/5 border border-white/10 rounded-2xl p-5 backdrop-blur-xl">
              <p className="text-slate-400 text-sm font-medium">Total Students</p>
-             <p className="text-3xl font-sora font-bold text-white mt-2">{MOCK_ATTENDANCE.length}</p>
+             <p className="text-3xl font-sora font-bold text-white mt-2">{data?.total ?? rows.length}</p>
           </div>
           <div className="bg-[#10b981]/10 border border-[#10b981]/20 rounded-2xl p-5 backdrop-blur-xl">
              <p className="text-[#10b981] flex items-center text-sm font-medium"><UserCheck className="w-4 h-4 mr-2" /> Present</p>
@@ -89,7 +89,10 @@ export default function Attendance() {
               {['All', 'Present', 'Absent', 'Late'].map((status) => (
                 <button
                   key={status}
-                  onClick={() => setStatusFilter(status)}
+                  onClick={() => {
+                    setStatusFilter(status)
+                    setFilters((prev) => ({ ...prev, status: status === 'All' ? undefined : status.toLowerCase(), page: 1 }))
+                  }}
                   className={`px-4 py-2 rounded-xl text-sm transition-colors ${
                     statusFilter === status 
                     ? 'bg-[#00d4ff] text-[#0a0f1e] font-bold' 
@@ -126,50 +129,72 @@ export default function Attendance() {
                     <td className="py-4 px-4">
                       <div className="flex items-center space-x-3">
                         <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#00d4ff] to-[#7c3aed] flex items-center justify-center text-white font-bold text-xs">
-                          {student.name.split(' ').map(n => n[0]).join('')}
+                          {(student.student_name || 'NA').split(' ').map(n => n[0]).join('')}
                         </div>
                         <div>
-                          <p className="font-semibold text-slate-200">{student.name}</p>
-                          <p className="text-xs text-slate-500">{student.id}</p>
+                          <p className="font-semibold text-slate-200">{student.student_name || 'Unknown'}</p>
+                          <p className="text-xs text-slate-500">{student.student_id}</p>
                         </div>
                       </div>
                     </td>
                     <td className="py-4 px-4">
                       <span className={`px-3 py-1 rounded-full text-xs font-bold border ${
-                        student.status === 'Present' ? 'bg-[#10b981]/10 text-[#10b981] border-[#10b981]/20' :
-                        student.status === 'Absent' ? 'bg-[#ef4444]/10 text-[#ef4444] border-[#ef4444]/20' :
+                        student.status === 'present' ? 'bg-[#10b981]/10 text-[#10b981] border-[#10b981]/20' :
+                        student.status === 'absent' ? 'bg-[#ef4444]/10 text-[#ef4444] border-[#ef4444]/20' :
                         'bg-[#f59e0b]/10 text-[#f59e0b] border-[#f59e0b]/20'
                       }`}>
-                        {student.status}
+                        {student.status === 'present' ? 'Present' : student.status === 'absent' ? 'Absent' : 'Late'}
                       </span>
                     </td>
-                    <td className="py-4 px-4 font-mono text-slate-400">{student.time}</td>
+                    <td className="py-4 px-4 font-mono text-slate-400">{format(new Date(student.timestamp), 'hh:mm a')}</td>
                     <td className="py-4 px-4">
-                      {student.matchScore !== '-' ? (
+                      {student.confidence ? (
                         <div className="flex items-center space-x-2">
                           <div className="w-16 h-2 bg-white/10 rounded-full overflow-hidden">
                             <div 
                               className="h-full bg-[#00d4ff]" 
-                              style={{ width: student.matchScore }}
+                              style={{ width: `${Math.min(100, Math.round(student.confidence * 100))}%` }}
                             />
                           </div>
-                          <span className="text-xs text-slate-400">{student.matchScore}</span>
+                          <span className="text-xs text-slate-400">{(student.confidence * 100).toFixed(1)}%</span>
                         </div>
                       ) : '-'}
                     </td>
-                    <td className="py-4 px-4 text-slate-400">{student.method}</td>
+                    <td className="py-4 px-4 text-slate-400">{student.source}</td>
                   </motion.tr>
                 ))}
                 
-                {filteredData.length === 0 && (
+                {!isLoading && filteredData.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-slate-500">
                       No records found matching your filters.
                     </td>
                   </tr>
                 )}
+                {isLoading && (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-slate-500">Loading attendance records...</td>
+                  </tr>
+                )}
               </tbody>
             </table>
+          </div>
+          <div className="flex justify-end mt-4 gap-2">
+            <button
+              disabled={(data?.page ?? 1) <= 1}
+              onClick={() => setFilters((prev) => ({ ...prev, page: (prev.page ?? 1) - 1 }))}
+              className="px-3 py-1 rounded bg-white/5 border border-white/10 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <span className="px-3 py-1 text-sm text-slate-400">Page {data?.page ?? 1} / {data?.total_pages ?? 1}</span>
+            <button
+              disabled={(data?.page ?? 1) >= (data?.total_pages ?? 1)}
+              onClick={() => setFilters((prev) => ({ ...prev, page: (prev.page ?? 1) + 1 }))}
+              className="px-3 py-1 rounded bg-white/5 border border-white/10 disabled:opacity-50"
+            >
+              Next
+            </button>
           </div>
         </div>
 

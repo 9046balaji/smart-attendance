@@ -1,0 +1,64 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, uploadFile } from '@/api/client';
+import { ENDPOINTS } from '@/api/endpoints';
+import type { CondonationRequest, Holiday, ODRequest, PaginatedResponse } from '@/types/api';
+
+export function useODRequests(params: Record<string, unknown>) {
+  return useQuery<PaginatedResponse<ODRequest>>({
+    queryKey: ['od', 'requests', params],
+    queryFn: async () =>
+      (await api.get<PaginatedResponse<ODRequest>>(ENDPOINTS.LEAVE_OD.OD_LIST, { params })).data,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useCreateODRequest() {
+  const queryClient = useQueryClient();
+  return useMutation<ODRequest, Error, FormData>({
+    mutationFn: (data) => uploadFile<ODRequest>(ENDPOINTS.LEAVE_OD.OD_CREATE, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['od'] });
+    },
+  });
+}
+
+export function useReviewODRequest() {
+  const queryClient = useQueryClient();
+  return useMutation<ODRequest, Error, { id: number; status: 'approved' | 'rejected'; review_note?: string }>({
+    mutationFn: async ({ id, ...data }) => (await api.post<ODRequest>(ENDPOINTS.LEAVE_OD.OD_REVIEW(id), data)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['od'] });
+    },
+  });
+}
+
+export function useCondonationRequests(params: Record<string, unknown>) {
+  return useQuery<PaginatedResponse<CondonationRequest>>({
+    queryKey: ['condonation', params],
+    queryFn: async () =>
+      (await api.get<PaginatedResponse<CondonationRequest>>(ENDPOINTS.LEAVE_OD.CONDONATION_LIST, { params })).data,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useReviewCondonation() {
+  const queryClient = useQueryClient();
+  return useMutation<CondonationRequest, Error, { id: number; status: 'approved' | 'rejected'; hod_note?: string }>({
+    mutationFn: async ({ id, ...data }) =>
+      (await api.post<CondonationRequest>(ENDPOINTS.LEAVE_OD.CONDONATION_REVIEW(id), data)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['condonation'] });
+    },
+  });
+}
+
+export function useHolidays() {
+  return useQuery<Holiday[]>({
+    queryKey: ['holidays'],
+    queryFn: async () => (await api.get<Holiday[]>(ENDPOINTS.LEAVE_OD.HOLIDAYS)).data,
+    staleTime: 60 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+}

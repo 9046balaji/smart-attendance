@@ -55,7 +55,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'leave-od', label: 'Leave & OD', icon: FileQuestion, path: '/leave-od' },
   { id: 'notifications', label: 'Notifications', icon: Bell, path: '/notifications' },
   { id: 'analytics', label: 'Analytics', icon: BarChart3, path: '/analytics' },
-  { id: 'student-portal', label: 'Student Portal', icon: GraduationCap, path: '/student-portal' },
+  { id: 'student/portal', label: 'Student Portal', icon: GraduationCap, path: '/student/portal' },
   { id: 'mooc', label: 'MOOC Tracking', icon: BookOpen, path: '/mooc' },
   
   // Admin section

@@ -2,17 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Users, Activity, Shield, Monitor, AlertTriangle, CheckCircle, Clock } from 'lucide-react';
 import { format } from 'date-fns';
-
-// Mocks for hooks
-const useDashboardStats = () => ({ data: { present_today: 1245, events_today: 8932, active_sessions: 14, online_devices: 8, total_devices: 10 }, isLoading: false });
-const useAttendanceRates = () => ({ data: { today: 82, week: 78, month: 76 }, isLoading: false });
-const useActivityFeed = () => ({ 
-  data: [
-    { id: 1, name: "Rahul Kumar", roll: "241FA18002", time: new Date(), room: "LH-201", conf: 0.98 },
-    { id: 2, name: "Sneha Reddy", roll: "241FA18015", time: new Date(Date.now() - 5000), room: "LAB-4", conf: 0.95 }
-  ], 
-  isLoading: false 
-});
+import { useDashboardStats, useAttendanceRates, useActivityFeed } from '@/hooks/useDashboardStats';
 
 const MetricCard = ({ title, value, icon: Icon, colorClass, subtitle }: any) => (
   <div className="bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl p-6 flex items-start space-x-4">
@@ -58,9 +48,9 @@ const RadialGauge = ({ value, label, color = "#00d4ff" }: { value: number, label
 };
 
 export default function Overview() {
-  const { data: stats } = useDashboardStats();
-  const { data: rates } = useAttendanceRates();
-  const { data: feed } = useActivityFeed();
+  const { data: stats, isLoading: statsLoading, error: statsError, refetch: refetchStats } = useDashboardStats();
+  const { data: rates, isLoading: ratesLoading } = useAttendanceRates();
+  const { data: feed, isLoading: eventsLoading } = useActivityFeed(15);
   const [time, setTime] = useState(new Date());
 
   useEffect(() => {
@@ -84,14 +74,21 @@ export default function Overview() {
           </div>
         </div>
 
+        {statsError && (
+          <div className="bg-red-500/10 border border-red-500/30 text-red-300 rounded-xl p-4 flex items-center justify-between">
+            <span>Unable to load dashboard stats.</span>
+            <button onClick={() => refetchStats()} className="px-3 py-1 rounded bg-red-500/20 hover:bg-red-500/30">Retry</button>
+          </div>
+        )}
+
         {/* ROW 1: Metrics */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <MetricCard title="Present Today" value={stats?.present_today} icon={Users} colorClass="text-[#00d4ff] shadow-[0_0_15px_rgba(0,212,255,0.2)]" />
-          <MetricCard title="Events Today" value={stats?.events_today} icon={Activity} colorClass="text-[#7c3aed] shadow-[0_0_15px_rgba(124,58,237,0.2)]" />
-          <MetricCard title="Active Sessions" value={stats?.active_sessions} icon={Shield} colorClass="text-[#10b981] shadow-[0_0_15px_rgba(16,185,129,0.2)]" />
+          <MetricCard title="Present Today" value={statsLoading ? '...' : stats?.present_today} icon={Users} colorClass="text-[#00d4ff] shadow-[0_0_15px_rgba(0,212,255,0.2)]" />
+          <MetricCard title="Events Today" value={statsLoading ? '...' : stats?.events_today} icon={Activity} colorClass="text-[#7c3aed] shadow-[0_0_15px_rgba(124,58,237,0.2)]" />
+          <MetricCard title="Active Sessions" value={statsLoading ? '...' : stats?.active_sessions} icon={Shield} colorClass="text-[#10b981] shadow-[0_0_15px_rgba(16,185,129,0.2)]" />
           <MetricCard 
             title="Online Devices" 
-            value={`${stats?.online_devices}/${stats?.total_devices}`} 
+            value={statsLoading ? '.../...' : `${stats?.online_devices ?? 0}/${stats?.total_devices ?? 0}`} 
             icon={Monitor} 
             colorClass={stats?.online_devices === stats?.total_devices ? "text-slate-300" : "text-[#ef4444] shadow-[0_0_15px_rgba(239,68,68,0.2)]"} 
             subtitle={stats?.online_devices !== stats?.total_devices ? "2 Devices Offline" : "All operational"}
@@ -100,9 +97,9 @@ export default function Overview() {
 
         {/* ROW 2: Rates */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <RadialGauge value={rates?.today || 0} label="Today's Rate" color="#00d4ff" />
-          <RadialGauge value={rates?.week || 0} label="This Week" color="#7c3aed" />
-          <RadialGauge value={rates?.month || 0} label="This Month" color="#10b981" />
+          <RadialGauge value={ratesLoading ? 0 : (rates?.today || 0)} label="Today's Rate" color="#00d4ff" />
+          <RadialGauge value={ratesLoading ? 0 : (rates?.week || 0)} label="This Week" color="#7c3aed" />
+          <RadialGauge value={ratesLoading ? 0 : (rates?.month || 0)} label="This Month" color="#10b981" />
         </div>
 
         {/* ROW 3: Chart & Schedule */}
@@ -159,7 +156,7 @@ export default function Overview() {
             </h3>
             <div className="space-y-3">
               <AnimatePresence>
-                {feed?.map((item: any) => (
+                {!eventsLoading && feed?.map((item: any) => (
                   <motion.div 
                     key={item.id}
                     initial={{ opacity: 0, y: -10 }}
@@ -169,17 +166,17 @@ export default function Overview() {
                   >
                     <div className="flex items-center space-x-4">
                       <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#00d4ff] to-[#7c3aed] flex items-center justify-center text-white font-bold text-sm">
-                        {item.name.split(' ').map((n: string) => n[0]).join('')}
+                        {(item.student_name || 'NA').split(' ').map((n: string) => n[0]).join('')}
                       </div>
                       <div>
-                        <p className="font-semibold text-slate-200 text-sm">{item.name}</p>
-                        <p className="text-xs text-slate-500">{item.roll} · {item.room}</p>
+                        <p className="font-semibold text-slate-200 text-sm">{item.student_name || 'Unknown Student'}</p>
+                        <p className="text-xs text-slate-500">{item.student_id || '-'} · {item.room_name || '-'}</p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs text-slate-400">{format(item.time, 'hh:mm:ss a')}</p>
+                      <p className="text-xs text-slate-400">{item.timestamp ? format(new Date(item.timestamp), 'hh:mm:ss a') : '-'}</p>
                       <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-medium bg-[#10b981]/10 text-[#10b981] border border-[#10b981]/20">
-                        {(item.conf * 100).toFixed(1)}% Match
+                        {((Number(item.confidence ?? 0)) * 100).toFixed(1)}% Match
                       </span>
                     </div>
                   </motion.div>
