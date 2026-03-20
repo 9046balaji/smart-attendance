@@ -1,0 +1,56 @@
+groups:
+  - name: smartclass_edge_rules
+    rules:
+      - alert: SmartClassLowFPS
+        expr: smartclass_edge_fps < 5
+        for: 60s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low edge FPS detected"
+          description: "Edge node in room {{ $labels.room_id }} has FPS below 5 for over 60 seconds."
+
+      - alert: SmartClassHighCPUTemp
+        expr: smartclass_cpu_temp_celsius > 80
+        for: 60s
+        labels:
+          severity: critical
+        annotations:
+          summary: "High CPU temperature on edge node"
+          description: "Edge node in room {{ $labels.room_id }} has CPU temperature above 80C."
+
+      - alert: SmartClassHighMemoryUsage
+        expr: smartclass_memory_usage_percent > 85
+        for: 60s
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage on edge node"
+          description: "Edge node in room {{ $labels.room_id }} has memory usage above 85%."
+
+      - alert: SmartClassOfflineQueueBacklog
+        expr: smartclass_offline_queue_depth > 1000
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Offline queue depth is high"
+          description: "Edge node in room {{ $labels.room_id }} has offline queue depth above 1000 events."
+
+      - alert: SmartClassEdgeUnreachable
+        expr: up{job="smartclass_edge"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Edge node unreachable"
+          description: "Prometheus cannot reach edge node in room {{ $labels.room_id }} for more than 2 minutes."
+
+      - alert: SmartClassHighRecognitionLatency
+        expr: smartclass_recognition_latency_ms > 50
+        for: 60s
+        labels:
+          severity: warning
+        annotations:
+          summary: "High recognition latency"
+          description: "Edge node in room {{ $labels.room_id }} has recognition latency above 50 ms."
