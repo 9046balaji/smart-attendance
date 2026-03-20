@@ -1,0 +1,186 @@
+from datetime import date, timedelta
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import JSONResponse, StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..auth import enforce_department_scope, require_role
+from ..database import get_db
+from ..enrollment_sections.enrollment import FAISS_INDEX_PATH, STUDENT_MAP_PATH
+from ..report import generate_summary_report
+from ..runtime import get_redis
+from ..schemas import (
+    AttendanceAlert,
+    AttendanceAlertResponse,
+    AttendanceSummaryResponse,
+    StudentSummary,
+    SubjectAttendance,
+    SubjectInfo,
+)
+from ..summary import (
+    compute_attendance_summary,
+    get_attendance_alerts,
+    get_cached_summary,
+    set_cached_summary,
+)
+
+router = APIRouter(tags=["Legacy Summary"])
+
+
+@router.get("/api/v1/attendance/summary", response_model=AttendanceSummaryResponse)
+async def attendance_summary(
+    department: str = Query(..., description="Department code, e.g. AIML"),
+    year: int = Query(..., ge=1, le=6, description="Academic year"),
+    section: str = Query(..., description="Section letter, e.g. A"),
+    from_date: Optional[date] = Query(None, description="Start date (default: 90 days ago)"),
+    to_date: Optional[date] = Query(None, description="End date (default: today)"),
+    current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Subject-wise attendance percentages for a section in a date range."""
+    await enforce_department_scope(current_user, department)
+    if from_date is None:
+        from_date = date.today() - timedelta(days=90)
+    if to_date is None:
+        to_date = date.today()
+
+    redis = await get_redis()
+    cached = await get_cached_summary(redis, department, year, section, from_date, to_date)
+    if cached:
+        data = cached
+    else:
+        data = await compute_attendance_summary(db, department, year, section, from_date, to_date)
+        await set_cached_summary(redis, data, from_date, to_date)
+
+    return AttendanceSummaryResponse(
+        department=data.department,
+        year=data.year,
+        section=data.section,
+        from_date=date.fromisoformat(data.from_date),
+        to_date=date.fromisoformat(data.to_date),
+        subjects=[
+            SubjectInfo(code=s.code, name=s.name, total_sessions=s.total_sessions)
+            for s in data.subjects
+        ],
+        students=[
+            StudentSummary(
+                id=st.id,
+                name=st.name,
+                subjects={
+                    code: SubjectAttendance(
+                        attended=sa.attended,
+                        conducted=sa.conducted,
+                        percentage=sa.percentage,
+                    )
+                    for code, sa in st.subjects.items()
+                },
+                total_percentage=st.total_percentage,
+            )
+            for st in data.students
+        ],
+        section_average=data.section_average,
+        below_75_count=data.below_75_count,
+        below_85_count=data.below_85_count,
+    )
+
+
+@router.get("/api/v1/attendance/report/export")
+async def export_summary_report(
+    department: str = Query(...),
+    year: int = Query(..., ge=1, le=6),
+    section: str = Query(...),
+    from_date: Optional[date] = Query(None),
+    to_date: Optional[date] = Query(None),
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Download university-format XLSX attendance summary."""
+    await enforce_department_scope(current_user, department)
+    if from_date is None:
+        from_date = date.today() - timedelta(days=90)
+    if to_date is None:
+        to_date = date.today()
+
+    data = await compute_attendance_summary(db, department, year, section, from_date, to_date)
+    xlsx_bytes = generate_summary_report(data)
+
+    filename = f"Attendance_{year}_{department}_{section}_{from_date}_{to_date}.xlsx"
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/api/v1/attendance/alerts", response_model=AttendanceAlertResponse)
+async def attendance_alerts(
+    department: Optional[str] = None,
+    year: Optional[int] = Query(None, ge=1, le=6),
+    section: Optional[str] = None,
+    threshold: float = Query(75.0, ge=0, le=100),
+    from_date: Optional[date] = None,
+    to_date: Optional[date] = None,
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    db: AsyncSession = Depends(get_db),
+):
+    """List students whose overall attendance is below the given threshold."""
+    alerts_data = await get_attendance_alerts(
+        db,
+        threshold=threshold,
+        department=department,
+        year=year,
+        section=section,
+        from_date=from_date,
+        to_date=to_date,
+    )
+    return AttendanceAlertResponse(
+        threshold=alerts_data.threshold,
+        total_alerts=alerts_data.total_alerts,
+        alerts=[
+            AttendanceAlert(
+                student_id=a.student_id,
+                student_name=a.student_name,
+                department=a.department,
+                year=a.year,
+                section=a.section,
+                overall_percentage=a.overall_percentage,
+                subjects_below=a.subjects_below,
+            )
+            for a in alerts_data.alerts
+        ],
+    )
+
+
+@router.get("/api/v1/faiss/index")
+async def download_faiss_index(current_user=Depends(require_role("superadmin", "admin"))):
+    """Download faiss_index.bin for edge node synchronization."""
+    path = str(FAISS_INDEX_PATH)
+    import os as _os
+
+    if not _os.path.exists(path):
+        raise HTTPException(404, "FAISS index not found. Enroll students first.")
+
+    def _iter():
+        with open(path, "rb") as f:
+            while chunk := f.read(64 * 1024):
+                yield chunk
+
+    return StreamingResponse(
+        _iter(),
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": "attachment; filename=faiss_index.bin"},
+    )
+
+
+@router.get("/api/v1/faiss/student-map")
+async def download_student_map(current_user=Depends(require_role("superadmin", "admin"))):
+    """Download student_map.json for edge node synchronization."""
+    import json as _json
+
+    path = STUDENT_MAP_PATH
+    if not path.exists():
+        raise HTTPException(404, "Student map not found. Enroll students first.")
+    with open(path, "r", encoding="utf-8") as f:
+        data = _json.load(f)
+    return JSONResponse(content=data)

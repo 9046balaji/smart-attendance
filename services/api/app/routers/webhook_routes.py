@@ -1,0 +1,260 @@
+from datetime import date, datetime, time, timedelta
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..auth import require_role, verify_edge_api_key, write_audit_log
+from ..database import get_db
+from ..report import generate_xlsx
+from ..runtime import get_redis
+from ..schemas import (
+    AttendanceEventIn,
+    AttendanceEventOut,
+    AttendanceOverrideIn,
+    AttendanceOverrideOut,
+)
+from ..summary import invalidate_summary_cache
+
+router = APIRouter(tags=["Webhook"])
+
+
+@router.post("/api/v1/attendance/event", status_code=201)
+async def receive_event(
+    event: AttendanceEventIn,
+    edge_key=Depends(verify_edge_api_key),
+    db: AsyncSession = Depends(get_db),
+):
+    """Webhook endpoint for edge nodes to POST attendance events."""
+    await db.execute(
+        text(
+            """
+            INSERT INTO students (id, name) VALUES (:id, :name)
+            ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name
+            """
+        ),
+        {"id": event.student_id, "name": event.student_name},
+    )
+
+    await db.execute(
+        text(
+            """
+            INSERT INTO attendance_events
+                (device_id, room_id, student_id, session_id,
+                 confidence, camera_id, created_at)
+            VALUES
+                (:device_id, :room_id, :student_id, :session_id,
+                 :confidence, :camera_id, to_timestamp(:ts))
+            """
+        ),
+        {
+            "device_id": event.device_id,
+            "room_id": event.room_id,
+            "student_id": event.student_id,
+            "session_id": event.session_id,
+            "confidence": event.confidence,
+            "camera_id": event.camera_id,
+            "ts": event.timestamp,
+        },
+    )
+
+    await db.execute(
+        text(
+            """
+            INSERT INTO edge_nodes (device_id, room_id, last_seen)
+            VALUES (:did, :rid, NOW())
+            ON CONFLICT (device_id) DO UPDATE SET last_seen = NOW()
+            """
+        ),
+        {"did": event.device_id, "rid": event.room_id},
+    )
+
+    await db.commit()
+    return {"status": "accepted", "student_id": event.student_id}
+
+
+@router.get("/api/v1/attendance/events", response_model=list[AttendanceEventOut])
+async def list_events(
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
+    room_id: Optional[str] = None,
+    student_id: Optional[str] = None,
+    session_id: Optional[str] = None,
+    limit: int = Query(default=200, le=1000),
+    offset: int = 0,
+    current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
+    db: AsyncSession = Depends(get_db),
+):
+    conditions: list[str] = []
+    params: dict = {"limit": limit, "offset": offset}
+
+    if date_from:
+        conditions.append("ae.created_at >= :date_from")
+        params["date_from"] = datetime.combine(date_from, time.min)
+    if date_to:
+        conditions.append("ae.created_at < :date_to")
+        params["date_to"] = datetime.combine(date_to + timedelta(days=1), time.min)
+    if room_id:
+        conditions.append("ae.room_id = :room_id")
+        params["room_id"] = room_id
+    if student_id:
+        conditions.append("ae.student_id = :student_id")
+        params["student_id"] = student_id
+    if session_id:
+        conditions.append("ae.session_id = :session_id")
+        params["session_id"] = session_id
+
+    where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+
+    result = await db.execute(
+        text(
+            f"""
+            SELECT ae.id, ae.device_id, ae.room_id, ae.student_id,
+                   COALESCE(s.name, ae.student_id) AS student_name,
+                   ae.session_id, ae.confidence, ae.camera_id, ae.created_at
+            FROM attendance_events ae
+            LEFT JOIN students s ON ae.student_id = s.id
+            {where}
+            ORDER BY ae.created_at DESC
+            LIMIT :limit OFFSET :offset
+            """
+        ),
+        params,
+    )
+    return [AttendanceEventOut(**dict(r)) for r in result.mappings().all()]
+
+
+@router.get("/api/v1/attendance/report")
+async def download_report(
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
+    room_id: Optional[str] = None,
+    session_id: Optional[str] = None,
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    db: AsyncSession = Depends(get_db),
+):
+    conditions: list[str] = []
+    params: dict = {}
+
+    if date_from:
+        conditions.append("ae.created_at >= :date_from")
+        params["date_from"] = datetime.combine(date_from, time.min)
+    if date_to:
+        conditions.append("ae.created_at < :date_to")
+        params["date_to"] = datetime.combine(date_to + timedelta(days=1), time.min)
+    if room_id:
+        conditions.append("ae.room_id = :room_id")
+        params["room_id"] = room_id
+    if session_id:
+        conditions.append("ae.session_id = :session_id")
+        params["session_id"] = session_id
+
+    where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+
+    result = await db.execute(
+        text(
+            f"""
+            SELECT ae.id, ae.device_id, ae.room_id, ae.student_id,
+                   COALESCE(s.name, ae.student_id) AS student_name,
+                   ae.session_id, ae.confidence, ae.camera_id, ae.created_at
+            FROM attendance_events ae
+            LEFT JOIN students s ON ae.student_id = s.id
+            {where}
+            ORDER BY ae.created_at
+            """
+        ),
+        params,
+    )
+    rows = [dict(r) for r in result.mappings().all()]
+
+    label = "Attendance Report"
+    if date_from:
+        label += f" from {date_from}"
+    if date_to:
+        label += f" to {date_to}"
+
+    xlsx_bytes = generate_xlsx(rows, title=label)
+    filename = f"attendance_{datetime.now():%Y%m%d_%H%M%S}.xlsx"
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/api/v1/attendance/override", response_model=AttendanceOverrideOut)
+async def override_attendance(
+    body: AttendanceOverrideIn,
+    request: Request,
+    current_user=Depends(require_role("superadmin", "admin")),
+    db: AsyncSession = Depends(get_db),
+):
+    sess = await db.execute(
+        text("SELECT id FROM sessions WHERE id = :sid"),
+        {"sid": body.session_id},
+    )
+    if not sess.first():
+        raise HTTPException(404, f"Session {body.session_id} not found")
+
+    result = await db.execute(
+        text(
+            """
+            INSERT INTO final_attendance (student_id, session_id, status, source, reason)
+            VALUES (:student_id, :session_id::uuid, :status, 'teacher_override', :reason)
+            ON CONFLICT (student_id, session_id) DO UPDATE SET
+                status = EXCLUDED.status,
+                source = 'teacher_override',
+                reason = EXCLUDED.reason,
+                marked_at = NOW()
+            RETURNING id, student_id, session_id, status, source, marked_at
+            """
+        ),
+        {
+            "student_id": body.student_id,
+            "session_id": body.session_id,
+            "status": body.status,
+            "reason": body.reason,
+        },
+    )
+    row = result.mappings().first()
+    await db.commit()
+
+    try:
+        sess_result = await db.execute(
+            text(
+                """
+                SELECT ts.department, ts.year, ts.section
+                FROM sessions s
+                JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
+                WHERE s.id = :sid
+                """
+            ),
+            {"sid": body.session_id},
+        )
+        ts_row = sess_result.mappings().first()
+        if ts_row:
+            redis = await get_redis()
+            await invalidate_summary_cache(
+                redis, ts_row["department"], ts_row["year"], ts_row["section"]
+            )
+    except Exception:
+        pass
+
+    await write_audit_log(
+        db,
+        current_user["id"],
+        "override",
+        "attendance",
+        resource_id=body.session_id,
+        details={"student_id": body.student_id, "status": body.status},
+        request=request,
+    )
+    return AttendanceOverrideOut(
+        id=row["id"],
+        student_id=row["student_id"],
+        session_id=str(row["session_id"]),
+        status=row["status"],
+        source=row["source"],
+        marked_at=row["marked_at"],
+    )
