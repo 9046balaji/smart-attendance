@@ -13,6 +13,7 @@ Ref: docs/10_AUTH_SECURITY_HARDENING.md
 """
 
 import hashlib
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -26,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import settings
 from .database import get_db
+from .runtime import get_redis
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
@@ -33,6 +35,7 @@ pwd_context = PasswordHash.recommended()  # Argon2id
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 ALGORITHM = settings.JWT_ALGORITHM
+logger = logging.getLogger(__name__)
 
 
 # ── Password helpers ─────────────────────────────────────────────────────────
@@ -56,6 +59,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
         "exp": expire,
         "iat": datetime.now(timezone.utc),
         "jti": secrets.token_hex(16),
+        "type": "access",
     })
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=ALGORITHM)
 
@@ -81,6 +85,38 @@ def decode_token(token: str) -> dict:
         raise HTTPException(status_code=401, detail="Invalid token")
 
 
+def get_jti_remaining_ttl(payload: dict) -> int:
+    """Return remaining token lifetime in seconds (minimum 1)."""
+    exp_val = payload.get("exp")
+    if exp_val is None:
+        return 1
+
+    if isinstance(exp_val, datetime):
+        exp_dt = exp_val if exp_val.tzinfo else exp_val.replace(tzinfo=timezone.utc)
+    else:
+        exp_dt = datetime.fromtimestamp(int(exp_val), tz=timezone.utc)
+
+    now = datetime.now(timezone.utc)
+    remaining = int((exp_dt - now).total_seconds())
+    return remaining if remaining > 0 else 1
+
+
+async def blacklist_token(jti: str, ttl_seconds: int) -> None:
+    """Store JWT JTI in Redis blacklist until token expiry."""
+    redis = await get_redis()
+    await redis.setex(f"jwt:blacklist:{jti}", max(1, int(ttl_seconds)), "1")
+
+
+async def is_token_blacklisted(jti: str) -> bool:
+    """Return True if a JWT JTI is blacklisted; fail open if Redis is unavailable."""
+    try:
+        redis = await get_redis()
+        return bool(await redis.exists(f"jwt:blacklist:{jti}"))
+    except Exception as exc:
+        logger.warning("JWT blacklist Redis check failed: %s", exc)
+        return False
+
+
 # ── User dependencies ────────────────────────────────────────────────────────
 
 async def get_current_user(
@@ -89,6 +125,13 @@ async def get_current_user(
 ):
     """Decode JWT and return the authenticated user row."""
     payload = decode_token(token)
+    if payload.get("type") == "refresh":
+        raise HTTPException(status_code=401, detail="Use /auth/refresh")
+
+    jti: Optional[str] = payload.get("jti")
+    if jti and await is_token_blacklisted(jti):
+        raise HTTPException(status_code=401, detail="Token revoked")
+
     username: Optional[str] = payload.get("sub")
     if not username:
         raise HTTPException(status_code=401, detail="Invalid token payload")

@@ -2,16 +2,17 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
-from slowapi import Limiter
-from slowapi.util import get_remote_address
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import (
+    blacklist_token,
     create_access_token,
     create_refresh_token,
     decode_token,
     get_current_user,
+    get_jti_remaining_ttl,
     hash_password,
     require_role,
     verify_password,
@@ -19,10 +20,14 @@ from ..auth import (
 )
 from ..config import settings
 from ..database import get_db
+from ..rate_limiter import limiter
 from ..schemas import ChangePassword, Token, TokenRefresh, UserCreate, UserOut, UserUpdate
 
 router = APIRouter(tags=["Auth"])
-limiter = Limiter(key_func=get_remote_address)
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str | None = None
 
 
 @router.post("/auth/token", response_model=Token)
@@ -57,6 +62,10 @@ async def refresh_token(body: TokenRefresh, db: AsyncSession = Depends(get_db)):
     if payload.get("type") != "refresh":
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
+    old_refresh_jti = payload.get("jti")
+    if old_refresh_jti:
+        await blacklist_token(old_refresh_jti, get_jti_remaining_ttl(payload))
+
     username = payload.get("sub")
     result = await db.execute(
         text("SELECT id, username, role, department, is_active FROM users WHERE username = :u"),
@@ -68,7 +77,47 @@ async def refresh_token(body: TokenRefresh, db: AsyncSession = Depends(get_db)):
 
     token_data = {"sub": user["username"], "role": user["role"], "dept": user["department"]}
     access = create_access_token(token_data)
-    return Token(access_token=access, refresh_token=body.refresh_token)
+    refresh = create_refresh_token(token_data)
+    return Token(access_token=access, refresh_token=refresh)
+
+
+@router.post("/auth/logout")
+async def logout(
+    request: Request,
+    body: LogoutRequest | None = None,
+    current_user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Revoke the current access token and optionally a refresh token."""
+    authz = request.headers.get("authorization") or ""
+    scheme, _, token = authz.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+
+    access_payload = decode_token(token)
+    access_jti = access_payload.get("jti")
+    if access_jti:
+        await blacklist_token(access_jti, get_jti_remaining_ttl(access_payload))
+
+    refresh_revoked = False
+    if body and body.refresh_token:
+        refresh_payload = decode_token(body.refresh_token)
+        if refresh_payload.get("type") == "refresh":
+            refresh_jti = refresh_payload.get("jti")
+            if refresh_jti:
+                await blacklist_token(refresh_jti, get_jti_remaining_ttl(refresh_payload))
+                refresh_revoked = True
+
+    await write_audit_log(
+        db=db,
+        user_id=current_user["id"],
+        action="logout",
+        resource="auth",
+        details={"refresh_revoked": refresh_revoked},
+        request=request,
+    )
+
+    return {"status": "logged_out", "refresh_revoked": refresh_revoked}
 
 
 @router.get("/auth/me", response_model=UserOut)

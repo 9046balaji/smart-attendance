@@ -33,7 +33,7 @@ from .timetable import session_scheduler
 from .routes_v2 import router as phase1_router
 from .routes_phase2 import router as phase2_router
 from .routes_mooc import router as mooc_router
-from .routers.auth_routes import limiter as auth_limiter
+from .rate_limiter import limiter
 from .routers.auth_routes import router as auth_router
 from .routers.audit_routes import router as audit_router
 from .routers.webhook_routes import router as webhook_router
@@ -87,6 +87,9 @@ app = FastAPI(
     version="2.1.0",
     description="Central attendance aggregation server for SmartClass edge nodes",
     lifespan=lifespan,
+    docs_url="/docs" if settings.ENVIRONMENT != "production" else None,
+    redoc_url="/redoc" if settings.ENVIRONMENT != "production" else None,
+    openapi_url="/openapi.json" if settings.ENVIRONMENT != "production" else None,
 )
 
 if Instrumentator:
@@ -111,7 +114,7 @@ app.include_router(webhook_router)
 app.include_router(sessions_router)
 
 # ── Rate limiter (slowapi) ───────────────────────────────────────────────────
-app.state.limiter = auth_limiter
+app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # ── CORS — configured origins only ──────────────────────────────────────────
@@ -131,7 +134,10 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
-    response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
     return response
 
 

@@ -1,5 +1,7 @@
 """Application settings loaded from environment variables."""
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings
 
 
@@ -22,6 +24,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_LOGIN: str = "5/minute"
     RATE_LIMIT_API: str = "60/minute"
     RATE_LIMIT_EVENTS: str = "1000/minute"
+    ENVIRONMENT: Literal["development", "staging", "production"] = "development"
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 

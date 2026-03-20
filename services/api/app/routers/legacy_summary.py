@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +9,7 @@ from ..auth import enforce_department_scope, require_role
 from ..database import get_db
 from ..enrollment_sections.enrollment import FAISS_INDEX_PATH, STUDENT_MAP_PATH
 from ..report import generate_summary_report
+from ..rate_limiter import limiter
 from ..runtime import get_redis
 from ..schemas import (
     AttendanceAlert,
@@ -86,7 +87,9 @@ async def attendance_summary(
 
 
 @router.get("/api/v1/attendance/report/export")
+@limiter.limit("10/minute")
 async def export_summary_report(
+    request: Request,
     department: str = Query(...),
     year: int = Query(..., ge=1, le=6),
     section: str = Query(...),

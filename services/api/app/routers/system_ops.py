@@ -12,7 +12,7 @@ router = APIRouter(tags=["System Ops"])
 
 
 @router.get("/api/v1/health")
-async def health_detailed():
+async def health_detailed(current_user=Depends(require_role("superadmin", "admin"))):
     """Detailed health check — returns DB, Redis, and edge node status."""
     result = {"status": "ok", "db": "disconnected", "redis": "disconnected", "edge_nodes": []}
 
@@ -80,10 +80,10 @@ async def attendance_rates(
                 """
                 SELECT
                     COUNT(DISTINCT fa.student_id) FILTER (
-                        WHERE fa.status IN ('present', 'override')
+                        WHERE fa.status IN ('present', 'late', 'od_present')
                     ) AS present,
                     COUNT(DISTINCT (fa.student_id, fa.session_id)) AS total
-                FROM final_attendance fa
+                FROM attendance_records fa
                 JOIN sessions s ON s.id = fa.session_id
                 WHERE s.started_at >= :start AND s.started_at < :end
                 """
@@ -103,7 +103,10 @@ async def attendance_rates(
 
 
 @router.get("/api/v1/stats")
-async def stats_overview(db: AsyncSession = Depends(get_db)):
+async def stats_overview(
+    current_user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Quick stats for external consumers."""
     today_start = datetime.combine(date.today(), time.min)
     tomorrow = datetime.combine(date.today() + timedelta(days=1), time.min)
