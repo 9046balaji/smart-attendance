@@ -32,7 +32,7 @@ def upgrade() -> None:
     op.execute("""
         CREATE TABLE IF NOT EXISTS attendance_records (
             id SERIAL PRIMARY KEY,
-            session_id INT REFERENCES sessions(id) ON DELETE CASCADE,
+            session_id UUID REFERENCES sessions(id) ON DELETE CASCADE,
             student_id VARCHAR(20) REFERENCES students(id) ON DELETE CASCADE,
             status attendance_status_enum NOT NULL DEFAULT 'absent',
             marked_by UUID REFERENCES users(id),
@@ -52,7 +52,7 @@ def upgrade() -> None:
         CREATE TABLE IF NOT EXISTS od_requests (
             id SERIAL PRIMARY KEY,
             student_id VARCHAR(20) REFERENCES students(id),
-            session_ids INT[] NOT NULL,
+            session_ids UUID[] NOT NULL,
             reason TEXT NOT NULL,
             event_name VARCHAR(200),
             event_type VARCHAR(50) CHECK (event_type IN (
@@ -78,7 +78,7 @@ def upgrade() -> None:
             id SERIAL PRIMARY KEY,
             student_id VARCHAR(20) REFERENCES students(id),
             subject_id INT REFERENCES subjects(id),
-            session_ids INT[],
+            session_ids UUID[],
             reason TEXT NOT NULL,
             supporting_doc_path VARCHAR(500),
             applied_on TIMESTAMPTZ DEFAULT NOW(),

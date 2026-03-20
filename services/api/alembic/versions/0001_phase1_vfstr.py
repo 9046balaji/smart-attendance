@@ -11,7 +11,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = "0001_phase1_vfstr"
-down_revision: Union[str, None] = None
+down_revision: Union[str, None] = "0000_core_schema"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
