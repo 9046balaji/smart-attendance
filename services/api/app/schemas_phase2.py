@@ -9,6 +9,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from enum import Enum
 from typing import Any, Optional
+from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -103,7 +104,7 @@ class AttendanceMarkItem(BaseModel):
 
 
 class AttendanceMarkRequest(BaseModel):
-    session_id: int
+    session_id: UUID
     attendances: list[AttendanceMarkItem] = Field(..., min_length=1)
 
 
@@ -114,7 +115,7 @@ class AttendanceMarkResponse(BaseModel):
 
 
 class AttendanceBulkMarkRequest(BaseModel):
-    session_id: int
+    session_id: UUID
     present_student_ids: list[str] = Field(..., min_length=1)
     marked_via: MarkedVia = MarkedVia.bulk
 
@@ -126,7 +127,7 @@ class AttendanceOverrideRequest(BaseModel):
 
 class AttendanceRecordOut(BaseModel):
     id: int
-    session_id: int
+    session_id: UUID
     student_id: str
     status: AttendanceStatusEnum
     marked_by: Optional[str] = None
@@ -251,7 +252,7 @@ ExamEligibilityResponse.model_rebuild()
 
 class ODRequestCreate(BaseModel):
     student_id: str
-    session_ids: list[int] = Field(..., min_length=1)
+    session_ids: list[UUID] = Field(..., min_length=1)
     reason: str = Field(..., min_length=10)
     event_name: Optional[str] = None
     event_type: Optional[ODEventType] = None
@@ -260,7 +261,7 @@ class ODRequestCreate(BaseModel):
 class ODRequestOut(BaseModel):
     id: int
     student_id: str
-    session_ids: list[int]
+    session_ids: list[UUID]
     reason: str
     event_name: Optional[str] = None
     event_type: Optional[str] = None
@@ -292,7 +293,7 @@ class ODApprovalRequest(BaseModel):
 class CondonationRequestCreate(BaseModel):
     student_id: str
     subject_id: int
-    session_ids: Optional[list[int]] = None
+    session_ids: Optional[list[UUID]] = None
     reason: str = Field(..., min_length=10)
 
 
@@ -300,7 +301,7 @@ class CondonationRequestOut(BaseModel):
     id: int
     student_id: str
     subject_id: int
-    session_ids: Optional[list[int]] = None
+    session_ids: Optional[list[UUID]] = None
     reason: str
     supporting_doc_path: Optional[str] = None
     applied_on: Optional[datetime] = None

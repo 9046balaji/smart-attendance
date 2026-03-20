@@ -383,7 +383,7 @@ async def face_enroll_student_v2(
 
         # Try to use the ML pipeline if available
         try:
-            from .enrollment import _get_models
+            from .enrollment_sections.enrollment import _get_models
             detector, recognizer = _get_models()
             faces = detector.detect(img, threshold=0.5)
             if not faces:
