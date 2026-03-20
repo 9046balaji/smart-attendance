@@ -1,96 +1,211 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AppLayout } from '@/components/layout/AppLayout'
-import { Login } from '@/pages/Login'
-import { Overview } from '@/pages/Overview'
-import { Attendance } from '@/pages/Attendance'
-import { Sessions } from '@/pages/Sessions'
-import { Override } from '@/pages/Override'
-import { Students } from '@/pages/Students'
-import { Timetable } from '@/pages/Timetable'
-import { Summary } from '@/pages/Summary'
-import { Devices } from '@/pages/Devices'
-import { Users } from '@/pages/Users'
-import { Audit } from '@/pages/Audit'
-import { NotFound } from '@/pages/NotFound'
-import { useAuthStore } from '@/store/authStore'
-import { useEffect } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { Toaster } from 'react-hot-toast';
+import { lazy, Suspense } from 'react';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { PrivateRoute } from '@/components/common/PrivateRoute';
+import { useAuthStore } from '@/store/authStore';
 
-function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode, allowedRoles?: string[] }) {
-  const { isAuthenticated, user, checkAuth } = useAuthStore()
-  
-  useEffect(() => {
-    checkAuth()
-  }, [checkAuth])
+// Lazy load all pages for code splitting
+// Default exports
+const Login = lazy(() => import('@/pages/Login'));
+const Overview = lazy(() => import('@/pages/Overview'));
+const Attendance = lazy(() => import('@/pages/Attendance'));
+const Sessions = lazy(() => import('@/pages/Sessions'));
+const Students = lazy(() => import('@/pages/Students'));
+const Override = lazy(() => import('@/pages/Override'));
+const Devices = lazy(() => import('@/pages/Devices'));
+const Compliance = lazy(() => import('@/pages/Compliance'));
+const Notifications = lazy(() => import('@/pages/Notifications'));
+const MOOC = lazy(() => import('@/pages/MOOC'));
+const Analytics = lazy(() => import('@/pages/Analytics'));
+const NotFound = lazy(() => import('@/pages/NotFound').then(m => ({ default: m.NotFound })));
 
-  if (!isAuthenticated) return <Navigate to="/login" replace />
-  if (allowedRoles && user && !allowedRoles.includes(user.role)) return <Navigate to="/overview" replace />
+// Named exports (based on actual exports in the files)
+const Timetable = lazy(() => import('@/pages/Timetable').then(m => ({ default: m.Timetable })));
+const Summary = lazy(() => import('@/pages/Summary').then(m => ({ default: m.Summary })));
+const Users = lazy(() => import('@/pages/Users').then(m => ({ default: m.Users })));
+const Audit = lazy(() => import('@/pages/Audit').then(m => ({ default: m.Audit })));
+
+// Pages being created by other agents (assume default exports for now)
+const StudentPortal = lazy(() => import('@/pages/StudentPortal'));
+const LeaveOD = lazy(() => import('@/pages/LeaveOD'));
+
+// Loading fallback for Suspense
+const LoadingFallback = () => (
+  <div className="bg-[#0a0f1e] min-h-screen flex items-center justify-center">
+    <div className="text-center">
+      <div className="w-12 h-12 border-4 border-cyan/50 border-t-transparent rounded-full animate-spin" />
+      <p className="mt-4 text-muted">Loading SmartClass...</p>
+    </div>
+  </div>
+);
+
+// Public route component that redirects authenticated users
+const PublicRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, role } = useAuthStore();
   
-  return <>{children}</>
-}
+  if (isAuthenticated) {
+    // Students go to student portal, others go to overview
+    return role === 'student' 
+      ? <Navigate to="/student/portal" replace /> 
+      : <Navigate to="/overview" replace />;
+  }
+  
+  return children;
+};
+
+// Auth listener for handling logout events
+const AuthListener = () => {
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuthStore();
+  
+  // Handle auth logout events from API interceptor
+  // In a real app, this would listen to custom events or state changes
+  
+  return null;
+};
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30 * 1000, // 30 seconds
+      retry: 1,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: true,
+    },
+  },
+});
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<Login />} />
+      <QueryClientProvider client={queryClient}>
+        <Suspense fallback={<LoadingFallback />}>
+          <Routes>
+            {/* ── Public Routes ── */}
+            <Route path="/login" element={
+              <PublicRoute>
+                <Login />
+              </PublicRoute>
+            } />
+            
+            {/* ── Student Portal (special layout — no sidebar) ── */}
+            <Route path="/student/portal" element={
+              <PrivateRoute allowedRoles={["student"]}>
+                <StudentPortal />
+              </PrivateRoute>
+            } />
+            
+            {/* ── Main App (with AppLayout sidebar shell) ── */}
+            <Route element={<PrivateRoute><AppLayout /></PrivateRoute>}>
+              
+              {/* Default redirect */}
+              <Route index element={<Navigate to="/overview" replace />} />
+              <Route path="/" element={<Navigate to="/overview" replace />} />
+              
+              {/* All authenticated users */}
+              <Route path="/overview" element={<Overview />} />
+              <Route path="/attendance" element={<Attendance />} />
+              <Route path="/timetable" element={<Timetable />} />
+              <Route path="/summary" element={<Summary />} />
+              <Route path="/analytics" element={<Analytics />} />
+              
+              {/* Faculty + admin + superadmin */}
+              <Route path="/sessions" element={
+                <PrivateRoute allowedRoles={["superadmin","admin","faculty"]}>
+                  <Sessions />
+                </PrivateRoute>
+              } />
+              <Route path="/override" element={
+                <PrivateRoute allowedRoles={["superadmin","admin","faculty"]}>
+                  <Override />
+                </PrivateRoute>
+              } />
+              <Route path="/leave-od" element={
+                <PrivateRoute allowedRoles={["superadmin","admin","faculty"]}>
+                  <LeaveOD />
+                </PrivateRoute>
+              } />
+              
+              {/* Admin + superadmin only */}
+              <Route path="/students" element={
+                <PrivateRoute allowedRoles={["superadmin","admin"]}>
+                  <Students />
+                </PrivateRoute>
+              } />
+              <Route path="/devices" element={
+                <PrivateRoute allowedRoles={["superadmin","admin"]}>
+                  <Devices />
+                </PrivateRoute>
+              } />
+              <Route path="/compliance" element={
+                <PrivateRoute allowedRoles={["superadmin","admin"]}>
+                  <Compliance />
+                </PrivateRoute>
+              } />
+              <Route path="/notifications" element={
+                <PrivateRoute allowedRoles={["superadmin","admin"]}>
+                  <Notifications />
+                </PrivateRoute>
+              } />
+              <Route path="/mooc" element={
+                <PrivateRoute allowedRoles={["superadmin","admin"]}>
+                  <MOOC />
+                </PrivateRoute>
+              } />
+              
+              {/* Admin only */}
+              <Route path="/users" element={
+                <PrivateRoute allowedRoles={["superadmin","admin"]}>
+                  <Users />
+                </PrivateRoute>
+              } />
+              
+              {/* Superadmin only */}
+              <Route path="/audit" element={
+                <PrivateRoute allowedRoles={["superadmin"]}>
+                  <Audit />
+                </PrivateRoute>
+              } />
+              
+              {/* Misc */}
+              <Route path="/unauthorized" element={<Unauthorized />} />
+            </Route>
+            
+            {/* Catch-all */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
         
-        <Route path="/" element={
-          <ProtectedRoute>
-            <AppLayout />
-          </ProtectedRoute>
-        }>
-          <Route index element={<Navigate to="/overview" replace />} />
-          <Route path="overview" element={<Overview />} />
-          <Route path="attendance" element={<Attendance />} />
-          <Route path="summary" element={<Summary />} />
-          
-          <Route path="sessions" element={
-            <ProtectedRoute allowedRoles={['superadmin', 'admin', 'faculty']}>
-              <Sessions />
-            </ProtectedRoute>
-          } />
-          
-          <Route path="override" element={
-            <ProtectedRoute allowedRoles={['superadmin', 'admin', 'faculty']}>
-              <Override />
-            </ProtectedRoute>
-          } />
-          
-          <Route path="timetable" element={
-            <ProtectedRoute allowedRoles={['superadmin', 'admin', 'faculty']}>
-              <Timetable />
-            </ProtectedRoute>
-          } />
-          
-          <Route path="students" element={
-            <ProtectedRoute allowedRoles={['superadmin', 'admin']}>
-              <Students />
-            </ProtectedRoute>
-          } />
-          
-          <Route path="devices" element={
-            <ProtectedRoute allowedRoles={['superadmin', 'admin']}>
-              <Devices />
-            </ProtectedRoute>
-          } />
-          
-          <Route path="users" element={
-            <ProtectedRoute allowedRoles={['superadmin']}>
-              <Users />
-            </ProtectedRoute>
-          } />
-          
-          <Route path="audit" element={
-            <ProtectedRoute allowedRoles={['superadmin']}>
-              <Audit />
-            </ProtectedRoute>
-          } />
-        </Route>
+        {/* Global toast notifications */}
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: 4000,
+            style: {
+              background: 'rgba(17, 24, 39, 0.95)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              color: '#f1f5f9',
+              fontFamily: "'DM Sans', sans-serif",
+              borderRadius: '12px',
+              fontSize: '14px',
+            },
+            success: { iconTheme: { primary: '#10b981', secondary: '#f1f5f9' } },
+            error:   { iconTheme: { primary: '#ef4444', secondary: '#f1f5f9' } },
+          }}
+        />
         
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+        {/* React Query Devtools (dev only) */}
+        {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
+        
+        {/* Auth listener */}
+        <AuthListener />
+      </QueryClientProvider>
     </BrowserRouter>
-  )
+  );
 }
 
-export default App
+export default App;
