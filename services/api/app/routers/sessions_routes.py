@@ -158,10 +158,10 @@ async def session_attendance(
         text(
             """
             SELECT fa.id, fa.student_id, s.name AS student_name,
-                   fa.status, fa.source,
+                     fa.status, fa.marked_via AS source,
                    COALESCE(ae.confidence, 0) AS confidence,
                    fa.marked_at
-            FROM final_attendance fa
+                 FROM attendance_records fa
             JOIN students s ON s.id = fa.student_id
             LEFT JOIN LATERAL (
                 SELECT confidence FROM attendance_events

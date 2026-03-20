@@ -42,11 +42,11 @@ async def analytics_weekly_trend(
                     date_trunc('week', COALESCE(s.started_at, NOW()))::date AS week_start,
                     COALESCE(ts.session_type::text, s.session_type::text, 'L') AS session_type,
                     fa.student_id,
-                    CASE WHEN fa.status IN ('present', 'override') THEN 1 ELSE 0 END AS present,
+                    CASE WHEN fa.status IN ('present', 'late', 'od_present') THEN 1 ELSE 0 END AS present,
                     1 AS total
                 FROM sessions s
                 LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
-                LEFT JOIN final_attendance fa ON fa.session_id = s.id
+                LEFT JOIN attendance_records fa ON fa.session_id = s.id
                 {where_sql}
             ),
             per_student AS (
@@ -113,12 +113,12 @@ async def analytics_day_of_week(
                 CASE WHEN EXTRACT(ISODOW FROM s.started_at)::int = 7 THEN 7
                      ELSE EXTRACT(ISODOW FROM s.started_at)::int END AS day_of_week,
                 ROUND(CASE WHEN COUNT(fa.id) = 0 THEN 0
-                           ELSE 100.0 * COUNT(fa.id) FILTER (WHERE fa.status IN ('present', 'override'))
+                           ELSE 100.0 * COUNT(fa.id) FILTER (WHERE fa.status IN ('present', 'late', 'od_present'))
                                 / COUNT(fa.id) END, 2) AS avg_percentage,
                 COUNT(DISTINCT s.id) AS sessions,
-                COUNT(fa.id) FILTER (WHERE fa.status IN ('present', 'override')) AS attendance
+                COUNT(fa.id) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) AS attendance
             FROM sessions s
-            LEFT JOIN final_attendance fa ON fa.session_id = s.id
+            LEFT JOIN attendance_records fa ON fa.session_id = s.id
             GROUP BY day_of_week
             ORDER BY day_of_week
             """
@@ -150,12 +150,12 @@ async def analytics_period_analysis(
                 COALESCE(ts.period, 0) AS period,
                 COALESCE(s.start_time, s.started_at::time) AS start_time,
                 ROUND(CASE WHEN COUNT(fa.id) = 0 THEN 0
-                           ELSE 100.0 * COUNT(fa.id) FILTER (WHERE fa.status IN ('present', 'override'))
+                           ELSE 100.0 * COUNT(fa.id) FILTER (WHERE fa.status IN ('present', 'late', 'od_present'))
                                 / COUNT(fa.id) END, 2) AS avg_percentage,
                 COUNT(DISTINCT s.id) AS sessions_conducted
             FROM sessions s
             LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
-            LEFT JOIN final_attendance fa ON fa.session_id = s.id
+            LEFT JOIN attendance_records fa ON fa.session_id = s.id
             GROUP BY period, start_time
             ORDER BY period, start_time
             """
@@ -186,12 +186,12 @@ async def analytics_faculty_load(
                     COALESCE(ts.subject_code, s.subject) AS subject_code,
                     COALESCE(ts.section, s.section, '') AS section,
                     ROUND(CASE WHEN COUNT(fa.id) = 0 THEN 0
-                               ELSE 100.0 * COUNT(fa.id) FILTER (WHERE fa.status IN ('present', 'override'))
+                               ELSE 100.0 * COUNT(fa.id) FILTER (WHERE fa.status IN ('present', 'late', 'od_present'))
                                     / COUNT(fa.id) END, 2) AS attendance_rate
                 FROM sessions s
                 LEFT JOIN users u ON u.id = s.faculty_id
                 LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
-                LEFT JOIN final_attendance fa ON fa.session_id = s.id
+                LEFT JOIN attendance_records fa ON fa.session_id = s.id
                 GROUP BY faculty_name, subject_code, section
             )
             SELECT * FROM base ORDER BY faculty_name
@@ -303,16 +303,16 @@ async def compliance_defaulters(
                 COALESCE(ts.subject_code, s.subject, 'GEN') AS subject_code,
                 COALESCE(ts.subject_name, s.subject, 'General') AS subject_name,
                 COALESCE(ts.session_type::text, s.session_type::text, 'L') AS session_type,
-                COUNT(*) FILTER (WHERE fa.status IN ('present', 'override')) AS attended,
+                COUNT(*) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) AS attended,
                 COUNT(*) AS total,
-                ROUND(100.0 * COUNT(*) FILTER (WHERE fa.status IN ('present', 'override')) / NULLIF(COUNT(*),0), 2) AS percentage
-            FROM final_attendance fa
+                ROUND(100.0 * COUNT(*) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) / NULLIF(COUNT(*),0), 2) AS percentage
+            FROM attendance_records fa
             JOIN sessions s ON s.id = fa.session_id
             LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
             JOIN students st ON st.id = fa.student_id
             WHERE {where_sql}
             GROUP BY st.id, st.name, st.section, subject_code, subject_name, session_type
-            HAVING ROUND(100.0 * COUNT(*) FILTER (WHERE fa.status IN ('present', 'override')) / NULLIF(COUNT(*),0), 2) < 75
+            HAVING ROUND(100.0 * COUNT(*) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) / NULLIF(COUNT(*),0), 2) < 75
             ORDER BY percentage ASC
             """
         ),
@@ -371,10 +371,10 @@ async def compliance_eligibility(
                 COALESCE(ts.subject_code, s.subject, 'GEN') AS subject_code,
                 COALESCE(ts.subject_name, s.subject, 'General') AS subject_name,
                 COALESCE(ts.session_type::text, s.session_type::text, 'L') AS session_type,
-                COUNT(*) FILTER (WHERE fa.status IN ('present', 'override')) AS attended,
+                COUNT(*) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) AS attended,
                 COUNT(*) AS total,
-                ROUND(100.0 * COUNT(*) FILTER (WHERE fa.status IN ('present', 'override')) / NULLIF(COUNT(*),0), 2) AS percentage
-            FROM final_attendance fa
+                ROUND(100.0 * COUNT(*) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) / NULLIF(COUNT(*),0), 2) AS percentage
+            FROM attendance_records fa
             JOIN sessions s ON s.id = fa.session_id
             LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
             JOIN students st ON st.id = fa.student_id

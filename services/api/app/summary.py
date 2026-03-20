@@ -97,11 +97,11 @@ _SUMMARY_SQL = text("""
         s.name          AS student_name,
         sess_sub.subject_code,
         sess_sub.subject_name,
-        COUNT(DISTINCT sess.id) FILTER (WHERE fa.status IN ('present', 'override'))
+        COUNT(DISTINCT sess.id) FILTER (WHERE fa.status IN ('present', 'late', 'od_present'))
                         AS sessions_attended,
         COUNT(DISTINCT sess.id) AS sessions_conducted,
         ROUND(
-            100.0 * COUNT(DISTINCT sess.id) FILTER (WHERE fa.status IN ('present', 'override'))
+            100.0 * COUNT(DISTINCT sess.id) FILTER (WHERE fa.status IN ('present', 'late', 'od_present'))
             / NULLIF(COUNT(DISTINCT sess.id), 0),
             1
         )               AS attendance_pct
@@ -116,7 +116,7 @@ _SUMMARY_SQL = text("""
           AND sess2.started_at >= :from_date
           AND sess2.started_at <= :to_date
     ) AS sess_sub(id, subject_code, subject_name)
-    LEFT JOIN final_attendance fa
+    LEFT JOIN attendance_records fa
         ON fa.session_id = sess_sub.id AND fa.student_id = s.id
     LEFT JOIN sessions sess
         ON sess.id = sess_sub.id
@@ -315,13 +315,21 @@ async def invalidate_summary_cache(
 # ── Absent backfill ──────────────────────────────────────────────────────────
 
 _ABSENT_INSERT_SQL = text("""
-    INSERT INTO final_attendance (session_id, student_id, status, source, marked_at)
+    INSERT INTO attendance_records (
+        session_id,
+        student_id,
+        status,
+        marked_via,
+        marked_at,
+        is_overridden
+    )
     SELECT
         :session_id,
         s.id,
         'absent',
         'auto',
-        NOW()
+        NOW(),
+        FALSE
     FROM students s
     JOIN timetable_slots ts
         ON  ts.department = s.department
@@ -332,10 +340,10 @@ _ABSENT_INSERT_SQL = text("""
         AND sess.id = :session_id
     WHERE s.is_active = TRUE
       AND NOT EXISTS (
-          SELECT 1 FROM final_attendance fa
+                    SELECT 1 FROM attendance_records fa
           WHERE fa.session_id = :session_id AND fa.student_id = s.id
       )
-    ON CONFLICT DO NOTHING
+        ON CONFLICT (session_id, student_id) DO NOTHING
 """)
 
 

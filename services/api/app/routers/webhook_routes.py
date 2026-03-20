@@ -200,14 +200,31 @@ async def override_attendance(
     result = await db.execute(
         text(
             """
-            INSERT INTO final_attendance (student_id, session_id, status, source, reason)
-            VALUES (:student_id, :session_id::uuid, :status, 'teacher_override', :reason)
+            INSERT INTO attendance_records (
+                student_id,
+                session_id,
+                status,
+                marked_via,
+                override_reason,
+                is_overridden,
+                marked_at
+            )
+            VALUES (
+                :student_id,
+                :session_id::uuid,
+                :status,
+                'manual',
+                :reason,
+                TRUE,
+                NOW()
+            )
             ON CONFLICT (student_id, session_id) DO UPDATE SET
                 status = EXCLUDED.status,
-                source = 'teacher_override',
-                reason = EXCLUDED.reason,
+                marked_via = 'manual',
+                override_reason = EXCLUDED.override_reason,
+                is_overridden = TRUE,
                 marked_at = NOW()
-            RETURNING id, student_id, session_id, status, source, marked_at
+            RETURNING id, student_id, session_id, status, marked_via AS source, marked_at
             """
         ),
         {
