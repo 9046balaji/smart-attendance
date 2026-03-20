@@ -174,7 +174,19 @@ class ByteTracker:
     @property
     def active_tracks(self) -> list[Track]:
         return [t for t in self._tracks
+                if t.state in ("confirmed", "tentative")]
+
+    @property
+    def freshly_matched_tracks(self) -> list[Track]:
+        """Tracks that were matched to a detection THIS frame (age == 0)."""
+        return [t for t in self._tracks
                 if t.state in ("confirmed", "tentative") and t.age == 0]
+
+    @property
+    def coasting_tracks(self) -> list[Track]:
+        """Confirmed tracks being predicted without new detections."""
+        return [t for t in self._tracks
+                if t.state == "confirmed" and t.age > 0]
 
     def get_unrecognized(self) -> list[Track]:
         """

@@ -202,12 +202,12 @@ class SCRFDDetector:
         Ref: Performance Upgrade Plan §Strategy 2
         """
         so = ort.SessionOptions()
-        so.intra_op_num_threads = opts.get("session_options", {}).get("intra_op_num_threads", 4)
-        so.inter_op_num_threads = opts.get("session_options", {}).get("inter_op_num_threads", 1)
-        so.enable_mem_pattern   = opts.get("session_options", {}).get("enable_mem_pattern", True)
-        so.enable_cpu_mem_arena = opts.get("session_options", {}).get("enable_cpu_mem_arena", True)
+        so.intra_op_num_threads = opts.get("intra_op_num_threads", 4)
+        so.inter_op_num_threads = opts.get("inter_op_num_threads", 1)
+        so.enable_mem_pattern   = opts.get("enable_mem_pattern", True)
+        so.enable_cpu_mem_arena = opts.get("enable_cpu_mem_arena", True)
 
-        level_str = opts.get("session_options", {}).get(
+        level_str = opts.get(
             "graph_optimization_level", "ORT_ENABLE_ALL"
         )
         level_map = {

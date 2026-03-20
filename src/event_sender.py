@@ -150,7 +150,9 @@ class EventSender:
     # ── SQLite Offline Queue ──────────────────────────────────────────────────
 
     def _init_sqlite(self) -> None:
-        os.makedirs(os.path.dirname(self._db_path), exist_ok=True)
+        _dir = os.path.dirname(self._db_path)
+        if _dir:
+            os.makedirs(_dir, exist_ok=True)
         con = sqlite3.connect(self._db_path, check_same_thread=False)
         con.execute("""
             CREATE TABLE IF NOT EXISTS pending_events (

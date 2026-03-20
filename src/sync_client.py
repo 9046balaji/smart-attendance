@@ -12,6 +12,7 @@ import hashlib
 import json
 import logging
 import os
+import random
 import threading
 import time
 import urllib.request
@@ -71,6 +72,9 @@ class SyncClient:
     def current_schedule(self) -> Optional[dict]:
         return self._current_schedule
 
+    def get_section_key(self) -> str:
+        return self._faiss_cfg.get("section_key", "")
+
     def _headers(self) -> dict:
         h = {"Accept": "application/json"}
         if self._api_key:
@@ -102,14 +106,48 @@ class SyncClient:
         interval = self._faiss_sync_cfg.get("sync_interval_sec", 600)
         index_url = self._faiss_sync_cfg.get("sync_url", "")
         map_url = self._faiss_sync_cfg.get("student_map_url", "")
+        # edge_config.yaml faiss_sync.section_index_base_url example:
+        # "https://central/api/faiss/sections"
+        base_url = self._faiss_sync_cfg.get("section_index_base_url", "")
         checksum_path = self._faiss_sync_cfg.get(
             "sync_checksum_path", "data/faiss_checksum.sha256"
         )
         index_path = self._faiss_cfg.get("index_path", "data/faiss_index.bin")
         map_path = self._faiss_cfg.get("student_map_path", "data/student_map.json")
 
+        jitter = random.uniform(0, 90)
+        logger.info("FAISS sync startup jitter: sleeping %.1fs", jitter)
+        time.sleep(jitter)
+
         while self._running:
             try:
+                section_key = self.get_section_key()
+                checksum_url = ""
+                if section_key and base_url:
+                    base = base_url.rstrip("/")
+                    index_url = f"{base}/{section_key}.faiss"
+                    map_url = f"{base}/{section_key}_map.json"
+                    checksum_url = f"{base}/{section_key}.sha256"
+
+                old_checksum = ""
+                if os.path.exists(checksum_path):
+                    with open(checksum_path, "r") as f:
+                        old_checksum = f.read().strip()
+
+                remote_checksum = ""
+                if checksum_url:
+                    try:
+                        req_cs = urllib.request.Request(checksum_url, headers=self._headers())
+                        with urllib.request.urlopen(req_cs, timeout=10) as resp_cs:
+                            remote_checksum = resp_cs.read().decode("utf-8").strip()
+                    except Exception as e:
+                        logger.warning("Checksum fetch failed, falling back to index download: %s", e)
+
+                if remote_checksum and remote_checksum == old_checksum:
+                    logger.debug("FAISS index unchanged by remote checksum, skipping.")
+                    time.sleep(interval)
+                    continue
+
                 # Download index
                 req = urllib.request.Request(index_url, headers={
                     **self._headers(), "Accept": "application/octet-stream"
@@ -118,10 +156,6 @@ class SyncClient:
                     index_bytes = resp.read()
 
                 new_checksum = hashlib.sha256(index_bytes).hexdigest()
-                old_checksum = ""
-                if os.path.exists(checksum_path):
-                    with open(checksum_path, "r") as f:
-                        old_checksum = f.read().strip()
 
                 if new_checksum == old_checksum:
                     logger.debug("FAISS index unchanged, skipping.")
@@ -129,7 +163,9 @@ class SyncClient:
                     continue
 
                 # Atomic write index
-                os.makedirs(os.path.dirname(index_path) or ".", exist_ok=True)
+                _dir = os.path.dirname(index_path)
+                if _dir:
+                    os.makedirs(_dir, exist_ok=True)
                 tmp_path = index_path + ".tmp"
                 with open(tmp_path, "wb") as f:
                     f.write(index_bytes)
@@ -140,7 +176,9 @@ class SyncClient:
                 with urllib.request.urlopen(req2, timeout=10) as resp2:
                     map_data = resp2.read()
                 tmp_map = map_path + ".tmp"
-                os.makedirs(os.path.dirname(map_path) or ".", exist_ok=True)
+                _dir = os.path.dirname(map_path)
+                if _dir:
+                    os.makedirs(_dir, exist_ok=True)
                 with open(tmp_map, "wb") as f:
                     f.write(map_data)
                 os.replace(tmp_map, map_path)
@@ -156,7 +194,9 @@ class SyncClient:
                     logger.warning("faiss not installed — index saved to disk only")
 
                 # Save checksum
-                os.makedirs(os.path.dirname(checksum_path) or ".", exist_ok=True)
+                _dir = os.path.dirname(checksum_path)
+                if _dir:
+                    os.makedirs(_dir, exist_ok=True)
                 with open(checksum_path, "w") as f:
                     f.write(new_checksum)
 
