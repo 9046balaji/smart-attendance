@@ -6,10 +6,13 @@ import { ENDPOINTS } from '@/api/endpoints'
 export function useRealtime() {
   const [events, setEvents] = useState<AttendanceEvent[]>([])
   const [stats, setStats] = useState<DashboardStats>({
-    presentToday: 0,
-    eventsToday: 0,
-    activeSessions: 0,
-    onlineDevices: 0
+    present_today: 0,
+    total_students: 0,
+    events_today: 0,
+    active_sessions: 0,
+    online_devices: 0,
+    total_devices: 0,
+    offline_alerts: 0
   })
 
   useEffect(() => {
