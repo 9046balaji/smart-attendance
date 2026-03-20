@@ -1,0 +1,708 @@
+import { useState, useMemo, useCallback } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useDropzone } from 'react-dropzone'
+import { format, parseISO } from 'date-fns'
+import {
+  BookOpen,
+  CheckCircle,
+  Clock,
+  Award,
+  Upload,
+  Download,
+  FileSpreadsheet,
+  X,
+  ExternalLink,
+  Search,
+  TrendingUp,
+} from 'lucide-react'
+import PageHeader from '@/components/ui/PageHeader'
+import GlassCard from '@/components/ui/GlassCard'
+import { Button } from '@/components/ui/Button'
+import Badge from '@/components/ui/Badge'
+import DataTable from '@/components/ui/DataTable'
+import { AttendanceDonut } from '@/components/charts/AttendanceDonut'
+import { api } from '@/api/client'
+import { ENDPOINTS } from '@/api/endpoints'
+import { useAuthStore } from '@/store/authStore'
+import { cn } from '@/utils/cn'
+import toast from 'react-hot-toast'
+
+// Types
+interface MOOCEnrollment {
+  id: number
+  student_id: string
+  student_name?: string
+  department?: string
+  year?: number
+  section?: string
+  course_name: string
+  platform: 'swayam' | 'nptel' | 'coursera' | 'other'
+  credits: number
+  status: 'enrolled' | 'completed' | 'dropped'
+  completion_date?: string
+  certificate_url?: string
+  enrolled_at: string
+}
+
+interface MOOCStats {
+  total_enrollments: number
+  completed: number
+  in_progress: number
+  dropped: number
+  total_credits_earned: number
+  by_platform: Record<string, { enrolled: number; completed: number; credits: number }>
+}
+
+interface ImportPreviewRow {
+  student_id: string
+  course_name: string
+  platform: string
+  credits: number
+  status: string
+  completion_date?: string
+  certificate_url?: string
+  valid: boolean
+  errors?: string[]
+}
+
+// Platform colors and badges
+const PLATFORM_CONFIG = {
+  swayam: { color: '#f59e0b', bg: 'bg-warning/15', text: 'text-warning', label: 'Swayam' },
+  nptel: { color: '#003087', bg: 'bg-[#003087]/30', text: 'text-[#60a5fa]', label: 'NPTEL' },
+  coursera: { color: '#00d4ff', bg: 'bg-cyan/15', text: 'text-cyan', label: 'Coursera' },
+  other: { color: '#94a3b8', bg: 'bg-white/10', text: 'text-muted', label: 'Other' },
+}
+
+const STATUS_CONFIG = {
+  enrolled: { variant: 'pending' as const, label: 'Enrolled' },
+  completed: { variant: 'eligible' as const, label: 'Completed' },
+  dropped: { variant: 'barred' as const, label: 'Dropped' },
+}
+
+// API Functions
+const fetchMOOCData = async (): Promise<{ enrollments: MOOCEnrollment[]; stats: MOOCStats }> => {
+  const response = await api.get(ENDPOINTS.MOOC.LIST)
+  return response.data
+}
+
+const importMOOCData = async (file: File): Promise<{ success: boolean; imported: number }> => {
+  const formData = new FormData()
+  formData.append('file', file)
+  const response = await api.post(ENDPOINTS.MOOC.IMPORT, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return response.data
+}
+
+// Platform Badge Component
+const PlatformBadge = ({ platform }: { platform: keyof typeof PLATFORM_CONFIG }) => {
+  const config = PLATFORM_CONFIG[platform] || PLATFORM_CONFIG.other
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium', config.bg, config.text)}>
+      <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: config.color }} />
+      {config.label}
+    </span>
+  )
+}
+
+// Certificate Link Component
+const CertificateLink = ({ url }: { url?: string }) => {
+  if (!url) return <span className="text-muted text-sm">—</span>
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 text-cyan hover:text-cyan/80 transition-colors"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <span className="text-lg">📜</span>
+      <ExternalLink className="w-3 h-3" />
+    </a>
+  )
+}
+
+// Stats Card Component
+const StatCard = ({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  color,
+}: {
+  title: string
+  value: string | number
+  subtitle?: string
+  icon: React.ElementType
+  color: string
+}) => (
+  <GlassCard className="p-5">
+    <div className="flex items-start justify-between">
+      <div>
+        <p className="text-muted text-sm mb-1">{title}</p>
+        <h3 className="text-2xl font-sora font-bold text-primary">{value}</h3>
+        {subtitle && <p className="text-xs text-muted mt-1">{subtitle}</p>}
+      </div>
+      <div
+        className="w-12 h-12 rounded-xl flex items-center justify-center"
+        style={{ backgroundColor: `${color}20` }}
+      >
+        <Icon className="w-6 h-6" style={{ color }} />
+      </div>
+    </div>
+  </GlassCard>
+)
+
+// Import Modal Component
+const ImportModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
+  const [file, setFile] = useState<File | null>(null)
+  const [previewData, setPreviewData] = useState<ImportPreviewRow[]>([])
+  const [isValidating, setIsValidating] = useState(false)
+  const queryClient = useQueryClient()
+
+  const importMutation = useMutation({
+    mutationFn: importMOOCData,
+    onSuccess: (data) => {
+      toast.success(`Successfully imported ${data.imported} MOOC enrollments`)
+      queryClient.invalidateQueries({ queryKey: ['mooc'] })
+      onClose()
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.detail || 'Failed to import MOOC data')
+    },
+  })
+
+  const onDrop = useCallback((acceptedFiles: File[]) => {
+    if (acceptedFiles.length > 0) {
+      const uploadedFile = acceptedFiles[0]
+      setFile(uploadedFile)
+      validateFile(uploadedFile)
+    }
+  }, [])
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop,
+    accept: {
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+      'application/vnd.ms-excel': ['.xls'],
+    },
+    maxFiles: 1,
+    maxSize: 5 * 1024 * 1024,
+  })
+
+  const validateFile = async (_uploadedFile: File) => {
+    setIsValidating(true)
+    // Mock validation - in real implementation, parse Excel and validate
+    setTimeout(() => {
+      setPreviewData([
+        { student_id: '241FA18002', course_name: 'Machine Learning', platform: 'coursera', credits: 3, status: 'completed', completion_date: '2025-03-15', certificate_url: 'https://coursera.org/cert/abc', valid: true },
+        { student_id: '231FA04015', course_name: 'Data Structures', platform: 'nptel', credits: 4, status: 'enrolled', valid: true },
+        { student_id: '221FA05120', course_name: 'Web Development', platform: 'swayam', credits: 2, status: 'dropped', valid: true },
+      ])
+      setIsValidating(false)
+    }, 1000)
+  }
+
+  const handleSubmit = () => {
+    if (file) {
+      importMutation.mutate(file)
+    }
+  }
+
+  const downloadTemplate = () => {
+    const template = `student_id,course_name,platform,credits,status,completion_date,certificate_url
+241FA18002,Machine Learning,coursera,3,completed,2025-03-15,https://coursera.org/cert/abc
+231FA04015,Data Structures,nptel,4,enrolled,,`
+    const blob = new Blob([template], { type: 'text/csv' })
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'mooc_import_template.csv'
+    a.click()
+    window.URL.revokeObjectURL(url)
+    toast.success('Template downloaded')
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a0f1e]/80 backdrop-blur-sm p-4">
+      <GlassCard className="w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between p-6 border-b border-white/10">
+          <div>
+            <h2 className="text-xl font-sora font-semibold text-primary">Import MOOC Completions</h2>
+            <p className="text-sm text-muted">Upload Excel file with MOOC enrollment data</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-white/5 rounded-lg transition-colors"
+          >
+            <X className="w-5 h-5 text-muted" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-6">
+          {!file ? (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between p-4 rounded-xl bg-white/5 border border-white/10">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-cyan/15 flex items-center justify-center">
+                    <Download className="w-5 h-5 text-cyan" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-primary">Download Template</p>
+                    <p className="text-xs text-muted">Get the standard import format</p>
+                  </div>
+                </div>
+                <Button variant="ghost" size="sm" onClick={downloadTemplate}>
+                  Download CSV
+                </Button>
+              </div>
+
+              <div
+                {...getRootProps()}
+                className={cn(
+                  'border-2 border-dashed rounded-2xl p-12 text-center cursor-pointer transition-all',
+                  isDragActive
+                    ? 'border-cyan bg-cyan/5'
+                    : 'border-white/20 hover:border-white/40'
+                )}
+              >
+                <input {...getInputProps()} />
+                <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-white/5 flex items-center justify-center">
+                  <Upload className="w-8 h-8 text-muted" />
+                </div>
+                <p className="text-primary font-medium mb-2">
+                  {isDragActive ? 'Drop the file here' : 'Drag & drop Excel file here'}
+                </p>
+                <p className="text-sm text-muted">or click to browse (.xlsx, .xls)</p>
+                <p className="text-xs text-muted mt-2">Max file size: 5MB</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+                <p className="text-sm font-medium text-primary mb-3">Required Columns:</p>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <code className="px-2 py-1 rounded bg-cyan/10 text-cyan">student_id</code>
+                  <code className="px-2 py-1 rounded bg-cyan/10 text-cyan">course_name</code>
+                  <code className="px-2 py-1 rounded bg-cyan/10 text-cyan">platform</code>
+                  <code className="px-2 py-1 rounded bg-cyan/10 text-cyan">credits</code>
+                  <code className="px-2 py-1 rounded bg-cyan/10 text-cyan">status</code>
+                  <code className="px-2 py-1 rounded bg-white/10 text-muted">completion_date (optional)</code>
+                  <code className="px-2 py-1 rounded bg-white/10 text-muted">certificate_url (optional)</code>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between p-4 rounded-xl bg-white/5 border border-white/10">
+                <div className="flex items-center gap-3">
+                  <FileSpreadsheet className="w-8 h-8 text-success" />
+                  <div>
+                    <p className="text-sm font-medium text-primary">{file.name}</p>
+                    <p className="text-xs text-muted">{(file.size / 1024).toFixed(2)} KB</p>
+                  </div>
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => { setFile(null); setPreviewData([]) }}>
+                  Remove
+                </Button>
+              </div>
+
+              {isValidating ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="w-8 h-8 border-2 border-cyan border-t-transparent rounded-full animate-spin" />
+                  <span className="ml-3 text-muted">Validating data...</span>
+                </div>
+              ) : previewData.length > 0 ? (
+                <div>
+                  <p className="text-sm font-medium text-primary mb-3">Preview ({previewData.length} records)</p>
+                  <div className="overflow-x-auto rounded-xl border border-white/10">
+                    <table className="w-full text-sm">
+                      <thead className="bg-white/5">
+                        <tr>
+                          <th className="px-4 py-3 text-left text-muted">Student ID</th>
+                          <th className="px-4 py-3 text-left text-muted">Course</th>
+                          <th className="px-4 py-3 text-left text-muted">Platform</th>
+                          <th className="px-4 py-3 text-left text-muted">Credits</th>
+                          <th className="px-4 py-3 text-left text-muted">Status</th>
+                          <th className="px-4 py-3 text-left text-muted">Valid</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {previewData.map((row, i) => (
+                          <tr key={i} className="hover:bg-white/5">
+                            <td className="px-4 py-3 text-primary">{row.student_id}</td>
+                            <td className="px-4 py-3 text-primary">{row.course_name}</td>
+                            <td className="px-4 py-3">
+                              <PlatformBadge platform={row.platform as keyof typeof PLATFORM_CONFIG} />
+                            </td>
+                            <td className="px-4 py-3 text-primary">{row.credits}</td>
+                            <td className="px-4 py-3">
+                              <Badge variant={STATUS_CONFIG[row.status as keyof typeof STATUS_CONFIG]?.variant || 'pending'} />
+                            </td>
+                            <td className="px-4 py-3">
+                              {row.valid ? (
+                                <CheckCircle className="w-4 h-4 text-success" />
+                              ) : (
+                                <X className="w-4 h-4 text-danger" />
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </div>
+
+        {file && previewData.length > 0 && (
+          <div className="flex items-center justify-end gap-3 p-6 border-t border-white/10">
+            <Button variant="ghost" onClick={() => { setFile(null); setPreviewData([]) }}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSubmit}
+              disabled={importMutation.isPending}
+              className="flex items-center gap-2"
+            >
+              {importMutation.isPending ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Importing...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-4 h-4" />
+                  Import {previewData.length} Records
+                </>
+              )}
+            </Button>
+          </div>
+        )}
+      </GlassCard>
+    </div>
+  )
+}
+
+// Credits by Platform Chart
+const CreditsByPlatformChart = ({ data }: { data: MOOCStats['by_platform'] }) => {
+  const platforms = Object.keys(data)
+  const maxCredits = Math.max(...platforms.map(p => data[p].credits), 1)
+
+  return (
+    <GlassCard className="p-5">
+      <h3 className="text-sm font-sora font-semibold text-primary mb-4 flex items-center gap-2">
+        <TrendingUp className="w-4 h-4 text-cyan" />
+        Credits by Platform
+      </h3>
+      <div className="space-y-3">
+        {platforms.map((platform) => {
+          const config = PLATFORM_CONFIG[platform as keyof typeof PLATFORM_CONFIG] || PLATFORM_CONFIG.other
+          const credits = data[platform]?.credits || 0
+          const percentage = (credits / maxCredits) * 100
+
+          return (
+            <div key={platform}>
+              <div className="flex items-center justify-between mb-1">
+                <span className={cn('text-xs font-medium', config.text)}>{config.label}</span>
+                <span className="text-xs text-muted">{credits} credits</span>
+              </div>
+              <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{ width: `${percentage}%`, backgroundColor: config.color }}
+                />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </GlassCard>
+  )
+}
+
+// Main Component
+export default function MOOC() {
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false)
+  const [filters, setFilters] = useState({
+    platform: '',
+    status: '',
+    department: '',
+    year: '',
+    section: '',
+    semester: '',
+    search: '',
+  })
+
+  const { user } = useAuthStore()
+  const isAdmin = user?.role === 'superadmin' || user?.role === 'admin'
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['mooc'],
+    queryFn: fetchMOOCData,
+  })
+
+  const enrollments = data?.enrollments || []
+  const stats = data?.stats || {
+    total_enrollments: 0,
+    completed: 0,
+    in_progress: 0,
+    dropped: 0,
+    total_credits_earned: 0,
+    by_platform: {},
+  }
+
+  // Filtered data
+  const filteredData = useMemo(() => {
+    return enrollments.filter((item) => {
+      if (filters.platform && item.platform !== filters.platform) return false
+      if (filters.status && item.status !== filters.status) return false
+      if (filters.department && item.department !== filters.department) return false
+      if (filters.year && item.year !== parseInt(filters.year)) return false
+      if (filters.section && item.section !== filters.section) return false
+      if (filters.search) {
+        const search = filters.search.toLowerCase()
+        return (
+          item.student_name?.toLowerCase().includes(search) ||
+          item.student_id.toLowerCase().includes(search) ||
+          item.course_name.toLowerCase().includes(search)
+        )
+      }
+      return true
+    })
+  }, [enrollments, filters])
+
+  // Calculate stats
+  const completedCount = enrollments.filter(e => e.status === 'completed').length
+  const completedPercentage = enrollments.length > 0 ? Math.round((completedCount / enrollments.length) * 100) : 0
+
+  // Table columns
+  const columns = [
+    {
+      key: 'student',
+      header: 'Student',
+      render: (row: MOOCEnrollment) => (
+        <div>
+          <p className="font-medium text-primary">{row.student_name || 'Unknown'}</p>
+          <p className="text-xs text-muted">{row.student_id}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'course_name',
+      header: 'Course',
+      render: (row: MOOCEnrollment) => (
+        <p className="font-medium text-primary">{row.course_name}</p>
+      ),
+    },
+    {
+      key: 'platform',
+      header: 'Platform',
+      render: (row: MOOCEnrollment) => <PlatformBadge platform={row.platform} />,
+    },
+    {
+      key: 'credits',
+      header: 'Credits',
+      render: (row: MOOCEnrollment) => (
+        <span className="inline-flex items-center px-2 py-1 rounded bg-white/10 text-xs font-medium text-primary">
+          {row.credits}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row: MOOCEnrollment) => {
+        const config = STATUS_CONFIG[row.status]
+        return <Badge variant={config.variant} label={config.label} />
+      },
+    },
+    {
+      key: 'completion_date',
+      header: 'Completion',
+      render: (row: MOOCEnrollment) => (
+        row.completion_date ? (
+          <span className="text-sm text-primary">
+            {format(parseISO(row.completion_date), 'MMM d, yyyy')}
+          </span>
+        ) : (
+          <span className="text-sm text-muted">In Progress</span>
+        )
+      ),
+    },
+    {
+      key: 'certificate_url',
+      header: 'Certificate',
+      render: (row: MOOCEnrollment) => <CertificateLink url={row.certificate_url} />,
+    },
+    {
+      key: 'enrolled_at',
+      header: 'Enrolled',
+      render: (row: MOOCEnrollment) => (
+        <span className="text-sm text-muted">
+          {format(parseISO(row.enrolled_at), 'MMM d, yyyy')}
+        </span>
+      ),
+    },
+  ]
+
+  const handleResetFilters = () => {
+    setFilters({
+      platform: '',
+      status: '',
+      department: '',
+      year: '',
+      section: '',
+      semester: '',
+      search: '',
+    })
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="MOOC & Online Course Tracking"
+        subtitle="Swayam / NPTEL / Coursera Credits"
+        actions={
+          isAdmin && (
+            <Button
+              variant="primary"
+              className="flex items-center gap-2"
+              onClick={() => setIsImportModalOpen(true)}
+            >
+              <Upload className="w-4 h-4" />
+              Import
+            </Button>
+          )
+        }
+      />
+
+      {/* Stats Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="Total Enrollments"
+          value={stats.total_enrollments}
+          icon={BookOpen}
+          color="#00d4ff"
+        />
+        <StatCard
+          title="Completed"
+          value={`${stats.completed} (${completedPercentage}%)`}
+          subtitle={`${stats.in_progress} in progress`}
+          icon={CheckCircle}
+          color="#10b981"
+        />
+        <StatCard
+          title="Total Credits Earned"
+          value={stats.total_credits_earned}
+          icon={Award}
+          color="#7c3aed"
+        />
+        <StatCard
+          title="In Progress"
+          value={stats.in_progress}
+          subtitle={`${stats.dropped} dropped`}
+          icon={Clock}
+          color="#f59e0b"
+        />
+      </div>
+
+      {/* Filter Bar */}
+      <GlassCard className="p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
+            <input
+              type="text"
+              placeholder="Search student or course..."
+              className="w-full pl-9 pr-4 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-primary placeholder:text-muted focus:outline-none focus:border-cyan/50"
+              value={filters.search}
+              onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+            />
+          </div>
+
+          <select
+            className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-primary focus:outline-none focus:border-cyan/50"
+            value={filters.platform}
+            onChange={(e) => setFilters({ ...filters, platform: e.target.value })}
+          >
+            <option value="">All Platforms</option>
+            <option value="swayam">Swayam</option>
+            <option value="nptel">NPTEL</option>
+            <option value="coursera">Coursera</option>
+            <option value="other">Other</option>
+          </select>
+
+          <select
+            className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-primary focus:outline-none focus:border-cyan/50"
+            value={filters.status}
+            onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+          >
+            <option value="">All Status</option>
+            <option value="enrolled">Enrolled</option>
+            <option value="completed">Completed</option>
+            <option value="dropped">Dropped</option>
+          </select>
+
+          <select
+            className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-primary focus:outline-none focus:border-cyan/50"
+            value={filters.department}
+            onChange={(e) => setFilters({ ...filters, department: e.target.value })}
+          >
+            <option value="">All Departments</option>
+            <option value="CS">CS</option>
+            <option value="AI">AI</option>
+            <option value="IT">IT</option>
+            <option value="EC">EC</option>
+            <option value="EE">EE</option>
+            <option value="ME">ME</option>
+          </select>
+
+          <select
+            className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-primary focus:outline-none focus:border-cyan/50"
+            value={filters.year}
+            onChange={(e) => setFilters({ ...filters, year: e.target.value })}
+          >
+            <option value="">All Years</option>
+            <option value="1">Year 1</option>
+            <option value="2">Year 2</option>
+            <option value="3">Year 3</option>
+            <option value="4">Year 4</option>
+          </select>
+
+          <Button variant="ghost" size="sm" onClick={handleResetFilters}>
+            Reset
+          </Button>
+        </div>
+      </GlassCard>
+
+      {/* Data Table */}
+      <DataTable
+        columns={columns}
+        data={filteredData}
+        loading={isLoading}
+        emptyMessage="No MOOC enrollments found"
+      />
+
+      {/* Stats Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <AttendanceDonut
+          present={stats.completed}
+          absent={stats.in_progress}
+          late={0}
+          override={stats.dropped}
+          size="md"
+          showLegend={true}
+        />
+        <CreditsByPlatformChart data={stats.by_platform} />
+      </div>
+
+      {/* Import Modal */}
+      <ImportModal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} />
+    </div>
+  )
+}
+
+MOOC.displayName = 'MOOC'
