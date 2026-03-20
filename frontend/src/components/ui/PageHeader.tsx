@@ -1,18 +1,90 @@
-import { ReactNode } from 'react'
+import React, { ReactNode } from 'react'
 import { motion } from 'framer-motion'
 
-export const PageHeader = ({ title, description, action }: { title: string, description?: string, action?: ReactNode }) => {
+interface PageHeaderProps {
+  title: string
+  subtitle?: string
+  breadcrumb?: Array<{ label: string; href?: string }>
+  actions?: ReactNode
+  badge?: string
+}
+
+export default function PageHeader({ title, subtitle, breadcrumb, actions, badge }: PageHeaderProps) {
+  const words = title.split(' ')
+  const lastWord = words[words.length - 1]
+  const otherWords = words.slice(0, -1).join(' ')
+
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+      transition={{ duration: 0.4, ease: 'easeOut' }}
+      className="flex flex-col gap-4 mb-8 pb-4 border-b border-white/8"
     >
-      <div>
-        <h1 className="text-2xl font-bold font-sora text-white">{title}</h1>
-        {description && <p className="text-gray-400 mt-1">{description}</p>}
-      </div>
-      {action && <div>{action}</div>}
+      {breadcrumb && (
+        <motion.nav
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.1, duration: 0.3 }}
+          className="flex items-center gap-2 text-xs text-muted"
+        >
+          {breadcrumb.map((item, i) => (
+            <React.Fragment key={i}>
+              {i > 0 && <span className="text-muted/50">/</span>}
+              {item.href ? (
+                <a
+                  href={item.href}
+                  className="hover:text-cyan transition-colors"
+                >
+                  {item.label}
+                </a>
+              ) : (
+                <span className={i === breadcrumb.length - 1 ? 'text-primary' : 'text-muted'}>
+                  {item.label}
+                </span>
+              )}
+            </React.Fragment>
+          ))}
+        </motion.nav>
+      )}
+
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.2, duration: 0.4 }}
+        className="flex items-end justify-between gap-4"
+      >
+        <div>
+          <h1 className="text-3xl font-sora font-bold">
+            <span className="text-primary">{otherWords} </span>
+            <span className="text-gradient">{lastWord}</span>
+            {badge && (
+              <span className="ml-3 align-middle">
+                <span className="inline-flex items-center gap-1 text-sm px-3 py-1 rounded-full bg-cyan/15 text-cyan ring-1 ring-cyan/30">
+                  {badge}
+                </span>
+              </span>
+            )}
+          </h1>
+          
+          {subtitle && (
+            <p className="mt-2 text-base text-muted">{subtitle}</p>
+          )}
+        </div>
+
+        {actions && (
+          <motion.div
+            initial={{ opacity: 0, x: 10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.3, duration: 0.4 }}
+            className="flex items-center gap-3"
+          >
+            {actions}
+          </motion.div>
+        )}
+      </motion.div>
     </motion.div>
   )
 }
+
+PageHeader.displayName = 'PageHeader'
