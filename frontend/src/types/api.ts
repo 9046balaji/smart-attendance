@@ -1,78 +1,325 @@
-export type Role = 'superadmin' | 'admin' | 'faculty' | 'viewer';
+export type Role = 'superadmin' | 'admin' | 'faculty' | 'viewer' | 'student'
 
 export interface User {
-  id: string;
-  username: string;
-  email: string;
-  name: string;
-  role: Role;
-  isActive: boolean;
+  id: string
+  username: string
+  email?: string
+  name: string
+  role: Role
+  is_active: boolean
+  department?: string
+  permissions?: string[]
+  avatar?: string
 }
 
-export interface DashboardStats {
-  presentToday: number;
-  eventsToday: number;
-  activeSessions: number;
-  onlineDevices: number;
-}
-
-export interface AttendanceEvent {
-  id: string;
-  studentId: string;
-  studentName: string;
-  rollNo: string;
-  roomId: string;
-  sessionId: string;
-  timestamp: string;
-  confidence: number;
-  status: 'Present' | 'Absent' | 'Late';
-  source: string;
-}
-
-export interface Session {
-  id: string;
-  roomId: string;
-  subject: string;
-  section: string;
-  startTime: string;
-  endTime: string | null;
-  status: 'active' | 'completed';
-  attendanceCount: number;
-}
-
-export interface Student {
-  id: string;
-  rollNo: string;
-  name: string;
-  department: string;
-  year: number;
-  section: string;
-  faceEnrolled: boolean;
-  photoUrl?: string;
-}
-
-export interface Device {
-  id: string;
-  deviceId: string;
-  roomName: string;
-  status: 'online' | 'offline';
-  lastSeen: string;
-  eventsToday: number;
-}
-
-export interface AuditLog {
-  id: string;
-  timestamp: string;
-  userId: string;
-  userName: string;
-  action: string;
-  resource: string;
-  ipAddress: string;
-  details: Record<string, any>;
+export interface AuthUser {
+  id: string
+  username: string
+  email?: string
+  name: string
+  role: Role
+  is_active: boolean
+  department?: string
+  permissions?: string[]
 }
 
 export interface AuthResponse {
-  access_token: string;
-  token_type: string;
-  user: User;
+  access_token: string
+  token_type: string
+  user: User
 }
+
+export interface LoginCredentials {
+  username: string
+  password: string
+}
+
+export interface DashboardStats {
+  present_today: number
+  total_students: number
+  events_today: number
+  active_sessions: number
+  online_devices: number
+  total_devices: number
+  offline_alerts: number
+}
+
+export interface AttendanceEvent {
+  id: string
+  student_id: string
+  student_name?: string
+  session_id: string
+  room_id: string
+  room_name?: string
+  timestamp: string
+  confidence: number
+  status: 'present' | 'absent' | 'override' | 'od_present' | 'late'
+  source: 'face_recognition' | 'manual' | 'override' | 'od'
+  override_reason?: string
+}
+
+export interface Session {
+  id: string
+  room_id: string
+  room_name?: string
+  subject_code: string
+  subject_name?: string
+  section: string
+  department: string
+  year: number
+  faculty_id?: string
+  faculty_name?: string
+  session_type: 'L' | 'T' | 'P'
+  start_time: string
+  end_time?: string | null
+  status: 'active' | 'ended' | 'scheduled'
+  attendance_count?: number
+  total_students?: number
+  timetable_slot_id?: string
+}
+
+export interface Student {
+  id: string
+  name: string
+  roll_number?: string
+  department: string
+  year: number
+  section: string
+  email?: string
+  phone?: string
+  face_enrolled: boolean
+  face_enrolled_at?: string
+  face_images_count: number
+  biometric_consent: boolean
+  dob?: string
+  student_portal_enabled: boolean
+  is_active: boolean
+  created_at: string
+}
+
+export interface StudentStats {
+  total: number
+  face_enrolled: number
+  pending_enrollment: number
+  by_department: Record<string, number>
+}
+
+export interface Device {
+  id: string
+  device_id: string
+  room_id: string
+  room_name?: string
+  device_name: string
+  status: 'online' | 'offline'
+  last_seen: string
+  events_today?: number
+  software_version?: string
+  ip_address?: string
+}
+
+export interface TimetableSlot {
+  id: string
+  day_of_week: 1 | 2 | 3 | 4 | 5 | 6 | 7
+  period_number: number
+  start_time: string
+  end_time: string
+  subject_code: string
+  subject_name?: string
+  faculty_id?: string
+  faculty_name?: string
+  room_id: string
+  room_name?: string
+  section: string
+  department: string
+  year: number
+  session_type: 'L' | 'T' | 'P'
+  is_lab: boolean
+}
+
+export interface AttendanceSummaryRow {
+  student_id: string
+  student_name: string
+  roll_number?: string
+  subjects: Array<{
+    subject_code: string
+    subject_name: string
+    session_type: 'L' | 'T' | 'P'
+    attended: number
+    total: number
+    percentage: number
+    eligibility: 'eligible' | 'conditional' | 'barred'
+  }>
+  overall_percentage: number
+}
+
+export interface AttendanceAlert {
+  student_id: string
+  student_name: string
+  roll_number?: string
+  department: string
+  year: number
+  section: string
+  subject_code: string
+  subject_name: string
+  attendance_rate: number
+  eligible_status: 'eligible' | 'conditional' | 'barred'
+  threshold: typeof ATTENDANCE_THRESHOLDS
+}
+
+export interface AttendanceFilter {
+  date?: string
+  department?: string
+  year?: number
+  section?: string
+  subject?: string
+  room?: string
+  status?: 'present' | 'absent' | 'late' | 'all'
+}
+
+export interface SessionFilter {
+  status?: 'active' | 'ended' | 'scheduled'
+  department?: string
+  year?: number
+  section?: string
+  subject?: string
+  date?: string
+}
+
+export interface ReviewCycle {
+  id: number
+  week_number: number
+  start_date: string
+  end_date: string
+  status: 'active' | 'completed'
+  reviewed_by?: string
+  reviewed_at?: string
+}
+
+export interface ODRequest {
+  id: string
+  student_id: string
+  student_name: string
+  department: string
+  year: number
+  section: string
+  reason: string
+  event_type: 'college_event' | 'external_event' | 'medical' | 'other'
+  event_name: string
+  event_dates: string[]
+  supporting_document?: string
+  requested_by?: string
+  requested_at: string
+  status: 'pending' | 'approved' | 'rejected'
+  reviewed_by?: string
+  reviewed_at?: string
+  college_approval?: string
+}
+
+export interface CondonationRequest {
+  id: string
+  student_id: string
+  student_name: string
+  roll_number: string
+  department: string
+  year: number
+  section: string
+  subject_code: string
+  subject_name: string
+  attendance_rate: number
+  required_rate: number
+  reason: string
+  reviewed_by?: string
+  reviewed_at?: string
+  status: 'pending' | 'approved' | 'rejected'
+}
+
+export interface Holiday {
+  id: string
+  name: string
+  date: string
+  type: 'college' | 'government' | 'regional'
+  description?: string
+  academic_year: string
+}
+
+export interface AuditLog {
+  id: string
+  timestamp: string
+  user_id: string
+  user_name: string
+  action: string
+  resource: string
+  ip_address?: string
+  details: Record<string, any>
+}
+
+export interface NotificationLog {
+  id: string
+  sent_at: string
+  recipient: string
+  type: 'sms' | 'email' | 'portal'
+  message: string
+  status: 'success' | 'failed'
+  provider_response?: string
+  sms_credits_used?: number
+}
+
+export interface PaginatedResponse<T> {
+  items: T[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export interface AnalyticsTrend {
+  date: string
+  present: number
+  absent: number
+  total_sessions: number
+  avg_attendance: number
+}
+
+export interface DayOfWeekStats {
+  day_of_week: 1 | 2 | 3 | 4 | 5 | 6 | 7
+  day_name: string
+  attendance: number
+  sessions: number
+}
+
+export interface PeriodAnalysis {
+  period_number: number
+  start_time: string
+  end_time: string
+  attendance: number
+  attendance_rate: number
+  sessions: number
+}
+
+export interface Guardian {
+  id: string
+  student_id: string
+  name: string
+  relation: 'father' | 'mother' | 'guardian'
+  phone: string
+  email?: string
+  is_primary: boolean
+}
+
+export interface NotificationPreference {
+  id: string
+  student_id: string
+  guardian_id: string
+  enabled: boolean
+  types: Array<'low_attendance' | 'attendance_alert' | 'defaulter' | 'daily_summary'>
+  frequency: 'daily' | 'weekly' | 'monthly'
+  whatsapp_enabled: boolean
+  sms_enabled: boolean
+  email_enabled: boolean
+}
+
+export const ATTENDANCE_THRESHOLDS = Object.freeze({
+  eligible: 75,
+  conditional: 65,
+  warning: 85,
+})
