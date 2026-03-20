@@ -20,6 +20,7 @@ Timetable auto start/stop: sessions begin/end per edge_config.yaml schedule.
 
 import json
 import logging
+import math
 import os
 import signal
 import sys
@@ -42,7 +43,7 @@ from recognizer    import MobileFaceNetRecognizer
 from faiss_search  import FAISSIndex
 from event_sender  import EventSender, AttendanceEvent
 from edge_metrics  import (start_metrics_server, update_pipeline_metrics,
-                            update_queue_depth)
+                            update_queue_depth, increment_fallback_recognitions)
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +126,22 @@ class CameraPipeline:
         self._cooldown_sec   = pipeline_cfg.get("attendance_cooldown_sec", 30)
         self._conf_threshold = model_cfg.get("detection", {}).get("conf_threshold", 0.45)
         self._nms_threshold  = model_cfg.get("detection", {}).get("nms_threshold", 0.4)
-        self._cosine_threshold = model_cfg.get("recognition", {}).get("cosine_threshold", 0.65)
+
+        recognition_cfg = model_cfg.get("recognition", {})
+        self._primary_threshold = recognition_cfg.get(
+            "primary_threshold",
+            recognition_cfg.get("cosine_threshold", 0.65),
+        )
+        self._fallback_threshold = recognition_cfg.get("fallback_threshold", 0.55)
+        self._fallback_min_consecutive = int(recognition_cfg.get("fallback_min_consecutive", 2))
+        self._pose_skip_angle_deg = float(recognition_cfg.get("pose_skip_angle_deg", 45))
+
+        # edge_config.yaml recognition block (documented keys):
+        # recognition:
+        #   primary_threshold: 0.65
+        #   fallback_threshold: 0.55
+        #   fallback_min_consecutive: 2
+        #   pose_skip_angle_deg: 45
 
         self._tracker    = ByteTracker()
         self._frame_num  = 0
@@ -172,12 +188,20 @@ class CameraPipeline:
                     result    = self._faiss.search(embedding)
                     recog_ms  = (time.time() - t_rec) * 1000
 
-                    if result.matched:
+                    primary_matched = (
+                        result.matched or
+                        (result.student_id and result.cosine_similarity >= self._primary_threshold)
+                    )
+
+                    if primary_matched:
                         track.student_id             = result.student_id
                         track.student_name           = result.student_name
                         track.recognition_confidence = result.cosine_similarity
                         track.is_recognized          = True
                         track.recognition_frames    += 1
+                        track.pending_fallback_id = None
+                        track.pending_fallback_name = None
+                        track.pending_fallback_frames = 0
 
                         # Emit attendance event (with cooldown dedup)
                         now = time.time()
@@ -201,6 +225,77 @@ class CameraPipeline:
                                 self._camera_id, result.student_name,
                                 result.student_id, result.cosine_similarity, session["id"]
                             )
+                    else:
+                        # Second pass only for near-frontal faces to reduce profile-face false positives.
+                        pose_angle = self._estimate_horizontal_pose_angle_deg(track)
+                        if pose_angle > self._pose_skip_angle_deg:
+                            track.pending_fallback_id = None
+                            track.pending_fallback_name = None
+                            track.pending_fallback_frames = 0
+                            logger.debug(
+                                "[%s] fallback skipped track=%d pose=%.1f > %.1f",
+                                self._camera_id,
+                                track.track_id,
+                                pose_angle,
+                                self._pose_skip_angle_deg,
+                            )
+                            continue
+
+                        fallback_matched = (
+                            bool(result.student_id) and
+                            result.cosine_similarity >= self._fallback_threshold
+                        )
+                        if not fallback_matched:
+                            track.pending_fallback_id = None
+                            track.pending_fallback_name = None
+                            track.pending_fallback_frames = 0
+                            continue
+
+                        if track.pending_fallback_id == result.student_id:
+                            track.pending_fallback_frames += 1
+                        else:
+                            track.pending_fallback_id = result.student_id
+                            track.pending_fallback_name = result.student_name
+                            track.pending_fallback_frames = 1
+
+                        if track.pending_fallback_frames >= self._fallback_min_consecutive:
+                            track.student_id = result.student_id
+                            track.student_name = result.student_name
+                            track.recognition_confidence = result.cosine_similarity
+                            track.is_recognized = True
+                            track.recognition_frames += 1
+
+                            track.pending_fallback_id = None
+                            track.pending_fallback_name = None
+                            track.pending_fallback_frames = 0
+
+                            # Record fallback confirmation in metrics.
+                            increment_fallback_recognitions()
+
+                            now = time.time()
+                            last = self._last_sent.get(result.student_id, 0)
+                            if (now - last) >= self._cooldown_sec:
+                                self._last_sent[result.student_id] = now
+                                evt = AttendanceEvent(
+                                    device_id=self._device_id,
+                                    room_id=self._room_id,
+                                    student_id=result.student_id,
+                                    student_name=result.student_name,
+                                    confidence=result.cosine_similarity,
+                                    timestamp=now,
+                                    session_id=session["id"],
+                                    camera_id=self._camera_id,
+                                )
+                                self._sender.send(evt)
+                                num_recognized += 1
+                                logger.info(
+                                    "[%s][fallback] %s (%s) conf=%.3f session=%s",
+                                    self._camera_id,
+                                    result.student_name,
+                                    result.student_id,
+                                    result.cosine_similarity,
+                                    session["id"],
+                                )
                 except Exception as exc:
                     logger.debug("Recognition error for track %d: %s", track.track_id, exc)
 
@@ -220,6 +315,28 @@ class CameraPipeline:
             "recog_ms":     recog_ms,
             "active_tracks": len(tracks),
         }
+
+    @staticmethod
+    def _estimate_horizontal_pose_angle_deg(track) -> float:
+        """
+        Estimate yaw-like horizontal pose angle using SCRFD 5-point landmarks.
+
+        Heuristic: the eye x-distance shrinks as yaw increases.
+        We normalize by face width and compare against an expected frontal ratio.
+        """
+        try:
+            x1, _, x2, _ = track.bbox
+            face_width = max(float(x2 - x1), 1e-6)
+            left_eye_x = float(track.kps[0][0])
+            right_eye_x = float(track.kps[1][0])
+            eye_dx = abs(right_eye_x - left_eye_x)
+
+            # Typical frontal ratio is around 0.35 for aligned face detections.
+            frontal_eye_ratio = 0.35
+            ratio = max(0.0, min((eye_dx / face_width) / frontal_eye_ratio, 1.0))
+            return math.degrees(math.acos(ratio))
+        except Exception:
+            return 90.0
 
 
 # ── Main pipeline ─────────────────────────────────────────────────────────────
@@ -269,7 +386,10 @@ class EdgePipeline:
         self._faiss = FAISSIndex(
             self._cfg["faiss"]["index_path"],
             self._cfg["faiss"]["student_map_path"],
-            self._cfg["models"]["recognition"]["cosine_threshold"],
+            self._cfg["models"]["recognition"].get(
+                "primary_threshold",
+                self._cfg["models"]["recognition"].get("cosine_threshold", 0.65),
+            ),
         )
         self._sender = EventSender(
             self._cfg.get("central", {}),

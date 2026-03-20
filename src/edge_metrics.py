@@ -65,6 +65,10 @@ if _PROM_AVAILABLE:
         "smartclass_faces_recognized_total",
         "Total confirmed student identifications"
     )
+    fallback_recognitions_total = _counter(
+        "smartclass_fallback_recognitions_total",
+        "Total confirmed recognitions that required fallback threshold"
+    )
     recognition_latency_gauge = _gauge(
         "smartclass_recognition_latency_ms",
         "Last recognition inference latency in ms"
@@ -103,6 +107,7 @@ else:
     fps_gauge = _Noop()
     faces_detected_counter = _Noop()
     faces_recognized_counter = _Noop()
+    fallback_recognitions_total = _Noop()
     recognition_latency_gauge = _Noop()
     detection_latency_gauge = _Noop()
     cpu_temp_gauge = _Noop()
@@ -165,3 +170,7 @@ def update_pipeline_metrics(fps: float,
 
 def update_queue_depth(depth: int) -> None:
     offline_queue_gauge.set(depth)
+
+
+def increment_fallback_recognitions(count: int = 1) -> None:
+    fallback_recognitions_total.inc(count)

@@ -40,6 +40,11 @@ class Track:
     is_recognized: bool = False
     recognition_frames: int = 0  # how many frames this identity was seen
 
+    # Pending identity from fallback-threshold recognition path.
+    pending_fallback_id: Optional[str] = None
+    pending_fallback_name: Optional[str] = None
+    pending_fallback_frames: int = 0
+
     # Kalman state: [cx, cy, s, r, dcx, dcy, ds]
     # cx, cy = centre; s = area; r = aspect ratio; d* = velocities
     _kf_state: np.ndarray = field(default_factory=lambda: np.zeros(7))
