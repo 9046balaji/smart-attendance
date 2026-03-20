@@ -16,7 +16,7 @@ from difflib import get_close_matches
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .constants import DAY_MAP_V2, DAY_NAMES_V2, PERIOD_TIMES
+from .constants import DAY_MAP_V2, DAY_NAMES_V2, PERIOD_TIMES, python_weekday_to_dow
 
 logger = logging.getLogger(__name__)
 
@@ -484,8 +484,8 @@ async def generate_sessions_for_range(
 
         days_processed += 1
 
-        # Map Python weekday (0=Mon) to schema day_of_week (1=Mon)
-        dow = current.weekday() + 1  # 1=Mon … 6=Sat
+        # Map Python weekday (0=Mon) to schema day_of_week (1=Mon..6=Sat)
+        dow = python_weekday_to_dow(current.weekday())
 
         # Find timetable slots for this day
         slot_conditions = [

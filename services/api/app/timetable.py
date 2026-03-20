@@ -9,7 +9,7 @@ scheduler that opens / closes sessions in real time.
 import asyncio
 import logging
 import re
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time
 from io import BytesIO
 from typing import Optional
 
@@ -23,32 +23,15 @@ from .schemas import (
     TodayScheduleResponse,
     TodayScheduleSlot,
 )
+from .constants import DAY_MAP_V2, IST, PERIOD_TIMES, python_weekday_to_dow
 
 logger = logging.getLogger(__name__)
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
-IST = timezone(timedelta(hours=5, minutes=30))
-
-PERIOD_TIMES: dict[int, tuple[str, str]] = {
-    1: ("08:15", "09:05"),
-    2: ("09:05", "09:55"),
-    3: ("10:10", "11:00"),
-    4: ("11:00", "11:50"),
-    5: ("11:50", "12:40"),
-    6: ("13:40", "14:30"),
-    7: ("14:30", "15:20"),
-    8: ("15:20", "16:05"),
-}
-
-DAY_MAP: dict[str, int] = {
-    "MON": 0, "TUE": 1, "WED": 2, "THU": 3, "FRI": 4, "SAT": 5,
-}
+DAY_MAP = DAY_MAP_V2
 
 ROMAN_MAP: dict[str, int] = {"II": 2, "III": 3, "IV": 4}
-
-DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  1.  XLSX Parser
@@ -375,7 +358,7 @@ async def get_today_schedule(
     """Return today's timetable for a section, with linked session info."""
     now = datetime.now(tz=IST)
     today = now.date()
-    dow = today.weekday()  # 0=Mon
+    dow = python_weekday_to_dow(today.weekday())
 
     result = await db.execute(
         text("""
@@ -418,7 +401,7 @@ async def get_today_schedule(
 
     return TodayScheduleResponse(
         date=today,
-        day=DAY_NAMES[dow] if dow < len(DAY_NAMES) else str(dow),
+        day=today.strftime("%A"),
         section=f"{_int_to_roman(year)} {department}-{section}",
         periods=periods,
     )
@@ -443,7 +426,7 @@ async def create_sessions_from_timetable(
 
     Skips slots that already have a session for that date (idempotent).
     """
-    dow = target_date.weekday()
+    dow = python_weekday_to_dow(target_date.weekday())
 
     conditions = ["ts.day_of_week = :dow", "ts.effective_to IS NULL"]
     params: dict = {"dow": dow, "today": target_date}
@@ -549,7 +532,7 @@ async def session_scheduler() -> None:
         try:
             now = datetime.now(tz=IST)
             today = now.date()
-            dow = today.weekday()
+            dow = python_weekday_to_dow(today.weekday())
             now_time = now.time()
 
             async with async_session_factory() as db:

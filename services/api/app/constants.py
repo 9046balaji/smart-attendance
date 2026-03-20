@@ -37,6 +37,16 @@ DAY_NAMES_V2: dict[int, str] = {
     4: "Thursday", 5: "Friday", 6: "Saturday",
 }
 
+
+def python_weekday_to_dow(weekday: int) -> int:
+    """Convert Python weekday (0=Mon..6=Sun) to DB day_of_week (1=Mon..6=Sat).
+
+    Returns -1 for Sunday, which has no timetable slots in the academic schema.
+    """
+    if weekday == 6:
+        return -1
+    return weekday + 1
+
 # ── VFSTR Branch-code mapping (18 B.Tech programmes) ────────────────────────
 BRANCH_CODES: dict[str, dict[str, str]] = {
     "CS": {"name": "CSE", "school": "School of Computing"},
