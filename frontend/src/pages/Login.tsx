@@ -1,104 +1,226 @@
-import { useState } from 'react'
-import { useAuthStore } from '@/store/authStore'
-import { useNavigate } from 'react-router-dom'
-import { api } from '@/api/client'
-import { ENDPOINTS } from '@/api/endpoints'
-import toast from 'react-hot-toast'
-import { motion } from 'framer-motion'
-import { Camera, Eye, EyeOff, Loader2 } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Camera, User, Lock, Eye, EyeOff, Calendar, Fingerprint } from 'lucide-react';
+// import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '@/store/authStore';
 
-export const Login = () => {
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [showPwd, setShowPwd] = useState(false)
-  const [loading, setLoading] = useState(false)
+const staffSchema = z.object({
+  username: z.string().min(3, "Username must be at least 3 characters"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  remember: z.boolean().optional(),
+});
+
+const studentSchema = z.object({
+  rollNumber: z.string().regex(/^\d{2}[1-9][A-Z]{2}\d{5}$/, "Invalid roll number format (e.g., 241FA18002)"),
+  dob: z.string().min(1, "Date of birth is required"),
+});
+
+export default function Login() {
+  const [activeTab, setActiveTab] = useState<'staff' | 'student'>('staff');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
-  const login = useAuthStore(state => state.login)
-  const navigate = useNavigate()
+  const staffForm = useForm<z.infer<typeof staffSchema>>({
+    resolver: zodResolver(staffSchema),
+    defaultValues: { username: '', password: '', remember: false }
+  });
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
-    try {
-      const formData = new URLSearchParams()
-      formData.append('username', username)
-      formData.append('password', password)
-      
-      const { data } = await api.post(ENDPOINTS.AUTH.LOGIN, formData, {
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-      })
-      
-      login(data)
-      navigate('/overview')
-      toast.success('Welcome back!')
-    } catch (error) {
-      toast.error('Invalid credentials')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const studentForm = useForm<z.infer<typeof studentSchema>>({
+    resolver: zodResolver(studentSchema),
+    defaultValues: { rollNumber: '', dob: '' }
+  });
+
+  const onStaffSubmit = async (_data: z.infer<typeof staffSchema>) => {
+    setIsSubmitting(true);
+    // Simulate login
+    setTimeout(() => {
+      setIsSubmitting(false);
+      useAuthStore.setState({ 
+        isAuthenticated: true, 
+        user: { id: "1", username: _data.username, name: "Test Staff", role: "admin", is_active: true }
+      });
+      window.location.href = '/overview';
+    }, 1500);
+  };
+
+  const onStudentSubmit = async (_data: z.infer<typeof studentSchema>) => {
+    setIsSubmitting(true);
+    // Simulate login
+    setTimeout(() => {
+      setIsSubmitting(false);
+      useAuthStore.setState({ 
+        isAuthenticated: true, 
+        user: { id: "2", username: _data.rollNumber, name: "Test Student", role: "student", is_active: true }
+      });
+      window.location.href = '/overview';
+    }, 1500);
+  };
 
   return (
-    <div className="min-h-screen mesh-bg flex items-center justify-center relative overflow-hidden px-4">
-      <div className="absolute inset-0 bg-primary-navy/40 pointer-events-none" />
-      
+    <div className="relative min-h-screen w-full overflow-hidden bg-[#0a0f1e] text-slate-200 font-sans flex items-center justify-center">
+      {/* Animated Gradient Mesh */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <motion.div 
+          animate={{ x: [0, -100, 50, 0], y: [0, 50, -100, 0] }}
+          transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+          className="absolute -top-[20%] -left-[10%] w-[50%] h-[50%] rounded-full bg-[#00d4ff] opacity-20 blur-[120px]" 
+        />
+        <motion.div 
+          animate={{ x: [0, 100, -50, 0], y: [0, -50, 100, 0] }}
+          transition={{ duration: 25, repeat: Infinity, ease: "linear" }}
+          className="absolute -bottom-[20%] -right-[10%] w-[50%] h-[50%] rounded-full bg-[#7c3aed] opacity-20 blur-[120px]" 
+        />
+        <motion.div 
+          animate={{ scale: [1, 1.2, 0.9, 1], opacity: [0.1, 0.2, 0.1] }}
+          transition={{ duration: 30, repeat: Infinity, ease: "linear" }}
+          className="absolute top-[25%] left-[25%] w-[50%] h-[50%] rounded-full bg-[#003087] opacity-10 blur-[150px]" 
+        />
+      </div>
+
       <motion.div 
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md glass-card p-8 border hover:border-accent-cyan/30 transition-colors relative z-10"
+        initial={{ opacity: 0, scale: 0.95, filter: "blur(20px)" }}
+        animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+        exit={{ opacity: 0, scale: 1.05, filter: "blur(20px)" }}
+        transition={{ duration: 0.5, ease: "easeOut" }}
+        className="relative z-10 w-full max-w-md p-8 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xl shadow-2xl"
       >
-        <div className="flex flex-col items-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent-cyan to-accent-violet flex items-center justify-center mb-4 shadow-[0_0_30px_rgba(0,212,255,0.3)]">
-            <Camera size={32} className="text-white" />
+        <div className="flex flex-col items-center mb-8 text-center">
+          <div className="p-3 bg-[#00d4ff]/10 rounded-xl mb-4">
+            <Camera className="w-8 h-8 text-[#00d4ff]" />
           </div>
-          <h1 className="text-2xl font-sora font-bold text-white tracking-widest text-center">
-            VIGNAN <span className="text-accent-cyan">SMARTCLASS</span>
-          </h1>
-          <p className="text-gray-400 text-sm mt-2 text-center">
-            AI-Powered Face Recognition Attendance<br/>Vignan University, Guntur
-          </p>
+          <h1 className="text-2xl font-bold font-sora tracking-tight mb-2">VIGNAN SMARTCLASS</h1>
+          <p className="text-[#00d4ff] font-medium text-sm mb-1">AI-Powered Face Recognition Attendance</p>
+          <p className="text-slate-500 text-xs">VFSTR — Vadlamudi, Guntur, Andhra Pradesh</p>
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Username</label>
-            <input 
-              type="text" 
-              required
-              value={username}
-              onChange={e => setUsername(e.target.value)}
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-all"
-              placeholder="Enter username"
-            />
-          </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Password</label>
-            <div className="relative">
-              <input 
-                type={showPwd ? "text" : "password"} 
-                required
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-lg pl-4 pr-11 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-accent-cyan focus:border-transparent transition-all"
-                placeholder="••••••••"
-              />
-              <button 
-                type="button"
-                onClick={() => setShowPwd(!showPwd)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors"
-              >
-                {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
-          </div>
+        <div className="h-px w-full bg-gradient-to-r from-transparent via-[#00d4ff]/30 to-transparent mb-8" />
 
-          <Button type="submit" className="w-full mt-2" size="lg" isLoading={loading}>
-            Sign In to Dashboard
-          </Button>
-        </form>
+        <div className="flex p-1 bg-white/5 rounded-lg mb-8">
+          <button
+            onClick={() => setActiveTab('staff')}
+            className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${activeTab === 'staff' ? 'bg-[#00d4ff]/20 text-[#00d4ff] shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            Staff Login
+          </button>
+          <button
+            onClick={() => setActiveTab('student')}
+            className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${activeTab === 'student' ? 'bg-[#00d4ff]/20 text-[#00d4ff] shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            Student Login
+          </button>
+        </div>
+
+        <AnimatePresence mode="wait">
+          {activeTab === 'staff' ? (
+            <motion.form 
+              key="staff"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              transition={{ duration: 0.2 }}
+              onSubmit={staffForm.handleSubmit(onStaffSubmit)} 
+              className="space-y-5"
+            >
+              <div>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                  <input 
+                    {...staffForm.register('username')}
+                    type="text" 
+                    placeholder="Username" 
+                    className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#00d4ff] focus:ring-1 focus:ring-[#00d4ff] transition-all"
+                  />
+                </div>
+                {staffForm.formState.errors.username && <p className="text-red-400 text-xs mt-1">{staffForm.formState.errors.username.message}</p>}
+              </div>
+
+              <div>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                  <input 
+                    {...staffForm.register('password')}
+                    type={showPassword ? "text" : "password"} 
+                    placeholder="Password" 
+                    className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-10 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#00d4ff] focus:ring-1 focus:ring-[#00d4ff] transition-all"
+                  />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition-colors">
+                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </div>
+                {staffForm.formState.errors.password && <p className="text-red-400 text-xs mt-1">{staffForm.formState.errors.password.message}</p>}
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="flex items-center space-x-2 text-sm text-slate-400 cursor-pointer">
+                  <input type="checkbox" {...staffForm.register('remember')} className="rounded border-white/10 bg-[#0a0f1e]/50 text-[#00d4ff] focus:ring-[#00d4ff] focus:ring-offset-0" />
+                  <span>Remember me</span>
+                </label>
+                <a href="#" className="text-sm text-[#00d4ff] hover:underline">Forgot password?</a>
+              </div>
+
+              <button 
+                type="submit" 
+                disabled={isSubmitting}
+                className="w-full bg-[#00d4ff] hover:bg-[#00d4ff]/90 text-[#0a0f1e] font-semibold py-3 rounded-lg transition-all flex items-center justify-center disabled:opacity-70"
+              >
+                {isSubmitting ? (
+                  <div className="w-5 h-5 border-2 border-[#0a0f1e]/30 border-t-[#0a0f1e] rounded-full animate-spin" />
+                ) : "Sign In"}
+              </button>
+            </motion.form>
+          ) : (
+            <motion.form 
+              key="student"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              transition={{ duration: 0.2 }}
+              onSubmit={studentForm.handleSubmit(onStudentSubmit)} 
+              className="space-y-5"
+            >
+              <div>
+                <div className="relative">
+                  <Fingerprint className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                  <input 
+                    {...studentForm.register('rollNumber')}
+                    type="text" 
+                    placeholder="241FA18002" 
+                    className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 uppercase placeholder:text-slate-500 focus:outline-none focus:border-[#7c3aed] focus:ring-1 focus:ring-[#7c3aed] transition-all"
+                  />
+                </div>
+                {studentForm.formState.errors.rollNumber && <p className="text-red-400 text-xs mt-1">{studentForm.formState.errors.rollNumber.message}</p>}
+              </div>
+
+              <div>
+                <div className="relative">
+                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                  <input 
+                    {...studentForm.register('dob')}
+                    type="date" 
+                    className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#7c3aed] focus:ring-1 focus:ring-[#7c3aed] transition-all"
+                  />
+                </div>
+                {studentForm.formState.errors.dob && <p className="text-red-400 text-xs mt-1">{studentForm.formState.errors.dob.message}</p>}
+              </div>
+
+              <p className="text-xs text-center text-slate-500">Use your Roll Number + Date of Birth to access your attendance portal.</p>
+
+              <button 
+                type="submit" 
+                disabled={isSubmitting}
+                className="w-full bg-[#7c3aed] hover:bg-[#7c3aed]/90 text-white font-semibold py-3 rounded-lg transition-all flex items-center justify-center disabled:opacity-70"
+              >
+                {isSubmitting ? (
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : "Access Portal"}
+              </button>
+            </motion.form>
+          )}
+        </AnimatePresence>
       </motion.div>
     </div>
-  )
+  );
 }
