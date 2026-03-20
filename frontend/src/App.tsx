@@ -20,17 +20,18 @@ const Compliance = lazy(() => import('@/pages/Compliance'));
 const Notifications = lazy(() => import('@/pages/Notifications'));
 const MOOC = lazy(() => import('@/pages/MOOC'));
 const Analytics = lazy(() => import('@/pages/Analytics'));
-const NotFound = lazy(() => import('@/pages/NotFound').then(m => ({ default: m.NotFound })));
 
 // Named exports (based on actual exports in the files)
 const Timetable = lazy(() => import('@/pages/Timetable').then(m => ({ default: m.Timetable })));
 const Summary = lazy(() => import('@/pages/Summary').then(m => ({ default: m.Summary })));
 const Users = lazy(() => import('@/pages/Users').then(m => ({ default: m.Users })));
 const Audit = lazy(() => import('@/pages/Audit').then(m => ({ default: m.Audit })));
+const NotFound = lazy(() => import('@/pages/NotFound').then(m => ({ default: m.NotFound })));
 
-// Pages being created by other agents (assume default exports for now)
+// Default-exported pages
 const StudentPortal = lazy(() => import('@/pages/StudentPortal'));
 const LeaveOD = lazy(() => import('@/pages/LeaveOD'));
+const Unauthorized = lazy(() => import('@/pages/Unauthorized'));
 
 // Loading fallback for Suspense
 const LoadingFallback = () => (
@@ -58,12 +59,7 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
 
 // Auth listener for handling logout events
 const AuthListener = () => {
-  const navigate = useNavigate();
-  const { isAuthenticated } = useAuthStore();
-  
-  // Handle auth logout events from API interceptor
-  // In a real app, this would listen to custom events or state changes
-  
+  // TODO: Implement auth logout listener when auth store dispatches 'auth:logout' event
   return null;
 };
 
