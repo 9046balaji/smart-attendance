@@ -16,6 +16,9 @@ Alert thresholds from Performance Plan §Key Metrics to Track:
 import logging
 import time
 import threading
+import json
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +36,12 @@ try:
     _PSUTIL_AVAILABLE = True
 except ImportError:
     _PSUTIL_AVAILABLE = False
+
+try:
+    import redis
+    _REDIS_AVAILABLE = True
+except ImportError:
+    _REDIS_AVAILABLE = False
 
 # ── Metric Definitions ────────────────────────────────────────────────────────
 
@@ -117,6 +126,167 @@ else:
     pipeline_frames_counter = _Noop()
 
 
+# ── Shared Health State ──────────────────────────────────────────────────────
+
+_health_lock = threading.Lock()
+_health_started_ts = time.time()
+_health_state = {
+    "device_id": "UNKNOWN",
+    "room_id": "UNKNOWN",
+    "fps": 0.0,
+    "active_tracks": 0,
+    "queue_depth": 0,
+    "faiss_enrolled": 0,
+    "last_recognition_ts": 0.0,
+    "last_fps_update_ts": 0.0,
+}
+
+_health_server_instance = None
+_heartbeat_instance = None
+
+
+def _read_health_snapshot() -> dict:
+    with _health_lock:
+        snap = dict(_health_state)
+    snap["uptime_sec"] = int(max(0, time.time() - _health_started_ts))
+    return snap
+
+
+def _is_health_degraded(snapshot: dict) -> bool:
+    if (time.time() - float(snapshot.get("last_fps_update_ts", 0.0))) > 30.0:
+        return True
+    if int(snapshot.get("queue_depth", 0)) > 5000:
+        return True
+    return False
+
+
+class HealthServer:
+    """Minimal HTTP health endpoint server for liveness and diagnostics."""
+
+    def __init__(self, port: int, device_id: str, room_id: str):
+        self._port = int(port)
+        with _health_lock:
+            _health_state["device_id"] = device_id
+            _health_state["room_id"] = room_id
+
+    def start(self) -> None:
+        handler_cls = self._build_handler()
+        server = HTTPServer(("0.0.0.0", self._port), handler_cls)
+        t = threading.Thread(target=server.serve_forever, daemon=True, name="health-server")
+        t.start()
+        logger.info("Health server started on port %d", self._port)
+
+    @staticmethod
+    def _build_handler():
+        class Handler(BaseHTTPRequestHandler):
+            server_version = "SmartClassHealth/1.0"
+
+            def do_GET(self):
+                if self.path == "/health":
+                    snap = _read_health_snapshot()
+                    degraded = _is_health_degraded(snap)
+                    body = {
+                        "status": "degraded" if degraded else "ok",
+                        "device_id": snap["device_id"],
+                        "room_id": snap["room_id"],
+                        "fps": float(snap["fps"]),
+                        "active_tracks": int(snap["active_tracks"]),
+                        "queue_depth": int(snap["queue_depth"]),
+                        "uptime_sec": int(snap["uptime_sec"]),
+                        "faiss_enrolled": int(snap["faiss_enrolled"]),
+                        "last_recognition_ts": float(snap["last_recognition_ts"]),
+                    }
+                    self._write_json(
+                        HTTPStatus.SERVICE_UNAVAILABLE if degraded else HTTPStatus.OK,
+                        body,
+                    )
+                    return
+
+                if self.path == "/metrics":
+                    if not _PROM_AVAILABLE:
+                        self._write_json(
+                            HTTPStatus.SERVICE_UNAVAILABLE,
+                            {"error": "prometheus_unavailable"},
+                        )
+                        return
+                    from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+                    payload = generate_latest()
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", CONTENT_TYPE_LATEST)
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                    return
+
+                self._write_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+
+            def _write_json(self, status: int, body: dict) -> None:
+                data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+                self.send_response(int(status))
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, fmt: str, *args):
+                logger.debug("health_http: " + fmt, *args)
+
+        return Handler
+
+
+class RedisHeartbeat:
+    """Periodic lightweight heartbeat publisher to Redis Streams."""
+
+    def __init__(self, redis_cfg: dict, device_id: str, room_id: str):
+        self._redis_cfg = redis_cfg or {}
+        self._device_id = device_id
+        self._room_id = room_id
+
+    def start(self) -> None:
+        t = threading.Thread(target=self._loop, daemon=True, name="redis-heartbeat")
+        t.start()
+
+    def _loop(self) -> None:
+        if not _REDIS_AVAILABLE:
+            return
+
+        host = self._redis_cfg.get("host", "127.0.0.1")
+        port = int(self._redis_cfg.get("port", 6379))
+        password = self._redis_cfg.get("password", "")
+        stream_name = self._redis_cfg.get("heartbeat_stream", "heartbeat_stream")
+
+        while True:
+            try:
+                snap = _read_health_snapshot()
+                fps = float(snap.get("fps", 0.0))
+                queue_depth = int(snap.get("queue_depth", 0))
+                status = "degraded" if (fps < 5.0 or queue_depth > 1000) else "ok"
+
+                client = redis.Redis(
+                    host=host,
+                    port=port,
+                    password=password,
+                    socket_connect_timeout=2,
+                    socket_timeout=2,
+                    decode_responses=True,
+                )
+                client.xadd(
+                    stream_name,
+                    {
+                        "device_id": self._device_id,
+                        "room_id": self._room_id,
+                        "ts": str(time.time()),
+                        "fps": str(fps),
+                        "queue": str(queue_depth),
+                        "status": status,
+                    },
+                )
+            except Exception:
+                # Must never crash pipeline if Redis is down.
+                pass
+            time.sleep(30)
+
+
 # ── System Metrics Collector ──────────────────────────────────────────────────
 
 def _collect_system_metrics() -> None:
@@ -136,17 +306,48 @@ def _collect_system_metrics() -> None:
         time.sleep(5)
 
 
-def start_metrics_server(port: int = 9100) -> None:
+def start_metrics_server(port: int = 9100,
+                         health_port: int = 8081,
+                         device_id: str = "UNKNOWN",
+                         room_id: str = "UNKNOWN",
+                         redis_cfg: dict | None = None) -> None:
     """Start Prometheus HTTP endpoint and background system metrics collector."""
     if not _PROM_AVAILABLE:
         logger.info("Prometheus metrics disabled (prometheus_client not installed).")
-        return
-
-    start_http_server(port)
-    logger.info("Prometheus metrics server started on port %d", port)
+    else:
+        start_http_server(port)
+        logger.info("Prometheus metrics server started on port %d", port)
 
     t = threading.Thread(target=_collect_system_metrics, daemon=True, name="sys-metrics")
     t.start()
+
+    # Also expose a simple JSON /health endpoint and Redis heartbeat.
+    start_health_server(
+        port=health_port,
+        device_id=device_id,
+        room_id=room_id,
+        redis_cfg=redis_cfg or {},
+    )
+
+
+def start_health_server(port: int,
+                        device_id: str,
+                        room_id: str,
+                        redis_cfg: dict) -> None:
+    """Start health HTTP server and Redis heartbeat publisher once."""
+    global _health_server_instance, _heartbeat_instance
+
+    with _health_lock:
+        _health_state["device_id"] = device_id
+        _health_state["room_id"] = room_id
+
+    if _health_server_instance is None:
+        _health_server_instance = HealthServer(port, device_id, room_id)
+        _health_server_instance.start()
+
+    if _heartbeat_instance is None:
+        _heartbeat_instance = RedisHeartbeat(redis_cfg, device_id, room_id)
+        _heartbeat_instance.start()
 
 
 def update_pipeline_metrics(fps: float,
@@ -170,7 +371,25 @@ def update_pipeline_metrics(fps: float,
 
 def update_queue_depth(depth: int) -> None:
     offline_queue_gauge.set(depth)
+    with _health_lock:
+        _health_state["queue_depth"] = int(depth)
 
 
 def increment_fallback_recognitions(count: int = 1) -> None:
     fallback_recognitions_total.inc(count)
+
+
+def update_health_state(fps: float,
+                        queue_depth: int,
+                        active_tracks: int,
+                        faiss_enrolled: int,
+                        last_recognition_ts: float) -> None:
+    """Update health snapshot used by /health and Redis heartbeat."""
+    now = time.time()
+    with _health_lock:
+        _health_state["fps"] = float(fps)
+        _health_state["queue_depth"] = int(queue_depth)
+        _health_state["active_tracks"] = int(active_tracks)
+        _health_state["faiss_enrolled"] = int(faiss_enrolled)
+        _health_state["last_recognition_ts"] = float(last_recognition_ts)
+        _health_state["last_fps_update_ts"] = now

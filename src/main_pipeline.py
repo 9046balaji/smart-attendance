@@ -43,7 +43,8 @@ from recognizer    import MobileFaceNetRecognizer
 from faiss_search  import FAISSIndex
 from event_sender  import EventSender, AttendanceEvent
 from edge_metrics  import (start_metrics_server, update_pipeline_metrics,
-                            update_queue_depth, increment_fallback_recognitions)
+                            update_queue_depth, increment_fallback_recognitions,
+                            update_health_state)
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +154,7 @@ class CameraPipeline:
         self._fps_counter = 0
         self._fps_ts      = time.time()
         self._current_fps = 0.0
+        self._last_recognition_ts = 0.0
 
     def process(self, frame: Frame, session: Optional[dict]) -> dict:
         """
@@ -220,6 +222,7 @@ class CameraPipeline:
                             )
                             self._sender.send(evt)
                             num_recognized += 1
+                            self._last_recognition_ts = now
                             logger.info(
                                 "[%s] %s (%s) conf=%.3f session=%s",
                                 self._camera_id, result.student_name,
@@ -288,6 +291,7 @@ class CameraPipeline:
                                 )
                                 self._sender.send(evt)
                                 num_recognized += 1
+                                self._last_recognition_ts = now
                                 logger.info(
                                     "[%s][fallback] %s (%s) conf=%.3f session=%s",
                                     self._camera_id,
@@ -314,6 +318,7 @@ class CameraPipeline:
             "detect_ms":    detect_ms,
             "recog_ms":     recog_ms,
             "active_tracks": len(tracks),
+            "last_recognition_ts": self._last_recognition_ts,
         }
 
     @staticmethod
@@ -416,7 +421,14 @@ class EdgePipeline:
         }
 
         if self._cfg.get("metrics", {}).get("enabled", True):
-            start_metrics_server(self._cfg["metrics"].get("port", 9100))
+            metrics_cfg = self._cfg["metrics"]
+            start_metrics_server(
+                port=metrics_cfg.get("port", 9100),
+                health_port=metrics_cfg.get("health_port", 8081),
+                device_id=self._device_id,
+                room_id=self._room_id,
+                redis_cfg=self._cfg.get("central", {}).get("redis", {}),
+            )
 
         self._running = True
         signal.signal(signal.SIGINT,  self._shutdown)
@@ -449,6 +461,13 @@ class EdgePipeline:
                 detect_ms=stats["detect_ms"],
                 recog_ms=stats["recog_ms"],
                 active_tracks=stats["active_tracks"],
+            )
+            update_health_state(
+                fps=stats["fps"],
+                queue_depth=0,
+                active_tracks=stats["active_tracks"],
+                faiss_enrolled=self._faiss.total_enrolled,
+                last_recognition_ts=stats["last_recognition_ts"],
             )
 
         self._capture.stop()
