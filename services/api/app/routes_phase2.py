@@ -24,7 +24,7 @@ from __future__ import annotations
 import io
 import logging
 from datetime import date, datetime, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
@@ -63,6 +63,7 @@ from .schemas_phase2 import (
     StudentFullSummaryResponse,
     StudentSectionRow,
 )
+from .rate_limiter import limiter
 
 logger = logging.getLogger(__name__)
 
@@ -348,7 +349,9 @@ async def override_attendance(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 @router.get("/attendance/summary/student/{student_id}", response_model=StudentFullSummaryResponse)
+@limiter.limit("60/minute")
 async def get_student_summary(
+    request: Request,
     student_id: str,
     semester: int = Query(..., ge=1, le=8),
     from_date: Optional[date] = None,
@@ -395,7 +398,9 @@ async def get_student_summary(
 
 
 @router.get("/attendance/summary/section", response_model=SectionSummaryResponse)
+@limiter.limit("60/minute")
 async def get_section_summary(
+    request: Request,
     department_code: str = Query(...),
     year: int = Query(..., ge=1, le=4),
     section: str = Query(...),
@@ -438,7 +443,9 @@ async def get_section_summary(
 
 
 @router.get("/attendance/defaulters", response_model=DefaulterListResponse)
+@limiter.limit("60/minute")
 async def get_defaulters(
+    request: Request,
     department_code: Optional[str] = None,
     year: Optional[int] = None,
     section: Optional[str] = None,
@@ -485,7 +492,9 @@ async def get_defaulters(
 
 
 @router.get("/attendance/exam-eligibility", response_model=ExamEligibilityResponse)
+@limiter.limit("60/minute")
 async def get_exam_eligibility(
+    request: Request,
     department_code: str = Query(...),
     year: int = Query(..., ge=1, le=4),
     section: str = Query(...),
@@ -495,36 +504,188 @@ async def get_exam_eligibility(
     db: AsyncSession = Depends(get_db),
 ):
     """Per-student per-subject exam eligibility: eligible/conditional/barred."""
-    calc = AttendanceCalculator(db)
-    section_rows = await calc.get_section_summary(
-        department_code=department_code,
-        year=year,
-        section=section,
-        semester=semester,
+    dept = await db.execute(
+        text("SELECT id FROM departments WHERE code = :code"),
+        {"code": department_code},
     )
+    dept_row = dept.mappings().first()
+    if not dept_row:
+        return ExamEligibilityResponse(
+            department_code=department_code,
+            year=year,
+            section=section,
+            semester=semester,
+            students=[],
+        )
+
+    dept_id = dept_row["id"]
+
+    students_result = await db.execute(
+        text("""
+            SELECT id, name
+            FROM students
+            WHERE department_id = :dept_id
+              AND year = :year
+              AND section = :section
+              AND is_active = TRUE
+            ORDER BY name
+        """),
+        {"dept_id": dept_id, "year": year, "section": section},
+    )
+    students = students_result.mappings().all()
+
+    if not students:
+        return ExamEligibilityResponse(
+            department_code=department_code,
+            year=year,
+            section=section,
+            semester=semester,
+            students=[],
+        )
+
+    student_ids = [s["id"] for s in students]
+
+    # One preloaded section query for all student x subject x session_type stats.
+    stats_result = await db.execute(
+        text("""
+            SELECT
+                s.id AS student_id,
+                s.name AS student_name,
+                sess.subject_id,
+                sub.code AS subject_code,
+                sub.name AS subject_name,
+                sess.session_type,
+                COUNT(sess.id) AS total_sessions,
+                COUNT(ar.id) FILTER (
+                    WHERE ar.status IN ('present', 'late', 'od_present')
+                ) AS attended_sessions
+            FROM students s
+            JOIN sessions sess
+                ON sess.department_id = :dept_id
+               AND sess.year = :year
+               AND sess.section = :section
+               AND sess.status IN ('completed', 'ongoing')
+               AND sess.subject_id IS NOT NULL
+               AND (
+                    COALESCE(s.is_lateral_entry, FALSE) = FALSE
+                    OR s.enrollment_date IS NULL
+                    OR sess.session_date >= s.enrollment_date
+               )
+            JOIN subjects sub ON sub.id = sess.subject_id
+            LEFT JOIN attendance_records ar
+                ON ar.session_id = sess.id
+               AND ar.student_id = s.id
+            WHERE s.department_id = :dept_id
+              AND s.year = :year
+              AND s.section = :section
+              AND s.is_active = TRUE
+              AND sub.semester = :semester
+            GROUP BY s.id, s.name, sess.subject_id, sub.code, sub.name, sess.session_type
+            ORDER BY s.name, sub.code, sess.session_type
+        """),
+        {
+            "dept_id": dept_id,
+            "year": year,
+            "section": section,
+            "semester": semester,
+        },
+    )
+    stats_rows = stats_result.mappings().all()
+
+    cond_result = await db.execute(
+        text("""
+            SELECT student_id, subject_id, COALESCE(SUM(sessions_condoned), 0) AS condoned
+            FROM condonation_requests
+            WHERE hod_decision = 'approved'
+              AND student_id = ANY(:student_ids)
+            GROUP BY student_id, subject_id
+        """),
+        {"student_ids": student_ids},
+    )
+    cond_map = {
+        (r["student_id"], int(r["subject_id"])): int(r["condoned"] or 0)
+        for r in cond_result.mappings().all()
+    }
+
+    stats_map: dict[tuple[str, int], dict] = {}
+    for r in stats_rows:
+        key = (r["student_id"], int(r["subject_id"]))
+        if key not in stats_map:
+            stats_map[key] = {
+                "subject_code": r["subject_code"] or "",
+                "subject_name": r["subject_name"] or "",
+                "L": {"total": 0, "attended": 0},
+                "T": {"total": 0, "attended": 0},
+                "P": {"total": 0, "attended": 0},
+            }
+        stype = r["session_type"]
+        if stype in ("L", "T", "P"):
+            stats_map[key][stype]["total"] = int(r["total_sessions"] or 0)
+            stats_map[key][stype]["attended"] = int(r["attended_sessions"] or 0)
 
     student_eligibilities = []
-    for stu_row in section_rows:
+    for stu in students:
+        sid = stu["id"]
+        subj_keys = sorted([k for k in stats_map.keys() if k[0] == sid], key=lambda k: stats_map[k]["subject_code"])
         elig_results = []
         overall_status = EligibilityStatus.eligible
-        for subj in stu_row.subjects:
-            er = await calc.calculate_exam_eligibility(
-                student_id=stu_row.student_id,
-                subject_id=subj.subject_id,
-                semester=semester,
+
+        for _, subj_id in subj_keys:
+            data = stats_map[(sid, subj_id)]
+            total_sessions = data["L"]["total"] + data["T"]["total"] + data["P"]["total"]
+            total_attended = data["L"]["attended"] + data["T"]["attended"] + data["P"]["attended"]
+            raw = Decimal("0.00") if total_sessions == 0 else (
+                Decimal(total_attended * 100) / Decimal(total_sessions)
+            ).quantize(Decimal("0.01"))
+
+            condoned = cond_map.get((sid, subj_id), 0)
+            effective_attended = total_attended + condoned
+            effective = Decimal("0.00") if total_sessions == 0 else (
+                Decimal(effective_attended * 100) / Decimal(total_sessions)
+            ).quantize(Decimal("0.01"))
+
+            if effective >= Decimal("75"):
+                status = EligibilityStatus.eligible
+            elif effective >= Decimal("65") and condoned > 0:
+                status = EligibilityStatus.conditional
+            else:
+                status = EligibilityStatus.barred
+
+            shortfall = 0
+            if effective < Decimal("75") and total_sessions > 0:
+                needed = int(
+                    (Decimal("0.75") * total_sessions).to_integral_value(
+                        rounding=ROUND_HALF_UP
+                    )
+                )
+                shortfall = max(0, needed - total_attended)
+
+            er = EligibilityResult(
+                student_id=sid,
+                subject_id=subj_id,
+                subject_code=data["subject_code"],
+                subject_name=data["subject_name"],
+                status=status,
+                raw_percentage=raw,
+                effective_percentage=effective,
+                condonation_applied=condoned > 0,
+                shortfall_sessions=shortfall,
             )
             elig_results.append(er)
-            if er.status == EligibilityStatus.barred:
+
+            if status == EligibilityStatus.barred:
                 overall_status = EligibilityStatus.barred
-            elif er.status == EligibilityStatus.conditional and overall_status != EligibilityStatus.barred:
+            elif status == EligibilityStatus.conditional and overall_status != EligibilityStatus.barred:
                 overall_status = EligibilityStatus.conditional
 
-        student_eligibilities.append(StudentEligibilityRow(
-            student_id=stu_row.student_id,
-            student_name=stu_row.student_name,
-            subjects=elig_results,
-            overall_status=overall_status,
-        ))
+        student_eligibilities.append(
+            StudentEligibilityRow(
+                student_id=sid,
+                student_name=stu["name"],
+                subjects=elig_results,
+                overall_status=overall_status,
+            )
+        )
 
     resp = ExamEligibilityResponse(
         department_code=department_code,
@@ -850,7 +1011,9 @@ async def list_condonation_requests(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 @router.get("/reports/section-attendance")
+@limiter.limit("10/minute")
 async def report_section_attendance(
+    request: Request,
     department_code: str = Query(...),
     year: int = Query(..., ge=1, le=4),
     section: str = Query(...),
@@ -889,7 +1052,9 @@ async def report_section_attendance(
 
 
 @router.get("/reports/defaulter-list")
+@limiter.limit("10/minute")
 async def report_defaulter_list(
+    request: Request,
     department_code: str = Query(...),
     year: int = Query(..., ge=1, le=4),
     section: str = Query(...),
@@ -927,7 +1092,9 @@ async def report_defaulter_list(
 
 
 @router.get("/reports/faculty-load")
+@limiter.limit("10/minute")
 async def report_faculty_load(
+    request: Request,
     department_code: str = Query(...),
     semester: int = Query(..., ge=1, le=8),
     from_date: Optional[date] = None,
@@ -1006,7 +1173,9 @@ async def report_faculty_load(
 
 
 @router.get("/reports/semester-summary")
+@limiter.limit("10/minute")
 async def report_semester_summary(
+    request: Request,
     department_code: str = Query(...),
     semester: int = Query(..., ge=1, le=8),
     current_user=Depends(require_role("superadmin", "admin")),

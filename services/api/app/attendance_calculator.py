@@ -13,6 +13,7 @@ R22 regulation:
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Optional
@@ -54,6 +55,134 @@ class AttendanceCalculator:
     def __init__(self, db: AsyncSession):
         self.db = db
 
+    async def _bulk_section_stats(
+        self,
+        dept_id: int,
+        year: int,
+        section: str,
+        from_date: Optional[date] = None,
+        to_date: Optional[date] = None,
+        semester: Optional[int] = None,
+        student_ids: Optional[list[str]] = None,
+    ):
+        """Return aggregated stats for students x subjects x session_type in one query."""
+        params: dict = {
+            "dept_id": dept_id,
+            "year": year,
+            "section": section,
+            "from_date": from_date,
+            "to_date": to_date,
+        }
+        student_filter = ""
+        if student_ids:
+            params["student_ids"] = student_ids
+            student_filter = " AND s.id = ANY(:student_ids)"
+
+        semester_filter = ""
+        if semester and semester > 0:
+            params["semester"] = semester
+            semester_filter = " AND sub.semester = :semester"
+
+        result = await self.db.execute(
+            text(f"""
+                SELECT
+                    s.id AS student_id,
+                    s.name AS student_name,
+                    sess.subject_id,
+                    sub.code AS subject_code,
+                    sub.name AS subject_name,
+                    sess.session_type,
+                    COUNT(sess.id) AS total_sessions,
+                    COUNT(ar.id) FILTER (
+                        WHERE ar.status IN ('present', 'late', 'od_present')
+                    ) AS attended_sessions
+                FROM students s
+                JOIN sessions sess
+                    ON sess.department_id = :dept_id
+                   AND sess.year = :year
+                   AND sess.section = :section
+                   AND sess.status IN ('completed', 'ongoing')
+                   AND sess.subject_id IS NOT NULL
+                   AND (:from_date IS NULL OR sess.session_date >= :from_date)
+                   AND (:to_date IS NULL OR sess.session_date <= :to_date)
+                   AND (
+                        COALESCE(s.is_lateral_entry, FALSE) = FALSE
+                        OR s.enrollment_date IS NULL
+                        OR sess.session_date >= s.enrollment_date
+                   )
+                JOIN subjects sub ON sub.id = sess.subject_id
+                LEFT JOIN attendance_records ar
+                    ON ar.session_id = sess.id
+                   AND ar.student_id = s.id
+                WHERE s.department_id = :dept_id
+                  AND s.year = :year
+                  AND s.section = :section
+                  AND s.is_active = TRUE
+                  {student_filter}
+                  {semester_filter}
+                GROUP BY s.id, s.name, sess.subject_id, sub.code, sub.name, sess.session_type
+                ORDER BY s.name, sub.code, sess.session_type
+            """),
+            params,
+        )
+        return result.mappings().all()
+
+    @staticmethod
+    def _build_subject_summary_from_rows(
+        student_id: str,
+        subject_id: int,
+        rows,
+        condoned_sessions: int = 0,
+    ) -> SubjectAttendanceSummary:
+        l_total = l_attended = 0
+        t_total = t_attended = 0
+        p_total = p_attended = 0
+        subject_code = ""
+        subject_name = ""
+
+        for r in rows:
+            if r["student_id"] != student_id or r["subject_id"] != subject_id:
+                continue
+            subject_code = r["subject_code"] or ""
+            subject_name = r["subject_name"] or ""
+            stype = r["session_type"]
+            total = int(r["total_sessions"] or 0)
+            attended = int(r["attended_sessions"] or 0)
+            if stype == "L":
+                l_total, l_attended = total, attended
+            elif stype == "T":
+                t_total, t_attended = total, attended
+            elif stype == "P":
+                p_total, p_attended = total, attended
+
+        total_sessions = l_total + t_total + p_total
+        total_attended = l_attended + t_attended + p_attended
+        raw_percentage = _pct(total_attended, total_sessions)
+        effective_attended = total_attended + max(0, condoned_sessions)
+        effective_percentage = _pct(effective_attended, total_sessions)
+
+        if effective_percentage >= Decimal("75"):
+            elig = EligibilityStatus.eligible
+        elif effective_percentage >= Decimal("65") and condoned_sessions > 0:
+            elig = EligibilityStatus.conditional
+        else:
+            elig = EligibilityStatus.barred
+
+        return SubjectAttendanceSummary(
+            subject_id=subject_id,
+            subject_code=subject_code,
+            subject_name=subject_name,
+            lecture=SessionTypeBreakdown(total=l_total, attended=l_attended, percentage=_pct(l_attended, l_total)),
+            tutorial=SessionTypeBreakdown(total=t_total, attended=t_attended, percentage=_pct(t_attended, t_total)),
+            practical=SessionTypeBreakdown(total=p_total, attended=p_attended, percentage=_pct(p_attended, p_total)),
+            total_sessions=total_sessions,
+            total_attended=total_attended,
+            overall_percentage=raw_percentage,
+            effective_percentage=effective_percentage,
+            eligibility_status=elig,
+            at_risk=effective_percentage < Decimal("85"),
+        )
+
     # ──────────────────────────────────────────────────────────────────────
     #  Single student × single subject
     # ──────────────────────────────────────────────────────────────────────
@@ -68,97 +197,37 @@ class AttendanceCalculator:
         include_condonation: bool = True,
     ) -> SubjectAttendanceSummary:
         """Return L/T/P breakdown with effective percentage, eligibility, at_risk."""
-
-        # Resolve student enrollment_date for lateral entry filtering
         stu = await self.db.execute(
-            text("SELECT enrollment_date, is_lateral_entry FROM students WHERE id = :sid"),
+            text("SELECT department_id, year, section FROM students WHERE id = :sid"),
             {"sid": student_id},
         )
         stu_row = stu.mappings().first()
-        effective_from = None
-        if stu_row and stu_row["is_lateral_entry"] and stu_row["enrollment_date"]:
-            effective_from = stu_row["enrollment_date"]
+        if not stu_row:
+            return SubjectAttendanceSummary(
+                subject_id=subject_id,
+                subject_code="",
+                subject_name="",
+            )
 
-        # Build date filters
-        date_clauses = []
-        params: dict = {"student_id": student_id, "subject_id": subject_id}
-
-        if from_date:
-            date_clauses.append("sess.session_date >= :from_date")
-            params["from_date"] = from_date
-        if to_date:
-            date_clauses.append("sess.session_date <= :to_date")
-            params["to_date"] = to_date
-        if effective_from:
-            date_clauses.append("sess.session_date >= :enroll_date")
-            params["enroll_date"] = effective_from
-
-        date_where = (" AND " + " AND ".join(date_clauses)) if date_clauses else ""
-
-        # Count sessions by type and attendance
-        sql = text(f"""
-            SELECT
-                sess.session_type,
-                COUNT(sess.id) AS total_sessions,
-                COUNT(ar.id) FILTER (
-                    WHERE ar.status IN ('present', 'late', 'od_present')
-                ) AS attended_sessions
-            FROM sessions sess
-            LEFT JOIN attendance_records ar
-                ON ar.session_id = sess.id AND ar.student_id = :student_id
-            WHERE sess.subject_id = :subject_id
-              AND sess.status IN ('completed', 'ongoing')
-              {date_where}
-            GROUP BY sess.session_type
-        """)
-
-        result = await self.db.execute(sql, params)
-        rows = result.mappings().all()
-
-        subj = await self.db.execute(
-            text("SELECT code, name FROM subjects WHERE id = :sid"),
-            {"sid": subject_id},
+        rows = await self._bulk_section_stats(
+            dept_id=stu_row["department_id"],
+            year=stu_row["year"],
+            section=stu_row["section"],
+            from_date=from_date,
+            to_date=to_date,
+            student_ids=[student_id],
         )
-        subj_row = subj.mappings().first()
-        subj_code = subj_row["code"] if subj_row else ""
-        subj_name = subj_row["name"] if subj_row else ""
-
-        l_total, l_attended = 0, 0
-        t_total, t_attended = 0, 0
-        p_total, p_attended = 0, 0
-
-        for r in rows:
-            st = r["session_type"]
-            total = int(r["total_sessions"])
-            attended = int(r["attended_sessions"])
-            if st == "L":
-                l_total, l_attended = total, attended
-            elif st == "T":
-                t_total, t_attended = total, attended
-            elif st == "P":
-                p_total, p_attended = total, attended
-
-        total_sessions = l_total + t_total + p_total
-        total_attended = l_attended + t_attended + p_attended
 
         # OD adjustments: approved OD sessions for this subject count as attended
         od_adjusted = 0
         if include_od:
             od_sql = text("""
-                SELECT COALESCE(array_length(
-                    ARRAY(
-                        SELECT unnest(odr.session_ids)
-                        INTERSECT
-                        SELECT sess.id FROM sessions sess
-                        WHERE sess.subject_id = :subject_id
-                          AND sess.status IN ('completed', 'ongoing')
-                    ), 1
-                ), 0) AS od_count
+                SELECT COALESCE(SUM(cardinality(odr.session_ids)), 0) AS od_count
                 FROM od_requests odr
                 WHERE odr.student_id = :student_id
                   AND odr.status = 'hod_approved'
             """)
-            od_result = await self.db.execute(od_sql, params)
+            od_result = await self.db.execute(od_sql, {"student_id": student_id})
             for odr in od_result.mappings().all():
                 od_adjusted += int(odr["od_count"])
 
@@ -172,51 +241,32 @@ class AttendanceCalculator:
                   AND subject_id = :subject_id
                   AND hod_decision = 'approved'
             """)
-            cond_result = await self.db.execute(cond_sql, params)
+            cond_result = await self.db.execute(
+                cond_sql,
+                {"student_id": student_id, "subject_id": subject_id},
+            )
             cond_row = cond_result.mappings().first()
             if cond_row:
                 condoned_sessions = int(cond_row["condoned"])
 
-        raw_percentage = _pct(total_attended, total_sessions)
-        # Effective = (attended + OD + condonation) / total
-        # OD already counted via od_present status in attended; but add any extras
-        effective_attended = total_attended + condoned_sessions
-        effective_percentage = _pct(effective_attended, total_sessions)
-
-        # Eligibility
-        if effective_percentage >= Decimal("75"):
-            elig = EligibilityStatus.eligible
-        elif effective_percentage >= Decimal("65"):
-            # Check if condonation exists
-            if condoned_sessions > 0:
-                elig = EligibilityStatus.conditional
-            else:
-                elig = EligibilityStatus.barred
-        else:
-            elig = EligibilityStatus.barred
-
-        at_risk = effective_percentage < Decimal("85")
-
-        return SubjectAttendanceSummary(
+        summary = self._build_subject_summary_from_rows(
+            student_id=student_id,
             subject_id=subject_id,
-            subject_code=subj_code,
-            subject_name=subj_name,
-            lecture=SessionTypeBreakdown(
-                total=l_total, attended=l_attended, percentage=_pct(l_attended, l_total)
-            ),
-            tutorial=SessionTypeBreakdown(
-                total=t_total, attended=t_attended, percentage=_pct(t_attended, t_total)
-            ),
-            practical=SessionTypeBreakdown(
-                total=p_total, attended=p_attended, percentage=_pct(p_attended, p_total)
-            ),
-            total_sessions=total_sessions,
-            total_attended=total_attended,
-            overall_percentage=raw_percentage,
-            effective_percentage=effective_percentage,
-            eligibility_status=elig,
-            at_risk=at_risk,
+            rows=rows,
+            condoned_sessions=condoned_sessions,
         )
+        if include_od and od_adjusted > 0 and summary.total_sessions > 0:
+            # Keep historical behavior: OD adjustments only influence effective percentage.
+            adjusted = _pct(summary.total_attended + condoned_sessions + od_adjusted, summary.total_sessions)
+            summary.effective_percentage = adjusted
+            if adjusted >= Decimal("75"):
+                summary.eligibility_status = EligibilityStatus.eligible
+            elif adjusted >= Decimal("65") and condoned_sessions > 0:
+                summary.eligibility_status = EligibilityStatus.conditional
+            else:
+                summary.eligibility_status = EligibilityStatus.barred
+            summary.at_risk = adjusted < Decimal("85")
+        return summary
 
     # ──────────────────────────────────────────────────────────────────────
     #  Single student × all subjects
@@ -230,11 +280,9 @@ class AttendanceCalculator:
         to_date: Optional[date] = None,
     ) -> list[SubjectAttendanceSummary]:
         """Return summaries for ALL subjects for a student in a semester."""
-
-        # Get student's department to find subjects
         stu = await self.db.execute(
             text("""
-                SELECT s.department, s.department_id, s.year
+                SELECT s.department, s.department_id, s.year, s.section
                 FROM students s WHERE s.id = :sid
             """),
             {"sid": student_id},
@@ -243,66 +291,42 @@ class AttendanceCalculator:
         if not stu_row:
             return []
 
-        # Find subjects for this department and semester
-        subj_sql = text("""
-            SELECT DISTINCT sub.id
-            FROM subjects sub
-            WHERE sub.semester = :semester
-              AND (sub.department_id = :dept_id OR sub.department_id IS NULL)
-              AND EXISTS (
-                  SELECT 1 FROM sessions sess
-                  WHERE sess.subject_id = sub.id
-                    AND sess.status IN ('completed', 'ongoing')
-                    AND EXISTS (
-                        SELECT 1 FROM attendance_records ar
-                        WHERE ar.session_id = sess.id
-                          AND ar.student_id = :student_id
-                    )
-              )
-        """)
-        # Also include subjects where student has sessions (even if not in their dept subjects)
-        subj_sql2 = text("""
-            SELECT DISTINCT sess.subject_id AS id
-            FROM sessions sess
-            JOIN attendance_records ar ON ar.session_id = sess.id
-            WHERE ar.student_id = :student_id
-              AND sess.status IN ('completed', 'ongoing')
-              AND sess.subject_id IS NOT NULL
-        """)
-
-        result = await self.db.execute(
-            subj_sql2, {"student_id": student_id}
+        rows = await self._bulk_section_stats(
+            dept_id=stu_row["department_id"],
+            year=stu_row["year"],
+            section=stu_row["section"],
+            from_date=from_date,
+            to_date=to_date,
+            semester=semester,
+            student_ids=[student_id],
         )
-        subject_ids = [r["id"] for r in result.mappings().all()]
+        subject_ids = sorted({int(r["subject_id"]) for r in rows if r["student_id"] == student_id})
+        if not subject_ids:
+            return []
 
-        # Also check subjects from timetable for this student's section
-        ts_sql = text("""
-            SELECT DISTINCT sess.subject_id AS id
-            FROM sessions sess
-            WHERE sess.department_id = :dept_id
-              AND sess.year = :year
-              AND sess.section = (SELECT section FROM students WHERE id = :student_id)
-              AND sess.subject_id IS NOT NULL
-              AND sess.status IN ('completed', 'ongoing')
-        """)
-        ts_result = await self.db.execute(
-            ts_sql,
-            {"dept_id": stu_row["department_id"], "year": stu_row["year"], "student_id": student_id},
+        cond_result = await self.db.execute(
+            text("""
+                SELECT subject_id, COALESCE(SUM(sessions_condoned), 0) AS condoned
+                FROM condonation_requests
+                WHERE student_id = :student_id
+                  AND hod_decision = 'approved'
+                  AND subject_id = ANY(:subject_ids)
+                GROUP BY subject_id
+            """),
+            {"student_id": student_id, "subject_ids": subject_ids},
         )
-        ts_ids = [r["id"] for r in ts_result.mappings().all()]
-        all_ids = list(set(subject_ids + ts_ids))
+        cond_map = {int(r["subject_id"]): int(r["condoned"] or 0) for r in cond_result.mappings().all()}
 
-        summaries = []
-        for sid in sorted(all_ids):
-            s = await self.get_student_subject_summary(
+        summaries: list[SubjectAttendanceSummary] = []
+        for sid in subject_ids:
+            s = self._build_subject_summary_from_rows(
                 student_id=student_id,
                 subject_id=sid,
-                from_date=from_date,
-                to_date=to_date,
+                rows=rows,
+                condoned_sessions=cond_map.get(sid, 0),
             )
             if s.total_sessions > 0:
                 summaries.append(s)
-
         return summaries
 
     # ──────────────────────────────────────────────────────────────────────
@@ -358,25 +382,62 @@ class AttendanceCalculator:
             )
             students = students_result.mappings().all()
 
-        rows = []
-        for stu in students:
-            summaries = await self.get_student_full_summary(
-                student_id=stu["id"],
-                semester=semester,
-                from_date=from_date,
-                to_date=to_date,
-            )
-            total_attended = sum(s.total_attended for s in summaries)
-            total_sessions = sum(s.total_sessions for s in summaries)
-            overall = _pct(total_attended, total_sessions)
-            rows.append(StudentSectionRow(
-                student_id=stu["id"],
-                student_name=stu["name"],
-                subjects=summaries,
-                overall_percentage=overall,
-            ))
+        student_ids = [s["id"] for s in students]
+        bulk_rows = await self._bulk_section_stats(
+            dept_id=dept_id,
+            year=year,
+            section=section,
+            from_date=from_date,
+            to_date=to_date,
+            semester=semester,
+            student_ids=student_ids,
+        )
 
-        return rows
+        cond_result = await self.db.execute(
+            text("""
+                SELECT student_id, subject_id, COALESCE(SUM(sessions_condoned), 0) AS condoned
+                FROM condonation_requests
+                WHERE hod_decision = 'approved'
+                  AND student_id = ANY(:student_ids)
+                GROUP BY student_id, subject_id
+            """),
+            {"student_ids": student_ids},
+        )
+        cond_map = {
+            (r["student_id"], int(r["subject_id"])): int(r["condoned"] or 0)
+            for r in cond_result.mappings().all()
+        }
+
+        by_student_subject: dict[str, set[int]] = defaultdict(set)
+        for r in bulk_rows:
+            by_student_subject[r["student_id"]].add(int(r["subject_id"]))
+
+        out_rows: list[StudentSectionRow] = []
+        for stu in students:
+            sid = stu["id"]
+            subjects: list[SubjectAttendanceSummary] = []
+            for subj_id in sorted(by_student_subject.get(sid, set())):
+                summary = self._build_subject_summary_from_rows(
+                    student_id=sid,
+                    subject_id=subj_id,
+                    rows=bulk_rows,
+                    condoned_sessions=cond_map.get((sid, subj_id), 0),
+                )
+                if summary.total_sessions > 0:
+                    subjects.append(summary)
+
+            total_attended = sum(s.total_attended for s in subjects)
+            total_sessions = sum(s.total_sessions for s in subjects)
+            out_rows.append(
+                StudentSectionRow(
+                    student_id=sid,
+                    student_name=stu["name"],
+                    subjects=subjects,
+                    overall_percentage=_pct(total_attended, total_sessions),
+                )
+            )
+
+        return out_rows
 
     # ──────────────────────────────────────────────────────────────────────
     #  Defaulter list
@@ -417,19 +478,68 @@ class AttendanceCalculator:
         result = await self.db.execute(sql, params)
         students = result.mappings().all()
 
+        if not students:
+            return []
+
+        ids = [s["id"] for s in students]
+        roster_rows = await self.db.execute(
+            text("""
+                SELECT id, department_id, year, section
+                FROM students
+                WHERE id = ANY(:ids)
+            """),
+            {"ids": ids},
+        )
+        roster = roster_rows.mappings().all()
+
+        grouped: dict[tuple[int, int, str], list[str]] = defaultdict(list)
+        for r in roster:
+            if r["department_id"] is None:
+                continue
+            grouped[(int(r["department_id"]), int(r["year"]), r["section"])].append(r["id"])
+
+        summaries_by_student: dict[str, list[SubjectAttendanceSummary]] = defaultdict(list)
+        for (dept_id, gy, gsec), sids in grouped.items():
+            bulk_rows = await self._bulk_section_stats(
+                dept_id=dept_id,
+                year=gy,
+                section=gsec,
+                semester=semester if semester else 0,
+                student_ids=sids,
+            )
+            cond_result = await self.db.execute(
+                text("""
+                    SELECT student_id, subject_id, COALESCE(SUM(sessions_condoned), 0) AS condoned
+                    FROM condonation_requests
+                    WHERE hod_decision = 'approved'
+                      AND student_id = ANY(:student_ids)
+                    GROUP BY student_id, subject_id
+                """),
+                {"student_ids": sids},
+            )
+            cond_map = {
+                (r["student_id"], int(r["subject_id"])): int(r["condoned"] or 0)
+                for r in cond_result.mappings().all()
+            }
+
+            by_ss: dict[str, set[int]] = defaultdict(set)
+            for r in bulk_rows:
+                by_ss[r["student_id"]].add(int(r["subject_id"]))
+
+            for sid in sids:
+                for subj_id in sorted(by_ss.get(sid, set())):
+                    s = self._build_subject_summary_from_rows(
+                        student_id=sid,
+                        subject_id=subj_id,
+                        rows=bulk_rows,
+                        condoned_sessions=cond_map.get((sid, subj_id), 0),
+                    )
+                    if s.total_sessions > 0:
+                        summaries_by_student[sid].append(s)
+
         defaulters = []
         for stu in students:
-            if semester:
-                summaries = await self.get_student_full_summary(
-                    student_id=stu["id"],
-                    semester=semester,
-                )
-            else:
-                # If no semester given, check all subjects with data
-                summaries = await self.get_student_full_summary(
-                    student_id=stu["id"],
-                    semester=0,
-                )
+            summaries = summaries_by_student.get(stu["id"], [])
 
             if not summaries:
                 continue

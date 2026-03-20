@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth import get_current_user, require_role, write_audit_log
 from .database import get_db
+from .rate_limiter import limiter
 from .schemas_phase2 import (
     MOOCCompleteRequest,
     MOOCEnrollmentOut,
@@ -167,7 +168,9 @@ async def get_student_mooc(
 
 
 @router.get("/reports/mooc-summary", response_model=MOOCSummaryResponse)
+@limiter.limit("10/minute")
 async def mooc_summary_report(
+    request: Request,
     department_code: str = Query(...),
     year: int = Query(..., ge=1, le=4),
     semester: int = Query(..., ge=1, le=8),
@@ -194,19 +197,22 @@ async def mooc_summary_report(
     summary_students = []
     met_9_credits = 0
 
-    for stu in students:
-        enrollments_result = await db.execute(
+    student_ids = [s["id"] for s in students]
+    enrollments_by_student: dict[str, list[MOOCEnrollmentOut]] = {sid: [] for sid in student_ids}
+    if student_ids:
+        all_enrollments_result = await db.execute(
             text("""
                 SELECT * FROM mooc_enrollments
-                WHERE student_id = :sid
-                ORDER BY enrollment_date DESC NULLS LAST
+                WHERE student_id = ANY(:student_ids)
+                ORDER BY student_id, enrollment_date DESC NULLS LAST, created_at DESC
             """),
-            {"sid": stu["id"]},
+            {"student_ids": student_ids},
         )
-        enrollments = [
-            MOOCEnrollmentOut(**dict(r))
-            for r in enrollments_result.mappings().all()
-        ]
+        for r in all_enrollments_result.mappings().all():
+            enrollments_by_student[r["student_id"]].append(MOOCEnrollmentOut(**dict(r)))
+
+    for stu in students:
+        enrollments = enrollments_by_student.get(stu["id"], [])
 
         total_credits_enrolled = sum(e.credits or 0 for e in enrollments)
         total_credits_completed = sum(
