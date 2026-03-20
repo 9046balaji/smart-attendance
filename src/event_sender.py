@@ -45,6 +45,8 @@ class AttendanceEvent:
     timestamp:   float          # Unix epoch seconds
     session_id:  str            # from timetable: "CSE-A_DataStructures_2025-07-14T09:00"
     camera_id:   str
+    consent_verified: bool = True
+    processing_basis: str = "consent"  # DPDP Article 4
 
 
 class EventSender:
@@ -68,6 +70,8 @@ class EventSender:
         self._api_key      = config.get("api_key", os.getenv("EDGE_API_KEY", ""))
         self._db_path      = self._queue_cfg.get("db_path",
                                                   "/opt/smartclass/data/offline_queue.db")
+        self._audit_log_path = config.get("audit_log_path",
+                          "/opt/smartclass/data/audit.log")
 
         self._redis_client: Optional["redis.Redis"] = None
         self._redis_lock   = threading.Lock()
@@ -86,11 +90,32 @@ class EventSender:
         payload = json.dumps(asdict(event), ensure_ascii=False)
 
         if self._try_redis(payload):
+            self._write_audit_log(event, "redis")
             return
         if self._try_http(payload):
+            self._write_audit_log(event, "http")
             return
         # Both failed — persist locally
         self._sqlite_enqueue(payload)
+
+    def _write_audit_log(self, event: AttendanceEvent, delivery_method: str) -> None:
+        """Append one JSON line audit record for each successfully delivered event."""
+        try:
+            payload = {
+                "ts": time.time(),
+                "student_id": event.student_id,
+                "session_id": event.session_id,
+                "room_id": event.room_id,
+                "delivery": delivery_method,
+                "consent": bool(event.consent_verified),
+            }
+            _dir = os.path.dirname(self._audit_log_path)
+            if _dir:
+                os.makedirs(_dir, exist_ok=True)
+            with open(self._audit_log_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(payload, ensure_ascii=False) + "\n")
+        except Exception as exc:
+            logger.error("Audit log write failed: %s", exc)
 
     # ── Redis Streams ─────────────────────────────────────────────────────────
 

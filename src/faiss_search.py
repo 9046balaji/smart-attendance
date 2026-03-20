@@ -54,6 +54,7 @@ class FAISSIndex:
         self._index: Optional[faiss.Index] = None
         self._student_ids:   list[str] = []
         self._student_names: list[str] = []
+        self._removed_student_ids: set[str] = set()
 
         if os.path.exists(index_path) and os.path.exists(student_map_path):
             self.load()
@@ -87,6 +88,9 @@ class FAISSIndex:
             if idx < 0 or idx >= len(self._student_ids):
                 return SearchResult("", "", dist, False)
 
+            if self._student_ids[idx] in self._removed_student_ids:
+                return SearchResult("", "", 0.0, False)
+
             return SearchResult(
                 student_id=self._student_ids[idx],
                 student_name=self._student_names[idx],
@@ -105,6 +109,7 @@ class FAISSIndex:
                 self._index        = index
                 self._student_ids  = [s["id"]   for s in smap]
                 self._student_names = [s["name"] for s in smap]
+                self._removed_student_ids &= set(self._student_ids)
                 logger.info("FAISS index loaded: %d vectors, threshold=%.2f",
                             index.ntotal, self._threshold)
             except Exception as exc:
@@ -141,7 +146,26 @@ class FAISSIndex:
             self._index        = index
             self._student_ids  = list(student_ids)
             self._student_names = list(student_names)
+            self._removed_student_ids &= set(self._student_ids)
             logger.info("FAISS index built: %d vectors → %s", index.ntotal, self._index_path)
+
+    def remove_student(self, student_id: str) -> bool:
+        """
+        Right to erasure: mark one student as removed in-memory.
+
+        Note: removing from persisted .faiss/.json requires a full rebuild.
+        """
+        with self._lock:
+            if student_id not in self._student_ids:
+                return False
+            self._removed_student_ids.add(student_id)
+            logger.info("FAISS erase request applied for student_id=%s", student_id)
+            return True
+
+    def is_enrolled(self, student_id: str) -> bool:
+        """Return True if the student is present in index and not removed."""
+        with self._lock:
+            return student_id in self._student_ids and student_id not in self._removed_student_ids
 
     @property
     def total_enrolled(self) -> int:
