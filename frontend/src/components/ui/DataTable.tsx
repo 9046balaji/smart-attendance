@@ -1,61 +1,256 @@
-import { ReactNode } from 'react'
+import { ReactNode, useState, useMemo } from 'react'
+import { cn } from '@/utils/cn'
+import GlassCard from './GlassCard'
+import { SkeletonText } from './Skeleton'
 
 interface Column<T> {
-  header: string;
-  accessorKey?: keyof T;
-  cell?: (item: T) => ReactNode;
+  key: keyof T | string
+  header: string
+  sortable?: boolean
+  render?: (row: T) => ReactNode
+  width?: string
 }
 
-interface Props<T> {
-  data: T[];
-  columns: Column<T>[];
-  isLoading?: boolean;
+interface DataTableProps<T> {
+  columns: Column<T>[]
+  data: T[]
+  loading?: boolean
+  emptyMessage?: string
+  onRowClick?: (row: T) => void
+  pagination?: {
+    page: number
+    total: number
+    perPage: number
+    onPageChange: (p: number) => void
+  }
 }
 
-export function DataTable<T>({ data, columns, isLoading }: Props<T>) {
-  if (isLoading) {
+export default function DataTable<T extends Record<string, any>>({
+  columns,
+  data,
+  loading = false,
+  emptyMessage = 'No data available',
+  onRowClick,
+  pagination,
+}: DataTableProps<T>) {
+  const [sortKey, setSortKey] = useState<string | null>(null)
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
+
+  const visibleData = useMemo(() => {
+    if (!sortKey) return data
+    
+    const sorted = [...data].sort((a, b) => {
+      const aVal = a[sortKey as keyof T]
+      const bVal = b[sortKey as keyof T]
+      
+      if (sortDirection === 'asc') {
+        return aVal > bVal ? 1 : -1
+      }
+      return aVal < bVal ? 1 : -1
+    })
+    
+    return sorted
+  }, [data, sortKey, sortDirection])
+
+  const handleSort = (key: string, sortable?: boolean) => {
+    if (!sortable) return
+    
+    if (sortKey === key) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortKey(key)
+      setSortDirection('asc')
+    }
+  }
+
+  const pageCount = pagination ? Math.ceil(pagination.total / pagination.perPage) : 0
+  const maxPageButtons = 5
+  
+  const getPageButtons = () => {
+    if (!pagination || pageCount <= 1) return []
+    
+    const buttons: (number | string)[] = []
+    const current = pagination.page
+    
+    let start = Math.max(1, current - Math.floor(maxPageButtons / 2))
+    let end = Math.min(pageCount, start + maxPageButtons - 1)
+    
+    if (end - start + 1 < maxPageButtons) {
+      start = Math.max(1, end - maxPageButtons + 1)
+    }
+    
+    if (start > 1) buttons.push(1)
+    if (start > 2) buttons.push('...')
+    
+    for (let i = start; i <= end; i++) {
+      buttons.push(i)
+    }
+    
+    if (end < pageCount - 1) buttons.push('...')
+    if (end < pageCount) buttons.push(pageCount)
+    
+    return buttons
+  }
+
+  if (loading) {
     return (
-      <div className="w-full glass rounded-xl overflow-hidden border border-white/10">
-        <div className="animate-pulse flex flex-col">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-14 border-b border-white/5 bg-white/5 m-1 rounded" />
-          ))}
+      <GlassCard padding="none" className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-white/5 border-b border-white/10">
+              <tr>
+                {columns.map((_, i) => (
+                  <th key={i} className="px-6 py-4 text-left">
+                    <SkeletonText width="60%" />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <tr key={i} className="border-b border-white/5">
+                  {columns.map((_, j) => (
+                    <td key={j} className="px-6 py-4">
+                      <SkeletonText />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
+      </GlassCard>
     )
   }
 
   return (
-    <div className="w-full glass rounded-xl overflow-x-auto border border-white/10">
-      <table className="w-full text-sm text-left">
-        <thead className="text-xs text-gray-400 uppercase bg-white/5 border-b border-white/10">
-          <tr>
-            {columns.map((col, i) => (
-              <th key={i} className="px-6 py-4 font-medium">{col.header}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data.length === 0 ? (
+    <GlassCard padding="none" className="overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full">
+          <thead className="sticky top-0 bg-[#111827] backdrop-blur-xl z-20 border-b border-white/10">
             <tr>
-              <td colSpan={columns.length} className="px-6 py-8 text-center text-gray-500 italic">
-                No data available
-              </td>
+              {columns.map((col, i) => (
+                <th
+                  key={i}
+                  onClick={() => handleSort(col.key as string, col.sortable)}
+                  style={{ width: col.width }}
+                  className={cn(
+                    'px-6 py-4 text-left text-xs font-medium text-muted uppercase tracking-wider',
+                    col.sortable && 'cursor-pointer hover:bg-white/5 select-none'
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    {col.header}
+                    {col.sortable && (
+                      <span className={cn(
+                        'transition-transform',
+                        sortKey === col.key ? 'opacity-100' : 'opacity-50',
+                        sortKey === col.key && sortDirection === 'desc' && 'rotate-180'
+                      )}>
+                        ↑
+                      </span>
+                    )}
+                  </div>
+                </th>
+              ))}
             </tr>
-          ) : (
-            data.map((item, rowIndex) => (
-              <tr key={rowIndex} className="border-b border-white/5 hover:bg-white/5 transition-colors group relative">
-                <td className="absolute left-0 top-0 bottom-0 w-0.5 bg-accent-cyan opacity-0 group-hover:opacity-100 transition-opacity" />
-                {columns.map((col, colIndex) => (
-                  <td key={colIndex} className="px-6 py-4 whitespace-nowrap">
-                    {col.cell ? col.cell(item) : (col.accessorKey ? String(item[col.accessorKey] || '-') : '-')}
-                  </td>
-                ))}
+          </thead>
+          <tbody>
+            {visibleData.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length}>
+                  <div className="py-12 px-6 text-center text-muted flex flex-col items-center gap-3">
+                    <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center text-2xl">
+                      📊
+                    </div>
+                    <p className="text-sm italic">{emptyMessage}</p>
+                  </div>
+                </td>
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
+            ) : (
+              visibleData.map((row, rowIndex) => (
+                <tr
+                  key={rowIndex}
+                  onClick={() => onRowClick?.(row)}
+                  className={cn(
+                    'group relative transition-all',
+                    'border-b border-white/5',
+                    onRowClick && 'cursor-pointer hover:bg-white/5'
+                  )}
+                >
+                  <td className="absolute left-0 top-0 bottom-0 w-0.5 bg-cyan/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+                  {columns.map((col, colIndex) => (
+                    <td
+                      key={colIndex}
+                      style={{ width: col.width }}
+                      className="px-6 py-4 whitespace-nowrap text-sm text-primary"
+                    >
+                      {col.render ? col.render(row) : (col.key ? String(row[col.key] ?? '-') : '-')}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      
+      {pagination && pageCount > 1 && (
+        <div className="flex items-center justify-between px-6 py-4 border-t border-white/10">
+          <div className="text-sm text-muted">
+            Showing {Math.min(pagination.page * pagination.perPage - pagination.perPage + 1, pagination.total)} to {Math.min(pagination.page * pagination.perPage, pagination.total)} of {pagination.total}
+          </div>
+          
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => pagination.onPageChange(pagination.page - 1)}
+              disabled={pagination.page === 1}
+              className={cn(
+                'px-3 py-1.5 rounded-md text-sm transition-all',
+                'bg-white/5 hover:bg-white/10 text-primary',
+                'disabled:opacity-40 disabled:cursor-not-allowed'
+              )}
+            >
+              Previous
+            </button>
+            
+            <div className="flex items-center gap-1">
+              {getPageButtons().map((btn, i) => (
+                btn === '...' ? (
+                  <span key={`dots-${i}`} className="px-2 text-muted">...</span>
+                ) : (
+                  <button
+                    key={btn as number}
+                    onClick={() => pagination.onPageChange(btn as number)}
+                    className={cn(
+                      'min-w-8 px-3 py-1.5 rounded-md text-sm font-medium transition-all',
+                      btn === pagination.page
+                        ? 'bg-cyan/20 text-cyan ring-1 ring-cyan/50'
+                        : 'bg-white/5 hover:bg-white/10 text-primary'
+                    )}
+                  >
+                    {btn}
+                  </button>
+                )
+              ))}
+            </div>
+            
+            <button
+              onClick={() => pagination.onPageChange(pagination.page + 1)}
+              disabled={pagination.page === pageCount}
+              className={cn(
+                'px-3 py-1.5 rounded-md text-sm transition-all',
+                'bg-white/5 hover:bg-white/10 text-primary',
+                'disabled:opacity-40 disabled:cursor-not-allowed'
+              )}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+    </GlassCard>
   )
 }
+
+DataTable.displayName = 'DataTable'
