@@ -7,7 +7,7 @@
 #   - redis      : Redis 7 with Streams (VLAN 30 central broker)
 #   - postgres   : PostgreSQL 16 central database
 #   - api        : FastAPI central server (skeleton)
-#   - frontend   : React frontend (new addition)
+#   - frontend   : React frontend (nginx static app)
 #   - prometheus : Prometheus scraping edge + api metrics
 #
 # Usage:
@@ -78,7 +78,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://sc_user:sc_password_change_in_prod@postgres:5432/smartclass
       REDIS_URL:    redis://redis:6379
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env file}
-      CORS_ORIGINS: '["http://localhost:8501","http://dashboard:8501","http://localhost:5173","http://frontend:5173"]'
+      CORS_ORIGINS: '["http://localhost:5173","http://frontend:3000"]'
     depends_on:
       redis:    { condition: service_healthy }
       postgres: { condition: service_healthy }
@@ -117,7 +117,7 @@ services:
         --config /opt/smartclass/config/edge_config.yaml
         --frames 500
 
-  # ── React Frontend (new addition) ────────────────────────────────────────
+  # ── React Frontend (nginx static build) ──────────────────────────────────
   frontend:
     build:
       context: ./frontend
@@ -125,35 +125,13 @@ services:
     container_name: sc_frontend
     restart: unless-stopped
     ports:
-      - "5173:80"    # Vite dev server ports mapped to nginx
+      - "5173:3000"    # Host 5173 -> nginx 3000 in container
     environment:
       - VITE_API_URL=http://api:8000
     depends_on:
       api: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5173 || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
-    networks:
-      - sc_net
-
-  # ── Streamlit Admin Dashboard (existing fallback) ────────────────────────
-  dashboard:
-    build:
-      context: ./services/dashboard
-      dockerfile: Dockerfile
-    container_name: sc_dashboard
-    restart: unless-stopped
-    ports:
-      - "8501:8501"
-    environment:
-      API_URL: http://api:8000
-    depends_on:
-      api: { condition: service_healthy }
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:3000 || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 3
