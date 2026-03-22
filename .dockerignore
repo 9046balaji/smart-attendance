@@ -1,0 +1,6 @@
+# Keep Docker build context minimal for the canonical root edge image.
+**
+
+!Dockerfile
+!requirements.txt
+!src/**

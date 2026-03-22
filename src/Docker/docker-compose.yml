@@ -5,7 +5,7 @@ services:
     image: ${REGISTRY_URL}:${IMAGE_TAG}
     build:
       context: ../..
-      dockerfile: src/Docker/Dockerfile
+      dockerfile: Dockerfile
     container_name: smartclass-edge
     restart: unless-stopped
     env_file:
@@ -30,7 +30,7 @@ services:
     image: ${REGISTRY_URL}:${IMAGE_TAG}
     build:
       context: ../..
-      dockerfile: src/Docker/Dockerfile
+      dockerfile: Dockerfile
     container_name: smartclass-benchmark
     profiles:
       - test

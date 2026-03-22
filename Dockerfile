@@ -21,7 +21,12 @@
 FROM python:3.11-slim-bookworm
 
 LABEL maintainer="SmartClass Attendance v2.0"
-LABEL description="Edge face-recognition pipeline — SCRFD + ByteTrack + MobileFaceNet + FAISS"
+LABEL description="Edge face-recognition pipeline - SCRFD + ByteTrack + MobileFaceNet + FAISS"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/opt/smartclass/src
 
 # ── System deps ───────────────────────────────────────────────────────────────
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -31,19 +36,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libxext6 \
         libgl1 \
         ffmpeg \
-        libavcodec-extra \
     && rm -rf /var/lib/apt/lists/*
 
 # ── Python deps ───────────────────────────────────────────────────────────────
 WORKDIR /opt/smartclass
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --upgrade pip \
+    && pip install -r requirements.txt
 
 # ── Application code ──────────────────────────────────────────────────────────
 COPY src/ ./src/
 
 # ── Directory structure (volumes override at runtime) ─────────────────────────
-RUN mkdir -p config models data logs certs
+RUN useradd --uid 1001 --create-home --shell /usr/sbin/nologin smartclass \
+    && mkdir -p config models data logs certs \
+    && chown -R smartclass:smartclass /opt/smartclass
+
+USER smartclass
 
 # ── Prometheus metrics port ───────────────────────────────────────────────────
 EXPOSE 9100
@@ -54,5 +63,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
     || exit 1
 
 # ── Entrypoint ────────────────────────────────────────────────────────────────
-ENV PYTHONPATH=/opt/smartclass/src
 CMD ["python", "src/main_pipeline.py", "--config", "/opt/smartclass/config/edge_config.yaml"]

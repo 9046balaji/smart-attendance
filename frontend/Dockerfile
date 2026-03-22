@@ -1,5 +1,5 @@
-# Build stage
-FROM node:20-alpine AS builder
+# Dependency stage for better cache reuse
+FROM node:20-alpine AS deps
 
 WORKDIR /app
 
@@ -7,7 +7,15 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies
-RUN npm ci --legacy-peer-deps
+RUN npm ci --legacy-peer-deps --no-audit --no-fund
+
+# Build stage
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY package*.json ./
 
 # Copy source code
 COPY . .
@@ -16,7 +24,7 @@ COPY . .
 RUN npm run build
 
 # Production stage
-FROM nginx:1.25-alpine
+FROM nginx:1.27-alpine
 
 # Copy built assets
 COPY --from=builder /app/dist /usr/share/nginx/html

@@ -1,0 +1,8 @@
+# Keep API image build context minimal.
+**
+
+!Dockerfile
+!requirements.txt
+!alembic.ini
+!app/**
+!alembic/**
