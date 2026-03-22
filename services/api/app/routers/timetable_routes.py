@@ -19,7 +19,7 @@ from ..timetable import (
     parse_timetable_xlsx,
     upsert_timetable_slots,
 )
-from ..enrollment_sections.database import get_db
+from ..database import get_db
 
 router = APIRouter(tags=["Timetable"])
 

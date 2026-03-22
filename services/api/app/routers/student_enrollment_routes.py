@@ -18,7 +18,7 @@ from ..schemas import (
     StudentOutEnhanced,
     StudentStats,
 )
-from ..enrollment_sections.database import get_db
+from ..database import get_db
 
 router = APIRouter(tags=["Enrollment"])
 

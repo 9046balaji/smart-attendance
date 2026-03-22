@@ -10,6 +10,8 @@ class Settings(BaseSettings):
         "postgresql+asyncpg://sc_user:sc_password_change_in_prod"
         "@localhost:5432/smartclass"
     )
+    DB_POOL_SIZE: int = 10
+    DB_POOL_MAX_OVERFLOW: int = 20
     redis_url: str = "redis://localhost:6379"
     redis_stream: str = "attendance_stream"
     redis_consumer_group: str = "api_consumers"
