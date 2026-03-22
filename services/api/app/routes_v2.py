@@ -5,7 +5,6 @@ Mounts under the main FastAPI app. All write endpoints require admin/superadmin 
 """
 
 import logging
-import asyncio
 from datetime import date
 from typing import Optional
 
@@ -278,20 +277,6 @@ async def face_enroll_v2(
         raise HTTPException(404, str(e))
     except ValueError as e:
         raise HTTPException(422, str(e))
-
-    # Safety net: ensure v2 flow pushes to FAISS for non-placeholder embeddings.
-    if (not result.get("is_face_placeholder")) and (not result.get("faiss_index_updated")):
-        try:
-            from .enrollment_sections.enrollment import add_to_faiss
-
-            await asyncio.to_thread(
-                add_to_faiss,
-                student_id,
-                result.get("student_name", student_id),
-                result["embedding"],
-            )
-        except Exception as exc:
-            logger.error("Route-level FAISS update failed for %s: %s", student_id, exc)
 
     await write_audit_log(
         db, current_user["id"], "face_enroll_v2", "students",

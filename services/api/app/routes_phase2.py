@@ -794,6 +794,16 @@ async def approve_od_request(
     if new_status not in allowed_statuses.get(role, set()):
         raise HTTPException(403, f"Role '{role}' cannot set status '{new_status}'")
 
+    allowed_transitions = {
+        "pending": {"faculty_approved", "rejected"},
+        "faculty_approved": {"hod_approved", "rejected"},
+        "hod_approved": set(),
+        "rejected": set(),
+    }
+    current_status = rec_row["status"]
+    if new_status not in allowed_transitions.get(current_status, set()):
+        raise HTTPException(400, f"Invalid transition {current_status} -> {new_status}")
+
     # Determine approval level
     update_fields = {"oid": od_id, "now": _now()}
 
@@ -823,10 +833,10 @@ async def approve_od_request(
             {**update_fields, "uid": current_user["id"]},
         )
     elif role in ("admin", "superadmin"):
-        if rec_row["status"] not in ("faculty_approved", "pending"):
+        if rec_row["status"] != "faculty_approved":
             raise HTTPException(
                 400,
-                "HOD approval requires OD request to be faculty_approved or pending",
+                "HOD approval requires OD request to be faculty_approved",
             )
         await db.execute(
             text("""

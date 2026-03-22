@@ -317,9 +317,9 @@ async def bulk_import_students_v2(
                              :phone, :lang)
                         ON CONFLICT (student_id, relationship)
                         DO UPDATE SET
-                            phone = EXCLUDED.phone,
-                            email = EXCLUDED.email,
-                            whatsapp_number = EXCLUDED.whatsapp_number
+                            phone = COALESCE(EXCLUDED.phone, guardians.phone),
+                            email = COALESCE(EXCLUDED.email, guardians.email),
+                            whatsapp_number = COALESCE(EXCLUDED.whatsapp_number, guardians.whatsapp_number)
                     """),
                     {
                         "sid": sid,
@@ -434,6 +434,11 @@ async def face_enroll_student_v2(
         else:
             import numpy as np
             embedding = np.pad(embedding, (0, 512 - embedding.shape[0]), mode="constant")
+
+    # IndexFlatIP expects unit-norm vectors for cosine similarity behavior.
+    norm = float(np.linalg.norm(embedding))
+    if norm > 1e-6:
+        embedding = embedding / norm
 
     embedding_bytes = embedding.astype(np.float32).tobytes()
 
