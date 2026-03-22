@@ -1,72 +1,51 @@
 # /opt/smartclass/src/main_pipeline.py
 """
-main_pipeline.py — Edge Inference Pipeline Orchestrator
-SmartClass Attendance v2.0 — Edge Node
-
-Ref: 02_IMPLEMENTATION_ROADMAP.md §Phase 0 — main orchestrator replaces recognize.py
-     03_PERFORMANCE_UPGRADE_PLAN.md §Strategy 4 — Adaptive frame skipping
-     imp.md §3 Core Requirements — RTSP capture → SCRFD → ByteTrack → MobileFaceNet → FAISS → event
-     04_SECURITY_COMPLIANCE.md — DPDP Act: raw video never leaves edge node; processed in-memory only
-
-Pipeline per frame:
-  [MultiCameraCapture] → detect every N frames (SCRFD)
-                       → track every frame  (ByteTrack Kalman predict)
-                       → recognize every M frames for unrecognized tracks (MobileFaceNet + FAISS)
-                       → emit AttendanceEvent (EventSender)
-                       → Prometheus metrics
-
-Timetable auto start/stop: sessions begin/end per edge_config.yaml schedule.
+main_pipeline.py - Edge inference pipeline orchestrator.
 """
 
-import json
 import logging
-import math
 import os
 import signal
-import sys
-import threading
 import time
 import uuid
 from datetime import datetime
 from typing import Optional
 
-import cv2
-import numpy as np
 import yaml
 
-# Local imports (all in src/)
-from capture       import MultiCameraCapture, Frame
-from detector      import SCRFDDetector
-from face_align    import align_face
-from tracker       import ByteTracker
-from recognizer    import MobileFaceNetRecognizer
-from faiss_search  import FAISSIndex
-from event_sender  import EventSender, AttendanceEvent
-from edge_metrics  import (start_metrics_server, update_pipeline_metrics,
-                            update_queue_depth, increment_fallback_recognitions,
-                            update_health_state)
+from capture import MultiCameraCapture, Frame
+from detector import SCRFDDetector
+from edge_metrics import (
+    start_metrics_server,
+    update_health_state,
+    update_pipeline_metrics,
+)
+from event_sender import AttendanceEvent, EventSender
+from face_align import align_face
+from faiss_search import FAISSIndex
+from recognizer import MobileFaceNetRecognizer
+from tracker import ByteTracker
 
 logger = logging.getLogger(__name__)
 
 
-# ── Timetable helper ──────────────────────────────────────────────────────────
-
 class TimetableSession:
-    """Tracks the current class session from edge_config.yaml timetable."""
+    """Tracks current class session from edge timetable config."""
 
     def __init__(self, timetable_cfg: dict):
-        self._cfg     = timetable_cfg
-        self._tz      = timetable_cfg.get("timezone", "Asia/Kolkata")
+        self._cfg = timetable_cfg
         self._enabled = timetable_cfg.get("enabled", False)
 
     def current_session(self) -> Optional[dict]:
-        """Return current period dict or None if outside class hours."""
         if not self._enabled:
-            return {"subject": "FREE_RUN", "class_id": "ALL",
-                    "id": "free_run_" + datetime.now().strftime("%Y%m%d%H%M")}
+            return {
+                "subject": "FREE_RUN",
+                "class_id": "ALL",
+                "id": "free_run_" + datetime.now().strftime("%Y%m%d%H%M"),
+            }
 
-        now  = datetime.now()
-        day_name = now.strftime("%a")  # Mon, Tue, …
+        now = datetime.now()
+        day_name = now.strftime("%a")
         hhmm = now.strftime("%H:%M")
 
         for sched in self._cfg.get("schedule", []):
@@ -76,10 +55,9 @@ class TimetableSession:
             for period in sched.get("periods", []):
                 if period["start"] <= hhmm < period["end"]:
                     return {
-                        "subject":  period["subject"],
+                        "subject": period["subject"],
                         "class_id": period["class_id"],
-                        "id": f"{period['class_id']}_{period['subject'].replace(' ', '_')}"
-                              f"_{now.strftime('%Y-%m-%dT%H:%M')}",
+                        "id": f"{period['class_id']}_{period['subject'].replace(' ', '_')}_{now.strftime('%Y-%m-%dT%H:%M')}",
                     }
         return None
 
@@ -89,319 +67,283 @@ class TimetableSession:
         if "-" in day_range:
             start, end = day_range.split("-")
             s_i = days.index(start) if start in days else 0
-            e_i = days.index(end)   if end   in days else 4
-            d_i = days.index(day)   if day   in days else -1
+            e_i = days.index(end) if end in days else 4
+            d_i = days.index(day) if day in days else -1
             return s_i <= d_i <= e_i
         return day in day_range.split(",")
 
 
-# ── Per-camera pipeline ───────────────────────────────────────────────────────
-
 class CameraPipeline:
-    """
-    Processes frames from a single camera.
-    Adaptive frame skipping per Performance Upgrade Plan §Strategy 4.
-    """
+    """Per-camera frame processor."""
 
-    def __init__(self,
-                 camera_id: str,
-                 detector: SCRFDDetector,
-                 recognizer: MobileFaceNetRecognizer,
-                 faiss_index: FAISSIndex,
-                 event_sender: EventSender,
-                 pipeline_cfg: dict,
-                 model_cfg: dict,
-                 device_id: str,
-                 room_id: str):
-        self._camera_id   = camera_id
-        self._detector    = detector
-        self._recognizer  = recognizer
-        self._faiss       = faiss_index
-        self._sender      = event_sender
-        self._device_id   = device_id
-        self._room_id     = room_id
+    def __init__(
+        self,
+        camera_id: str,
+        detector: SCRFDDetector,
+        recognizer: MobileFaceNetRecognizer,
+        faiss_index: FAISSIndex,
+        event_sender: EventSender,
+        pipeline_cfg: dict,
+        model_cfg: dict,
+        device_id: str,
+        room_id: str,
+    ):
+        self._camera_id = camera_id
+        self._detector = detector
+        self._recognizer = recognizer
+        self._faiss = faiss_index
+        self._sender = event_sender
+        self._device_id = device_id
+        self._room_id = room_id
 
-        # Frame skip config (Performance Upgrade Plan §Strategy 4)
-        self._detect_every   = pipeline_cfg.get("detect_every_n_frames", 3)
-        self._recognize_every = pipeline_cfg.get("recognize_every_m_frames", 5)
-        self._cooldown_sec   = pipeline_cfg.get("attendance_cooldown_sec", 30)
-        self._conf_threshold = model_cfg.get("detection", {}).get("conf_threshold", 0.45)
-        self._nms_threshold  = model_cfg.get("detection", {}).get("nms_threshold", 0.4)
+        self._detect_every_base = int(pipeline_cfg.get("detect_every_n_frames", 3))
+        self._recognize_every_base = int(pipeline_cfg.get("recognize_every_m_frames", 5))
+        self._idle_no_face_sec = float(pipeline_cfg.get("idle_no_face_sec", 5))
+        self._idle_detect_every = int(
+            pipeline_cfg.get("idle_detect_every_n_frames", max(self._detect_every_base, 10))
+        )
+        self._idle_recognize_every = int(
+            pipeline_cfg.get("idle_recognize_every_m_frames", max(self._recognize_every_base, 20))
+        )
+        self._cooldown_sec = float(pipeline_cfg.get("attendance_cooldown_sec", 30))
+
+        self._conf_threshold = float(model_cfg.get("detection", {}).get("conf_threshold", 0.45))
+        self._nms_threshold = float(model_cfg.get("detection", {}).get("nms_threshold", 0.4))
 
         recognition_cfg = model_cfg.get("recognition", {})
-        self._primary_threshold = recognition_cfg.get(
-            "primary_threshold",
-            recognition_cfg.get("cosine_threshold", 0.65),
+        self._accept_threshold = float(
+            recognition_cfg.get(
+                "accept_threshold",
+                recognition_cfg.get("primary_threshold", recognition_cfg.get("cosine_threshold", 0.65)),
+            )
         )
-        self._fallback_threshold = recognition_cfg.get("fallback_threshold", 0.55)
-        self._fallback_min_consecutive = int(recognition_cfg.get("fallback_min_consecutive", 2))
-        self._pose_skip_angle_deg = float(recognition_cfg.get("pose_skip_angle_deg", 45))
+        self._margin_threshold = float(recognition_cfg.get("margin_threshold", 0.08))
 
-        # edge_config.yaml recognition block (documented keys):
-        # recognition:
-        #   primary_threshold: 0.65
-        #   fallback_threshold: 0.55
-        #   fallback_min_consecutive: 2
-        #   pose_skip_angle_deg: 45
-
-        self._tracker    = ByteTracker()
-        self._frame_num  = 0
-
-        # Deduplication: student_id → last event timestamp
+        self._tracker = ByteTracker()
+        self._frame_num = 0
         self._last_sent: dict[str, float] = {}
 
-        # Metrics accumulators
         self._fps_counter = 0
-        self._fps_ts      = time.time()
+        self._fps_ts = time.time()
         self._current_fps = 0.0
         self._last_recognition_ts = 0.0
+        self._last_activity_ts = time.time()
 
     def process(self, frame: Frame, session: Optional[dict]) -> dict:
-        """
-        Process one frame. Returns per-frame stats dict.
-        """
         self._frame_num += 1
-        t_start = time.time()
+        now = time.time()
+
+        idle_mode = (now - self._last_activity_ts) >= self._idle_no_face_sec
+        detect_every = self._idle_detect_every if idle_mode else self._detect_every_base
+        recognize_every = self._idle_recognize_every if idle_mode else self._recognize_every_base
+
         detect_ms = 0.0
-        recog_ms  = 0.0
+        recog_ms = 0.0
         num_detected = 0
         num_recognized = 0
+        clock_valid = self._is_clock_valid()
 
-        # ── Detection (every N frames) ─────────────────────────────────────
-        if self._frame_num % self._detect_every == 0:
+        if self._frame_num % max(1, detect_every) == 0:
             t_det = time.time()
-            detections = self._detector.detect(
-                frame.image, self._conf_threshold, self._nms_threshold
-            )
-            detect_ms   = (time.time() - t_det) * 1000
+            detections = self._detector.detect(frame.image, self._conf_threshold, self._nms_threshold)
+            detect_ms = (time.time() - t_det) * 1000.0
             num_detected = len(detections)
-            tracks       = self._tracker.update(detections)
+            tracks = self._tracker.update(detections)
         else:
             tracks = self._tracker.predict()
 
-        # ── Recognition (every M frames, only unrecognized confirmed tracks) ─
-        if self._frame_num % self._recognize_every == 0 and session:
+        if self._frame_num % max(1, recognize_every) == 0 and session:
             unrecognized = self._tracker.get_unrecognized()
-            for track in unrecognized:
-                t_rec = time.time()
-                try:
-                    aligned = align_face(frame.image, track)
-                    embedding = self._recognizer.get_embedding(aligned)
-                    result    = self._faiss.search(embedding)
-                    recog_ms  = (time.time() - t_rec) * 1000
+            candidate_tracks = []
+            aligned_faces = []
 
-                    primary_matched = (
-                        result.matched or
-                        (result.student_id and result.cosine_similarity >= self._primary_threshold)
+            for track in unrecognized:
+                if not self._is_track_geometry_valid(track):
+                    continue
+                try:
+                    aligned_faces.append(align_face(frame.image, track))
+                    candidate_tracks.append(track)
+                except Exception as exc:
+                    logger.debug("Alignment error for track %d: %s", track.track_id, exc)
+
+            if aligned_faces:
+                t_rec = time.time()
+                embeddings = self._recognizer.get_embeddings_batch(aligned_faces)
+                batch_results = self._faiss.search_batch(embeddings, top_k=2)
+                recog_ms = (time.time() - t_rec) * 1000.0
+
+                for track, result in zip(candidate_tracks, batch_results):
+                    if not result.candidates:
+                        continue
+
+                    top1 = result.candidates[0]
+                    top2 = result.candidates[1].cosine_similarity if len(result.candidates) > 1 else -1.0
+                    margin = top1.cosine_similarity - top2 if len(result.candidates) > 1 else 1.0
+
+                    if not (
+                        top1.student_id
+                        and top1.cosine_similarity >= self._accept_threshold
+                        and margin >= self._margin_threshold
+                    ):
+                        logger.debug(
+                            "[%s] reject track=%d top1=%.3f top2=%.3f margin=%.3f",
+                            self._camera_id,
+                            track.track_id,
+                            top1.cosine_similarity,
+                            top2,
+                            margin,
+                        )
+                        continue
+
+                    track.student_id = top1.student_id
+                    track.student_name = top1.student_name
+                    track.recognition_confidence = top1.cosine_similarity
+                    track.is_recognized = True
+                    track.recognition_frames += 1
+
+                    emit_ts = time.time()
+                    last = self._last_sent.get(top1.student_id, 0.0)
+                    if (emit_ts - last) < self._cooldown_sec:
+                        continue
+
+                    self._last_sent[top1.student_id] = emit_ts
+                    if not clock_valid:
+                        logger.warning(
+                            "[%s] dropping event due to invalid clock student=%s ts=%.2f",
+                            self._camera_id,
+                            top1.student_id,
+                            emit_ts,
+                        )
+                        continue
+
+                    evt = AttendanceEvent(
+                        device_id=self._device_id,
+                        room_id=self._room_id,
+                        student_id=top1.student_id,
+                        student_name=top1.student_name,
+                        confidence=top1.cosine_similarity,
+                        timestamp=emit_ts,
+                        session_id=session["id"],
+                        camera_id=self._camera_id,
+                    )
+                    self._sender.send(evt)
+                    num_recognized += 1
+                    self._last_recognition_ts = emit_ts
+
+                    logger.info(
+                        "[%s] %s (%s) conf=%.3f margin=%.3f session=%s",
+                        self._camera_id,
+                        top1.student_name,
+                        top1.student_id,
+                        top1.cosine_similarity,
+                        margin,
+                        session["id"],
                     )
 
-                    if primary_matched:
-                        track.student_id             = result.student_id
-                        track.student_name           = result.student_name
-                        track.recognition_confidence = result.cosine_similarity
-                        track.is_recognized          = True
-                        track.recognition_frames    += 1
-                        track.pending_fallback_id = None
-                        track.pending_fallback_name = None
-                        track.pending_fallback_frames = 0
+        if num_detected > 0 or num_recognized > 0 or len(tracks) > 0:
+            self._last_activity_ts = time.time()
 
-                        # Emit attendance event (with cooldown dedup)
-                        now = time.time()
-                        last = self._last_sent.get(result.student_id, 0)
-                        if (now - last) >= self._cooldown_sec:
-                            self._last_sent[result.student_id] = now
-                            evt = AttendanceEvent(
-                                device_id=self._device_id,
-                                room_id=self._room_id,
-                                student_id=result.student_id,
-                                student_name=result.student_name,
-                                confidence=result.cosine_similarity,
-                                timestamp=now,
-                                session_id=session["id"],
-                                camera_id=self._camera_id,
-                            )
-                            self._sender.send(evt)
-                            num_recognized += 1
-                            self._last_recognition_ts = now
-                            logger.info(
-                                "[%s] %s (%s) conf=%.3f session=%s",
-                                self._camera_id, result.student_name,
-                                result.student_id, result.cosine_similarity, session["id"]
-                            )
-                    else:
-                        # Second pass only for near-frontal faces to reduce profile-face false positives.
-                        pose_angle = self._estimate_horizontal_pose_angle_deg(track)
-                        if pose_angle > self._pose_skip_angle_deg:
-                            track.pending_fallback_id = None
-                            track.pending_fallback_name = None
-                            track.pending_fallback_frames = 0
-                            logger.debug(
-                                "[%s] fallback skipped track=%d pose=%.1f > %.1f",
-                                self._camera_id,
-                                track.track_id,
-                                pose_angle,
-                                self._pose_skip_angle_deg,
-                            )
-                            continue
-
-                        fallback_matched = (
-                            bool(result.student_id) and
-                            result.cosine_similarity >= self._fallback_threshold
-                        )
-                        if not fallback_matched:
-                            track.pending_fallback_id = None
-                            track.pending_fallback_name = None
-                            track.pending_fallback_frames = 0
-                            continue
-
-                        if track.pending_fallback_id == result.student_id:
-                            track.pending_fallback_frames += 1
-                        else:
-                            track.pending_fallback_id = result.student_id
-                            track.pending_fallback_name = result.student_name
-                            track.pending_fallback_frames = 1
-
-                        if track.pending_fallback_frames >= self._fallback_min_consecutive:
-                            track.student_id = result.student_id
-                            track.student_name = result.student_name
-                            track.recognition_confidence = result.cosine_similarity
-                            track.is_recognized = True
-                            track.recognition_frames += 1
-
-                            track.pending_fallback_id = None
-                            track.pending_fallback_name = None
-                            track.pending_fallback_frames = 0
-
-                            # Record fallback confirmation in metrics.
-                            increment_fallback_recognitions()
-
-                            now = time.time()
-                            last = self._last_sent.get(result.student_id, 0)
-                            if (now - last) >= self._cooldown_sec:
-                                self._last_sent[result.student_id] = now
-                                evt = AttendanceEvent(
-                                    device_id=self._device_id,
-                                    room_id=self._room_id,
-                                    student_id=result.student_id,
-                                    student_name=result.student_name,
-                                    confidence=result.cosine_similarity,
-                                    timestamp=now,
-                                    session_id=session["id"],
-                                    camera_id=self._camera_id,
-                                )
-                                self._sender.send(evt)
-                                num_recognized += 1
-                                self._last_recognition_ts = now
-                                logger.info(
-                                    "[%s][fallback] %s (%s) conf=%.3f session=%s",
-                                    self._camera_id,
-                                    result.student_name,
-                                    result.student_id,
-                                    result.cosine_similarity,
-                                    session["id"],
-                                )
-                except Exception as exc:
-                    logger.debug("Recognition error for track %d: %s", track.track_id, exc)
-
-        # ── FPS ────────────────────────────────────────────────────────────
         self._fps_counter += 1
         elapsed = time.time() - self._fps_ts
         if elapsed >= 1.0:
             self._current_fps = self._fps_counter / elapsed
             self._fps_counter = 0
-            self._fps_ts      = time.time()
+            self._fps_ts = time.time()
 
         return {
-            "fps":          self._current_fps,
-            "detected":     num_detected,
-            "recognized":   num_recognized,
-            "detect_ms":    detect_ms,
-            "recog_ms":     recog_ms,
+            "fps": self._current_fps,
+            "detected": num_detected,
+            "recognized": num_recognized,
+            "detect_ms": detect_ms,
+            "recog_ms": recog_ms,
             "active_tracks": len(tracks),
             "last_recognition_ts": self._last_recognition_ts,
+            "clock_valid": clock_valid,
+            "idle_mode": idle_mode,
         }
 
     @staticmethod
-    def _estimate_horizontal_pose_angle_deg(track) -> float:
-        """
-        Estimate yaw-like horizontal pose angle using SCRFD 5-point landmarks.
-
-        Heuristic: the eye x-distance shrinks as yaw increases.
-        We normalize by face width and compare against an expected frontal ratio.
-        """
+    def _is_track_geometry_valid(track) -> bool:
+        """Pose/quality gate using keypoint spread rather than bbox ratio heuristics."""
         try:
-            x1, _, x2, _ = track.bbox
-            face_width = max(float(x2 - x1), 1e-6)
-            left_eye_x = float(track.kps[0][0])
-            right_eye_x = float(track.kps[1][0])
-            eye_dx = abs(right_eye_x - left_eye_x)
+            x1, y1, x2, y2 = [float(v) for v in track.bbox]
+            width = max(x2 - x1, 1e-6)
+            height = max(y2 - y1, 1e-6)
 
-            # Typical frontal ratio is around 0.35 for aligned face detections.
-            frontal_eye_ratio = 0.35
-            ratio = max(0.0, min((eye_dx / face_width) / frontal_eye_ratio, 1.0))
-            return math.degrees(math.acos(ratio))
+            left_eye = track.kps[0]
+            right_eye = track.kps[1]
+            nose = track.kps[2]
+
+            eye_dx_ratio = abs(float(right_eye[0]) - float(left_eye[0])) / width
+            eye_dy_ratio = abs(float(right_eye[1]) - float(left_eye[1])) / height
+            eyes_mid_x = (float(left_eye[0]) + float(right_eye[0])) / 2.0
+            nose_mid_x_ratio = abs(float(nose[0]) - eyes_mid_x) / width
+
+            return (
+                0.18 <= eye_dx_ratio <= 0.60
+                and eye_dy_ratio <= 0.12
+                and nose_mid_x_ratio <= 0.18
+            )
         except Exception:
-            return 90.0
+            return False
 
+    @staticmethod
+    def _is_clock_valid() -> bool:
+        return datetime.utcnow().year >= 2024
 
-# ── Main pipeline ─────────────────────────────────────────────────────────────
 
 class EdgePipeline:
     """Top-level pipeline coordinator for one edge node."""
 
     def __init__(self, config_path: str):
-        with open(config_path, "r") as f:
+        with open(config_path, "r", encoding="utf-8") as f:
             self._cfg = yaml.safe_load(f)
 
-        # Device ID
-        id_file = self._cfg["device"].get("id_file",
-                                           "/opt/smartclass/config/device_id.txt")
+        id_file = self._cfg["device"].get("id_file", "/opt/smartclass/config/device_id.txt")
         self._device_id = self._load_device_id(id_file)
-        self._room_id   = self._cfg["device"].get("room_id", "UNKNOWN")
+        self._room_id = self._cfg["device"].get("room_id", "UNKNOWN")
 
         logger.info("EdgePipeline init: device=%s room=%s", self._device_id, self._room_id)
 
-        # Configure logging from config
         log_cfg = self._cfg.get("logging", {})
         log_level = getattr(logging, log_cfg.get("level", "INFO").upper(), logging.INFO)
         log_file = log_cfg.get("file")
         if log_file:
             os.makedirs(os.path.dirname(log_file), exist_ok=True)
             from logging.handlers import RotatingFileHandler
+
             handler = RotatingFileHandler(
                 log_file,
                 maxBytes=log_cfg.get("max_bytes", 10485760),
                 backupCount=log_cfg.get("backup_count", 5),
             )
-            handler.setFormatter(logging.Formatter(
-                "%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-                datefmt="%Y-%m-%d %H:%M:%S",
-            ))
+            handler.setFormatter(
+                logging.Formatter(
+                    "%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+                    datefmt="%Y-%m-%d %H:%M:%S",
+                )
+            )
             logging.getLogger().addHandler(handler)
         logging.getLogger().setLevel(log_level)
 
-        # Shared model instances (one detector + one recognizer for all cameras)
         ort_cfg = self._cfg.get("onnxruntime", {})
-        self._detector  = SCRFDDetector(
-            self._cfg["models"]["detection"]["path"], ort_cfg
-        )
-        self._recognizer = MobileFaceNetRecognizer(
-            self._cfg["models"]["recognition"]["path"], ort_cfg
-        )
+        self._detector = SCRFDDetector(self._cfg["models"]["detection"]["path"], ort_cfg)
+        self._recognizer = MobileFaceNetRecognizer(self._cfg["models"]["recognition"]["path"], ort_cfg)
         self._faiss = FAISSIndex(
             self._cfg["faiss"]["index_path"],
             self._cfg["faiss"]["student_map_path"],
             self._cfg["models"]["recognition"].get(
-                "primary_threshold",
-                self._cfg["models"]["recognition"].get("cosine_threshold", 0.65),
+                "primary_threshold", self._cfg["models"]["recognition"].get("cosine_threshold", 0.65)
             ),
         )
-        self._sender = EventSender(
-            self._cfg.get("central", {}),
-            self._device_id,
-        )
-        self._mobile_bridge = None
+        section_index_path = self._cfg.get("faiss", {}).get("section_index_path")
+        section_map_path = self._cfg.get("faiss", {}).get("section_student_map_path")
+        if section_index_path and section_map_path:
+            self._faiss.load_section_scope(section_index_path, section_map_path)
 
+        self._sender = EventSender(self._cfg.get("central", {}), self._device_id)
+
+        self._mobile_bridge = None
         mobile_cfg = self._cfg.get("mobile_bridge", {})
         if mobile_cfg.get("enabled", False):
             from mobile_bridge import MobileBridge
@@ -417,7 +359,7 @@ class EdgePipeline:
             self._mobile_bridge.start(port=mobile_cfg.get("port", 8080))
 
         self._timetable = TimetableSession(self._cfg.get("timetable", {}))
-        self._capture   = MultiCameraCapture(self._cfg["cameras"])
+        self._capture = MultiCameraCapture(self._cfg["cameras"])
 
         pipeline_cfg = self._cfg.get("pipeline", {})
         self._camera_pipelines: dict[str, CameraPipeline] = {
@@ -432,7 +374,8 @@ class EdgePipeline:
                 device_id=self._device_id,
                 room_id=self._room_id,
             )
-            for cam in self._cfg["cameras"] if cam.get("enabled", True)
+            for cam in self._cfg["cameras"]
+            if cam.get("enabled", True)
         }
 
         if self._cfg.get("metrics", {}).get("enabled", True):
@@ -446,7 +389,7 @@ class EdgePipeline:
             )
 
         self._running = True
-        signal.signal(signal.SIGINT,  self._shutdown)
+        signal.signal(signal.SIGINT, self._shutdown)
         if hasattr(signal, "SIGTERM"):
             signal.signal(signal.SIGTERM, self._shutdown)
 
@@ -462,7 +405,7 @@ class EdgePipeline:
 
             session = self._timetable.current_session()
             if session is None:
-                continue    # Outside class hours — do not mark attendance
+                continue
 
             cam_pipe = self._camera_pipelines.get(frame.camera_id)
             if cam_pipe is None:
@@ -483,6 +426,7 @@ class EdgePipeline:
                 active_tracks=stats["active_tracks"],
                 faiss_enrolled=self._faiss.total_enrolled,
                 last_recognition_ts=stats["last_recognition_ts"],
+                clock_valid=stats.get("clock_valid", True),
             )
 
         self._capture.stop()
@@ -495,17 +439,16 @@ class EdgePipeline:
     @staticmethod
     def _load_device_id(id_file: str) -> str:
         if os.path.exists(id_file):
-            with open(id_file) as f:
+            with open(id_file, "r", encoding="utf-8") as f:
                 return f.read().strip()
+
         device_id = "EDGE-" + str(uuid.uuid4())[:8].upper()
         os.makedirs(os.path.dirname(id_file), exist_ok=True)
-        with open(id_file, "w") as f:
+        with open(id_file, "w", encoding="utf-8") as f:
             f.write(device_id)
-        logger.info("Generated new device ID: %s → %s", device_id, id_file)
+        logger.info("Generated new device ID: %s -> %s", device_id, id_file)
         return device_id
 
-
-# ── Entry point ───────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
     import argparse
@@ -517,8 +460,7 @@ if __name__ == "__main__":
     )
 
     parser = argparse.ArgumentParser(description="SmartClass Edge Node")
-    parser.add_argument("--config", default="/opt/smartclass/config/edge_config.yaml",
-                        help="Path to edge_config.yaml")
+    parser.add_argument("--config", default="/opt/smartclass/config/edge_config.yaml", help="Path to edge_config.yaml")
     args = parser.parse_args()
 
     pipeline = EdgePipeline(args.config)

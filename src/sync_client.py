@@ -16,9 +16,20 @@ import random
 import threading
 import time
 import urllib.request
+import urllib.error
 from typing import Optional
 
 logger = logging.getLogger(__name__)
+
+
+def _volatile_key_path() -> str:
+    # Linux edge target: /dev/shm is tmpfs (evaporates on power loss).
+    shm_dir = "/dev/shm"
+    if os.path.isdir(shm_dir):
+        return os.path.join(shm_dir, "faiss.key")
+
+    # Dev fallback (non-Linux): local tmp file.
+    return os.path.join("data", "faiss.key.tmp")
 
 
 class FaissIndexRef:
@@ -81,6 +92,34 @@ class SyncClient:
             h["X-API-Key"] = self._api_key
         return h
 
+    def _fetch_and_store_faiss_key(self, key_url: str) -> Optional[str]:
+        """Fetch AES key from central and persist to volatile location."""
+        try:
+            req = urllib.request.Request(key_url, headers=self._headers())
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                payload = json.loads(resp.read())
+
+            key_hex = payload.get("key", "")
+            key = bytes.fromhex(key_hex)
+            if len(key) != 32:
+                raise ValueError(f"Invalid key length: expected 32, got {len(key)}")
+
+            key_path = _volatile_key_path()
+            os.makedirs(os.path.dirname(key_path), exist_ok=True)
+            with open(key_path, "wb") as f:
+                f.write(key)
+
+            try:
+                os.chmod(key_path, 0o400)
+            except Exception:
+                pass
+
+            logger.info("FAISS decryption key stored in volatile path: %s", key_path)
+            return key_path
+        except Exception as exc:
+            logger.warning("Failed to fetch/store FAISS key: %s", exc)
+            return None
+
     def _timetable_loop(self):
         interval = self._timetable_cfg.get("sync_interval_sec", 300)
         url = self._timetable_cfg.get("sync_url", "")
@@ -106,6 +145,8 @@ class SyncClient:
         interval = self._faiss_sync_cfg.get("sync_interval_sec", 600)
         index_url = self._faiss_sync_cfg.get("sync_url", "")
         map_url = self._faiss_sync_cfg.get("student_map_url", "")
+        key_url = self._faiss_sync_cfg.get("key_url", "")
+        encryption_enabled = bool(self._faiss_sync_cfg.get("encryption_enabled", False))
         # edge_config.yaml faiss_sync.section_index_base_url example:
         # "https://central/api/faiss/sections"
         base_url = self._faiss_sync_cfg.get("section_index_base_url", "")
@@ -125,9 +166,16 @@ class SyncClient:
                 checksum_url = ""
                 if section_key and base_url:
                     base = base_url.rstrip("/")
-                    index_url = f"{base}/{section_key}.faiss"
-                    map_url = f"{base}/{section_key}_map.json"
+                    if encryption_enabled:
+                        index_url = f"{base}/{section_key}.enc"
+                        map_url = f"{base}/{section_key}_map.enc"
+                    else:
+                        index_url = f"{base}/{section_key}.faiss"
+                        map_url = f"{base}/{section_key}_map.json"
                     checksum_url = f"{base}/{section_key}.sha256"
+
+                if encryption_enabled and key_url:
+                    self._fetch_and_store_faiss_key(key_url)
 
                 old_checksum = ""
                 if os.path.exists(checksum_path):
@@ -171,7 +219,7 @@ class SyncClient:
                     time.sleep(interval)
                     continue
 
-                # Atomic write index
+                # Atomic write index payload (.bin or .enc based on configured path)
                 _dir = os.path.dirname(index_path)
                 if _dir:
                     os.makedirs(_dir, exist_ok=True)
@@ -180,7 +228,7 @@ class SyncClient:
                     f.write(index_bytes)
                 os.replace(tmp_path, index_path)
 
-                # Download student map
+                # Download student map payload (.json or .enc based on configured path)
                 req2 = urllib.request.Request(map_url, headers=self._headers())
                 with urllib.request.urlopen(req2, timeout=10) as resp2:
                     map_data = resp2.read()
@@ -192,15 +240,19 @@ class SyncClient:
                     f.write(map_data)
                 os.replace(tmp_map, map_path)
 
-                # Hot-swap in memory
-                try:
-                    import faiss
-                    new_index = faiss.read_index(index_path)
-                    self._faiss_index_ref.swap(new_index, json.loads(map_data))
-                    logger.info("FAISS index updated: %d vectors, checksum=%s",
-                                new_index.ntotal, new_checksum[:12])
-                except ImportError:
-                    logger.warning("faiss not installed — index saved to disk only")
+                # Optional in-memory swap for plain artifacts only. Encrypted artifacts
+                # are loaded by FAISSIndex.load() through secure decrypt path.
+                if not encryption_enabled:
+                    try:
+                        import faiss
+                        new_index = faiss.read_index(index_path)
+                        self._faiss_index_ref.swap(new_index, json.loads(map_data))
+                        logger.info("FAISS index updated: %d vectors, checksum=%s",
+                                    new_index.ntotal, new_checksum[:12])
+                    except ImportError:
+                        logger.warning("faiss not installed — index saved to disk only")
+                else:
+                    logger.info("Encrypted FAISS artifacts updated: checksum=%s", new_checksum[:12])
 
                 # Save checksum
                 _dir = os.path.dirname(checksum_path)

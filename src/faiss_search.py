@@ -20,8 +20,16 @@ from typing import Optional
 
 import faiss
 import numpy as np
+from crypto_utils import decrypt_to_memory
 
 logger = logging.getLogger(__name__)
+
+
+def _default_key_path() -> str:
+    shm_path = "/dev/shm/faiss.key"
+    if os.path.exists(shm_path):
+        return shm_path
+    return "data/faiss.key.tmp"
 
 
 @dataclass
@@ -30,6 +38,19 @@ class SearchResult:
     student_name: str
     cosine_similarity: float   # 0.0 → 1.0 (1.0 = perfect match)
     matched: bool              # True if above threshold
+
+
+@dataclass
+class SearchCandidate:
+    student_id: str
+    student_name: str
+    cosine_similarity: float
+    matched: bool
+
+
+@dataclass
+class BatchSearchResult:
+    candidates: list[SearchCandidate]
 
 
 class FAISSIndex:
@@ -50,11 +71,15 @@ class FAISSIndex:
         self._student_map_path = student_map_path
         self._threshold        = cosine_threshold
         self._lock             = threading.RLock()
+        self._key_path         = os.getenv("FAISS_KEY_PATH", _default_key_path())
 
         self._index: Optional[faiss.Index] = None
         self._student_ids:   list[str] = []
         self._student_names: list[str] = []
         self._removed_student_ids: set[str] = set()
+        self._section_index: Optional[faiss.Index] = None
+        self._section_student_ids: list[str] = []
+        self._section_student_names: list[str] = []
 
         if os.path.exists(index_path) and os.path.exists(student_map_path):
             self.load()
@@ -98,22 +123,230 @@ class FAISSIndex:
                 matched=dist >= self._threshold,
             )
 
-    def load(self) -> None:
-        """Load / reload index and student map from disk (hot-reload safe)."""
-        with self._lock:
-            try:
-                index = faiss.read_index(self._index_path)
-                with open(self._student_map_path, "r", encoding="utf-8") as f:
-                    smap = json.load(f)           # list of {"id": "...", "name": "..."}
+    def search_batch(self, embeddings: np.ndarray, top_k: int = 2) -> list[BatchSearchResult]:
+        """
+        Batch FAISS search for multiple embeddings.
 
-                self._index        = index
-                self._student_ids  = [s["id"]   for s in smap]
-                self._student_names = [s["name"] for s in smap]
+        Args:
+            embeddings: float32 array shape (N, 512)
+            top_k: number of candidates to retrieve for each query
+
+        Returns:
+            List of BatchSearchResult, one per input query.
+        """
+        with self._lock:
+            if self._index is None or self._index.ntotal == 0:
+                return [BatchSearchResult(candidates=[])
+                        for _ in range(len(embeddings) if embeddings is not None else 0)]
+
+            if embeddings is None or embeddings.size == 0:
+                return []
+
+            queries = embeddings.astype(np.float32)
+            if queries.ndim == 1:
+                queries = queries.reshape(1, -1)
+            faiss.normalize_L2(queries)
+
+            top_k = max(1, int(top_k))
+            if self._section_index is not None and self._section_index.ntotal > 0:
+                scoped = self._run_batch_search(
+                    self._section_index,
+                    self._section_student_ids,
+                    self._section_student_names,
+                    queries,
+                    top_k,
+                )
+                global_results = self._run_batch_search(
+                    self._index,
+                    self._student_ids,
+                    self._student_names,
+                    queries,
+                    top_k,
+                )
+
+                merged: list[BatchSearchResult] = []
+                for scoped_row, global_row in zip(scoped, global_results):
+                    if not scoped_row.candidates:
+                        merged.append(global_row)
+                        continue
+                    if scoped_row.candidates[0].cosine_similarity < self._threshold:
+                        merged.append(global_row)
+                        continue
+                    merged.append(scoped_row)
+                return merged
+
+            return self._run_batch_search(
+                self._index,
+                self._student_ids,
+                self._student_names,
+                queries,
+                top_k,
+            )
+
+    def _run_batch_search(self,
+                          index: faiss.Index,
+                          student_ids: list[str],
+                          student_names: list[str],
+                          queries: np.ndarray,
+                          top_k: int) -> list[BatchSearchResult]:
+        distances, indices = index.search(queries, top_k)
+
+        all_results: list[BatchSearchResult] = []
+        for row_idx in range(queries.shape[0]):
+            candidates: list[SearchCandidate] = []
+            for rank in range(top_k):
+                idx = int(indices[row_idx][rank])
+                score = float(distances[row_idx][rank])
+
+                if idx < 0 or idx >= len(student_ids):
+                    continue
+
+                sid = student_ids[idx]
+                if sid in self._removed_student_ids:
+                    continue
+
+                candidates.append(SearchCandidate(
+                    student_id=sid,
+                    student_name=student_names[idx],
+                    cosine_similarity=score,
+                    matched=score >= self._threshold,
+                ))
+            all_results.append(BatchSearchResult(candidates=candidates))
+        return all_results
+
+    def load_section_scope(self,
+                           section_index_path: str,
+                           section_student_map_path: str) -> None:
+        """Load a section-scoped index; global index remains as fallback."""
+        try:
+            section_index, smap = self._read_index_and_map(section_index_path, section_student_map_path)
+            if not isinstance(smap, list):
+                raise ValueError("section student_map must be a JSON list")
+
+            sec_ids = [s["id"] for s in smap]
+            sec_names = [s["name"] for s in smap]
+            if int(section_index.ntotal) != len(sec_ids):
+                raise ValueError(
+                    f"section index/map mismatch: ntotal={section_index.ntotal} map={len(sec_ids)}"
+                )
+
+            with self._lock:
+                self._section_index = section_index
+                self._section_student_ids = sec_ids
+                self._section_student_names = sec_names
+
+            logger.info("Loaded section-scoped FAISS index: %d vectors", section_index.ntotal)
+        except Exception as exc:
+            logger.error("Failed to load section-scoped FAISS index: %s", exc)
+
+    def load(self,
+             candidate_index_path: Optional[str] = None,
+             candidate_student_map_path: Optional[str] = None) -> None:
+        """
+        Load / reload index and student map from disk using candidate-first swap.
+
+        A/B semantics:
+        - If `<path>.new` exists, prefer it as the candidate source.
+        - Parse and validate candidate fully BEFORE acquiring lock.
+        - Hold lock only for in-memory pointer swap.
+        """
+        index_path = candidate_index_path or self._pick_candidate_path(self._index_path)
+        map_path = candidate_student_map_path or self._pick_candidate_path(self._student_map_path)
+
+        try:
+            # Read candidate artifacts outside lock to minimize contention.
+            new_index, smap = self._read_index_and_map(index_path, map_path)
+
+            if not isinstance(smap, list):
+                raise ValueError("student_map must be a JSON list")
+
+            candidate_ids = [s["id"] for s in smap]
+            candidate_names = [s["name"] for s in smap]
+
+            if int(new_index.ntotal) != len(candidate_ids):
+                raise ValueError(
+                    f"index/map mismatch: ntotal={new_index.ntotal} map={len(candidate_ids)}"
+                )
+
+            with self._lock:
+                old_index = self._index
+                self._index = new_index
+                self._student_ids = candidate_ids
+                self._student_names = candidate_names
                 self._removed_student_ids &= set(self._student_ids)
-                logger.info("FAISS index loaded: %d vectors, threshold=%.2f",
-                            index.ntotal, self._threshold)
-            except Exception as exc:
-                logger.error("Failed to load FAISS index: %s", exc)
+
+            # Old index is eligible for safe GC after pointer swap.
+            del old_index
+            logger.info(
+                "FAISS index swapped atomically: %d vectors, threshold=%.2f, source=%s",
+                new_index.ntotal,
+                self._threshold,
+                index_path,
+            )
+        except Exception as exc:
+            logger.error("Failed to load FAISS candidate index (%s, %s): %s", index_path, map_path, exc)
+
+    def _read_index_and_map(self, index_path: str, map_path: str) -> tuple[faiss.Index, list[dict]]:
+        """
+        Read index and student map from either plaintext or encrypted artifacts.
+
+        Encrypted mode expects nonce-prefixed AES-GCM payloads (*.enc), and decrypts
+        entirely in RAM before deserialization.
+        """
+        if index_path.endswith(".enc") or map_path.endswith(".enc"):
+            if os.path.exists(index_path) and os.path.exists(map_path) and os.path.exists(self._key_path):
+                with open(self._key_path, "rb") as f:
+                    aes_key = f.read()
+
+                index_bytes = decrypt_to_memory(index_path, aes_key)
+                index_arr = np.frombuffer(index_bytes, dtype=np.uint8)
+                index = faiss.deserialize_index(index_arr)
+
+                map_bytes = decrypt_to_memory(map_path, aes_key)
+                smap = json.loads(map_bytes.decode("utf-8"))
+                return index, smap
+
+            # Rollout fallback: if encrypted files/key are missing, use plaintext pair.
+            plain_index = index_path[:-4] if index_path.endswith(".enc") else index_path
+            if plain_index.endswith(".faiss"):
+                plain_index = plain_index.rsplit(".", 1)[0] + ".bin"
+            elif not plain_index.endswith(".bin"):
+                if "." in os.path.basename(plain_index):
+                    plain_index = plain_index.rsplit(".", 1)[0] + ".bin"
+                else:
+                    plain_index = plain_index + ".bin"
+
+            plain_map = map_path[:-4] if map_path.endswith(".enc") else map_path
+            if plain_map.endswith("_map"):
+                plain_map = plain_map + ".json"
+            elif not plain_map.endswith(".json"):
+                plain_map = plain_map.rsplit(".", 1)[0] + ".json"
+
+            if os.path.exists(plain_index) and os.path.exists(plain_map):
+                logger.warning(
+                    "Encrypted artifacts unavailable; falling back to plaintext index/map (%s, %s)",
+                    plain_index,
+                    plain_map,
+                )
+                index = faiss.read_index(plain_index)
+                with open(plain_map, "r", encoding="utf-8") as f:
+                    smap = json.load(f)
+                return index, smap
+
+            raise FileNotFoundError(
+                f"Encrypted artifacts or key missing: index={index_path}, map={map_path}, key={self._key_path}"
+            )
+
+        index = faiss.read_index(index_path)
+        with open(map_path, "r", encoding="utf-8") as f:
+            smap = json.load(f)
+        return index, smap
+
+    @staticmethod
+    def _pick_candidate_path(base_path: str) -> str:
+        """Prefer `<base>.new` candidate file when present, else use active path."""
+        candidate = base_path + ".new"
+        return candidate if os.path.exists(candidate) else base_path
 
     def build_from_embeddings(self,
                               embeddings: np.ndarray,

@@ -139,6 +139,7 @@ _health_state = {
     "faiss_enrolled": 0,
     "last_recognition_ts": 0.0,
     "last_fps_update_ts": 0.0,
+    "clock_valid": True,
 }
 
 _health_server_instance = None
@@ -153,6 +154,8 @@ def _read_health_snapshot() -> dict:
 
 
 def _is_health_degraded(snapshot: dict) -> bool:
+    if not bool(snapshot.get("clock_valid", True)):
+        return True
     if (time.time() - float(snapshot.get("last_fps_update_ts", 0.0))) > 30.0:
         return True
     if int(snapshot.get("queue_depth", 0)) > 5000:
@@ -195,6 +198,8 @@ class HealthServer:
                         "uptime_sec": int(snap["uptime_sec"]),
                         "faiss_enrolled": int(snap["faiss_enrolled"]),
                         "last_recognition_ts": float(snap["last_recognition_ts"]),
+                        "clock_valid": bool(snap.get("clock_valid", True)),
+                        "clock_state": "clock_valid" if bool(snap.get("clock_valid", True)) else "clock_invalid",
                     }
                     self._write_json(
                         HTTPStatus.SERVICE_UNAVAILABLE if degraded else HTTPStatus.OK,
@@ -383,7 +388,8 @@ def update_health_state(fps: float,
                         queue_depth: int,
                         active_tracks: int,
                         faiss_enrolled: int,
-                        last_recognition_ts: float) -> None:
+                        last_recognition_ts: float,
+                        clock_valid: bool = True) -> None:
     """Update health snapshot used by /health and Redis heartbeat."""
     now = time.time()
     with _health_lock:
@@ -392,4 +398,5 @@ def update_health_state(fps: float,
         _health_state["active_tracks"] = int(active_tracks)
         _health_state["faiss_enrolled"] = int(faiss_enrolled)
         _health_state["last_recognition_ts"] = float(last_recognition_ts)
+        _health_state["clock_valid"] = bool(clock_valid)
         _health_state["last_fps_update_ts"] = now

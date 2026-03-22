@@ -54,10 +54,9 @@ class MobileFaceNetRecognizer:
         blob = self._preprocess(aligned_face)
         raw  = self._session.run([self._output_name], {self._input_name: blob})[0]
         emb  = raw.flatten().astype(np.float32)
-        # L2 normalize
+        # L2 normalize with epsilon floor to avoid NaN on degenerate vectors.
         norm = np.linalg.norm(emb)
-        if norm > 1e-6:
-            emb /= norm
+        emb /= max(float(norm), 1e-6)
         return emb
 
     def get_embeddings_batch(self, aligned_faces: list[np.ndarray]) -> np.ndarray:
