@@ -29,6 +29,8 @@ models:
     input_size: [112, 112]
     embedding_dim: 512
     cosine_threshold: 0.65   # Verification Report §4: recommended threshold
+    accept_threshold: 0.60   # Top-1 minimum score
+    margin_threshold: 0.08   # Top-1 vs Top-2 ambiguity margin
 
 # ─── ONNX Runtime Session Options (Performance Upgrade Plan — Strategy 2) ────
 onnxruntime:
@@ -48,6 +50,9 @@ pipeline:
   recognize_every_m_frames: 5    # Run recognition every 5 frames
   max_unrecognized_tracks: 50    # Limit simultaneous recognition calls
   attendance_cooldown_sec: 30    # Mark same student absent again only after 30s
+  idle_no_face_sec: 5            # Enter low-power mode if no tracks for N seconds
+  idle_detect_every_n_frames: 10
+  idle_recognize_every_m_frames: 20
 
 # ─── Mobile Bridge (optional mobile selfie attendance endpoint) ──────────────
 mobile_bridge:
@@ -58,9 +63,22 @@ mobile_bridge:
 
 # ─── FAISS Index (Edge Storage) ───────────────────────────────────────────────
 faiss:
-  index_path: data/faiss_index.bin
-  student_map_path: data/student_map.json
+  # Use encrypted paths in hardened mode; FAISS loader supports plaintext fallback.
+  index_path: data/faiss_index.enc
+  student_map_path: data/student_map.enc
+  section_index_path: data/faiss_section.bin
+  section_student_map_path: data/student_map_section.json
   index_type: "Flat"             # IVFFlat for >10k; Flat is fine for 15k (per Roadmap)
+
+# ─── Secure FAISS Sync (optional, for ENG-401) ─────────────────────────────
+faiss_sync:
+  sync_enabled: false
+  encryption_enabled: true
+  sync_url: "https://192.168.30.10:8000/api/v1/system/faiss/index.enc"
+  student_map_url: "https://192.168.30.10:8000/api/v1/system/faiss/student_map.enc"
+  key_url: "https://192.168.30.10:8000/api/v1/system/faiss/key"
+  sync_interval_sec: 600
+  sync_checksum_path: data/faiss_checksum.sha256
 
 # ─── Offline Buffer (Resilience — Verification Report §3 & Security Plan) ────
 offline_queue:

@@ -16,6 +16,7 @@ docs
 reccomanded files
 
 fixes_needed.md
+*.md
 
 backup
 frontend/node_modules
