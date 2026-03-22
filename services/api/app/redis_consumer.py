@@ -59,6 +59,7 @@ async def _consume(pool) -> None:
 
             # Import here to avoid circular dependency
             from .database import async_session_factory
+            from .auth import verify_event_signature
             from sqlalchemy import text
 
             async with async_session_factory() as db:
@@ -73,14 +74,51 @@ async def _consume(pool) -> None:
                                 payload_str = payload_str.decode()
 
                             evt = json.loads(payload_str)
+                            if (evt.get("edge_sig_algo") or "HMAC-SHA256") != "HMAC-SHA256":
+                                logger.warning("Skipping event %s due to unsupported signature algo", msg_id)
+                                continue
+
+                            key_row = await db.execute(
+                                text(
+                                    """
+                                    SELECT api_key
+                                    FROM edge_api_keys
+                                    WHERE device_id = :device_id AND is_active = TRUE
+                                    ORDER BY last_used DESC NULLS LAST, id DESC
+                                    LIMIT 1
+                                    """
+                                ),
+                                {"device_id": evt.get("device_id", "")},
+                            )
+                            edge_key = key_row.scalar()
+                            if not edge_key:
+                                logger.warning(
+                                    "Skipping event %s for unknown device_id=%s",
+                                    msg_id,
+                                    evt.get("device_id"),
+                                )
+                                continue
+
+                            if not verify_event_signature(
+                                payload=evt,
+                                key_material=str(edge_key),
+                                signature=str(evt.get("edge_signature", "")),
+                            ):
+                                logger.warning(
+                                    "Skipping event %s due to invalid HMAC signature",
+                                    msg_id,
+                                )
+                                continue
+
                             event_hash = evt.get("event_hash") or _build_event_hash(evt)
+                            fallback_name = str(evt.get("student_name") or evt["student_id"])
                             await db.execute(
                                 text("""
                                     INSERT INTO students (id, name, is_from_edge_event)
                                     VALUES (:id, :name, TRUE)
                                     ON CONFLICT (id) DO NOTHING
                                 """),
-                                {"id": evt["student_id"], "name": evt["student_name"]},
+                                {"id": evt["student_id"], "name": fallback_name},
                             )
                             await db.execute(
                                 text("""

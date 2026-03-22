@@ -106,6 +106,10 @@ class CameraPipeline:
             pipeline_cfg.get("idle_recognize_every_m_frames", max(self._recognize_every_base, 20))
         )
         self._cooldown_sec = float(pipeline_cfg.get("attendance_cooldown_sec", 30))
+        self._max_frame_age_sec = float(pipeline_cfg.get("max_frame_age_sec", 0.5))
+        self._attempt_min_interval_sec = float(
+            pipeline_cfg.get("recognition_attempt_min_interval_sec", 0.75)
+        )
 
         self._conf_threshold = float(model_cfg.get("detection", {}).get("conf_threshold", 0.45))
         self._nms_threshold = float(model_cfg.get("detection", {}).get("nms_threshold", 0.4))
@@ -133,6 +137,28 @@ class CameraPipeline:
         self._frame_num += 1
         now = time.time()
 
+        frame_age_sec = max(0.0, now - float(frame.timestamp))
+        if frame_age_sec > self._max_frame_age_sec:
+            logger.debug(
+                "[%s] dropping stale frame=%d age=%.3fs",
+                self._camera_id,
+                frame.frame_num,
+                frame_age_sec,
+            )
+            return {
+                "fps": self._current_fps,
+                "detected": 0,
+                "recognized": 0,
+                "detect_ms": 0.0,
+                "recog_ms": 0.0,
+                "active_tracks": len(self._tracker.active_tracks),
+                "last_recognition_ts": self._last_recognition_ts,
+                "clock_valid": self._is_clock_valid(),
+                "idle_mode": (now - self._last_activity_ts) >= self._idle_no_face_sec,
+                "frame_age_sec": frame_age_sec,
+                "stale_dropped": True,
+            }
+
         idle_mode = (now - self._last_activity_ts) >= self._idle_no_face_sec
         detect_every = self._idle_detect_every if idle_mode else self._detect_every_base
         recognize_every = self._idle_recognize_every if idle_mode else self._recognize_every_base
@@ -158,6 +184,8 @@ class CameraPipeline:
             aligned_faces = []
 
             for track in unrecognized:
+                if not self._can_attempt_recognition(track, now):
+                    continue
                 if not self._is_track_geometry_valid(track):
                     continue
                 try:
@@ -173,18 +201,23 @@ class CameraPipeline:
                 recog_ms = (time.time() - t_rec) * 1000.0
 
                 for track, result in zip(candidate_tracks, batch_results):
+                    track.last_attempt_ts = now
                     if not result.candidates:
+                        track.failed_attempts += 1
                         continue
 
                     top1 = result.candidates[0]
                     top2 = result.candidates[1].cosine_similarity if len(result.candidates) > 1 else -1.0
                     margin = top1.cosine_similarity - top2 if len(result.candidates) > 1 else 1.0
 
-                    if not (
-                        top1.student_id
-                        and top1.cosine_similarity >= self._accept_threshold
-                        and margin >= self._margin_threshold
+                    if not self._passes_recognition_gate(
+                        top1_student_id=top1.student_id,
+                        top1_similarity=top1.cosine_similarity,
+                        top2_similarity=top2,
+                        accept_threshold=self._accept_threshold,
+                        margin_threshold=self._margin_threshold,
                     ):
+                        track.failed_attempts += 1
                         logger.debug(
                             "[%s] reject track=%d top1=%.3f top2=%.3f margin=%.3f",
                             self._camera_id,
@@ -200,6 +233,7 @@ class CameraPipeline:
                     track.recognition_confidence = top1.cosine_similarity
                     track.is_recognized = True
                     track.recognition_frames += 1
+                    track.failed_attempts = 0
 
                     emit_ts = time.time()
                     last = self._last_sent.get(top1.student_id, 0.0)
@@ -220,7 +254,7 @@ class CameraPipeline:
                         device_id=self._device_id,
                         room_id=self._room_id,
                         student_id=top1.student_id,
-                        student_name=top1.student_name,
+                        student_name=None,
                         confidence=top1.cosine_similarity,
                         timestamp=emit_ts,
                         session_id=session["id"],
@@ -260,7 +294,31 @@ class CameraPipeline:
             "last_recognition_ts": self._last_recognition_ts,
             "clock_valid": clock_valid,
             "idle_mode": idle_mode,
+            "frame_age_sec": frame_age_sec,
+            "stale_dropped": False,
         }
+
+    def _can_attempt_recognition(self, track, now_ts: float) -> bool:
+        """Throttle repeated embedding attempts for the same failing track."""
+        last = float(getattr(track, "last_attempt_ts", 0.0) or 0.0)
+        if last <= 0:
+            return True
+        return (now_ts - last) >= self._attempt_min_interval_sec
+
+    @staticmethod
+    def _passes_recognition_gate(
+        top1_student_id: str,
+        top1_similarity: float,
+        top2_similarity: float,
+        accept_threshold: float,
+        margin_threshold: float,
+    ) -> bool:
+        if not top1_student_id:
+            return False
+        if top1_similarity < accept_threshold:
+            return False
+        margin = top1_similarity - top2_similarity
+        return margin >= margin_threshold
 
     @staticmethod
     def _is_track_geometry_valid(track) -> bool:
@@ -335,6 +393,8 @@ class EdgePipeline:
             self._cfg["models"]["recognition"].get(
                 "primary_threshold", self._cfg["models"]["recognition"].get("cosine_threshold", 0.65)
             ),
+            expected_model=os.path.basename(self._cfg["models"]["recognition"]["path"]),
+            expected_embedding_dim=self._cfg["models"]["recognition"].get("embedding_dim", 512),
         )
         section_index_path = self._cfg.get("faiss", {}).get("section_index_path")
         section_map_path = self._cfg.get("faiss", {}).get("section_student_map_path")

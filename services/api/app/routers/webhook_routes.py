@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth import require_role, verify_edge_api_key, write_audit_log
+from ..auth import (
+    require_role,
+    verify_edge_api_key,
+    verify_event_signature,
+    write_audit_log,
+)
 from ..database import get_db
 from ..report import generate_xlsx
 from ..runtime import get_redis
@@ -40,16 +45,29 @@ async def receive_event(
     db: AsyncSession = Depends(get_db),
 ):
     """Webhook endpoint for edge nodes to POST attendance events."""
+    if (event.edge_sig_algo or "HMAC-SHA256") != "HMAC-SHA256":
+        raise HTTPException(status_code=401, detail="Unsupported edge signature algorithm")
+
+    evt_payload = event.model_dump(exclude_none=True)
+    if not verify_event_signature(
+        payload=evt_payload,
+        key_material=str(edge_key["api_key"]),
+        signature=event.edge_signature or "",
+    ):
+        raise HTTPException(status_code=401, detail="Invalid event signature")
+
     event_hash = event.event_hash or _build_event_hash(event)
+    fallback_name = event.student_name or event.student_id
 
     await db.execute(
         text(
             """
-            INSERT INTO students (id, name) VALUES (:id, :name)
-            ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name
+            INSERT INTO students (id, name, is_from_edge_event)
+            VALUES (:id, :name, TRUE)
+            ON CONFLICT (id) DO NOTHING
             """
         ),
-        {"id": event.student_id, "name": event.student_name},
+        {"id": event.student_id, "name": fallback_name},
     )
 
     await db.execute(

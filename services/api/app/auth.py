@@ -13,6 +13,8 @@ Ref: docs/10_AUTH_SECURITY_HARDENING.md
 """
 
 import hashlib
+import hmac
+import json
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -186,7 +188,7 @@ async def verify_edge_api_key(
     key_hash = hashlib.sha256(api_key.encode()).hexdigest()
     result = await db.execute(
         text("""
-            SELECT id, device_id, expires_at
+            SELECT id, device_id, api_key, expires_at
             FROM edge_api_keys
             WHERE api_key = :key_hash AND is_active = TRUE
         """),
@@ -206,6 +208,34 @@ async def verify_edge_api_key(
     )
     await db.commit()
     return edge_key
+
+
+def canonical_event_payload(payload: dict) -> bytes:
+    """Canonical JSON bytes used for event HMAC signing and verification."""
+    signed_fields = {
+        k: v
+        for k, v in payload.items()
+        if k not in {"edge_signature", "edge_sig_algo"}
+    }
+    return json.dumps(
+        signed_fields,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+
+
+def compute_event_signature(payload: dict, key_material: str) -> str:
+    """Return lowercase hex HMAC-SHA256 signature for an attendance payload."""
+    msg = canonical_event_payload(payload)
+    return hmac.new(key_material.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+
+
+def verify_event_signature(payload: dict, key_material: str, signature: str) -> bool:
+    if not signature:
+        return False
+    expected = compute_event_signature(payload, key_material)
+    return hmac.compare_digest(expected, signature.lower())
 
 
 # ── Audit log ────────────────────────────────────────────────────────────────

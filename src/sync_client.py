@@ -232,6 +232,16 @@ class SyncClient:
                 req2 = urllib.request.Request(map_url, headers=self._headers())
                 with urllib.request.urlopen(req2, timeout=10) as resp2:
                     map_data = resp2.read()
+
+                if not encryption_enabled:
+                    try:
+                        parsed_map = json.loads(map_data.decode("utf-8"))
+                        self._validate_student_map_contract(parsed_map)
+                    except Exception as exc:
+                        logger.error("Student map contract validation failed: %s", exc)
+                        time.sleep(interval)
+                        continue
+
                 tmp_map = map_path + ".tmp"
                 _dir = os.path.dirname(map_path)
                 if _dir:
@@ -246,7 +256,7 @@ class SyncClient:
                     try:
                         import faiss
                         new_index = faiss.read_index(index_path)
-                        self._faiss_index_ref.swap(new_index, json.loads(map_data))
+                        self._faiss_index_ref.swap(new_index, json.loads(map_data.decode("utf-8")))
                         logger.info("FAISS index updated: %d vectors, checksum=%s",
                                     new_index.ntotal, new_checksum[:12])
                     except ImportError:
@@ -265,3 +275,17 @@ class SyncClient:
                 logger.warning("FAISS sync failed: %s", e)
 
             time.sleep(interval)
+
+    @staticmethod
+    def _validate_student_map_contract(student_map) -> None:
+        if isinstance(student_map, list):
+            return
+        if not isinstance(student_map, dict):
+            raise ValueError("student_map must be list or envelope object")
+        if int(student_map.get("schema_version", 0)) < 1:
+            raise ValueError("student_map envelope missing schema_version >= 1")
+        if int(student_map.get("embedding_dim", 0) or 0) <= 0:
+            raise ValueError("student_map envelope missing embedding_dim")
+        students = student_map.get("students")
+        if not isinstance(students, list):
+            raise ValueError("student_map envelope missing students[]")

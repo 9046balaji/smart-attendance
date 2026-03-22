@@ -14,6 +14,8 @@ Guarantees delivery:  Redis Streams → HTTP POST → SQLite queue → retry on 
 """
 
 import json
+import hashlib
+import hmac
 import logging
 import os
 import sqlite3
@@ -40,11 +42,11 @@ class AttendanceEvent:
     device_id:   str
     room_id:     str
     student_id:  str
-    student_name: str
     confidence:  float
     timestamp:   float          # Unix epoch seconds
     session_id:  str            # from timetable: "CSE-A_DataStructures_2025-07-14T09:00"
     camera_id:   str
+    student_name: Optional[str] = None
     consent_verified: bool = True
     processing_basis: str = "consent"  # DPDP Article 4
 
@@ -87,7 +89,14 @@ class EventSender:
         Non-blocking: attempt Redis → HTTP → SQLite in order.
         Never raises; always persists event for eventual delivery.
         """
-        payload = json.dumps(asdict(event), ensure_ascii=False)
+        payload_dict = {
+            k: v
+            for k, v in asdict(event).items()
+            if v is not None
+        }
+        payload_dict["edge_sig_algo"] = "HMAC-SHA256"
+        payload_dict["edge_signature"] = self._sign_payload(payload_dict)
+        payload = json.dumps(payload_dict, ensure_ascii=True, separators=(",", ":"))
 
         if self._try_redis(payload):
             self._write_audit_log(event, "redis")
@@ -116,6 +125,21 @@ class EventSender:
                 f.write(json.dumps(payload, ensure_ascii=False) + "\n")
         except Exception as exc:
             logger.error("Audit log write failed: %s", exc)
+
+    def _sign_payload(self, payload_dict: dict) -> str:
+        """HMAC signature over canonical JSON with API-key hash as shared key material."""
+        key_material = hashlib.sha256(self._api_key.encode("utf-8")).hexdigest()
+        canonical = json.dumps(
+            {
+                k: v
+                for k, v in payload_dict.items()
+                if k not in {"edge_signature", "edge_sig_algo"}
+            },
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        ).encode("utf-8")
+        return hmac.new(key_material.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
 
     # ── Redis Streams ─────────────────────────────────────────────────────────
 

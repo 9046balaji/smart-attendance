@@ -66,10 +66,14 @@ class FAISSIndex:
     """
 
     def __init__(self, index_path: str, student_map_path: str,
-                 cosine_threshold: float = 0.65):
+                 cosine_threshold: float = 0.65,
+                 expected_model: Optional[str] = None,
+                 expected_embedding_dim: Optional[int] = None):
         self._index_path       = index_path
         self._student_map_path = student_map_path
         self._threshold        = cosine_threshold
+        self._expected_model   = expected_model
+        self._expected_dim     = int(expected_embedding_dim) if expected_embedding_dim else None
         self._lock             = threading.RLock()
         self._key_path         = os.getenv("FAISS_KEY_PATH", _default_key_path())
 
@@ -220,11 +224,9 @@ class FAISSIndex:
         """Load a section-scoped index; global index remains as fallback."""
         try:
             section_index, smap = self._read_index_and_map(section_index_path, section_student_map_path)
-            if not isinstance(smap, list):
-                raise ValueError("section student_map must be a JSON list")
-
-            sec_ids = [s["id"] for s in smap]
-            sec_names = [s["name"] for s in smap]
+            normalized = self._normalize_student_map(smap, int(section_index.d))
+            sec_ids = [s["id"] for s in normalized]
+            sec_names = [s.get("name", s["id"]) for s in normalized]
             if int(section_index.ntotal) != len(sec_ids):
                 raise ValueError(
                     f"section index/map mismatch: ntotal={section_index.ntotal} map={len(sec_ids)}"
@@ -257,11 +259,9 @@ class FAISSIndex:
             # Read candidate artifacts outside lock to minimize contention.
             new_index, smap = self._read_index_and_map(index_path, map_path)
 
-            if not isinstance(smap, list):
-                raise ValueError("student_map must be a JSON list")
-
-            candidate_ids = [s["id"] for s in smap]
-            candidate_names = [s["name"] for s in smap]
+            normalized = self._normalize_student_map(smap, int(new_index.d))
+            candidate_ids = [s["id"] for s in normalized]
+            candidate_names = [s.get("name", s["id"]) for s in normalized]
 
             if int(new_index.ntotal) != len(candidate_ids):
                 raise ValueError(
@@ -285,6 +285,51 @@ class FAISSIndex:
             )
         except Exception as exc:
             logger.error("Failed to load FAISS candidate index (%s, %s): %s", index_path, map_path, exc)
+
+    def _normalize_student_map(self, raw_map, index_dim: int) -> list[dict]:
+        """
+        Accept either legacy list maps or versioned envelope maps.
+
+        Envelope format:
+          {
+            "schema_version": 1,
+            "model": "w600k_mbf.onnx",
+            "embedding_dim": 512,
+            "students": [{"id": "..."}, ...]
+          }
+        """
+        if isinstance(raw_map, list):
+            return raw_map
+
+        if not isinstance(raw_map, dict):
+            raise ValueError("student_map must be a JSON list or envelope object")
+
+        schema_version = int(raw_map.get("schema_version", 0))
+        if schema_version < 1:
+            raise ValueError("student_map envelope missing schema_version >= 1")
+
+        model_name = str(raw_map.get("model", "")).strip()
+        embedding_dim = int(raw_map.get("embedding_dim", 0) or 0)
+        students = raw_map.get("students")
+
+        if not isinstance(students, list):
+            raise ValueError("student_map envelope requires students[] list")
+        if embedding_dim <= 0:
+            raise ValueError("student_map envelope requires embedding_dim > 0")
+        if embedding_dim != int(index_dim):
+            raise ValueError(
+                f"FAISS dim mismatch: index={index_dim} map={embedding_dim}"
+            )
+        if self._expected_dim and embedding_dim != self._expected_dim:
+            raise ValueError(
+                f"Embedding dim mismatch: expected={self._expected_dim} got={embedding_dim}"
+            )
+        if self._expected_model and model_name and self._expected_model not in model_name:
+            raise ValueError(
+                f"Model mismatch: expected contains '{self._expected_model}', got '{model_name}'"
+            )
+
+        return students
 
     def _read_index_and_map(self, index_path: str, map_path: str) -> tuple[faiss.Index, list[dict]]:
         """
@@ -351,7 +396,8 @@ class FAISSIndex:
     def build_from_embeddings(self,
                               embeddings: np.ndarray,
                               student_ids: list[str],
-                              student_names: list[str]) -> None:
+                              student_names: list[str],
+                              model_name: Optional[str] = None) -> None:
         """
         Build a new Flat inner-product index and write to disk.
         Called by enrollment pipeline / sync script.
@@ -371,8 +417,14 @@ class FAISSIndex:
             index.add(vecs)
 
             faiss.write_index(index, self._index_path)
-            smap = [{"id": sid, "name": sname}
-                    for sid, sname in zip(student_ids, student_names)]
+            students = [{"id": sid, "name": sname}
+                        for sid, sname in zip(student_ids, student_names)]
+            smap = {
+                "schema_version": 1,
+                "model": model_name or self._expected_model or "unknown",
+                "embedding_dim": int(dim),
+                "students": students,
+            }
             with open(self._student_map_path, "w", encoding="utf-8") as f:
                 json.dump(smap, f, ensure_ascii=False, indent=2)
 

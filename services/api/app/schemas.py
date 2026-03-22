@@ -15,12 +15,14 @@ class AttendanceEventIn(BaseModel):
     device_id: str
     room_id: str
     student_id: str
-    student_name: str
+    student_name: Optional[str] = None
     confidence: float
     timestamp: float          # Unix epoch
     session_id: str
     camera_id: str
     event_hash: Optional[str] = None
+    edge_sig_algo: Optional[str] = None
+    edge_signature: Optional[str] = None
 
 
 class AttendanceEventOut(BaseModel):

@@ -39,6 +39,8 @@ class Track:
     recognition_confidence: float = 0.0
     is_recognized: bool = False
     recognition_frames: int = 0  # how many frames this identity was seen
+    last_attempt_ts: float = 0.0
+    failed_attempts: int = 0
 
     # Pending identity from fallback-threshold recognition path.
     pending_fallback_id: Optional[str] = None
@@ -96,6 +98,7 @@ class Track:
 
         if self.hits >= 3:
             self.state = "confirmed"
+
 
     def initialize_kf(self) -> None:
         """Seed Kalman state from initial detection bbox."""
