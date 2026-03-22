@@ -12,6 +12,7 @@ Ref: docs/08_STUDENT_ENROLLMENT_PIPELINE.md
 
 import hashlib
 import io
+import asyncio
 import json
 import logging
 import os
@@ -31,6 +32,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..schemas import StudentImport
+from ..runtime import get_redis
 
 logger = logging.getLogger(__name__)
 
@@ -485,22 +487,19 @@ async def process_face_enrollment(
     # Update FAISS index
     faiss_updated = False
     try:
-        add_to_faiss(student_id, student_name, embedding)
+        await asyncio.to_thread(add_to_faiss, student_id, student_name, embedding)
         faiss_updated = True
     except Exception as e:
         logger.error("Failed to update FAISS index for %s: %s", student_id, e)
 
     # Publish Redis notification (best-effort)
     try:
-        import redis as redis_lib
-        from ..config import settings
-        r = redis_lib.Redis.from_url(settings.redis_url)
-        r.publish("faiss_update", json.dumps({
+        redis = await get_redis()
+        await redis.publish("faiss_update", json.dumps({
             "action": "add",
             "student_id": student_id,
             "student_name": student_name,
         }))
-        r.close()
     except Exception as e:
         logger.debug("Redis publish failed (non-critical): %s", e)
 

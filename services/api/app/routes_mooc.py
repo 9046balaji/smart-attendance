@@ -11,6 +11,7 @@ Endpoints:
 from __future__ import annotations
 
 import io
+import asyncio
 import logging
 import os
 from datetime import date, datetime, timezone
@@ -242,7 +243,7 @@ async def mooc_summary_report(
     )
 
     if export_format == "xlsx":
-        buf = _generate_mooc_xlsx(resp)
+        buf = await asyncio.to_thread(_generate_mooc_xlsx, resp)
         return StreamingResponse(
             io.BytesIO(buf),
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

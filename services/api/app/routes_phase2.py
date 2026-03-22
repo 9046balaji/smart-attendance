@@ -22,6 +22,7 @@ Endpoints:
 from __future__ import annotations
 
 import io
+import asyncio
 import logging
 from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
@@ -469,7 +470,8 @@ async def get_defaulters(
     at_risk = [d for d in defaulters if Decimal("75") <= d.overall_percentage < Decimal("85")]
 
     if export_format == "xlsx":
-        buf = generate_defaulter_report(
+        buf = await asyncio.to_thread(
+            generate_defaulter_report,
             barred=barred,
             at_risk=at_risk,
             department_code=department_code or "ALL",
@@ -697,7 +699,7 @@ async def get_exam_eligibility(
 
     if export_format == "xlsx":
         from .report_phase2 import generate_exam_eligibility_report
-        buf = generate_exam_eligibility_report(resp)
+        buf = await asyncio.to_thread(generate_exam_eligibility_report, resp)
         return StreamingResponse(
             io.BytesIO(buf),
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1034,7 +1036,8 @@ async def report_section_attendance(
         to_date=to_date,
     )
 
-    buf = generate_section_attendance_report(
+    buf = await asyncio.to_thread(
+        generate_section_attendance_report,
         students=rows,
         department_code=department_code,
         year=year,
@@ -1075,7 +1078,8 @@ async def report_defaulter_list(
     barred = [d for d in defaulters if d.overall_percentage < Decimal("75")]
     at_risk = [d for d in defaulters if Decimal("75") <= d.overall_percentage < Decimal("85")]
 
-    buf = generate_defaulter_report(
+    buf = await asyncio.to_thread(
+        generate_defaulter_report,
         barred=barred,
         at_risk=at_risk,
         department_code=department_code,
@@ -1157,7 +1161,8 @@ async def report_faculty_load(
             "pct_conducted": pct,
         })
 
-    buf = generate_faculty_load_report(
+    buf = await asyncio.to_thread(
+        generate_faculty_load_report,
         data=faculty_data,
         department_code=department_code,
         semester=semester,
@@ -1214,7 +1219,8 @@ async def report_semester_summary(
         label = f"Year{sec['year']}-{sec['section']}"
         all_section_data[label] = rows
 
-    buf = generate_semester_summary_report(
+    buf = await asyncio.to_thread(
+        generate_semester_summary_report,
         sections_data=all_section_data,
         department_code=department_code,
         semester=semester,
