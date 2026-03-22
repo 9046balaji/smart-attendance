@@ -48,6 +48,8 @@ onnxruntime:
 pipeline:
   detect_every_n_frames: 3       # Run full detection every 3 frames
   recognize_every_m_frames: 5    # Run recognition every 5 frames
+  max_frame_age_sec: 0.5         # Drop queued frames older than this threshold
+  recognition_attempt_min_interval_sec: 0.75  # Per-track retry backoff when recognition fails
   max_unrecognized_tracks: 50    # Limit simultaneous recognition calls
   attendance_cooldown_sec: 30    # Mark same student absent again only after 30s
   idle_no_face_sec: 5            # Enter low-power mode if no tracks for N seconds
