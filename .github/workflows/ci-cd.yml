@@ -42,7 +42,15 @@ jobs:
         env:
           JWT_SECRET_KEY: test-ci-secret-key-012345678901234567890123456789
         run: |
-          pytest -q tests/test_pipeline_decision_logic.py tests/test_ingestion_idempotency.py
+          set -euo pipefail
+          TEST_FILES="$(git ls-files 'tests/test_*.py')"
+          if [ -z "$TEST_FILES" ]; then
+            echo "No tracked tests/test_*.py files found; skipping pytest step."
+          else
+            echo "Running tracked tests:"
+            echo "$TEST_FILES"
+            pytest -q $TEST_FILES
+          fi
 
       - name: Python import smoke check
         run: |
