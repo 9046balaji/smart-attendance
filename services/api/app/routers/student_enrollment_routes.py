@@ -11,6 +11,7 @@ from ..enrollment_sections.enrollment import (
     parse_student_csv,
     parse_student_xlsx,
     process_face_enrollment,
+    process_face_enrollment_multi,
 )
 from ..schemas import (
     FaceEnrollResponse,
@@ -115,6 +116,58 @@ async def enroll_face(
         faiss_index_updated=result["faiss_index_updated"],
         faces_detected=result["faces_detected"],
         message="Face enrolled successfully.",
+    )
+
+
+@router.post("/api/v1/students/{student_id}/enroll-face-batch", response_model=FaceEnrollResponse)
+async def enroll_face_batch(
+    student_id: str,
+    request: Request,
+    photos: list[UploadFile] = File(...),
+    current_user=Depends(require_role("superadmin", "admin")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Upload multiple photos and create a centroid embedding for robust enrollment."""
+    if len(photos) < 3:
+        raise HTTPException(422, "Upload at least 3 photos for centroid enrollment.")
+    if len(photos) > 10:
+        raise HTTPException(422, "Upload at most 10 photos per enrollment request.")
+
+    max_photo_size = 5 * 1024 * 1024
+    photo_bytes_list: list[bytes] = []
+    for photo in photos:
+        ct = (photo.content_type or "").lower()
+        if ct not in ("image/jpeg", "image/png", "image/jpg"):
+            raise HTTPException(422, f"Invalid image type '{ct}'. Upload JPEG or PNG.")
+        raw = await photo.read()
+        if len(raw) > max_photo_size:
+            raise HTTPException(413, "One or more photos exceed max 5 MB.")
+        photo_bytes_list.append(raw)
+
+    try:
+        result = await process_face_enrollment_multi(db, student_id, photo_bytes_list)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+    await write_audit_log(
+        db,
+        current_user["id"],
+        "face_enroll_batch",
+        "students",
+        resource_id=student_id,
+        details={"images": len(photos), "valid_faces": result["faces_detected"]},
+        request=request,
+    )
+
+    return FaceEnrollResponse(
+        student_id=result["student_id"],
+        photo_path=result["photo_path"],
+        embedding_dim=result["embedding_dim"],
+        faiss_index_updated=result["faiss_index_updated"],
+        faces_detected=result["faces_detected"],
+        message="Centroid face enrollment completed.",
     )
 
 

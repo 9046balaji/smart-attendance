@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..schemas import StudentImport
 from ..runtime import get_redis
+from ..crypto_utils import encrypt_file
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +59,40 @@ _STUDENT_ID_RE = re.compile(r"^\d{3}[A-Z]{2}\d{5}$")
 
 # Roman numeral mapping for sheet name parsing
 _ROMAN_MAP = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6}
+
+
+def _get_faiss_master_key_bytes() -> Optional[bytes]:
+    key_hex = os.getenv("FAISS_MASTER_KEY", "")
+    if not key_hex:
+        return None
+    try:
+        key = bytes.fromhex(key_hex)
+    except ValueError as exc:
+        logger.error("Invalid FAISS_MASTER_KEY hex: %s", exc)
+        return None
+    if len(key) != 32:
+        logger.error("Invalid FAISS_MASTER_KEY length: expected 32 bytes, got %d", len(key))
+        return None
+    return key
+
+
+def _encrypt_faiss_artifacts_if_configured() -> None:
+    """
+    Encrypt FAISS artifacts when FAISS_MASTER_KEY is configured.
+
+    Keeps plaintext artifacts for backward compatibility; edge can migrate to .enc paths
+    and RAM-only decryption without breaking older nodes.
+    """
+    key = _get_faiss_master_key_bytes()
+    if key is None:
+        return
+
+    if FAISS_INDEX_PATH.exists():
+        encrypt_file(str(FAISS_INDEX_PATH), str(FAISS_INDEX_PATH.with_suffix(".enc")), key)
+    if STUDENT_MAP_PATH.exists():
+        encrypt_file(str(STUDENT_MAP_PATH), str(STUDENT_MAP_PATH.with_suffix(".enc")), key)
+
+    logger.info("Encrypted FAISS artifacts generated (.enc).")
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -514,6 +549,122 @@ async def process_face_enrollment(
     }
 
 
+async def process_face_enrollment_multi(
+    db: AsyncSession,
+    student_id: str,
+    photos_bytes: list[bytes],
+    min_valid_faces: int = 3,
+) -> dict:
+    """
+    Multi-image enrollment: build a centroid embedding from multiple valid photos.
+
+    Strategy:
+      - detect exactly one face per image
+      - align all valid faces
+      - run batch embedding extraction
+      - average and re-normalize centroid (L2)
+    """
+    from src.face_align import align_face
+
+    if not photos_bytes:
+        raise ValueError("No photos provided for enrollment.")
+
+    result = await db.execute(
+        text("SELECT id, name FROM students WHERE id = :id"),
+        {"id": student_id},
+    )
+    student_row = result.mappings().first()
+    if not student_row:
+        raise LookupError(f"Student '{student_id}' not found in database.")
+
+    student_name = student_row["name"]
+    detector, recognizer = _get_models()
+
+    aligned_faces: list[np.ndarray] = []
+    first_valid_image: Optional[np.ndarray] = None
+
+    for raw in photos_bytes:
+        img_array = np.frombuffer(raw, dtype=np.uint8)
+        image = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+        if image is None:
+            continue
+
+        faces = detector.detect(image, conf_threshold=0.4, nms_threshold=0.4)
+        if len(faces) != 1:
+            continue
+
+        if first_valid_image is None:
+            first_valid_image = image.copy()
+        aligned_faces.append(align_face(image, faces[0]))
+
+    if len(aligned_faces) < min_valid_faces:
+        raise ValueError(
+            f"Need at least {min_valid_faces} valid single-face images; got {len(aligned_faces)}."
+        )
+
+    embeddings = recognizer.get_embeddings_batch(aligned_faces)
+    centroid = embeddings.mean(axis=0).astype(np.float32)
+    centroid /= max(float(np.linalg.norm(centroid)), 1e-6)
+
+    PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+    photo_filename = f"{student_id}.jpg"
+    photo_path = PHOTOS_DIR / photo_filename
+
+    if first_valid_image is not None:
+        max_dim = 640
+        h, w = first_valid_image.shape[:2]
+        if max(h, w) > max_dim:
+            scale = max_dim / max(h, w)
+            first_valid_image = cv2.resize(first_valid_image, (int(w * scale), int(h * scale)))
+        cv2.imwrite(str(photo_path), first_valid_image, [cv2.IMWRITE_JPEG_QUALITY, 90])
+
+    relative_photo_path = f"photos/{photo_filename}"
+    embedding_bytes = centroid.tobytes()
+    await db.execute(
+        text(
+            """
+            UPDATE students SET
+                photo_path = :photo_path,
+                embedding = :embedding,
+                embedding_updated_at = NOW()
+            WHERE id = :id
+            """
+        ),
+        {
+            "photo_path": relative_photo_path,
+            "embedding": embedding_bytes,
+            "id": student_id,
+        },
+    )
+    await db.commit()
+
+    faiss_updated = False
+    try:
+        await asyncio.to_thread(add_to_faiss, student_id, student_name, centroid)
+        faiss_updated = True
+    except Exception as e:
+        logger.error("Failed to update FAISS index for %s (multi): %s", student_id, e)
+
+    try:
+        redis = await get_redis()
+        await redis.publish("faiss_update", json.dumps({
+            "action": "add",
+            "student_id": student_id,
+            "student_name": student_name,
+            "mode": "centroid_multi",
+        }))
+    except Exception as e:
+        logger.debug("Redis publish failed (non-critical): %s", e)
+
+    return {
+        "student_id": student_id,
+        "photo_path": relative_photo_path,
+        "embedding_dim": 512,
+        "faiss_index_updated": faiss_updated,
+        "faces_detected": len(aligned_faces),
+    }
+
+
 # ═════════════════════════════════════════════════════════════════════════════
 #  FAISS Index Operations (thread-safe)
 # ═════════════════════════════════════════════════════════════════════════════
@@ -542,6 +693,7 @@ def _save_student_map(smap: list[dict]) -> None:
     with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(smap, f, indent=2, ensure_ascii=False)
     os.replace(str(tmp_path), str(STUDENT_MAP_PATH))
+    _encrypt_faiss_artifacts_if_configured()
 
 
 def _save_faiss_index(index: faiss.Index) -> None:
@@ -549,6 +701,7 @@ def _save_faiss_index(index: faiss.Index) -> None:
     tmp_path = str(FAISS_INDEX_PATH) + ".tmp"
     faiss.write_index(index, tmp_path)
     os.replace(tmp_path, str(FAISS_INDEX_PATH))
+    _encrypt_faiss_artifacts_if_configured()
 
 
 def add_to_faiss(student_id: str, student_name: str, embedding: np.ndarray) -> None:
@@ -628,6 +781,7 @@ def rebuild_faiss_index(
 
         _save_faiss_index(index)
         _save_student_map(smap)
+        _encrypt_faiss_artifacts_if_configured()
 
         logger.info("FAISS: rebuilt index with %d vectors.", index.ntotal)
         return index.ntotal

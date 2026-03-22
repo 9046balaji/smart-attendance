@@ -1,4 +1,5 @@
 from datetime import date, datetime, time, timedelta
+import hashlib
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -20,6 +21,18 @@ from ..summary import invalidate_summary_cache
 router = APIRouter(tags=["Webhook"])
 
 
+def _build_event_hash(event: AttendanceEventIn) -> str:
+    key = "|".join([
+        event.device_id,
+        event.room_id,
+        event.student_id,
+        event.session_id,
+        event.camera_id or "",
+        f"{float(event.timestamp):.6f}",
+    ])
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+
 @router.post("/api/v1/attendance/event", status_code=201)
 async def receive_event(
     event: AttendanceEventIn,
@@ -27,6 +40,8 @@ async def receive_event(
     db: AsyncSession = Depends(get_db),
 ):
     """Webhook endpoint for edge nodes to POST attendance events."""
+    event_hash = event.event_hash or _build_event_hash(event)
+
     await db.execute(
         text(
             """
@@ -42,10 +57,15 @@ async def receive_event(
             """
             INSERT INTO attendance_events
                 (device_id, room_id, student_id, session_id,
-                 confidence, camera_id, created_at)
+                 confidence, camera_id, created_at, event_hash)
             VALUES
                 (:device_id, :room_id, :student_id, :session_id,
-                 :confidence, :camera_id, to_timestamp(:ts))
+                 :confidence, :camera_id, to_timestamp(:ts), :event_hash)
+            ON CONFLICT (event_hash) DO UPDATE SET
+                confidence = GREATEST(
+                    COALESCE(attendance_events.confidence, -1),
+                    COALESCE(EXCLUDED.confidence, -1)
+                )
             """
         ),
         {
@@ -56,6 +76,7 @@ async def receive_event(
             "confidence": event.confidence,
             "camera_id": event.camera_id,
             "ts": event.timestamp,
+            "event_hash": event_hash,
         },
     )
 

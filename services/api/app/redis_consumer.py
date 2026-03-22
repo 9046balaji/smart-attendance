@@ -5,6 +5,7 @@ and persists them in PostgreSQL, mirroring the HTTP webhook path.
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 
@@ -19,6 +20,19 @@ try:
     _REDIS_AVAILABLE = True
 except Exception:
     _REDIS_AVAILABLE = False
+
+
+def _build_event_hash(evt: dict) -> str:
+    ts = float(evt.get("timestamp", 0.0))
+    key = "|".join([
+        str(evt.get("device_id", "")),
+        str(evt.get("room_id", "")),
+        str(evt.get("student_id", "")),
+        str(evt.get("session_id", "")),
+        str(evt.get("camera_id", "")),
+        f"{ts:.6f}",
+    ])
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
 async def _consume(pool) -> None:
@@ -59,6 +73,7 @@ async def _consume(pool) -> None:
                                 payload_str = payload_str.decode()
 
                             evt = json.loads(payload_str)
+                            event_hash = evt.get("event_hash") or _build_event_hash(evt)
                             await db.execute(
                                 text("""
                                     INSERT INTO students (id, name, is_from_edge_event)
@@ -71,10 +86,15 @@ async def _consume(pool) -> None:
                                 text("""
                                     INSERT INTO attendance_events
                                         (device_id, room_id, student_id, session_id,
-                                         confidence, camera_id, created_at)
+                                         confidence, camera_id, created_at, event_hash)
                                     VALUES
                                         (:device_id, :room_id, :student_id, :session_id,
-                                         :confidence, :camera_id, to_timestamp(:ts))
+                                         :confidence, :camera_id, to_timestamp(:ts), :event_hash)
+                                    ON CONFLICT (event_hash) DO UPDATE SET
+                                        confidence = GREATEST(
+                                            COALESCE(attendance_events.confidence, -1),
+                                            COALESCE(EXCLUDED.confidence, -1)
+                                        )
                                 """),
                                 {
                                     "device_id": evt["device_id"],
@@ -84,6 +104,7 @@ async def _consume(pool) -> None:
                                     "confidence": evt.get("confidence"),
                                     "camera_id": evt.get("camera_id"),
                                     "ts": evt["timestamp"],
+                                    "event_hash": event_hash,
                                 },
                             )
                             await db.execute(

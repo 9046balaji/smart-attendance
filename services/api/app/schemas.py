@@ -20,6 +20,7 @@ class AttendanceEventIn(BaseModel):
     timestamp: float          # Unix epoch
     session_id: str
     camera_id: str
+    event_hash: Optional[str] = None
 
 
 class AttendanceEventOut(BaseModel):

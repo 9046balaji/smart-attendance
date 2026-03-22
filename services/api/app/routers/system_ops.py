@@ -1,6 +1,8 @@
 from datetime import date, datetime, time, timedelta
+import os
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +11,49 @@ from ..database import async_session_factory, get_db
 from ..runtime import get_redis
 
 router = APIRouter(tags=["System Ops"])
+
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+DATA_DIR = os.path.join(PROJECT_ROOT, "data")
+
+
+def _get_master_key_hex() -> str:
+    """
+    Return FAISS master key in hex format.
+
+    For production, set FAISS_MASTER_KEY (64 hex chars). For local/dev where this is
+    absent, we keep process-stable fallback to avoid hard crashes.
+    """
+    key_hex = os.getenv("FAISS_MASTER_KEY", "")
+    if key_hex:
+        if len(key_hex) != 64:
+            raise HTTPException(500, "Invalid FAISS_MASTER_KEY length; expected 64 hex chars")
+        try:
+            bytes.fromhex(key_hex)
+        except ValueError as exc:
+            raise HTTPException(500, f"Invalid FAISS_MASTER_KEY hex: {exc}")
+        return key_hex
+
+    # Dev fallback only.
+    generated = os.getenv("_FAISS_MASTER_KEY_FALLBACK", "")
+    if not generated:
+        generated = os.urandom(32).hex()
+        os.environ["_FAISS_MASTER_KEY_FALLBACK"] = generated
+    return generated
+
+
+def _stream_file(path: str) -> StreamingResponse:
+    if not os.path.exists(path):
+        raise HTTPException(404, f"File not found: {os.path.basename(path)}")
+
+    def _iter():
+        with open(path, "rb") as f:
+            while True:
+                chunk = f.read(64 * 1024)
+                if not chunk:
+                    break
+                yield chunk
+
+    return StreamingResponse(_iter(), media_type="application/octet-stream")
 
 
 @router.get("/api/v1/health")
@@ -187,3 +232,21 @@ async def edge_heartbeat(
     )
     await db.commit()
     return {"status": "ok"}
+
+
+@router.get("/api/v1/system/faiss/key")
+async def get_faiss_decryption_key(edge_key=Depends(verify_edge_api_key)):
+    """Deliver AES-256 FAISS decryption key to authenticated edge nodes."""
+    return {"key": _get_master_key_hex()}
+
+
+@router.get("/api/v1/system/faiss/index.enc")
+async def download_faiss_index_encrypted(edge_key=Depends(verify_edge_api_key)):
+    """Download encrypted FAISS index for edge sync."""
+    return _stream_file(os.path.join(DATA_DIR, "faiss_index.enc"))
+
+
+@router.get("/api/v1/system/faiss/student_map.enc")
+async def download_student_map_encrypted(edge_key=Depends(verify_edge_api_key)):
+    """Download encrypted FAISS student map for edge sync."""
+    return _stream_file(os.path.join(DATA_DIR, "student_map.enc"))
