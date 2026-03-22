@@ -48,59 +48,61 @@ async def _consume(pool) -> None:
             from sqlalchemy import text
 
             async with async_session_factory() as db:
-                ids_to_ack = []
                 for _stream_name, messages in entries:
                     for msg_id, fields in messages:
-                        payload_str = fields.get("payload") or fields.get(b"payload")
-                        if not payload_str:
-                            ids_to_ack.append(msg_id)
+                        try:
+                            payload_str = fields.get("payload") or fields.get(b"payload")
+                            if not payload_str:
+                                logger.warning("Skipping Redis event with empty payload: %s", msg_id)
+                                continue
+                            if isinstance(payload_str, bytes):
+                                payload_str = payload_str.decode()
+
+                            evt = json.loads(payload_str)
+                            await db.execute(
+                                text("""
+                                    INSERT INTO students (id, name, is_from_edge_event)
+                                    VALUES (:id, :name, TRUE)
+                                    ON CONFLICT (id) DO NOTHING
+                                """),
+                                {"id": evt["student_id"], "name": evt["student_name"]},
+                            )
+                            await db.execute(
+                                text("""
+                                    INSERT INTO attendance_events
+                                        (device_id, room_id, student_id, session_id,
+                                         confidence, camera_id, created_at)
+                                    VALUES
+                                        (:device_id, :room_id, :student_id, :session_id,
+                                         :confidence, :camera_id, to_timestamp(:ts))
+                                """),
+                                {
+                                    "device_id": evt["device_id"],
+                                    "room_id": evt["room_id"],
+                                    "student_id": evt["student_id"],
+                                    "session_id": evt["session_id"],
+                                    "confidence": evt.get("confidence"),
+                                    "camera_id": evt.get("camera_id"),
+                                    "ts": evt["timestamp"],
+                                },
+                            )
+                            await db.execute(
+                                text("""
+                                    INSERT INTO edge_nodes (device_id, room_id, last_seen)
+                                    VALUES (:did, :rid, NOW())
+                                    ON CONFLICT (device_id) DO UPDATE SET last_seen = NOW()
+                                """),
+                                {"did": evt["device_id"], "rid": evt["room_id"]},
+                            )
+                            await db.commit()
+
+                            # Ack only after this message is fully persisted.
+                            await pool.xack(stream, group, msg_id)
+                            logger.debug("Acked Redis stream event %s", msg_id)
+                        except Exception as msg_exc:
+                            await db.rollback()
+                            logger.error("Failed to process Redis event %s: %s", msg_id, msg_exc)
                             continue
-                        if isinstance(payload_str, bytes):
-                            payload_str = payload_str.decode()
-
-                        evt = json.loads(payload_str)
-                        await db.execute(
-                            text("""
-                                INSERT INTO students (id, name)
-                                VALUES (:id, :name)
-                                ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name
-                            """),
-                            {"id": evt["student_id"], "name": evt["student_name"]},
-                        )
-                        await db.execute(
-                            text("""
-                                INSERT INTO attendance_events
-                                    (device_id, room_id, student_id, session_id,
-                                     confidence, camera_id, created_at)
-                                VALUES
-                                    (:device_id, :room_id, :student_id, :session_id,
-                                     :confidence, :camera_id, to_timestamp(:ts))
-                            """),
-                            {
-                                "device_id": evt["device_id"],
-                                "room_id": evt["room_id"],
-                                "student_id": evt["student_id"],
-                                "session_id": evt["session_id"],
-                                "confidence": evt.get("confidence"),
-                                "camera_id": evt.get("camera_id"),
-                                "ts": evt["timestamp"],
-                            },
-                        )
-                        await db.execute(
-                            text("""
-                                INSERT INTO edge_nodes (device_id, room_id, last_seen)
-                                VALUES (:did, :rid, NOW())
-                                ON CONFLICT (device_id) DO UPDATE SET last_seen = NOW()
-                            """),
-                            {"did": evt["device_id"], "rid": evt["room_id"]},
-                        )
-                        ids_to_ack.append(msg_id)
-
-                await db.commit()
-
-                if ids_to_ack:
-                    await pool.xack(stream, group, *ids_to_ack)
-                    logger.debug("Acked %d events from Redis stream", len(ids_to_ack))
 
         except asyncio.CancelledError:
             break

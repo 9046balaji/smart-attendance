@@ -49,6 +49,13 @@ pipeline:
   max_unrecognized_tracks: 50    # Limit simultaneous recognition calls
   attendance_cooldown_sec: 30    # Mark same student absent again only after 30s
 
+# ─── Mobile Bridge (optional mobile selfie attendance endpoint) ──────────────
+mobile_bridge:
+  enabled: false
+  port: 8080
+  cosine_threshold: 0.65
+  attendance_cooldown_sec: 30
+
 # ─── FAISS Index (Edge Storage) ───────────────────────────────────────────────
 faiss:
   index_path: data/faiss_index.bin

@@ -5,6 +5,7 @@ Mounts under the main FastAPI app. All write endpoints require admin/superadmin 
 """
 
 import logging
+import asyncio
 from datetime import date
 from typing import Optional
 
@@ -118,6 +119,7 @@ async def upload_timetable(
         },
         request=request,
     )
+    await db.commit()
 
     logger.info(
         "Timetable v2 upload: dept=%s year=%d sec=%s — %d slots created",
@@ -165,6 +167,7 @@ async def generate_sessions(
         },
         request=request,
     )
+    await db.commit()
 
     return SessionGenerateResponse(
         sessions_created=sessions_created,
@@ -235,6 +238,7 @@ async def import_students_v2(
         },
         request=request,
     )
+    await db.commit()
 
     logger.info("Student v2 import: total=%d created=%d updated=%d errors=%d",
                 len(rows) + len(parse_errors), created, updated, len(all_errors))
@@ -275,10 +279,25 @@ async def face_enroll_v2(
     except ValueError as e:
         raise HTTPException(422, str(e))
 
+    # Safety net: ensure v2 flow pushes to FAISS for non-placeholder embeddings.
+    if (not result.get("is_face_placeholder")) and (not result.get("faiss_index_updated")):
+        try:
+            from .enrollment_sections.enrollment import add_to_faiss
+
+            await asyncio.to_thread(
+                add_to_faiss,
+                student_id,
+                result.get("student_name", student_id),
+                result["embedding"],
+            )
+        except Exception as exc:
+            logger.error("Route-level FAISS update failed for %s: %s", student_id, exc)
+
     await write_audit_log(
         db, current_user["id"], "face_enroll_v2", "students",
         resource_id=student_id, request=request,
     )
+    await db.commit()
 
     return FaceEnrollV2Response(
         success=result["success"],
@@ -363,6 +382,7 @@ async def create_holiday_endpoint(
         },
         request=request,
     )
+    await db.commit()
 
     return HolidayOut(**holiday_dict)
 
@@ -394,6 +414,7 @@ async def import_holidays_endpoint(
         details={"created": created, "errors": len(errors)},
         request=request,
     )
+    await db.commit()
 
     return HolidayImportResponse(total=created + len(errors), created=created, errors=errors)
 
@@ -427,5 +448,6 @@ async def remove_holiday(
         db, current_user["id"], "holiday_delete", "holidays",
         resource_id=str(holiday_id), request=request,
     )
+    await db.commit()
 
     return {"status": "deleted", "id": holiday_id}

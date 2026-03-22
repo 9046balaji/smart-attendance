@@ -400,6 +400,21 @@ class EdgePipeline:
             self._cfg.get("central", {}),
             self._device_id,
         )
+        self._mobile_bridge = None
+
+        mobile_cfg = self._cfg.get("mobile_bridge", {})
+        if mobile_cfg.get("enabled", False):
+            from mobile_bridge import MobileBridge
+
+            self._mobile_bridge = MobileBridge(
+                config=mobile_cfg,
+                detector=self._detector,
+                recognizer=self._recognizer,
+                faiss_index=self._faiss,
+                event_sender=self._sender,
+                device_id=self._device_id,
+            )
+            self._mobile_bridge.start(port=mobile_cfg.get("port", 8080))
 
         self._timetable = TimetableSession(self._cfg.get("timetable", {}))
         self._capture   = MultiCameraCapture(self._cfg["cameras"])

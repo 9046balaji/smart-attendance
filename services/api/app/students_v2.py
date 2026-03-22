@@ -7,6 +7,7 @@ creates guardian records, and supports face enrollment with JSONB encoding.
 """
 
 import io
+import asyncio
 import logging
 from datetime import date, datetime
 from pathlib import Path
@@ -45,8 +46,9 @@ def parse_student_import_xlsx(file_bytes: bytes) -> tuple[list[dict], list[dict]
     # Find header row
     header_map: dict[str, int] = {}
     header_row_idx: int | None = None
+    max_row = ws.max_row or 20
 
-    for row_idx in range(1, min(10, ws.max_row + 1)):
+    for row_idx in range(1, min(10, max_row + 1)):
         row_cells = list(ws.iter_rows(
             min_row=row_idx, max_row=row_idx, values_only=True
         ))[0]
@@ -203,7 +205,7 @@ async def bulk_import_students_v2(
     updated = 0
     errors: list[dict] = []
 
-    for row in rows:
+    for row_idx, row in enumerate(rows, start=2):
         try:
             sid = row["student_id"]
             branch_code = row["branch_code"]
@@ -241,8 +243,7 @@ async def bulk_import_students_v2(
                             section = :sec,
                             is_lateral_entry = :lateral,
                             enrollment_date = :enroll_date,
-                            dob = :dob,
-                            is_active = TRUE
+                            dob = :dob
                         WHERE id = :sid
                     """),
                     {
@@ -314,7 +315,11 @@ async def bulk_import_students_v2(
                         VALUES
                             (:sid, :name, :rel, :phone, :email,
                              :phone, :lang)
-                        ON CONFLICT DO NOTHING
+                        ON CONFLICT (student_id, relationship)
+                        DO UPDATE SET
+                            phone = EXCLUDED.phone,
+                            email = EXCLUDED.email,
+                            whatsapp_number = EXCLUDED.whatsapp_number
                     """),
                     {
                         "sid": sid,
@@ -328,7 +333,7 @@ async def bulk_import_students_v2(
 
         except Exception as exc:
             errors.append({
-                "row": rows.index(row) + 2,  # approximate Excel row
+                "row": row_idx,
                 "student_id": row.get("student_id"),
                 "reason": str(exc),
             })
@@ -348,9 +353,10 @@ async def bulk_import_students_v2(
 async def face_enroll_student_v2(
     db: AsyncSession, student_id: str, image_bytes: bytes
 ) -> dict:
-    """Process face enrollment: detect face, extract embedding, store as JSONB.
+    """Process face enrollment: detect face, extract embedding, and dual-write.
 
-    Returns: {success, encoding_dim}
+    Writes both JSONB (face_encoding) and BYTEA (embedding) for compatibility.
+    Returns: {success, encoding_dim, student_name, embedding, is_face_placeholder, faiss_index_updated}
     Raises: LookupError (student not found), ValueError (no face / bad image)
     """
     import json
@@ -363,6 +369,7 @@ async def face_enroll_student_v2(
     student = result.mappings().first()
     if not student:
         raise LookupError(f"Student '{student_id}' not found")
+    student_name = student["name"]
 
     # Save image
     PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
@@ -370,8 +377,10 @@ async def face_enroll_student_v2(
     safe_sid = "".join(c if c.isalnum() else "_" for c in student_id)
     photo_path = PHOTOS_DIR / f"{safe_sid}.jpg"
     photo_path.write_bytes(image_bytes)
+    relative_photo_path = f"photos/{safe_sid}.jpg"
 
     # Attempt face detection and embedding
+    is_face_placeholder = False
     try:
         import cv2
         import numpy as np
@@ -393,6 +402,9 @@ async def face_enroll_student_v2(
             bbox = best_face["bbox"]
             kps = best_face.get("kps")
             embedding = recognizer.get_embedding(img, bbox, kps)
+            if embedding is None:
+                raise ValueError("Could not extract face embedding")
+            embedding = np.asarray(embedding, dtype=np.float32).reshape(-1)
             encoding_list = embedding.tolist()
             encoding_dim = len(encoding_list)
         except ImportError:
@@ -401,34 +413,78 @@ async def face_enroll_student_v2(
                 "ML models not available for face enrollment; "
                 "storing placeholder encoding for %s", student_id
             )
+            is_face_placeholder = True
             encoding_list = [0.0] * 128
             encoding_dim = 128
+            embedding = np.zeros((512,), dtype=np.float32)
 
     except (ImportError, Exception) as exc:
         # If cv2 is not available or any error, store placeholder
         logger.warning("Face encoding failed for %s: %s", student_id, exc)
+        import numpy as np
+        is_face_placeholder = True
         encoding_list = [0.0] * 128
         encoding_dim = 128
+        embedding = np.zeros((512,), dtype=np.float32)
 
-    # Store encoding and image path
+    # Keep embedding BYTEA shape compatible with edge/FAISS pipeline.
+    if embedding.shape[0] != 512:
+        if embedding.shape[0] > 512:
+            embedding = embedding[:512]
+        else:
+            import numpy as np
+            embedding = np.pad(embedding, (0, 512 - embedding.shape[0]), mode="constant")
+
+    embedding_bytes = embedding.astype(np.float32).tobytes()
+
+    # Store encoding + embedding and both image paths
     await db.execute(
         text("""
             UPDATE students SET
                 face_encoding = :enc::jsonb,
+                embedding = :emb_bytes,
                 face_image_path = :path,
+                photo_path = :rel_path,
+                is_face_placeholder = :is_face_placeholder,
                 embedding_updated_at = NOW()
             WHERE id = :sid
         """),
         {
             "sid": student_id,
             "enc": json.dumps(encoding_list),
+            "emb_bytes": embedding_bytes,
             "path": str(photo_path),
+            "rel_path": relative_photo_path,
+            "is_face_placeholder": is_face_placeholder,
         },
     )
     await db.commit()
 
-    logger.info("Face enrolled for student %s (dim=%d)", student_id, encoding_dim)
-    return {"success": True, "encoding_dim": encoding_dim}
+    faiss_index_updated = False
+    if not is_face_placeholder:
+        try:
+            from .enrollment_sections.enrollment import add_to_faiss
+
+            await asyncio.to_thread(add_to_faiss, student_id, student_name, embedding)
+            faiss_index_updated = True
+        except Exception as exc:
+            logger.error("Failed to update FAISS index for %s in v2 flow: %s", student_id, exc)
+
+    logger.info(
+        "Face enrolled for student %s (dim=%d, placeholder=%s, faiss=%s)",
+        student_id,
+        encoding_dim,
+        is_face_placeholder,
+        faiss_index_updated,
+    )
+    return {
+        "success": True,
+        "encoding_dim": encoding_dim,
+        "student_name": student_name,
+        "embedding": embedding,
+        "is_face_placeholder": is_face_placeholder,
+        "faiss_index_updated": faiss_index_updated,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

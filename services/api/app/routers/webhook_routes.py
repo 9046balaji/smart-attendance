@@ -267,6 +267,7 @@ async def override_attendance(
         details={"student_id": body.student_id, "status": body.status},
         request=request,
     )
+    await db.commit()
     return AttendanceOverrideOut(
         id=row["id"],
         student_id=row["student_id"],

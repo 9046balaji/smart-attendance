@@ -166,6 +166,7 @@ async def mark_attendance(
         details={"session_id": session_id, "marked": marked, "updated": updated},
         request=request,
     )
+    await db.commit()
 
     return AttendanceMarkResponse(marked=marked, updated=updated, errors=errors)
 
@@ -284,6 +285,7 @@ async def mark_attendance_bulk(
         details={"session_id": session_id, "marked": marked, "updated": updated},
         request=request,
     )
+    await db.commit()
 
     return AttendanceMarkResponse(marked=marked, updated=updated, errors=errors)
 
@@ -336,6 +338,7 @@ async def override_attendance(
         },
         request=request,
     )
+    await db.commit()
 
     updated = await db.execute(
         text("SELECT * FROM attendance_records WHERE id = :rid"),
@@ -759,6 +762,7 @@ async def create_od_request(
         db, current_user["id"], "od_request_create", "od_requests",
         resource_id=str(row["id"]), request=request,
     )
+    await db.commit()
 
     return ODRequestOut(**dict(row))
 
@@ -780,11 +784,20 @@ async def approve_od_request(
     if not rec_row:
         raise HTTPException(404, f"OD request {od_id} not found")
 
-    # Determine approval level
+    role = current_user["role"]
     new_status = body.status.value
+    allowed_statuses = {
+        "faculty": {"faculty_approved", "rejected"},
+        "admin": {"hod_approved", "rejected"},
+        "superadmin": {"hod_approved", "rejected"},
+    }
+    if new_status not in allowed_statuses.get(role, set()):
+        raise HTTPException(403, f"Role '{role}' cannot set status '{new_status}'")
+
+    # Determine approval level
     update_fields = {"oid": od_id, "now": _now()}
 
-    if body.status == "rejected":
+    if body.status.value == "rejected":
         update_fields["rejection_reason"] = body.rejection_reason
         await db.execute(
             text("""
@@ -796,7 +809,9 @@ async def approve_od_request(
             """),
             update_fields,
         )
-    elif current_user["role"] == "faculty" and rec_row["status"] == "pending":
+    elif role == "faculty":
+        if rec_row["status"] != "pending":
+            raise HTTPException(400, "Faculty can approve/reject only pending OD requests")
         await db.execute(
             text("""
                 UPDATE od_requests
@@ -807,7 +822,12 @@ async def approve_od_request(
             """),
             {**update_fields, "uid": current_user["id"]},
         )
-    elif current_user["role"] in ("admin", "superadmin"):
+    elif role in ("admin", "superadmin"):
+        if rec_row["status"] not in ("faculty_approved", "pending"):
+            raise HTTPException(
+                400,
+                "HOD approval requires OD request to be faculty_approved or pending",
+            )
         await db.execute(
             text("""
                 UPDATE od_requests
@@ -840,6 +860,7 @@ async def approve_od_request(
         details={"new_status": new_status},
         request=request,
     )
+    await db.commit()
 
     updated = await db.execute(
         text("SELECT * FROM od_requests WHERE id = :oid"),
@@ -922,6 +943,7 @@ async def create_condonation_request(
         db, current_user["id"], "condonation_create", "condonation_requests",
         resource_id=str(row["id"]), request=request,
     )
+    await db.commit()
 
     return CondonationRequestOut(**dict(row))
 
@@ -969,6 +991,7 @@ async def decide_condonation(
         details={"decision": body.hod_decision.value, "sessions_condoned": body.sessions_condoned},
         request=request,
     )
+    await db.commit()
 
     updated = await db.execute(
         text("SELECT * FROM condonation_requests WHERE id = :cid"),

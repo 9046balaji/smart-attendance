@@ -86,6 +86,7 @@ async def mooc_enroll(
         db, current_user["id"], "mooc_enroll", "mooc_enrollments",
         resource_id=str(row["id"]), request=request,
     )
+    await db.commit()
 
     return MOOCEnrollmentOut(**dict(row))
 
@@ -142,6 +143,7 @@ async def mooc_complete(
         db, current_user["id"], "mooc_complete", "mooc_enrollments",
         resource_id=str(enrollment_id), request=request,
     )
+    await db.commit()
 
     updated = await db.execute(
         text("SELECT * FROM mooc_enrollments WHERE id = :eid"),

@@ -227,19 +227,19 @@ class EligibilityResult(BaseModel):
     shortfall_sessions: int = 0
 
 
+class StudentEligibilityRow(BaseModel):
+    student_id: str
+    student_name: str
+    subjects: list[EligibilityResult]
+    overall_status: EligibilityStatus = EligibilityStatus.eligible
+
+
 class ExamEligibilityResponse(BaseModel):
     department_code: str
     year: int
     section: str
     semester: int
     students: list[StudentEligibilityRow]
-
-
-class StudentEligibilityRow(BaseModel):
-    student_id: str
-    student_name: str
-    subjects: list[EligibilityResult]
-    overall_status: EligibilityStatus = EligibilityStatus.eligible
 
 
 # Fix forward reference

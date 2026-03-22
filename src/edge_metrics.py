@@ -51,7 +51,7 @@ def _gauge(name, doc):
         metric = Gauge(name, doc)
         return metric
     except ValueError:
-        pass  # metric already registered — safe on re-import
+        return REGISTRY._names_to_collectors.get(name)
 
 def _counter(name, doc):
     """Create or reuse a Counter, safe for re-import."""
@@ -59,7 +59,7 @@ def _counter(name, doc):
         metric = Counter(name, doc)
         return metric
     except ValueError:
-        pass  # metric already registered — safe on re-import
+        return REGISTRY._names_to_collectors.get(name)
 
 if _PROM_AVAILABLE:
     fps_gauge = _gauge(

@@ -46,12 +46,14 @@ async def login(
     if not user or not user["is_active"] or not verify_password(form.password, user["hashed_pwd"]):
         if user:
             await write_audit_log(db, user["id"], "login_failed", "auth", request=request)
+            await db.commit()
         raise HTTPException(status_code=401, detail="Invalid username or password")
 
     token_data = {"sub": user["username"], "role": user["role"], "dept": user["department"]}
     access = create_access_token(token_data)
     refresh = create_refresh_token(token_data)
     await write_audit_log(db, user["id"], "login", "auth", request=request)
+    await db.commit()
     return Token(access_token=access, refresh_token=refresh)
 
 
@@ -116,6 +118,7 @@ async def logout(
         details={"refresh_revoked": refresh_revoked},
         request=request,
     )
+    await db.commit()
 
     return {"status": "logged_out", "refresh_revoked": refresh_revoked}
 
@@ -177,6 +180,7 @@ async def create_user(
         details={"username": body.username, "role": body.role},
         request=request,
     )
+    await db.commit()
     return UserOut(**dict(row))
 
 
@@ -237,6 +241,7 @@ async def update_user(
         details=body.model_dump(exclude_none=True),
         request=request,
     )
+    await db.commit()
     return UserOut(**dict(row))
 
 
@@ -265,4 +270,5 @@ async def change_password(
         resource_id=current_user["id"],
         request=request,
     )
+    await db.commit()
     return {"status": "password_changed"}

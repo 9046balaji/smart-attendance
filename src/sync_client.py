@@ -157,6 +157,15 @@ class SyncClient:
 
                 new_checksum = hashlib.sha256(index_bytes).hexdigest()
 
+                if remote_checksum and new_checksum != remote_checksum:
+                    logger.error(
+                        "FAISS index download corrupted: expected %s got %s",
+                        remote_checksum,
+                        new_checksum,
+                    )
+                    time.sleep(interval)
+                    continue
+
                 if new_checksum == old_checksum:
                     logger.debug("FAISS index unchanged, skipping.")
                     time.sleep(interval)

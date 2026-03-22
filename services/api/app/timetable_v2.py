@@ -635,15 +635,16 @@ async def get_timetable_week(
         """),
         {"ws": week_start, "we": week_end},
     )
+    holiday_rows = holidays_result.mappings().all()
     holidays = [
         {
             "date": h["holiday_date"].isoformat(),
             "name": h["name"],
             "type": h["type"],
         }
-        for h in holidays_result.mappings().all()
+        for h in holiday_rows
     ]
-    holiday_dates = {h["holiday_date"] for h in holidays_result.mappings().all()}
+    holiday_dates = {h["holiday_date"] for h in holiday_rows}
 
     # Build day-by-day grid
     days = []

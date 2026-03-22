@@ -544,6 +544,7 @@ async def session_scheduler() -> None:
                             ON s.timetable_slot_id = ts.id
                            AND s.started_at::date = :today
                         WHERE ts.day_of_week = :dow
+                          AND ts.effective_from <= :today
                           AND ts.effective_to IS NULL
                           AND ts.start_time <= (:now_time::time + INTERVAL '5 minutes')
                           AND s.id IS NULL
@@ -596,6 +597,10 @@ async def session_scheduler() -> None:
                     {"today": today, "now_time": now_time},
                 )
                 closed_ids = [str(r[0]) for r in closed.fetchall()]
+
+                # Persist scheduler-created/closed sessions before any backfill work.
+                await db.commit()
+
                 if closed_ids:
                     logger.info(
                         "Auto-closed %d session(s): %s", len(closed_ids), closed_ids
@@ -605,12 +610,11 @@ async def session_scheduler() -> None:
                     from uuid import UUID as _UUID
                     for sid in closed_ids:
                         try:
-                            count = await compute_absent_insertions(db, _UUID(sid))
+                            async with async_session_factory() as backfill_db:
+                                count = await compute_absent_insertions(backfill_db, _UUID(sid))
                             logger.info("Inserted %d absent records for session %s", count, sid)
                         except Exception as exc:
                             logger.error("Failed absent backfill for session %s: %s", sid, exc)
-
-                await db.commit()
 
         except asyncio.CancelledError:
             logger.info("Session scheduler cancelled")

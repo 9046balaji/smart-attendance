@@ -37,13 +37,29 @@ async def list_sessions(
         conditions.append("s.started_at::date = :target_date")
         params["target_date"] = target_date
     if department:
-        conditions.append("ts.department = :dept")
+        conditions.append(
+            """
+            (
+                ts.department = :dept
+                OR (
+                    ts.id IS NULL
+                    AND (
+                        s.department = :dept
+                        OR EXISTS (
+                            SELECT 1 FROM departments d
+                            WHERE d.id = s.department_id AND d.code = :dept
+                        )
+                    )
+                )
+            )
+            """
+        )
         params["dept"] = department
     if year is not None:
-        conditions.append("ts.year = :year")
+        conditions.append("(ts.year = :year OR (ts.id IS NULL AND s.year = :year))")
         params["year"] = year
     if section:
-        conditions.append("ts.section = :sec")
+        conditions.append("(ts.section = :sec OR (ts.id IS NULL AND s.section = :sec))")
         params["sec"] = section
 
     where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
@@ -139,6 +155,7 @@ async def end_session(
         resource_id=str(session_id),
         request=request,
     )
+    await db.commit()
 
     return {
         "status": "ended",

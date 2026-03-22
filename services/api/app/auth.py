@@ -239,4 +239,3 @@ async def write_audit_log(
             "ua": ua,
         },
     )
-    await db.commit()
