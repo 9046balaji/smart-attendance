@@ -7,6 +7,7 @@ Create Date: 2026-03-22
 from typing import Sequence, Union
 
 from alembic import op
+from sqlalchemy import text
 
 revision: str = "0008_missing_indexes"
 down_revision: Union[str, None] = "0007_guardians_unique_student_relationship"
@@ -16,8 +17,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def _table_exists(table_name: str) -> bool:
     bind = op.get_bind()
-    row = bind.exec_driver_sql(
-        "SELECT to_regclass(:tbl)", {"tbl": f"public.{table_name}"}
+    row = bind.execute(
+        text("SELECT to_regclass('public.' || :tbl)"),
+        {"tbl": table_name},
     ).first()
     return bool(row and row[0])
 

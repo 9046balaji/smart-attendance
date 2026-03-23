@@ -2,6 +2,7 @@
 
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -29,6 +30,16 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"
 
     model_config = {"env_file": ".env", "extra": "ignore"}
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _fix_db_url(cls, v: str) -> str:
+        if isinstance(v, str):
+            if v.endswith("?sslmode=disable"):
+                v = v[: -len("?sslmode=disable")]
+            if v.startswith("postgresql://"):
+                v = v.replace("postgresql://", "postgresql+asyncpg://", 1)
+        return v
 
 
 settings = Settings()

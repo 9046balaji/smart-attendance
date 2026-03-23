@@ -385,6 +385,11 @@ async def get_today_schedule(
             status = None
         elif row["ended_at"] is not None:
             status = "ended"
+        elif row["started_at"] is not None:
+            started_at = row["started_at"]
+            if getattr(started_at, "tzinfo", None) is None:
+                started_at = started_at.replace(tzinfo=IST)
+            status = "pending" if started_at > now else "active"
         else:
             status = "active"
 
@@ -462,7 +467,6 @@ async def create_sessions_from_timetable(
 
     for slot in slots_to_create:
         start_dt = datetime.combine(target_date, slot["start_time"], tzinfo=IST)
-        end_dt = datetime.combine(target_date, slot["end_time"], tzinfo=IST)
 
         class_id = f"{slot['department']}-{slot['year']}{slot['section']}"
 
@@ -479,7 +483,7 @@ async def create_sessions_from_timetable(
                 "class_id":    class_id,
                 "subject":     slot["subject_name"],
                 "started_at":  start_dt,
-                "ended_at":    end_dt,
+                "ended_at":    None,
                 "ts_id":       slot["id"],
             },
         )
@@ -546,15 +550,19 @@ async def session_scheduler() -> None:
                         WHERE ts.day_of_week = :dow
                           AND ts.effective_from <= :today
                           AND ts.effective_to IS NULL
-                          AND ts.start_time <= (:now_time::time + INTERVAL '5 minutes')
+                                                    AND ts.start_time >= cast(:now_time as time)
+                          AND ts.start_time <= cast(:now_time as time) + INTERVAL '5 minutes'
                           AND s.id IS NULL
                     """),
-                    {"today": today, "dow": dow, "now_time": now_time},
+                    {
+                        "today": today,
+                        "dow": dow,
+                        "now_time": now_time.replace(microsecond=0),
+                    },
                 )
 
                 for slot in upcoming.mappings().all():
                     start_dt = datetime.combine(today, slot["start_time"], tzinfo=IST)
-                    end_dt = datetime.combine(today, slot["end_time"], tzinfo=IST)
                     class_id = f"{slot['department']}-{slot['year']}{slot['section']}"
 
                     await db.execute(
@@ -571,7 +579,7 @@ async def session_scheduler() -> None:
                             "class_id":   class_id,
                             "subject":    slot["subject_name"],
                             "started_at": start_dt,
-                            "ended_at":   end_dt,
+                            "ended_at":   None,
                             "ts_id":      slot["id"],
                         },
                     )
@@ -590,11 +598,11 @@ async def session_scheduler() -> None:
                           AND timetable_slot_id IS NOT NULL
                           AND timetable_slot_id IN (
                               SELECT id FROM timetable_slots
-                              WHERE end_time < :now_time::time
+                              WHERE end_time < cast(:now_time as time)
                           )
                         RETURNING id
                     """),
-                    {"today": today, "now_time": now_time},
+                    {"today": today, "now_time": now_time.replace(microsecond=0)},
                 )
                 closed_ids = [str(r[0]) for r in closed.fetchall()]
 

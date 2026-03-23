@@ -532,12 +532,10 @@ async def generate_sessions_for_range(
             class_id = f"{slot['department']}-{slot['year']}{slot['section']}"
 
             start_dt = None
-            end_dt = None
             if slot["start_time"]:
                 from datetime import datetime
                 from .constants import IST
                 start_dt = datetime.combine(current, slot["start_time"], tzinfo=IST)
-                end_dt = datetime.combine(current, slot["end_time"], tzinfo=IST)
 
             session_type_val = slot.get("session_type") or "L"
 
@@ -561,7 +559,7 @@ async def generate_sessions_for_range(
                     "class_id": class_id,
                     "subject": slot["subject_name"],
                     "started_at": start_dt,
-                    "ended_at": end_dt,
+                    "ended_at": None,
                     "ts_id": slot["id"],
                     "subj_id": slot.get("subject_id"),
                     "fac_id": slot.get("faculty_id"),
