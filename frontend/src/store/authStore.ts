@@ -5,6 +5,24 @@ import { setToken, clearToken } from '@/api/client'
 import { ENDPOINTS } from '@/api/endpoints'
 import type { AuthUser, LoginCredentials } from '@/types/api'
 
+type AuthUserApi = Partial<AuthUser> & {
+  full_name?: string
+}
+
+const normalizeAuthUser = (raw: AuthUserApi): AuthUser => {
+  const name = (raw.name ?? raw.full_name ?? raw.username ?? 'User').toString().trim() || 'User'
+  return {
+    id: String(raw.id ?? ''),
+    username: String(raw.username ?? name),
+    email: raw.email,
+    name,
+    role: (raw.role ?? 'viewer') as AuthUser['role'],
+    is_active: raw.is_active ?? true,
+    department: raw.department,
+    permissions: raw.permissions,
+  }
+}
+
 interface AuthState {
   user: AuthUser | null
   token: string | null
@@ -49,8 +67,8 @@ export const useAuthStore = create<AuthState>()(
 
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
-            const userResponse = await api.get<AuthUser>(ENDPOINTS.AUTH.ME)
-            const user = userResponse.data
+            const userResponse = await api.get<AuthUserApi>(ENDPOINTS.AUTH.ME)
+            const user = normalizeAuthUser(userResponse.data)
 
             set({
               user,
@@ -78,8 +96,8 @@ export const useAuthStore = create<AuthState>()(
 
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
-            const userResponse = await api.get<AuthUser>('/api/v1/student/me')
-            const user = userResponse.data
+            const userResponse = await api.get<AuthUserApi>('/api/v1/student/me')
+            const user = normalizeAuthUser(userResponse.data)
 
             set({
               user,
@@ -117,8 +135,8 @@ export const useAuthStore = create<AuthState>()(
           
           try {
             api.defaults.headers.common.Authorization = `Bearer ${token}`
-            const response = await api.get<AuthUser>(ENDPOINTS.AUTH.ME)
-            const user = response.data
+            const response = await api.get<AuthUserApi>(ENDPOINTS.AUTH.ME)
+            const user = normalizeAuthUser(response.data)
             set({
               user,
               role: user.role,

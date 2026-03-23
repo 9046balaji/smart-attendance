@@ -227,7 +227,16 @@ def upgrade() -> None:
     op.execute("""
         DO $$ BEGIN
             IF NOT EXISTS (
-                SELECT 1 FROM pg_constraint WHERE conname = 'uq_session_slot_date'
+                SELECT 1 FROM pg_indexes
+                WHERE schemaname = 'public' AND indexname = 'uq_session_slot_date'
+            )
+            AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'sessions' AND column_name = 'timetable_slot_id'
+            )
+            AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'sessions' AND column_name = 'session_date'
             ) THEN
                 CREATE UNIQUE INDEX uq_session_slot_date
                     ON sessions (timetable_slot_id, session_date)

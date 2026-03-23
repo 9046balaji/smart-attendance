@@ -20,7 +20,8 @@ from .constants import BRANCH_CODES, BRANCH_CODE_ALIASES, parse_student_id
 
 logger = logging.getLogger(__name__)
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+_parents = Path(__file__).resolve().parents
+PROJECT_ROOT = _parents[3] if len(_parents) > 3 else _parents[-1]
 PHOTOS_DIR = PROJECT_ROOT / "data" / "photos"
 
 

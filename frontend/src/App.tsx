@@ -92,7 +92,7 @@ const queryClient = new QueryClient({
 
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <QueryClientProvider client={queryClient}>
         <AuthListener />
         <Suspense fallback={<LoadingFallback />}>

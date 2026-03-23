@@ -119,8 +119,9 @@ const formatTime = (date: Date): string => {
 }
 
 // User avatar component
-const UserAvatar = ({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) => {
-  const initials = name
+const UserAvatar = ({ name, size = 'md' }: { name?: string; size?: 'sm' | 'md' | 'lg' }) => {
+  const safeName = (name ?? '').trim() || 'User'
+  const initials = safeName
     .split(' ')
     .map(n => n[0])
     .join('')

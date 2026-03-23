@@ -1,4 +1,4 @@
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 
 interface PrivateRouteProps {
@@ -9,23 +9,19 @@ interface PrivateRouteProps {
 
 export const PrivateRoute = ({ children, allowedRoles, redirectTo = '/login' }: PrivateRouteProps) => {
   const { isAuthenticated, role } = useAuthStore();
-  const navigate = useNavigate();
   const location = useLocation();
 
   if (!isAuthenticated) {
-    navigate(redirectTo, { replace: true, state: { from: location } });
-    return null;
+    return <Navigate to={redirectTo} replace state={{ from: location }} />;
   }
 
   // If authenticated but role is null, treat as unauthenticated
   if (!role) {
-    navigate(redirectTo, { replace: true, state: { from: location } });
-    return null;
+    return <Navigate to={redirectTo} replace state={{ from: location }} />;
   }
 
   if (allowedRoles && !allowedRoles.includes(role)) {
-    navigate('/unauthorized', { replace: true });
-    return null;
+    return <Navigate to="/unauthorized" replace />;
   }
 
   return children;

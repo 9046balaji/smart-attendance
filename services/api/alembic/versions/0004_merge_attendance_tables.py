@@ -45,42 +45,71 @@ def upgrade() -> None:
 
     op.execute("""
         DO $$
+        DECLARE
+            has_source BOOLEAN;
+            has_reason BOOLEAN;
+            source_expr TEXT;
+            reason_expr TEXT;
         BEGIN
             IF to_regclass('public.final_attendance') IS NOT NULL THEN
-                INSERT INTO attendance_records (
-                    session_id,
-                    student_id,
-                    status,
-                    marked_via,
-                    marked_at,
-                    override_reason,
-                    is_overridden
-                )
-                SELECT
-                    fa.session_id,
-                    fa.student_id,
-                    (
+                SELECT EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'final_attendance' AND column_name = 'source'
+                ) INTO has_source;
+
+                SELECT EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'final_attendance' AND column_name = 'reason'
+                ) INTO has_reason;
+
+                IF has_source THEN
+                    source_expr := '(CASE WHEN fa.source = ''teacher_override'' THEN ''manual'' WHEN fa.source IN (''auto'', ''manual'', ''qr_code'', ''bulk'', ''face_recognition'') THEN fa.source ELSE ''manual'' END)::varchar';
+                ELSE
+                    source_expr := "'manual'::varchar";
+                END IF;
+
+                IF has_reason THEN
+                    reason_expr := 'fa.reason';
+                ELSE
+                    reason_expr := 'NULL::varchar';
+                END IF;
+
+                EXECUTE format(
+                    $f$
+                    INSERT INTO attendance_records (
+                        session_id,
+                        student_id,
+                        status,
+                        marked_via,
+                        marked_at,
+                        override_reason,
+                        is_overridden
+                    )
+                    SELECT
+                        fa.session_id,
+                        fa.student_id,
+                        (
+                            CASE
+                                WHEN fa.status IN ('present', 'override') THEN 'present'
+                                WHEN fa.status = 'absent' THEN 'absent'
+                                ELSE 'absent'
+                            END
+                        )::attendance_status_enum,
+                        %s,
+                        COALESCE(fa.marked_at, NOW()),
+                        %s,
                         CASE
-                            WHEN fa.status IN ('present', 'override') THEN 'present'
-                            WHEN fa.status = 'absent' THEN 'absent'
-                            ELSE 'absent'
+                            WHEN %s THEN TRUE
+                            WHEN fa.status = 'override' THEN TRUE
+                            ELSE FALSE
                         END
-                    )::attendance_status_enum,
-                    (
-                        CASE
-                            WHEN fa.source = 'teacher_override' THEN 'manual'
-                            WHEN fa.source IN ('auto', 'manual', 'qr_code', 'bulk', 'face_recognition') THEN fa.source
-                            ELSE 'manual'
-                        END
-                    )::varchar,
-                    COALESCE(fa.marked_at, NOW()),
-                    fa.reason,
-                    CASE
-                        WHEN fa.source = 'teacher_override' OR fa.status = 'override' THEN TRUE
-                        ELSE FALSE
-                    END
-                FROM final_attendance fa
-                ON CONFLICT (session_id, student_id) DO NOTHING;
+                    FROM final_attendance fa
+                    ON CONFLICT (session_id, student_id) DO NOTHING
+                    $f$,
+                    source_expr,
+                    reason_expr,
+                    CASE WHEN has_source THEN 'fa.source = ''teacher_override''' ELSE 'FALSE' END
+                );
 
                 DROP TABLE final_attendance;
             END IF;

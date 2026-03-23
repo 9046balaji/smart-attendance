@@ -35,10 +35,10 @@ def upgrade() -> None:
             """
         )
 
-        # attendance_events — highest-write table, covering index for student queries
+        # attendance_events is partitioned in some deployments; CONCURRENTLY is not supported there.
         op.execute(
             """
-            CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_attendance_events_student_created
+            CREATE INDEX IF NOT EXISTS idx_attendance_events_student_created
                 ON attendance_events (student_id, created_at DESC);
             """
         )
@@ -46,7 +46,7 @@ def upgrade() -> None:
         # attendance_events — for room/session filtering
         op.execute(
             """
-            CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_attendance_events_session
+            CREATE INDEX IF NOT EXISTS idx_attendance_events_session
                 ON attendance_events (session_id, created_at DESC);
             """
         )

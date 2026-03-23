@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Camera, User, Lock, Eye, EyeOff, Calendar, Fingerprint } from 'lucide-react';
-// import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 
 const staffSchema = z.object({
@@ -19,6 +19,7 @@ const studentSchema = z.object({
 });
 
 export default function Login() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'staff' | 'student'>('staff');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -40,7 +41,7 @@ export default function Login() {
     setAuthError(null);
     try {
       await login({ username: data.username, password: data.password });
-      window.location.href = '/overview';
+      navigate('/overview', { replace: true });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Login failed. Please check your credentials.';
       setAuthError(message);
@@ -54,7 +55,7 @@ export default function Login() {
     setAuthError(null);
     try {
       await studentLogin(data.rollNumber, data.dob);
-      window.location.href = '/student/portal';
+      navigate('/student/portal', { replace: true });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Student login failed. Please verify details.';
       setAuthError(message);

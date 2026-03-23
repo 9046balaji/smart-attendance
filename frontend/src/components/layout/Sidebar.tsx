@@ -92,8 +92,9 @@ const Tooltip = ({ children, content }: { children: React.ReactNode; content: st
 }
 
 // User avatar with initials
-const UserAvatar = ({ name, collapsed }: { name: string; collapsed: boolean }) => {
-  const initials = name
+const UserAvatar = ({ name, collapsed }: { name?: string; collapsed: boolean }) => {
+  const safeName = (name ?? '').trim() || 'User'
+  const initials = safeName
     .split(' ')
     .map(n => n[0])
     .join('')

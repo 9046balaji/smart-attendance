@@ -72,12 +72,27 @@ def upgrade() -> None:
         """
     )
 
-    # Unique index to enforce idempotency.
+    # Partitioned attendance_events cannot enforce uniqueness on event_hash alone.
     with op.get_context().autocommit_block():
         op.execute(
             """
-            CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS uq_attendance_events_event_hash
-                ON attendance_events (event_hash);
+            DO $$
+            DECLARE is_partitioned BOOLEAN;
+            BEGIN
+                SELECT (c.relkind = 'p')
+                INTO is_partitioned
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relname = 'attendance_events';
+
+                IF is_partitioned THEN
+                    CREATE INDEX IF NOT EXISTS idx_attendance_events_event_hash
+                        ON attendance_events (event_hash);
+                ELSE
+                    CREATE UNIQUE INDEX IF NOT EXISTS uq_attendance_events_event_hash
+                        ON attendance_events (event_hash);
+                END IF;
+            END $$;
             """
         )
 
@@ -85,6 +100,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     with op.get_context().autocommit_block():
         op.execute("DROP INDEX CONCURRENTLY IF EXISTS uq_attendance_events_event_hash;")
+        op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_attendance_events_event_hash;")
 
     op.execute(
         """
