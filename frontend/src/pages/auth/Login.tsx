@@ -22,6 +22,8 @@ export default function Login() {
   const [activeTab, setActiveTab] = useState<'staff' | 'student'>('staff');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const { login, studentLogin } = useAuthStore();
   
   const staffForm = useForm<z.infer<typeof staffSchema>>({
     resolver: zodResolver(staffSchema),
@@ -33,30 +35,32 @@ export default function Login() {
     defaultValues: { rollNumber: '', dob: '' }
   });
 
-  const onStaffSubmit = async (_data: z.infer<typeof staffSchema>) => {
+  const onStaffSubmit = async (data: z.infer<typeof staffSchema>) => {
     setIsSubmitting(true);
-    // Simulate login
-    setTimeout(() => {
-      setIsSubmitting(false);
-      useAuthStore.setState({ 
-        isAuthenticated: true, 
-        user: { id: "1", username: _data.username, name: "Test Staff", role: "admin", is_active: true }
-      });
+    setAuthError(null);
+    try {
+      await login({ username: data.username, password: data.password });
       window.location.href = '/overview';
-    }, 1500);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Login failed. Please check your credentials.';
+      setAuthError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const onStudentSubmit = async (_data: z.infer<typeof studentSchema>) => {
+  const onStudentSubmit = async (data: z.infer<typeof studentSchema>) => {
     setIsSubmitting(true);
-    // Simulate login
-    setTimeout(() => {
+    setAuthError(null);
+    try {
+      await studentLogin(data.rollNumber, data.dob);
+      window.location.href = '/student/portal';
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Student login failed. Please verify details.';
+      setAuthError(message);
+    } finally {
       setIsSubmitting(false);
-      useAuthStore.setState({ 
-        isAuthenticated: true, 
-        user: { id: "2", username: _data.rollNumber, name: "Test Student", role: "student", is_active: true }
-      });
-      window.location.href = '/overview';
-    }, 1500);
+    }
   };
 
   return (
@@ -161,6 +165,12 @@ export default function Login() {
                 <a href="#" className="text-sm text-[#00d4ff] hover:underline">Forgot password?</a>
               </div>
 
+              {authError && (
+                <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                  {authError}
+                </div>
+              )}
+
               <button 
                 type="submit" 
                 disabled={isSubmitting}
@@ -207,6 +217,12 @@ export default function Login() {
               </div>
 
               <p className="text-xs text-center text-slate-500">Use your Roll Number + Date of Birth to access your attendance portal.</p>
+
+              {authError && (
+                <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                  {authError}
+                </div>
+              )}
 
               <button 
                 type="submit" 

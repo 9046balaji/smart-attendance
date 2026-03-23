@@ -1,176 +1,206 @@
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Square, Users, Clock, Calendar, Plus, MoreVertical, CheckCircle, Video } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
+import { Calendar, Clock, Play, Plus, Square, Users } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useCreateSession, useEndSession, useSessions } from '@/hooks/useSessions';
 
-const MOCK_SESSIONS = [
-  { id: "S-101", subject: "Data Structures (CS201)", type: "Lecture", faculty: "Dr. K. Rao", room: "LH-201", startTime: new Date(new Date().setHours(8, 0, 0, 0)), endTime: new Date(new Date().setHours(9, 40, 0, 0)), status: "active", present: 45, total: 60 },
-  { id: "S-102", subject: "Operating Systems (CS202)", type: "Lab", faculty: "Prof. S. Gupta", room: "LAB-4", startTime: new Date(new Date().setHours(10, 0, 0, 0)), endTime: new Date(new Date().setHours(12, 0, 0, 0)), status: "scheduled", present: 0, total: 30 },
-  { id: "S-100", subject: "Computer Networks (CS301)", type: "Lecture", faculty: "Dr. A. Sharma", room: "LH-305", startTime: new Date(new Date().setHours(9, 0, 0, 0)), endTime: new Date(new Date().setHours(10, 40, 0, 0)), status: "completed", present: 58, total: 60 },
-];
+type SessionFilter = 'all' | 'active' | 'ended' | 'scheduled';
 
 export default function Sessions() {
-  const [sessions, setSessions] = useState(MOCK_SESSIONS);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState<SessionFilter>('all');
+  const [newRoomId, setNewRoomId] = useState('A101');
+  const [newClassId, setNewClassId] = useState('AIML-Y2-A');
+  const [newSubject, setNewSubject] = useState('Data Structures');
 
-  const activeSessions = sessions.filter(s => s.status === 'active').length;
+  const sessionsQuery = useSessions({});
+  const createSession = useCreateSession();
+  const endSession = useEndSession();
 
-  const toggleSessionStatus = (id: string, currentStatus: string) => {
-    setSessions(sessions.map(s => {
-      if (s.id === id) {
-        if (currentStatus === 'scheduled') return { ...s, status: 'active' };
-        if (currentStatus === 'active') return { ...s, status: 'completed' };
-      }
-      return s;
-    }));
+  const normalizedSessions = useMemo(
+    () => {
+      const sessions = sessionsQuery.data ?? [];
+      return sessions.map((session) => {
+        const endTime = session.end_time ? new Date(session.end_time) : null;
+        const startTime = new Date(session.start_time);
+        const status = endTime ? 'ended' : session.status === 'scheduled' ? 'scheduled' : 'active';
+        return {
+          ...session,
+          startTime,
+          endTime,
+          status,
+          displayTitle: session.subject_name ?? session.subject_code ?? session.id,
+          displayRoom: session.room_name ?? session.room_id,
+          attendanceCount: session.attendance_count ?? 0,
+          totalStudents: session.total_students ?? 0,
+        };
+      });
+    },
+    [sessionsQuery.data]
+  );
+
+  const filteredSessions = normalizedSessions.filter((session) => filter === 'all' || session.status === filter);
+
+  const handleCreateSession = async () => {
+    if (!newRoomId || !newClassId) {
+      toast.error('Room and class are required.');
+      return;
+    }
+
+    try {
+      await createSession.mutateAsync({
+        room_id: newRoomId,
+        class_id: newClassId,
+        subject: newSubject || null,
+      });
+      toast.success('Session started successfully.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to start session.';
+      toast.error(message);
+    }
   };
 
-  const filteredSessions = sessions.filter(s => filter === 'all' || s.status === filter);
+  const handleEndSession = async (sessionId: string) => {
+    try {
+      await endSession.mutateAsync({ sessionId, backfillAbsent: true });
+      toast.success('Session ended successfully.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to end session.';
+      toast.error(message);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#0a0f1e] text-slate-200 p-8 pb-20 font-sans">
       <div className="max-w-7xl mx-auto space-y-8">
-        
-        {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-3xl font-bold font-sora text-white">Session Management</h1>
-            <p className="text-slate-400 mt-1">Control active classes, labs, and monitor streams</p>
+            <p className="text-slate-400 mt-1">Start and end live sessions from backend APIs.</p>
           </div>
-          <button className="flex items-center px-5 py-2.5 bg-[#00d4ff] hover:bg-[#00d4ff]/90 text-[#0a0f1e] font-bold rounded-xl transition-all shadow-lg shadow-[#00d4ff]/20 text-sm">
-             <Plus className="w-5 h-5 mr-2" /> New Session
-          </button>
         </div>
 
-        {/* Global Toolbar */}
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-xl">
-           <div className="flex space-x-2">
-             {['all', 'active', 'scheduled', 'completed'].map(f => (
-               <button 
-                 key={f} 
-                 onClick={() => setFilter(f)}
-                 className={`px-4 py-2 rounded-lg text-sm font-medium capitalize transition-colors ${
-                   filter === f ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
-                 }`}
-               >
-                 {f} {f === 'active' && <span className="ml-1 px-1.5 py-0.5 rounded-md bg-[#10b981]/20 text-[#10b981] text-[10px]">{activeSessions}</span>}
-               </button>
-             ))}
-           </div>
-           
-           <div className="text-sm text-slate-400 font-mono">
-              System Time: <span className="text-white ml-2">{format(new Date(), 'HH:mm:ss')}</span>
-           </div>
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-xl space-y-3">
+          <h2 className="text-sm font-semibold text-slate-300">Start New Session</h2>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <input
+              value={newRoomId}
+              onChange={(e) => setNewRoomId(e.target.value)}
+              placeholder="Room ID"
+              className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm"
+            />
+            <input
+              value={newClassId}
+              onChange={(e) => setNewClassId(e.target.value)}
+              placeholder="Class ID"
+              className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm"
+            />
+            <input
+              value={newSubject}
+              onChange={(e) => setNewSubject(e.target.value)}
+              placeholder="Subject"
+              className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm"
+            />
+            <button
+              onClick={handleCreateSession}
+              disabled={createSession.isPending}
+              className="flex items-center justify-center rounded-lg bg-[#00d4ff] text-[#0a0f1e] font-semibold px-3 py-2 disabled:opacity-60"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              {createSession.isPending ? 'Starting...' : 'Start'}
+            </button>
+          </div>
         </div>
 
-        {/* Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-          <AnimatePresence>
-            {filteredSessions.map((session) => (
-              <motion.div
-                layout
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                transition={{ duration: 0.2 }}
-                key={session.id}
-                className={`relative rounded-2xl border backdrop-blur-xl overflow-hidden flex flex-col ${
-                  session.status === 'active' ? 'bg-white/10 border-[#00d4ff]/50 shadow-[0_0_20px_rgba(0,212,255,0.1)]' :
-                  session.status === 'completed' ? 'bg-white/5 border-white/10 opacity-70' :
-                  'bg-white/5 border-white/10 hover:border-white/20'
-                }`}
-              >
-                {/* Status Strip */}
-                <div className={`h-1.5 w-full ${
-                  session.status === 'active' ? 'bg-[#00d4ff]' :
-                  session.status === 'completed' ? 'bg-[#10b981]' :
-                  'bg-[#f59e0b]'
-                }`} />
-
-                <div className="p-6 flex-1 flex flex-col">
-                  <div className="flex justify-between items-start mb-4">
-                     <div className="flex items-center space-x-2">
-                       <span className="px-2.5 py-1 rounded bg-white/10 text-xs font-bold text-slate-300">{session.type}</span>
-                       <span className="text-xs text-slate-500 font-mono">{session.id}</span>
-                     </div>
-                     <button className="text-slate-400 hover:text-white p-1"><MoreVertical className="w-5 h-5"/></button>
-                  </div>
-
-                  <h3 className="text-xl font-bold font-sora text-white mb-1 line-clamp-2">{session.subject}</h3>
-                  <p className="text-sm text-[#00d4ff] mb-6">{session.faculty}</p>
-
-                  <div className="space-y-3 mb-6 flex-1 text-sm">
-                    <div className="flex items-center justify-between text-slate-300">
-                      <span className="flex items-center"><Clock className="w-4 h-4 mr-2 text-slate-400" /> Time</span>
-                      <span className="font-medium">{format(session.startTime, 'HH:mm')} - {format(session.endTime, 'HH:mm')}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-slate-300">
-                      <span className="flex items-center"><Calendar className="w-4 h-4 mr-2 text-slate-400" /> Room</span>
-                      <span className="font-medium">{session.room}</span>
-                    </div>
-                    {session.status !== 'scheduled' && (
-                      <div className="pt-3 mt-3 border-t border-white/10">
-                        <div className="flex items-center justify-between text-slate-300 mb-2">
-                          <span className="flex items-center"><Users className="w-4 h-4 mr-2 text-slate-400" /> Attendance</span>
-                          <span className="font-bold text-white">{session.present} / {session.total}</span>
-                        </div>
-                        <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
-                          <div 
-                            className={`h-full rounded-full transition-all duration-1000 ${
-                              (session.present / session.total) > 0.8 ? 'bg-[#10b981]' : 
-                              (session.present / session.total) > 0.5 ? 'bg-[#f59e0b]' : 'bg-[#ef4444]'
-                            }`}
-                            style={{ width: `${(session.present / session.total) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Actions */}
-                  <div className="pt-4 border-t border-white/10 flex justify-end">
-                    {session.status === 'scheduled' && (
-                      <button 
-                        onClick={() => toggleSessionStatus(session.id, 'scheduled')}
-                        className="w-full py-2.5 rounded-xl bg-[#00d4ff]/10 text-[#00d4ff] hover:bg-[#00d4ff]/20 font-bold transition-colors flex items-center justify-center"
-                      >
-                        <Play className="w-4 h-4 mr-2 fill-current" /> Start Session
-                      </button>
-                    )}
-                    {session.status === 'active' && (
-                      <div className="flex space-x-2 w-full">
-                        <button className="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium transition-colors flex items-center justify-center">
-                          <Video className="w-4 h-4 mr-2" /> Live Feed
-                        </button>
-                        <button 
-                          onClick={() => toggleSessionStatus(session.id, 'active')}
-                          className="flex-[1.5] py-2.5 rounded-xl bg-[#ef4444]/10 text-[#ef4444] hover:bg-[#ef4444]/20 border border-[#ef4444]/20 font-bold transition-colors flex items-center justify-center"
-                        >
-                          <Square className="w-4 h-4 mr-2 fill-current" /> End Session
-                        </button>
-                      </div>
-                    )}
-                    {session.status === 'completed' && (
-                      <button className="w-full py-2.5 rounded-xl bg-white/5 text-slate-400 cursor-not-allowed flex items-center justify-center font-medium">
-                        <CheckCircle className="w-4 h-4 mr-2" /> Session Completed
-                      </button>
-                    )}
-                  </div>
-
-                </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
+        <div className="flex flex-wrap items-center gap-2">
+          {(['all', 'active', 'ended', 'scheduled'] as SessionFilter[]).map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-3 py-2 text-sm rounded-lg capitalize ${
+                filter === f ? 'bg-white/15 text-white' : 'bg-white/5 text-slate-400 hover:bg-white/10'
+              }`}
+            >
+              {f}
+            </button>
+          ))}
         </div>
 
-        {filteredSessions.length === 0 && (
-          <div className="text-center py-20 bg-white/5 border border-white/5 rounded-2xl">
-             <Calendar className="w-12 h-12 text-slate-500 mx-auto mb-4" />
-             <p className="text-lg font-medium text-slate-300">No sessions found</p>
-             <p className="text-sm text-slate-500 mt-1">Try changing your filters or create a new session.</p>
+        {sessionsQuery.isLoading && <div className="text-slate-300">Loading sessions...</div>}
+        {sessionsQuery.error && (
+          <div className="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-300">
+            Failed to load sessions.
           </div>
         )}
 
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+          {filteredSessions.map((session) => (
+            <div key={session.id} className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-slate-400">{session.id}</p>
+                  <h3 className="text-lg font-semibold text-white">{session.displayTitle}</h3>
+                </div>
+                <span
+                  className={`px-2 py-1 rounded text-xs font-semibold ${
+                    session.status === 'active'
+                      ? 'bg-[#10b981]/20 text-[#10b981]'
+                      : session.status === 'ended'
+                      ? 'bg-white/10 text-slate-300'
+                      : 'bg-[#f59e0b]/20 text-[#f59e0b]'
+                  }`}
+                >
+                  {session.status}
+                </span>
+              </div>
+
+              <div className="space-y-2 text-sm text-slate-300">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center"><Calendar className="w-4 h-4 mr-2" /> Room</span>
+                  <span>{session.displayRoom}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center"><Clock className="w-4 h-4 mr-2" /> Start</span>
+                  <span>{format(session.startTime, 'dd MMM HH:mm')}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center"><Users className="w-4 h-4 mr-2" /> Attendance</span>
+                  <span>
+                    {session.attendanceCount}
+                    {session.totalStudents ? ` / ${session.totalStudents}` : ''}
+                  </span>
+                </div>
+              </div>
+
+              {session.status === 'active' && (
+                <button
+                  onClick={() => handleEndSession(session.id)}
+                  disabled={endSession.isPending}
+                  className="w-full py-2 rounded-lg bg-[#ef4444]/15 text-[#ef4444] border border-[#ef4444]/30 font-semibold"
+                >
+                  <Square className="w-4 h-4 inline mr-2" />
+                  {endSession.isPending ? 'Ending...' : 'End Session'}
+                </button>
+              )}
+
+              {session.status === 'scheduled' && (
+                <button
+                  onClick={handleCreateSession}
+                  disabled={createSession.isPending}
+                  className="w-full py-2 rounded-lg bg-[#00d4ff]/15 text-[#00d4ff] border border-[#00d4ff]/30 font-semibold"
+                >
+                  <Play className="w-4 h-4 inline mr-2" />
+                  {createSession.isPending ? 'Starting...' : 'Start Session'}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {!sessionsQuery.isLoading && filteredSessions.length === 0 && (
+          <div className="text-center py-16 bg-white/5 border border-white/10 rounded-2xl text-slate-400">
+            No sessions found for the selected filter.
+          </div>
+        )}
       </div>
     </div>
   );

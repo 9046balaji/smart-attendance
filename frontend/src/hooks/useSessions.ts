@@ -12,6 +12,12 @@ export interface SessionFilters {
   subject?: string;
 }
 
+export interface CreateSessionPayload {
+  room_id: string;
+  class_id: string;
+  subject?: string | null;
+}
+
 export function useSessions(filters: SessionFilters) {
   return useQuery<Session[]>({
     queryKey: ['sessions', filters],
@@ -24,7 +30,7 @@ export function useSessions(filters: SessionFilters) {
 
 export function useCreateSession() {
   const queryClient = useQueryClient();
-  return useMutation<Session, Error, Partial<Session>>({
+  return useMutation<Session, Error, CreateSessionPayload>({
     mutationFn: async (data) => (await api.post<Session>(ENDPOINTS.SESSIONS.CREATE, data)).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
