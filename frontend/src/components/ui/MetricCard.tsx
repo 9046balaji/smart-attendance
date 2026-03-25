@@ -53,7 +53,7 @@ export default function MetricCard({
       cancelAnimationFrame(raf)
       startRef.current = null
     }
-  }, [value, loading])
+  }, [value, loading, isNumberValue])
 
   const colorMap = {
     cyan: {

@@ -25,7 +25,9 @@ interface DataTableProps<T> {
   }
 }
 
-export default function DataTable<T extends Record<string, any>>({
+type SortableValue = string | number | boolean | Date | null | undefined
+
+export default function DataTable<T extends Record<string, unknown>>({
   columns,
   data,
   loading = false,
@@ -40,13 +42,20 @@ export default function DataTable<T extends Record<string, any>>({
     if (!sortKey) return data
     
     const sorted = [...data].sort((a, b) => {
-      const aVal = a[sortKey as keyof T]
-      const bVal = b[sortKey as keyof T]
+      const aVal = a[sortKey as keyof T] as SortableValue
+      const bVal = b[sortKey as keyof T] as SortableValue
+
+      if (aVal == null && bVal == null) return 0
+      if (aVal == null) return sortDirection === 'asc' ? -1 : 1
+      if (bVal == null) return sortDirection === 'asc' ? 1 : -1
+
+      const aComparable = aVal instanceof Date ? aVal.getTime() : aVal
+      const bComparable = bVal instanceof Date ? bVal.getTime() : bVal
       
       if (sortDirection === 'asc') {
-        return aVal > bVal ? 1 : -1
+        return aComparable > bComparable ? 1 : -1
       }
-      return aVal < bVal ? 1 : -1
+      return aComparable < bComparable ? 1 : -1
     })
     
     return sorted
