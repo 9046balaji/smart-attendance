@@ -1,8 +1,10 @@
 from datetime import date, datetime, time, timedelta
+from typing import Any
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,6 +13,22 @@ from ..database import get_db
 from ..schemas import AuditLogOut
 
 router = APIRouter(tags=["Audit"])
+
+
+class FrontendEventIn(BaseModel):
+    event: str
+    properties: dict[str, Any] = Field(default_factory=dict)
+    timestamp: datetime
+    userId: Optional[str] = None
+
+
+@router.post("/api/v1/audit/frontend-events", status_code=status.HTTP_202_ACCEPTED)
+async def ingest_frontend_event(payload: FrontendEventIn):
+    """Temporary frontend telemetry ingestion endpoint.
+
+    This endpoint intentionally only acknowledges events for now.
+    """
+    return {"accepted": True}
 
 
 @router.get("/api/v1/audit", response_model=list[AuditLogOut])

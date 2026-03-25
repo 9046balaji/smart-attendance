@@ -258,6 +258,15 @@ class ODRequestCreate(BaseModel):
     event_type: Optional[ODEventType] = None
 
 
+class ApprovalHistoryItem(BaseModel):
+    step: str
+    role_label: str
+    status: str
+    actor_id: Optional[str] = None
+    timestamp: Optional[datetime] = None
+    comment: Optional[str] = None
+
+
 class ODRequestOut(BaseModel):
     id: int
     student_id: str
@@ -273,6 +282,7 @@ class ODRequestOut(BaseModel):
     supporting_doc_path: Optional[str] = None
     resolved_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
+    approval_history: list[ApprovalHistoryItem] = Field(default_factory=list)
 
 
 class ODApprovalRequest(BaseModel):
@@ -311,6 +321,7 @@ class CondonationRequestOut(BaseModel):
     sessions_condoned: int = 0
     resolved_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
+    approval_history: list[ApprovalHistoryItem] = Field(default_factory=list)
 
 
 class CondonationDecisionRequest(BaseModel):

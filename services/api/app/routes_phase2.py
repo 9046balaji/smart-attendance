@@ -26,7 +26,7 @@ import asyncio
 import logging
 from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Optional
+from typing import Any, Mapping, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
@@ -73,6 +73,86 @@ router = APIRouter(prefix="/api/v1", tags=["Phase 2 — Attendance Engine"])
 
 def _now():
     return datetime.now(timezone.utc)
+
+
+def _serialize_od_request(row: Mapping[str, Any]) -> ODRequestOut:
+    data = dict(row)
+    submitted_at = data.get("applied_on") or data.get("created_at")
+    status = str(data.get("status") or "pending")
+
+    approval_history = [
+        {
+            "step": "Submitted",
+            "role_label": "Student / Faculty Initiator",
+            "status": "complete",
+            "actor_id": str(data.get("student_id") or "") or None,
+            "timestamp": submitted_at,
+            "comment": None,
+        },
+        {
+            "step": "Under Review",
+            "role_label": "Faculty Reviewer",
+            "status": "pending" if status == "pending" else "complete",
+            "actor_id": str(data.get("faculty_approved_by") or "") or None,
+            "timestamp": data.get("resolved_at") if status == "faculty_approved" else None,
+            # TODO(api): capture dedicated faculty-stage note and timestamp columns.
+            "comment": None,
+        },
+        {
+            "step": "Approved" if status != "rejected" else "Rejected",
+            "role_label": "HOD/Admin Decision",
+            "status": (
+                "rejected"
+                if status == "rejected"
+                else "complete"
+                if status in {"hod_approved", "approved"}
+                else "pending"
+            ),
+            "actor_id": str(data.get("hod_approved_by") or "") or None,
+            "timestamp": data.get("resolved_at") if status in {"hod_approved", "approved", "rejected"} else None,
+            "comment": data.get("rejection_reason"),
+        },
+    ]
+
+    data["approval_history"] = approval_history
+    return ODRequestOut(**data)
+
+
+def _serialize_condonation_request(row: Mapping[str, Any]) -> CondonationRequestOut:
+    data = dict(row)
+    submitted_at = data.get("applied_on") or data.get("created_at")
+    decision = str(data.get("hod_decision") or "pending")
+
+    approval_history = [
+        {
+            "step": "Submitted",
+            "role_label": "Student Initiator",
+            "status": "complete",
+            "actor_id": str(data.get("student_id") or "") or None,
+            "timestamp": submitted_at,
+            "comment": None,
+        },
+        {
+            "step": "Under Review",
+            "role_label": "Faculty/HOD Review",
+            "status": "pending" if decision == "pending" else "complete",
+            "actor_id": str(data.get("hod_id") or "") or None,
+            "timestamp": data.get("resolved_at") if decision != "pending" else None,
+            # TODO(api): add review-stage timestamps/comments for multi-step condonation flow.
+            "comment": None,
+        },
+        {
+            "step": "Rejected" if decision == "rejected" else "Approved",
+            "role_label": "Final Decision",
+            "status": "rejected" if decision == "rejected" else "complete" if decision == "approved" else "pending",
+            "actor_id": str(data.get("hod_id") or "") or None,
+            "timestamp": data.get("resolved_at") if decision != "pending" else None,
+            "comment": data.get("hod_remarks"),
+        },
+    ]
+
+    data["approval_history"] = approval_history
+    return CondonationRequestOut(**data)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -764,7 +844,7 @@ async def create_od_request(
     )
     await db.commit()
 
-    return ODRequestOut(**dict(row))
+    return _serialize_od_request(row)
 
 
 @router.patch("/od-requests/{od_id}/approve", response_model=ODRequestOut)
@@ -876,7 +956,7 @@ async def approve_od_request(
         text("SELECT * FROM od_requests WHERE id = :oid"),
         {"oid": od_id},
     )
-    return ODRequestOut(**dict(updated.mappings().first()))
+    return _serialize_od_request(updated.mappings().first())
 
 
 @router.get("/od-requests", response_model=list[ODRequestOut])
@@ -903,7 +983,7 @@ async def list_od_requests(
         text(f"SELECT * FROM od_requests{where} ORDER BY created_at DESC LIMIT :limit OFFSET :offset"),
         params,
     )
-    return [ODRequestOut(**dict(r)) for r in result.mappings().all()]
+    return [_serialize_od_request(r) for r in result.mappings().all()]
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -955,7 +1035,7 @@ async def create_condonation_request(
     )
     await db.commit()
 
-    return CondonationRequestOut(**dict(row))
+    return _serialize_condonation_request(row)
 
 
 @router.patch("/condonation-requests/{cond_id}/decide", response_model=CondonationRequestOut)
@@ -1007,7 +1087,7 @@ async def decide_condonation(
         text("SELECT * FROM condonation_requests WHERE id = :cid"),
         {"cid": cond_id},
     )
-    return CondonationRequestOut(**dict(updated.mappings().first()))
+    return _serialize_condonation_request(updated.mappings().first())
 
 
 @router.get("/condonation-requests", response_model=list[CondonationRequestOut])
@@ -1038,7 +1118,7 @@ async def list_condonation_requests(
         text(f"SELECT * FROM condonation_requests{where} ORDER BY created_at DESC LIMIT :limit OFFSET :offset"),
         params,
     )
-    return [CondonationRequestOut(**dict(r)) for r in result.mappings().all()]
+    return [_serialize_condonation_request(r) for r in result.mappings().all()]
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
