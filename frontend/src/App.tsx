@@ -6,6 +6,7 @@ import { lazy, Suspense } from 'react';
 import { useEffect } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PrivateRoute } from '@/components/common/PrivateRoute';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { useAuthStore } from '@/store/authStore';
 import { useNavigate } from 'react-router-dom';
 
@@ -95,102 +96,104 @@ function App() {
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <QueryClientProvider client={queryClient}>
         <AuthListener />
-        <Suspense fallback={<LoadingFallback />}>
-          <Routes>
-            {/* ── Public Routes ── */}
-            <Route path="/login" element={
-              <PublicRoute>
-                <Login />
-              </PublicRoute>
-            } />
-            
-            {/* ── Student Portal (special layout — no sidebar) ── */}
-            <Route path="/student/portal" element={
-              <PrivateRoute allowedRoles={["student"]}>
-                <StudentPortal />
-              </PrivateRoute>
-            } />
-            
-            {/* ── Main App (with AppLayout sidebar shell) ── */}
-            <Route element={<PrivateRoute><AppLayout /></PrivateRoute>}>
-              
-              {/* Default redirect */}
-              <Route index element={<Navigate to="/overview" replace />} />
-              <Route path="/" element={<Navigate to="/overview" replace />} />
-              
-              {/* All authenticated users */}
-              <Route path="/overview" element={<Overview />} />
-              <Route path="/attendance" element={<Attendance />} />
-              <Route path="/timetable" element={<Timetable />} />
-              <Route path="/summary" element={<Summary />} />
-              <Route path="/analytics" element={<Analytics />} />
-              
-              {/* Faculty + admin + superadmin */}
-              <Route path="/sessions" element={
-                <PrivateRoute allowedRoles={["superadmin","admin","faculty"]}>
-                  <Sessions />
-                </PrivateRoute>
+        <ErrorBoundary>
+          <Suspense fallback={<LoadingFallback />}>
+            <Routes>
+              {/* ── Public Routes ── */}
+              <Route path="/login" element={
+                <PublicRoute>
+                  <Login />
+                </PublicRoute>
               } />
-              <Route path="/override" element={
-                <PrivateRoute allowedRoles={["superadmin","admin","faculty"]}>
-                  <Override />
-                </PrivateRoute>
-              } />
-              <Route path="/leave-od" element={
-                <PrivateRoute allowedRoles={["superadmin","admin","faculty"]}>
-                  <LeaveOD />
+              
+              {/* ── Student Portal (special layout — no sidebar) ── */}
+              <Route path="/student/portal" element={
+                <PrivateRoute pageId="student/portal">
+                  <StudentPortal />
                 </PrivateRoute>
               } />
               
-              {/* Admin + superadmin only */}
-              <Route path="/students" element={
-                <PrivateRoute allowedRoles={["superadmin","admin"]}>
-                  <Students />
-                </PrivateRoute>
-              } />
-              <Route path="/devices" element={
-                <PrivateRoute allowedRoles={["superadmin","admin"]}>
-                  <Devices />
-                </PrivateRoute>
-              } />
-              <Route path="/compliance" element={
-                <PrivateRoute allowedRoles={["superadmin","admin"]}>
-                  <Compliance />
-                </PrivateRoute>
-              } />
-              <Route path="/notifications" element={
-                <PrivateRoute allowedRoles={["superadmin","admin"]}>
-                  <Notifications />
-                </PrivateRoute>
-              } />
-              <Route path="/mooc" element={
-                <PrivateRoute allowedRoles={["superadmin","admin"]}>
-                  <MOOC />
-                </PrivateRoute>
-              } />
+              {/* ── Main App (with AppLayout sidebar shell) ── */}
+              <Route element={<PrivateRoute><AppLayout /></PrivateRoute>}>
+                
+                {/* Default redirect */}
+                <Route index element={<Navigate to="/overview" replace />} />
+                <Route path="/" element={<Navigate to="/overview" replace />} />
+                
+                {/* All authenticated users */}
+                <Route path="/overview" element={<Overview />} />
+                <Route path="/attendance" element={<Attendance />} />
+                <Route path="/timetable" element={<Timetable />} />
+                <Route path="/summary" element={<Summary />} />
+                <Route path="/analytics" element={<Analytics />} />
+                
+                {/* Faculty + admin + superadmin */}
+                <Route path="/sessions" element={
+                  <PrivateRoute pageId="sessions">
+                    <Sessions />
+                  </PrivateRoute>
+                } />
+                <Route path="/override" element={
+                  <PrivateRoute pageId="override">
+                    <Override />
+                  </PrivateRoute>
+                } />
+                <Route path="/leave-od" element={
+                  <PrivateRoute pageId="leave-od">
+                    <LeaveOD />
+                  </PrivateRoute>
+                } />
+                
+                {/* Admin + superadmin only */}
+                <Route path="/students" element={
+                  <PrivateRoute pageId="students">
+                    <Students />
+                  </PrivateRoute>
+                } />
+                <Route path="/devices" element={
+                  <PrivateRoute pageId="devices">
+                    <Devices />
+                  </PrivateRoute>
+                } />
+                <Route path="/compliance" element={
+                  <PrivateRoute pageId="compliance">
+                    <Compliance />
+                  </PrivateRoute>
+                } />
+                <Route path="/notifications" element={
+                  <PrivateRoute pageId="notifications">
+                    <Notifications />
+                  </PrivateRoute>
+                } />
+                <Route path="/mooc" element={
+                  <PrivateRoute pageId="mooc">
+                    <MOOC />
+                  </PrivateRoute>
+                } />
+                
+                {/* Users management (admin + superadmin per ROLE_PAGES) */}
+                <Route path="/users" element={
+                  <PrivateRoute pageId="users">
+                    <Users />
+                  </PrivateRoute>
+                } />
+                
+                {/* Superadmin only */}
+                <Route path="/audit" element={
+                  <PrivateRoute pageId="audit">
+                    <Audit />
+                  </PrivateRoute>
+                } />
+                
+                {/* Misc */}
+                <Route path="/unauthorized" element={<Unauthorized />} />
+              </Route>
               
-              {/* Admin only */}
-              <Route path="/users" element={
-                <PrivateRoute allowedRoles={["superadmin","admin"]}>
-                  <Users />
-                </PrivateRoute>
-              } />
-              
-              {/* Superadmin only */}
-              <Route path="/audit" element={
-                <PrivateRoute allowedRoles={["superadmin"]}>
-                  <Audit />
-                </PrivateRoute>
-              } />
-              
-              {/* Misc */}
-              <Route path="/unauthorized" element={<Unauthorized />} />
-            </Route>
-            
-            {/* Catch-all */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
+              {/* Catch-all */}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
         
         {/* Global toast notifications */}
         <Toaster
