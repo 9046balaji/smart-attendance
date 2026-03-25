@@ -3,8 +3,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Users, Activity, Shield, Monitor, AlertTriangle, CheckCircle, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import { useDashboardStats, useAttendanceRates, useActivityFeed } from '@/hooks/useDashboardStats';
+import { useReviewCycles } from '@/hooks/useCompliance';
+import { ReviewWeekBadge } from '@/components/common/ReviewWeekBadge';
+import type { ActivityEvent } from '@/hooks/useDashboardStats';
 
-const MetricCard = ({ title, value, icon: Icon, colorClass, subtitle }: any) => (
+interface OverviewMetricCardProps {
+  title: string
+  value: string | number | undefined
+  icon: React.ComponentType<{ className?: string }>
+  colorClass: string
+  subtitle?: string
+}
+
+const MetricCard = ({ title, value, icon: Icon, colorClass, subtitle }: OverviewMetricCardProps) => (
   <div className="bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl p-6 flex items-start space-x-4">
     <div className={`p-4 rounded-xl bg-white/5 ${colorClass}`}>
       <Icon className="w-6 h-6" />
@@ -48,10 +59,17 @@ const RadialGauge = ({ value, label, color = "#00d4ff" }: { value: number, label
 };
 
 export default function Overview() {
+  const semesterStartDate = import.meta.env.VITE_SEMESTER_START_DATE ?? '';
+  const activeSemester = Number(import.meta.env.VITE_ACTIVE_SEMESTER ?? 5);
   const { data: stats, isLoading: statsLoading, error: statsError, refetch: refetchStats } = useDashboardStats();
   const { data: rates, isLoading: ratesLoading } = useAttendanceRates();
   const { data: feed, isLoading: eventsLoading } = useActivityFeed(15);
+  const reviewCyclesQuery = useReviewCycles({ semester: activeSemester });
   const [time, setTime] = useState(new Date());
+
+  const completedWeeks = (reviewCyclesQuery.data ?? [])
+    .filter((cycle) => cycle.status === 'completed')
+    .map((cycle) => cycle.week_number);
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
@@ -80,6 +98,11 @@ export default function Overview() {
             <button onClick={() => refetchStats()} className="px-3 py-1 rounded bg-red-500/20 hover:bg-red-500/30">Retry</button>
           </div>
         )}
+
+        <ReviewWeekBadge
+          semesterStartDate={semesterStartDate}
+          completedWeeks={completedWeeks}
+        />
 
         {/* ROW 1: Metrics */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -156,7 +179,7 @@ export default function Overview() {
             </h3>
             <div className="space-y-3">
               <AnimatePresence>
-                {!eventsLoading && feed?.map((item: any) => (
+                {!eventsLoading && feed?.map((item: ActivityEvent) => (
                   <motion.div 
                     key={item.id}
                     initial={{ opacity: 0, y: -10 }}

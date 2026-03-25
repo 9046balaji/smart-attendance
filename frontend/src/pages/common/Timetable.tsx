@@ -1,27 +1,91 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PageHeader from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Upload, Settings, Clock, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTimetable } from '@/hooks/useTimetable';
+import { useHolidays } from '@/hooks/useHolidays';
+
+const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const HOURS = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'] as const;
+
+function getMonday(date: Date): Date {
+  const day = date.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  const monday = new Date(date);
+  monday.setDate(date.getDate() + diff);
+  monday.setHours(0, 0, 0, 0);
+  return monday;
+}
 
 export const Timetable = () => {
+  const navigate = useNavigate();
   const [branch, setBranch] = useState('AI');
   const [year, setYear] = useState('1');
   const [section, setSection] = useState('A');
   
   const { data: scheduleData, isLoading, isFetching } = useTimetable(branch, year, section);
+  const { holidays, isExamPeriod, getHolidaysOnDate } = useHolidays();
 
   const branches = ['CS', 'AI', 'CY', 'DS', 'CB', 'IT', 'BM', 'EE', 'EC', 'ME', 'CH', 'CE', 'RA', 'TT', 'BT', 'BI', 'FT', 'AG'];
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const hours = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'];
+
+  const weekStart = useMemo(() => getMonday(new Date()), []);
+  const weekDates = useMemo(
+    () => DAY_CODES.map((_, idx) => {
+      const date = new Date(weekStart);
+      date.setDate(weekStart.getDate() + idx);
+      return date;
+    }),
+    [weekStart]
+  );
+
+  const today = new Date();
+  const todayHolidays = getHolidaysOnDate(today);
+  const todayIsExamFreeze = isExamPeriod(today);
+  const todayIsBlocked = todayHolidays.length > 0 || todayIsExamFreeze;
+  const todayBlockReason = todayIsExamFreeze
+    ? 'Exam period'
+    : todayHolidays.length > 0
+      ? `Holiday: ${todayHolidays[0].name}`
+      : '';
+
+  const timetableSlots = useMemo(() => scheduleData ?? [], [scheduleData]);
+
+  const slotMap = useMemo(() => {
+    const map = new Map<string, { name: string; type: 'L' | 'P' | 'T' }>();
+    for (const slot of timetableSlots) {
+      const dayIdx = slot.day_of_week - 1;
+      if (dayIdx < 0 || dayIdx >= DAY_CODES.length) continue;
+      const dayCode = DAY_CODES[dayIdx];
+      const hour = slot.start_time.slice(0, 5);
+      const type: 'L' | 'P' | 'T' = slot.is_lab ? 'P' : 'L';
+      map.set(`${dayCode}-${hour}`, {
+        name: slot.subject_name ?? slot.subject_code,
+        type,
+      });
+    }
+    return map;
+  }, [timetableSlots]);
 
   return (
     <div className="space-y-6">
       <PageHeader 
         title="Timetable Management" 
         subtitle="View and manage class schedules for all branches"
-        actions={<Button variant="secondary"><Upload className="mr-2 h-4 w-4"/> Import Timetable</Button>}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              disabled={todayIsBlocked}
+              title={todayIsBlocked ? `Session creation blocked: ${todayBlockReason}` : 'Create sessions'}
+              onClick={() => navigate('/sessions')}
+            >
+              Create Session
+            </Button>
+            <Button variant="secondary"><Upload className="mr-2 h-4 w-4"/> Import Timetable</Button>
+          </div>
+        }
       />
 
       <div className="glass p-5 flex flex-wrap gap-4 items-end">
@@ -63,19 +127,49 @@ export const Timetable = () => {
         <div className="min-w-[800px]">
           <div className="grid grid-cols-9 border-b border-white/10 text-muted uppercase tracking-wider text-xs font-medium bg-white/5">
             <div className="p-4 text-center border-r border-white/10">Day / Time</div>
-            {hours.map(h => <div key={h} className="p-4 text-center border-r border-white/10 last:border-0"><Clock className="inline-block w-3 h-3 mr-1"/>{h}</div>)}
+            {HOURS.map((h) => <div key={h} className="p-4 text-center border-r border-white/10 last:border-0"><Clock className="inline-block w-3 h-3 mr-1"/>{h}</div>)}
           </div>
-          {days.map(day => (
+          {DAY_CODES.map((day, dayIdx) => {
+            const dayDate = weekDates[dayIdx];
+            const dayHolidays = getHolidaysOnDate(dayDate);
+            const dayIsExamFreeze = isExamPeriod(dayDate);
+            const dayIsBlocked = dayHolidays.length > 0 || dayIsExamFreeze;
+            const dayLabel = dayDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+            const holidayLabel = dayIsExamFreeze
+              ? 'Exam period'
+              : dayHolidays.length > 0
+                ? `Holiday: ${dayHolidays[0].name}`
+                : null;
+
+            return (
             <div key={day} className="grid grid-cols-9 border-b border-white/10 last:border-0">
               <div className="p-4 font-sora font-semibold flex items-center justify-center border-r border-white/10 bg-white/[0.02]">
-                {day}
+                <div className="text-center">
+                  <p>{day}</p>
+                  <p className="text-[10px] text-slate-500 mt-0.5">{dayLabel}</p>
+                </div>
               </div>
-              {hours.map(h => {
-                const cell = scheduleData?.[day]?.find((c: any) => c.hour === h);
+              {HOURS.map((h, hourIdx) => {
+                const cell = slotMap.get(`${day}-${h}`);
                 return (
-                  <div key={h} className="p-2 border-r border-white/10 last:border-0 min-h-[80px]">
+                  <div
+                    key={h}
+                    className={`p-2 border-r border-white/10 last:border-0 min-h-[80px] ${dayIsBlocked ? 'bg-slate-900/60' : ''}`}
+                    title={dayIsBlocked && holidayLabel ? `${holidayLabel} - session creation disabled` : undefined}
+                  >
                      <AnimatePresence>
-                     {cell && (
+                     {dayIsBlocked ? (
+                        <motion.div initial={{opacity:0, scale:0.95}} animate={{opacity:1, scale:1}} exit={{opacity:0, scale:0.95}} className="h-full rounded-lg p-2 border border-slate-600/60 bg-slate-800/50 text-slate-300">
+                          {hourIdx === 0 && holidayLabel ? (
+                            <>
+                              <div className="text-xs font-semibold mb-1">{holidayLabel}</div>
+                              <div className="text-[10px] text-slate-400">Regular timetable slots are suspended.</div>
+                            </>
+                          ) : (
+                            <div className="text-[10px] text-slate-400">No sessions</div>
+                          )}
+                        </motion.div>
+                     ) : cell ? (
                         <motion.div initial={{opacity:0, scale:0.95}} animate={{opacity:1, scale:1}} exit={{opacity:0, scale:0.95}} className={`h-full rounded-lg p-2 
                            ${cell.type === 'L' ? 'bg-cyan/10 border border-cyan/20' : 
                              cell.type === 'P' ? 'bg-violet/10 border border-violet/20' : 
@@ -90,14 +184,25 @@ export const Timetable = () => {
                              {cell.type === 'L' ? 'Lecture' : cell.type === 'P' ? 'Practical' : 'Tutorial'}
                            </div>
                         </motion.div>
-                     )}
+                     ) : null}
                      </AnimatePresence>
                   </div>
                 )
               })}
             </div>
-          ))}
+          )})}
         </div>
+      </div>
+
+      <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-slate-300">
+        <p className="font-semibold mb-2">Holiday Legend</p>
+        <div className="flex flex-wrap gap-3">
+          <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-slate-700 border border-slate-500" />Holiday / Exam freeze cell</span>
+          <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-cyan/30 border border-cyan/40" />Lecture slot</span>
+          <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-violet/30 border border-violet/40" />Practical slot</span>
+          <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-success/30 border border-success/40" />Tutorial slot</span>
+        </div>
+        <p className="text-[11px] text-slate-500 mt-2">Loaded {holidays.length} holiday records from API.</p>
       </div>
     </div>
   )

@@ -13,9 +13,10 @@ import MetricCard from '@/components/ui/MetricCard'
 import FilterBar from '@/components/ui/FilterBar'
 import Badge from '@/components/ui/Badge'
 import { SkeletonCard } from '@/components/ui/Skeleton'
-import { LTPBreakdown } from '@/components/charts/LTPBreakdown'
+import { LTPBreakdownChart } from '@/components/charts/LTPBreakdown'
 import { RadialGauge } from '@/components/charts/RadialGauge'
 import { format, subDays } from 'date-fns'
+import { track } from '@/utils/telemetry'
 
 interface WeeklyTrend {
   week_number: number
@@ -54,16 +55,49 @@ interface SectionData {
   total_students: number
 }
 
+interface AtRiskPoint {
+  week: number
+  below75: number
+  below65: number
+}
+
+interface FacultyLoadSubject {
+  subject_code: string
+  attendance_rate: number
+}
+
+interface FacultyLoadSection {
+  section: string
+  attendance_rate: number
+}
+
+interface FacultyLoadEntry {
+  subjects?: FacultyLoadSubject[]
+  sections?: FacultyLoadSection[]
+}
+
+interface GlassTooltipEntry {
+  color: string
+  name: string
+  value: number | string
+}
+
+interface GlassTooltipProps {
+  active?: boolean
+  payload?: GlassTooltipEntry[]
+  label?: string | number
+}
+
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-const GlassTooltip = ({ active, payload, label }: any) => {
+const GlassTooltip = ({ active, payload, label }: GlassTooltipProps) => {
   if (!active || !payload) return null
   return (
     <div className="glass p-3 rounded-xl border border-cyan/30 backdrop-blur-xl z-50">
       <p className="text-primary font-medium mb-2">
         {typeof label === 'string' ? label : `Week ${label}`}
       </p>
-      {payload?.map((entry: any, index: number) => (
+      {payload?.map((entry, index: number) => (
         <div key={index} className="flex items-center gap-2 text-sm">
           <div className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
           <span className="text-muted capitalize">{entry.name}:</span>
@@ -92,7 +126,7 @@ export default function Analytics() {
   const [periodData, setPeriodData] = useState<PeriodStats[]>([])
   const [subjects, setSubjects] = useState<SubjectData[]>([])
   const [sections, setSections] = useState<SectionData[]>([])
-  const [atRiskStudents, setAtRiskStudents] = useState<any[]>([])
+  const [atRiskStudents, setAtRiskStudents] = useState<AtRiskPoint[]>([])
   const [viewMode, setViewMode] = useState<'individual' | 'department' | 'all'>('individual')
 
   useEffect(() => {
@@ -100,10 +134,10 @@ export default function Analytics() {
       try {
         setLoading(true)
         const [weeklyRes, dayRes, periodRes, facultyRes] = await Promise.all([
-          api.get(ENDPOINTS.ANALYTICS.WEEKLY_TREND, { params: filters }),
-          api.get(ENDPOINTS.ANALYTICS.DAY_OF_WEEK, { params: filters }),
-          api.get(ENDPOINTS.ANALYTICS.PERIOD_ANALYSIS, { params: filters }),
-          api.get(ENDPOINTS.ANALYTICS.FACULTY_LOAD, { params: filters }), // Assuming this payload matches user expectations
+          api.get<WeeklyTrend[]>(ENDPOINTS.ANALYTICS.WEEKLY_TREND, { params: filters }),
+          api.get<Record<string, DayOfWeekStats>>(ENDPOINTS.ANALYTICS.DAY_OF_WEEK, { params: filters }),
+          api.get<PeriodStats[]>(ENDPOINTS.ANALYTICS.PERIOD_ANALYSIS, { params: filters }),
+          api.get<FacultyLoadEntry[]>(ENDPOINTS.ANALYTICS.FACULTY_LOAD, { params: filters }),
         ])
 
         setWeeklyTrend(weeklyRes.data || [])
@@ -114,13 +148,13 @@ export default function Analytics() {
         const sectionsMap = new Map<string, { total: number; count: number }>()
 
         if (facultyRes.data && Array.isArray(facultyRes.data)) {
-          facultyRes.data.forEach((faculty: any) => {
-            faculty.subjects?.forEach((subject: any) => {
+          facultyRes.data.forEach((faculty) => {
+            faculty.subjects?.forEach((subject) => {
               const key = subject.subject_code
               const existing = subjectsMap.get(key) || { total: 0, count: 0 }
               subjectsMap.set(key, { total: existing.total + subject.attendance_rate, count: existing.count + 1 })
             })
-            faculty.sections?.forEach((section: any) => {
+            faculty.sections?.forEach((section) => {
               const key = section.section
               const existing = sectionsMap.get(key) || { total: 0, count: 0 }
               sectionsMap.set(key, { total: existing.total + section.attendance_rate, count: existing.count + 1 })
@@ -140,7 +174,7 @@ export default function Analytics() {
           total_students: 0,
         })))
 
-        const atRiskData = weeklyRes.data?.map((week: any) => ({
+        const atRiskData = weeklyRes.data?.map((week) => ({
           week: week.week_number,
           below75: week.students_below_75 || 0,
           below65: week.students_below_65 || 0,
@@ -197,6 +231,11 @@ export default function Analytics() {
   }, [weeklyTrend, viewMode])
 
   const downloadChart = (elementId: string, filename: string) => {
+    track('export.clicked', {
+      page: 'analytics',
+      format: 'png',
+    })
+
     const element = document.getElementById(elementId)
     if (!element) return
     const svg = element.querySelector('svg')
@@ -239,7 +278,15 @@ export default function Analytics() {
             title="Advanced Analytics"
             subtitle="Attendance Intelligence Dashboard"
             actions={
-              <button className="px-4 py-2 text-sm rounded-lg bg-cyan/20 text-cyan ring-1 ring-cyan/50 hover:bg-cyan/30 transition-all">
+              <button
+                onClick={() =>
+                  track('export.clicked', {
+                    page: 'analytics',
+                    format: 'report',
+                  })
+                }
+                className="px-4 py-2 text-sm rounded-lg bg-cyan/20 text-cyan ring-1 ring-cyan/50 hover:bg-cyan/30 transition-all"
+              >
                 Export Report
               </button>
             }
@@ -258,7 +305,7 @@ export default function Analytics() {
             <select className="px-3 py-2 bg-white/5 border border-white/20 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan/30" value={filters.section} onChange={(e) => setFilters({ ...filters, section: e.target.value })}>
               <option value="A">Section A</option><option value="B">Section B</option>
             </select>
-            <select className="px-3 py-2 bg-white/5 border border-white/20 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan/30" value={filters.sessionType} onChange={(e) => setFilters({ ...filters, sessionType: e.target.value as any })}>
+            <select className="px-3 py-2 bg-white/5 border border-white/20 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan/30" value={filters.sessionType} onChange={(e) => setFilters({ ...filters, sessionType: e.target.value as 'all' | 'L' | 'T' | 'P' })}>
               <option value="all">All Sessions</option><option value="L">Lectures Only</option><option value="T">Tutorials Only</option><option value="P">Practicals Only</option>
             </select>
           </FilterBar>
@@ -423,7 +470,7 @@ export default function Analytics() {
                 </div>
                 <div className="h-[300px]">
                   {loading ? <SkeletonCard height="300px" /> : (
-                    <LTPBreakdown data={subjects.map(s => ({ subject: s.subject_code, L: s.average_attendance, T: Math.max(60, s.average_attendance - 5), P: Math.max(70, s.average_attendance + 3) })).slice(0, 8)} />
+                    <LTPBreakdownChart data={subjects.map(s => ({ subject: s.subject_code, L: s.average_attendance, T: Math.max(60, s.average_attendance - 5), P: Math.max(70, s.average_attendance + 3) })).slice(0, 8)} />
                   )}
                 </div>
               </GlassCard>

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Search, Filter, Download, UserCheck, UserX, Clock, Calendar } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAttendanceEvents, useExportReport, type AttendanceFilters } from '@/hooks/useAttendance';
+import { LTPBreakdown, type LTPSubjectBreakdown } from '@/components/charts/LTPBreakdown';
 
 export default function Attendance() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -26,6 +27,20 @@ export default function Attendance() {
   const absentCount = rows.filter((s) => s.status === 'absent').length;
   const lateCount = rows.filter((s) => s.status === 'late').length;
 
+  const ltpSubjects = useMemo<LTPSubjectBreakdown[]>(() => {
+    // TODO(api): Replace this placeholder once /attendance/events (or summary endpoint used by this page)
+    // returns per-subject lecture/tutorial/practical counts for R22-compliant split visibility.
+    return [
+      {
+        subject: 'R22 L/T/P split - pending API field',
+        pendingApiField: true,
+        lecture: { attended: 0, total: 0, percentage: 0, pendingApiField: true },
+        tutorial: { attended: 0, total: 0, percentage: 0, pendingApiField: true },
+        practical: { attended: 0, total: 0, percentage: 0, pendingApiField: true },
+      },
+    ];
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#0a0f1e] text-slate-200 p-8 pb-20 font-sans">
       <div className="max-w-7xl mx-auto space-y-8">
@@ -40,7 +55,12 @@ export default function Attendance() {
           </div>
           <div className="flex gap-3 w-full md:w-auto">
              <button
-               onClick={() => exportReport(filters as Record<string, unknown>, 'attendance_report.xlsx')}
+               onClick={() =>
+                 exportReport(filters as Record<string, unknown>, 'attendance_report.xlsx', {
+                   page: 'attendance',
+                   format: 'xlsx',
+                 })
+               }
                className="flex items-center px-4 py-2 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors text-sm"
              >
                <Download className="w-4 h-4 mr-2" /> Export CSV
@@ -73,6 +93,20 @@ export default function Attendance() {
 
         {/* Filters and Search */}
         <div className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-xl">
+          <div className="mb-6">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-semibold text-white">R22 L/T/P Breakdown</h2>
+              <span className="text-xs px-2 py-1 rounded border border-amber-300/40 bg-amber-500/10 text-amber-200">
+                pending API field
+              </span>
+            </div>
+            <LTPBreakdown
+              subjects={ltpSubjects}
+              emptyMessage="L/T/P split unavailable for current dataset."
+              compact
+            />
+          </div>
+
           <div className="flex flex-col md:flex-row gap-4 justify-between items-center mb-6">
             <div className="relative w-full md:w-96">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
