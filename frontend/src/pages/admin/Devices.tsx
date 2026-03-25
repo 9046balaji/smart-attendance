@@ -2,10 +2,13 @@ import { useMemo } from 'react';
 import { Activity, RefreshCcw, Server, Wifi, WifiOff } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import toast from 'react-hot-toast';
-import { useDeviceStatus } from '@/hooks/useRealtime';
+import { useDevices } from '@/hooks/useDevices';
 
 export default function Devices() {
-  const { devices, onlineCount, offlineCount, isLoading, error, refetch } = useDeviceStatus(30000);
+  const { devices, isLoading, isError, refetch } = useDevices();
+
+  const onlineCount = useMemo(() => devices.filter((device) => device.status === 'online').length, [devices]);
+  const offlineCount = useMemo(() => devices.filter((device) => device.status !== 'online').length, [devices]);
 
   const lastSeenSummary = useMemo(() => {
     const timestamps = devices
@@ -57,12 +60,38 @@ export default function Devices() {
         </div>
 
         {isLoading && (
-          <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-slate-300">Loading devices...</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-4 animate-pulse">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-2">
+                    <div className="h-3 w-24 rounded bg-white/10" />
+                    <div className="h-5 w-36 rounded bg-white/15" />
+                  </div>
+                  <div className="h-6 w-20 rounded bg-white/10" />
+                </div>
+                <div className="space-y-3">
+                  <div className="h-4 w-full rounded bg-white/10" />
+                  <div className="h-4 w-full rounded bg-white/10" />
+                  <div className="h-4 w-full rounded bg-white/10" />
+                  <div className="h-4 w-full rounded bg-white/10" />
+                </div>
+              </div>
+            ))}
+          </div>
         )}
 
-        {error && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">
-            Failed to load edge nodes. Verify API and device heartbeat pipeline.
+        {isError && (
+          <div className="rounded-xl border border-red-500/40 bg-red-500/15 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <p className="text-red-200 font-medium">Unable to reach device nodes — data may be stale</p>
+            <button
+              onClick={() => {
+                void refetch();
+              }}
+              className="inline-flex items-center rounded-lg border border-red-300/40 bg-red-500/10 text-red-200 px-4 py-2 text-sm font-medium hover:bg-red-500/20"
+            >
+              <RefreshCcw className="w-4 h-4 mr-2" /> Retry
+            </button>
           </div>
         )}
 
@@ -108,7 +137,7 @@ export default function Devices() {
           })}
         </div>
 
-        {!isLoading && !devices.length && !error && (
+        {!isLoading && !devices.length && !isError && (
           <div className="rounded-xl border border-white/10 bg-white/5 p-10 text-center text-slate-400">
             <Server className="w-8 h-8 mx-auto mb-3" />
             No device records available.
@@ -117,7 +146,7 @@ export default function Devices() {
 
         <div className="rounded-xl border border-white/10 bg-white/5 p-4 flex items-center gap-3 text-sm text-slate-400">
           <Activity className="w-4 h-4" />
-          Polling interval: 30s. If this panel shows errors, node health is unavailable rather than mocked.
+          Polling interval: 15s. If this panel shows errors, node health is unavailable rather than mocked.
         </div>
       </div>
     </div>

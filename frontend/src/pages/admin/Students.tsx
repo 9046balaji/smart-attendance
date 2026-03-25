@@ -1,40 +1,76 @@
 import { ReactNode, useMemo, useState } from 'react';
+import { isAxiosError } from 'axios';
 import { Camera, CheckCircle, FileSpreadsheet, UploadCloud, Users, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useEnrollFace, useImportStudents, useStudents, useStudentStats } from '@/hooks/useStudents';
+import { useDebounce } from '@/hooks/useDebounce';
 import type { Student } from '@/types/api';
 
 type TabId = 'list' | 'import' | 'status';
 
-function normalizeStudents(data: unknown): Student[] {
-  if (Array.isArray(data)) return data as Student[];
-  if (data && typeof data === 'object' && 'items' in data) {
-    return (((data as { items?: unknown[] }).items ?? []) as Student[]) ?? [];
+function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (!isAxiosError(error)) {
+    return error instanceof Error ? error.message : fallback;
   }
-  return [];
+
+  const data = error.response?.data;
+  if (typeof data === 'string' && data.trim()) {
+    return data;
+  }
+
+  if (data && typeof data === 'object') {
+    if ('detail' in data) {
+      const detail = (data as { detail?: unknown }).detail;
+      if (typeof detail === 'string' && detail.trim()) {
+        return detail;
+      }
+      if (Array.isArray(detail) && detail.length > 0) {
+        const first = detail[0];
+        if (typeof first === 'string') {
+          return first;
+        }
+        if (first && typeof first === 'object' && 'msg' in first) {
+          const msg = (first as { msg?: unknown }).msg;
+          if (typeof msg === 'string') {
+            return msg;
+          }
+        }
+      }
+    }
+
+    if ('message' in data) {
+      const message = (data as { message?: unknown }).message;
+      if (typeof message === 'string' && message.trim()) {
+        return message;
+      }
+    }
+  }
+
+  return fallback;
 }
 
 function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null);
-  const enrollFace = useEnrollFace(student.id);
+  const enrollFace = useEnrollFace();
 
-  const submit = async () => {
+  const submit = () => {
     if (!file) {
       toast.error('Please select an image.');
       return;
     }
 
-    const formData = new FormData();
-    formData.append('file', file);
-
-    try {
-      await enrollFace.mutateAsync(formData);
-      toast.success(`Face enrolled for ${student.name}.`);
-      onClose();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to enroll face.';
-      toast.error(message);
-    }
+    enrollFace.mutate(
+      { studentId: student.id, imageFile: file },
+      {
+        onSuccess: () => {
+          toast.success('Face enrolled successfully');
+          onClose();
+        },
+        onError: (error) => {
+          toast.error(getApiErrorMessage(error, 'Failed to enroll face.'));
+        },
+      }
+    );
   };
 
   return (
@@ -69,6 +105,18 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
             {enrollFace.isPending ? 'Uploading...' : 'Enroll'}
           </button>
         </div>
+
+        {enrollFace.isPending && (
+          <div className="mt-4">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-white/10 border border-white/10">
+              <div
+                className="h-full bg-cyan-400 transition-all duration-200"
+                style={{ width: `${enrollFace.uploadProgress}%` }}
+              />
+            </div>
+            <p className="mt-2 text-xs text-slate-400">Upload progress: {enrollFace.uploadProgress}%</p>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -77,40 +125,46 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
 export default function Students() {
   const [activeTab, setActiveTab] = useState<TabId>('list');
   const [search, setSearch] = useState('');
+  const [department, setDepartment] = useState('');
+  const [year, setYear] = useState('');
+  const [section, setSection] = useState('');
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(25);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
 
-  const studentsQuery = useStudents({ page: 1, per_page: 100, search: search || undefined });
-  const statsQuery = useStudentStats();
+  const debouncedSearch = useDebounce(search, 300);
+  const queryFilters = useMemo(
+    () => ({
+      page,
+      per_page: perPage,
+      search: debouncedSearch || undefined,
+      department: department || undefined,
+      year: year ? Number(year) : undefined,
+      section: section || undefined,
+    }),
+    [page, perPage, debouncedSearch, department, year, section]
+  );
+
+  const { data: studentsPage, isLoading, isError } = useStudents(queryFilters);
+  const { data: stats } = useStudentStats();
   const importStudents = useImportStudents();
 
-  const students = useMemo(() => normalizeStudents(studentsQuery.data), [studentsQuery.data]);
+  const students = useMemo(() => studentsPage?.items ?? [], [studentsPage?.items]);
+  const totalPages = studentsPage?.total_pages ?? 1;
 
-  const stats = useMemo(() => {
-    const apiStats = statsQuery.data as unknown;
-    if (apiStats && typeof apiStats === 'object') {
-      const s = apiStats as Partial<{
-        total: number;
-        face_enrolled: number;
-        pending_enrollment: number;
-      }>;
-      if (typeof s.total === 'number') {
-        return {
-          total: s.total,
-          faceEnrolled: s.face_enrolled ?? 0,
-          pendingEnrollment: s.pending_enrollment ?? 0,
-        };
-      }
+  const statCards = useMemo(() => {
+    if (stats) {
+      return {
+        total: stats.total,
+        faceEnrolled: stats.face_enrolled,
+        pendingEnrollment: stats.pending_enrollment,
+      };
     }
-
     const total = students.length;
     const faceEnrolled = students.filter((student) => student.face_enrolled).length;
-    return {
-      total,
-      faceEnrolled,
-      pendingEnrollment: total - faceEnrolled,
-    };
-  }, [statsQuery.data, students]);
+    return { total, faceEnrolled, pendingEnrollment: Math.max(total - faceEnrolled, 0) };
+  }, [stats, students]);
 
   const handleImport = async () => {
     if (!importFile) {
@@ -126,9 +180,13 @@ export default function Students() {
       toast.success(`Import complete: ${result.imported} imported, ${result.skipped} skipped.`);
       setImportFile(null);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Import failed.';
-      toast.error(message);
+      toast.error(getApiErrorMessage(error, 'Import failed.'));
     }
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setPage(1);
   };
 
   const tabs: Array<{ id: TabId; label: string; icon: ReactNode }> = [
@@ -162,29 +220,58 @@ export default function Students() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="rounded-xl border border-white/10 bg-white/5 p-4">
               <p className="text-sm text-slate-400">Total Students</p>
-              <p className="text-2xl font-bold mt-1">{stats.total}</p>
+              <p className="text-2xl font-bold mt-1">{statCards.total}</p>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 p-4">
               <p className="text-sm text-slate-400">Face Enrolled</p>
-              <p className="text-2xl font-bold text-emerald-400 mt-1">{stats.faceEnrolled}</p>
+              <p className="text-2xl font-bold text-emerald-400 mt-1">{statCards.faceEnrolled}</p>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 p-4">
               <p className="text-sm text-slate-400">Pending Enrollment</p>
-              <p className="text-2xl font-bold text-amber-300 mt-1">{stats.pendingEnrollment}</p>
+              <p className="text-2xl font-bold text-amber-300 mt-1">{statCards.pendingEnrollment}</p>
             </div>
           </div>
 
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search student by ID/name"
-            className="w-full md:w-96 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-4 py-2"
-          />
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <input
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              placeholder="Search student by ID/name"
+              className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-4 py-2"
+            />
+            <input
+              value={department}
+              onChange={(e) => {
+                setDepartment(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Department"
+              className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-4 py-2"
+            />
+            <input
+              value={year}
+              onChange={(e) => {
+                setYear(e.target.value.replace(/[^0-9]/g, ''));
+                setPage(1);
+              }}
+              placeholder="Year"
+              className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-4 py-2"
+            />
+            <input
+              value={section}
+              onChange={(e) => {
+                setSection(e.target.value.toUpperCase());
+                setPage(1);
+              }}
+              placeholder="Section"
+              className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-4 py-2"
+            />
+          </div>
 
-          {studentsQuery.isLoading && <p className="text-slate-400">Loading students...</p>}
-          {studentsQuery.error && <p className="text-red-300">Failed to load students.</p>}
+          {isLoading && <p className="text-slate-400">Loading students...</p>}
+          {isError && <p className="text-red-300">Failed to load students.</p>}
 
-          {!studentsQuery.isLoading && (
+          {!isLoading && (
             <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/5">
               <table className="w-full text-sm">
                 <thead>
@@ -230,6 +317,42 @@ export default function Students() {
               </table>
             </div>
           )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-sm text-slate-400">
+              Page {studentsPage?.page ?? page} of {totalPages}
+              {studentsPage ? ` - ${studentsPage.total} total students` : ''}
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                value={perPage}
+                onChange={(e) => {
+                  setPerPage(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm"
+              >
+                <option value={10}>10 / page</option>
+                <option value={25}>25 / page</option>
+                <option value={50}>50 / page</option>
+                <option value={100}>100 / page</option>
+              </select>
+              <button
+                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                disabled={page <= 1 || isLoading}
+                className="px-3 py-2 rounded-lg border border-white/10 bg-white/5 disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <button
+                onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+                disabled={page >= totalPages || isLoading}
+                className="px-3 py-2 rounded-lg border border-white/10 bg-white/5 disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -262,11 +385,11 @@ export default function Students() {
           <div className="w-full h-3 bg-[#111827] rounded-full overflow-hidden border border-white/10">
             <div
               className="h-full bg-gradient-to-r from-cyan-400 to-violet-500"
-              style={{ width: `${stats.total ? Math.round((stats.faceEnrolled / stats.total) * 100) : 0}%` }}
+              style={{ width: `${statCards.total ? Math.round((statCards.faceEnrolled / statCards.total) * 100) : 0}%` }}
             />
           </div>
           <p className="text-sm text-slate-300 mt-2">
-            {stats.faceEnrolled}/{stats.total} enrolled ({stats.total ? Math.round((stats.faceEnrolled / stats.total) * 100) : 0}%)
+            {statCards.faceEnrolled}/{statCards.total} enrolled ({statCards.total ? Math.round((statCards.faceEnrolled / statCards.total) * 100) : 0}%)
           </p>
         </div>
       )}

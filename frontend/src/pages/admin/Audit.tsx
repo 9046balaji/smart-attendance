@@ -4,6 +4,7 @@ import { Search, Download, ShieldAlert, Activity, RefreshCw } from 'lucide-react
 import { Button } from '@/components/ui/Button';
 import { useAudit } from '@/hooks/useAudit';
 import { useDebounce } from '@/hooks/useDebounce';
+import { track } from '@/utils/telemetry';
 
 export const Audit = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -15,7 +16,19 @@ export const Audit = () => {
     <PageHeader
       title="Audit Log"
       subtitle="System-wide activity ledger. Required for compliance and security reviews."
-      actions={<Button variant="ghost"><Download className="mr-2 h-4 w-4"/> Export Logs</Button>}
+      actions={
+        <Button
+          variant="ghost"
+          onClick={() =>
+            track('export.clicked', {
+              page: 'audit',
+              format: 'csv',
+            })
+          }
+        >
+          <Download className="mr-2 h-4 w-4" /> Export Logs
+        </Button>
+      }
     />
 
       <div className="flex gap-4 items-center">
@@ -65,7 +78,7 @@ export const Audit = () => {
                       <div className="font-medium text-white">{log.user_name}</div>
                       <div className="text-xs text-muted">{log.ip_address}</div>
                     </td>
-                    <td className="p-4 text-muted">{log.details?.note || '-'}</td>
+                    <td className="p-4 text-muted">{String((log.details as { note?: unknown } | undefined)?.note ?? '-')}</td>
                   </tr>
                 )
               })}

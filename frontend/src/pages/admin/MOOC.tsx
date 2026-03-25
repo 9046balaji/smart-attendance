@@ -26,6 +26,7 @@ import { ENDPOINTS } from '@/api/endpoints'
 import { useAuthStore } from '@/store/authStore'
 import { cn } from '@/utils/cn'
 import toast from 'react-hot-toast'
+import { isAxiosError } from 'axios'
 
 // Types
 interface MOOCEnrollment {
@@ -63,6 +64,30 @@ interface ImportPreviewRow {
   certificate_url?: string
   valid: boolean
   errors?: string[]
+}
+
+interface ApiErrorPayload {
+  detail?: string
+  message?: string
+}
+
+function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (isAxiosError(error)) {
+    const data = error.response?.data as ApiErrorPayload | undefined
+    if (typeof data?.detail === 'string' && data.detail) return data.detail
+    if (typeof data?.message === 'string' && data.message) return data.message
+  }
+  if (error instanceof Error && error.message) return error.message
+  return fallback
+}
+
+const EMPTY_MOOC_STATS: MOOCStats = {
+  total_enrollments: 0,
+  completed: 0,
+  in_progress: 0,
+  dropped: 0,
+  total_credits_earned: 0,
+  by_platform: {},
 }
 
 // Platform colors and badges
@@ -167,8 +192,8 @@ const ImportModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
       queryClient.invalidateQueries({ queryKey: ['mooc'] })
       onClose()
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.detail || 'Failed to import MOOC data')
+    onError: (error: unknown) => {
+      toast.error(getApiErrorMessage(error, 'Failed to import MOOC data'))
     },
   })
 
@@ -465,15 +490,8 @@ export default function MOOC() {
     queryFn: fetchMOOCData,
   })
 
-  const enrollments = data?.enrollments || []
-  const stats = data?.stats || {
-    total_enrollments: 0,
-    completed: 0,
-    in_progress: 0,
-    dropped: 0,
-    total_credits_earned: 0,
-    by_platform: {},
-  }
+  const enrollments = useMemo(() => data?.enrollments ?? [], [data?.enrollments])
+  const stats = useMemo(() => data?.stats ?? EMPTY_MOOC_STATS, [data?.stats])
 
   // Filtered data
   const filteredData = useMemo(() => {

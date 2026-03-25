@@ -10,7 +10,7 @@ export const Users = () => {
   const [roleFilter, setRoleFilter] = useState('');
 
   const filteredUsers = usersList?.filter(u => {
-    const matchesSearch = u.name.toLowerCase().includes(search.toLowerCase()) || 
+    const matchesSearch = u.displayName.toLowerCase().includes(search.toLowerCase()) || 
                           u.email?.toLowerCase().includes(search.toLowerCase());
     const matchesRole = roleFilter ? u.role === roleFilter : true;
     return matchesSearch && matchesRole;
@@ -60,7 +60,7 @@ export const Users = () => {
               {!isLoading && filteredUsers.map((u) => (
                 <tr key={u.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
                   <td className="p-4">
-                    <div className="font-semibold text-primary">{u.name}</div>
+                    <div className="font-semibold text-primary">{u.displayName}</div>
                     <div className="text-sm text-muted">{u.email}</div>
                   </td>
                   <td className="p-4">
