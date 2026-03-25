@@ -1,238 +1,386 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import axios from 'axios'
+import toast from 'react-hot-toast'
+import { useSearchParams } from 'react-router-dom'
+import DataTable from '@/components/ui/DataTable'
 import GlassCard from '@/components/ui/GlassCard'
-import { Button } from '@/components/ui/Button'
 import Badge from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
-import { useNotifications, useGuardians } from '@/hooks/useNotifications'
-import type { Guardian } from '@/types/api'
+import PageHeader from '@/components/ui/PageHeader'
+import { useDebounce } from '@/hooks/useDebounce'
+import {
+  useNotifications,
+  useGuardians,
+  useSendNotification,
+  useAddGuardian,
+  useDeleteGuardian,
+} from '@/hooks/useNotifications'
+import { useStudents } from '@/hooks/useStudents'
+import type { Guardian, NotificationLog } from '@/types/api'
 
-const Notifications = () => {
-  const [activeTab, setActiveTab] = useState<'log' | 'guardians' | 'send'>('log')
-  const [selectedStudentId] = useState<string>('')
+type NotificationTab = 'log' | 'guardians' | 'send'
+type NotificationType = 'custom' | 'batch'
+type MessageType = 'warning_85' | 'critical_75' | 'review_cycle' | 'custom'
+type Channel = 'sms' | 'email' | 'both'
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Parent Notification System</h1>
-          <p className="text-gray-600 mt-1">
-            Manage guardian contacts and send attendance notifications
-          </p>
-        </div>
-      </div>
-
-      {/* Custom Tabs Implementation */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8">
-          {['log', 'guardians', 'send'].map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab as any)}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                activeTab === tab
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              {tab === 'log' && '🔔 Notification Log'}
-              {tab === 'guardians' && '👨‍👩‍👧 Guardian Management'}
-              {tab === 'send' && '⚙️ Send Notification'}
-            </button>
-          ))}
-        </nav>
-      </div>
-
-      {activeTab === 'log' && <NotificationLogTab />}
-      {activeTab === 'guardians' && (
-        <GuardianManagementTab selectedStudentId={selectedStudentId} />
-      )}
-      {activeTab === 'send' && <SendNotificationTab />}
-    </div>
-  )
+type NotificationRow = NotificationLog & {
+  student_name?: string
+  guardian_name?: string
+  channel?: string
+  message_type?: string
+  recipient_name?: string
+  status?: string
 }
 
-const NotificationLogTab = () => {
-  const { data: notifications, isLoading } = useNotifications({})
+const TAB_CONFIG: Array<{ key: NotificationTab; label: string }> = [
+  { key: 'log', label: 'Notification Log' },
+  { key: 'guardians', label: 'Guardian Management' },
+  { key: 'send', label: 'Send Notification' },
+]
 
-  const stats = {
-    totalSent: 1250,
-    deliveredRate: 92,
-    failed: 100,
-    reviewCycle: 450
+const INPUT_CLASS =
+  'w-full rounded-lg border border-white/10 bg-[#0a0f1e]/60 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:border-cyan/40 focus:outline-none focus:ring-2 focus:ring-cyan/20'
+
+function isTab(value: string | null): value is NotificationTab {
+  return value === 'log' || value === 'guardians' || value === 'send'
+}
+
+function getApiErrorMessage(error: unknown, fallback: string) {
+  if (axios.isAxiosError(error)) {
+    const payload = error.response?.data as { detail?: unknown; message?: unknown } | undefined
+    if (typeof payload?.detail === 'string' && payload.detail) return payload.detail
+    if (typeof payload?.message === 'string' && payload.message) return payload.message
   }
 
-  const columns = [
-    { header: 'Student', accessorKey: 'student_name' },
-    { header: 'Guardian', accessorKey: 'guardian_name' },
-    { header: 'Channel', accessorKey: 'channel' },
-    { header: 'Message Type', accessorKey: 'message_type' },
-    { header: 'Status', accessorKey: 'status' },
-    { header: 'Sent At', accessorKey: 'sent_at' }
-  ]
+  if (error instanceof Error && error.message) return error.message
+  return fallback
+}
+
+function mapStatusToBadge(status: string) {
+  const normalized = status.toLowerCase()
+  if (normalized === 'success' || normalized === 'delivered' || normalized === 'sent') return 'approved'
+  if (normalized === 'failed' || normalized === 'bounced') return 'rejected'
+  return 'pending'
+}
+
+export default function Notifications() {
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const tabParam = searchParams.get('tab')
+  const activeTab: NotificationTab = isTab(tabParam) ? tabParam : 'log'
+  const selectedStudentId = searchParams.get('student_id') ?? ''
+  const searchQueryParam = searchParams.get('q') ?? ''
+
+  const updateQueryParams = (updates: Record<string, string | undefined>) => {
+    const next = new URLSearchParams(searchParams)
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value && value.trim().length > 0) {
+        next.set(key, value)
+      } else {
+        next.delete(key)
+      }
+    })
+    setSearchParams(next, { replace: true })
+  }
+
+  const handleTabChange = (tab: NotificationTab) => {
+    updateQueryParams({ tab })
+  }
+
+  const handleStudentChange = (studentId: string) => {
+    updateQueryParams({ student_id: studentId || undefined })
+  }
+
+  const handleSearchParamChange = (searchTerm?: string) => {
+    updateQueryParams({ q: searchTerm || undefined })
+  }
+
+  const activeTabLabel = TAB_CONFIG.find((tab) => tab.key === activeTab)?.label ?? 'Notification Log'
 
   return (
     <div className="space-y-6">
-      {/* Stats Row */}
-      <div className="grid grid-cols-4 gap-6">
-        <GlassCard>
-          <div className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Total Sent</p>
-                <p className="text-2xl font-bold">{stats.totalSent}</p>
-              </div>
-              <div className="text-blue-600">📊</div>
-            </div>
-          </div>
-        </GlassCard>
+      <PageHeader
+        title="Parent Notification System"
+        subtitle="Manage guardian contacts and send attendance notifications"
+        badge={activeTabLabel}
+      />
 
-        <GlassCard>
-          <div className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Delivered</p>
-                <p className="text-2xl font-bold">{stats.deliveredRate}%</p>
-              </div>
-              <div className="text-green-600">✅</div>
-            </div>
-          </div>
-        </GlassCard>
-
-        <GlassCard>
-          <div className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Failed</p>
-                <p className="text-2xl font-bold text-orange-600">{stats.failed}</p>
-              </div>
-              <div className="text-orange-600">❌</div>
-            </div>
-          </div>
-        </GlassCard>
-
-        <GlassCard>
-          <div className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Review Cycle</p>
-                <p className="text-2xl font-bold">{stats.reviewCycle}</p>
-              </div>
-              <div className="text-purple-600">📅</div>
-            </div>
-          </div>
-        </GlassCard>
+      <div className="inline-flex flex-wrap gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
+        {TAB_CONFIG.map((tab) => (
+          <Button
+            key={tab.key}
+            variant={activeTab === tab.key ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => handleTabChange(tab.key)}
+          >
+            {tab.label}
+          </Button>
+        ))}
       </div>
 
-      {/* Simple Search Bar */}
-      <div className="flex items-center space-x-4">
-        <input
-          type="text"
-          placeholder="Search notifications..."
-          className="flex-1 px-4 py-2 border border-gray-300 rounded-lg"
+      {activeTab === 'log' && (
+        <NotificationLogTab
+          selectedStudentId={selectedStudentId}
+          setSelectedStudentId={handleStudentChange}
+          searchQueryParam={searchQueryParam}
+          setSearchQueryParam={handleSearchParamChange}
         />
-        <Button variant="secondary">Search</Button>
+      )}
+      {activeTab === 'guardians' && (
+        <GuardianManagementTab
+          selectedStudentId={selectedStudentId}
+          setSelectedStudentId={handleStudentChange}
+        />
+      )}
+      {activeTab === 'send' && (
+        <SendNotificationTab
+          selectedStudentId={selectedStudentId}
+          setSelectedStudentId={handleStudentChange}
+        />
+      )}
+    </div>
+  )
+}
+
+const NotificationLogTab = ({
+  selectedStudentId,
+  setSelectedStudentId,
+  searchQueryParam,
+  setSearchQueryParam,
+}: {
+  selectedStudentId: string
+  setSelectedStudentId: (studentId: string) => void
+  searchQueryParam: string
+  setSearchQueryParam: (searchTerm?: string) => void
+}) => {
+  const [searchInput, setSearchInput] = useState(searchQueryParam)
+  const debouncedSearch = useDebounce(searchInput, 400)
+
+  useEffect(() => {
+    setSearchInput(searchQueryParam)
+  }, [searchQueryParam])
+
+  useEffect(() => {
+    setSearchQueryParam(debouncedSearch.trim() || undefined)
+  }, [debouncedSearch, setSearchQueryParam])
+
+  const { data: notifications, isLoading } = useNotifications({
+    page: 1,
+    page_size: 50,
+    student_id: selectedStudentId || undefined,
+    search: searchQueryParam || undefined,
+  })
+
+  const rows: NotificationRow[] = useMemo(
+    () => (notifications?.items as NotificationRow[] | undefined) ?? [],
+    [notifications?.items]
+  )
+
+  const stats = useMemo(() => {
+    const delivered = rows.filter((row) => mapStatusToBadge(String(row.status ?? '')) === 'approved').length
+    const failed = rows.filter((row) => mapStatusToBadge(String(row.status ?? '')) === 'rejected').length
+    const pending = rows.length - delivered - failed
+    return {
+      total: notifications?.total ?? rows.length,
+      delivered,
+      failed,
+      pending,
+    }
+  }, [notifications?.total, rows])
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+        <GlassCard className="p-4">
+          <p className="text-sm text-muted">Total Notifications</p>
+          <p className="mt-1 text-2xl font-sora font-semibold text-primary">{stats.total}</p>
+        </GlassCard>
+        <GlassCard className="p-4">
+          <p className="text-sm text-muted">Delivered</p>
+          <p className="mt-1 text-2xl font-sora font-semibold text-success">{stats.delivered}</p>
+        </GlassCard>
+        <GlassCard className="p-4">
+          <p className="text-sm text-muted">Failed</p>
+          <p className="mt-1 text-2xl font-sora font-semibold text-danger">{stats.failed}</p>
+        </GlassCard>
+        <GlassCard className="p-4">
+          <p className="text-sm text-muted">Pending</p>
+          <p className="mt-1 text-2xl font-sora font-semibold text-warning">{stats.pending}</p>
+        </GlassCard>
       </div>
 
-      {/* Data Table */}
-      <GlassCard>
-        <div className="p-6">
-          <h3 className="text-lg font-semibold mb-4">Notification History</h3>
-          {isLoading ? (
-            <div className="space-y-3">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="h-12 bg-gray-200 animate-pulse rounded"></div>
-              ))}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    {columns.map((col) => (
-                      <th key={col.accessorKey} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        {col.header}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {(notifications?.items || []).map((item, index) => (
-                    <tr key={index}>
-                      {columns.map((col) => (
-                        <td key={col.accessorKey} className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {item[col.accessorKey as keyof typeof item]}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+      <GlassCard className="p-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
+          <div className="md:col-span-3">
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search by student, guardian, channel, or message"
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="md:col-span-2">
+            <StudentSelector
+              selectedStudentId={selectedStudentId}
+              onChange={setSelectedStudentId}
+              placeholder="All students"
+            />
+          </div>
         </div>
+      </GlassCard>
+
+      <GlassCard className="p-0 overflow-hidden">
+        <div className="border-b border-white/10 p-4">
+          <h3 className="font-sora text-lg font-semibold text-primary">Notification History</h3>
+        </div>
+        <DataTable
+          loading={isLoading}
+          data={rows}
+          emptyMessage="No notifications found for the selected filters."
+          columns={[
+            {
+              key: 'student_name',
+              header: 'Student',
+              render: (row) => (
+                <div>
+                  <div className="text-primary">{row.student_name ?? '-'}</div>
+                  <div className="text-xs text-muted">{row.recipient_name ?? row.recipient ?? '-'}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'guardian_name',
+              header: 'Guardian',
+              render: (row) => row.guardian_name ?? '-',
+            },
+            {
+              key: 'channel',
+              header: 'Channel',
+              render: (row) => String(row.channel ?? row.type ?? '-').toUpperCase(),
+            },
+            {
+              key: 'message_type',
+              header: 'Message Type',
+              render: (row) => row.message_type ?? '-',
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              render: (row) => {
+                const status = String(row.status ?? 'pending')
+                return <Badge variant={mapStatusToBadge(status)} label={status} />
+              },
+            },
+            {
+              key: 'sent_at',
+              header: 'Sent At',
+              render: (row) => {
+                const value = row.sent_at ? new Date(row.sent_at) : null
+                return value && !Number.isNaN(value.getTime()) ? value.toLocaleString() : '-'
+              },
+            },
+          ]}
+        />
       </GlassCard>
     </div>
   )
 }
 
-const GuardianManagementTab = ({ selectedStudentId }: {
+const GuardianManagementTab = ({
+  selectedStudentId,
+  setSelectedStudentId,
+}: {
   selectedStudentId: string
+  setSelectedStudentId: (studentId: string) => void
 }) => {
-  const { data: guardians, isLoading } = useGuardians(selectedStudentId)
   const [showAddModal, setShowAddModal] = useState(false)
+  const { data: guardians = [], isLoading } = useGuardians(selectedStudentId)
+  const deleteGuardian = useDeleteGuardian()
+
+  const handleDeleteGuardian = async (guardianId: string) => {
+    if (!selectedStudentId) {
+      toast.error('Select a student first.')
+      return
+    }
+
+    try {
+      await deleteGuardian.mutateAsync({ studentId: selectedStudentId, guardianId })
+      toast.success('Guardian removed successfully.')
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Failed to remove guardian.'))
+    }
+  }
 
   return (
     <div className="space-y-6">
-      {/* Student Search */}
-      <GlassCard>
-        <div className="p-6">
-          <div className="flex items-center space-x-4">
-            <div className="flex-1">
-              <input
-                type="text"
-                placeholder="Search student by name or ID..."
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                onChange={() => {}}
-              />
-            </div>
-            <Button variant="secondary">Search</Button>
+      <GlassCard className="p-4 space-y-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
+          <div className="md:col-span-4">
+            <StudentSelector
+              selectedStudentId={selectedStudentId}
+              onChange={setSelectedStudentId}
+              placeholder="Select a student to manage guardians"
+            />
           </div>
+          <Button
+            variant="primary"
+            className="md:col-span-1"
+            disabled={!selectedStudentId}
+            onClick={() => setShowAddModal(true)}
+          >
+            Add Guardian
+          </Button>
         </div>
       </GlassCard>
 
-      {/* Guardian Cards */}
-      {selectedStudentId && (
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-xl font-semibold">Guardians</h3>
-            <Button onClick={() => setShowAddModal(true)}>
-              Add Guardian
-            </Button>
-          </div>
-
-          {isLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {[...Array(2)].map((_, i) => (
-                <div key={i} className="h-32 bg-gray-200 animate-pulse rounded"></div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {guardians?.map((guardian) => (
-                <GuardianCard key={guardian.id} guardian={guardian} />
-              ))}
-            </div>
-          )}
+      <GlassCard className="p-0 overflow-hidden">
+        <div className="border-b border-white/10 p-4">
+          <h3 className="font-sora text-lg font-semibold text-primary">Guardian Contacts</h3>
         </div>
-      )}
 
-      {/* Add Guardian Modal */}
-      <Modal 
-        isOpen={showAddModal} 
-        onClose={() => setShowAddModal(false)}
-        title="Add Guardian"
-      >
-        <AddGuardianForm 
+        {!selectedStudentId ? (
+          <div className="p-6 text-sm text-muted">Select a student to list guardians.</div>
+        ) : (
+          <DataTable
+            loading={isLoading}
+            data={guardians}
+            emptyMessage="No guardian contacts found for this student."
+            columns={[
+              { key: 'name', header: 'Name' },
+              { key: 'relation', header: 'Relation', render: (row) => <Badge variant="pending" label={row.relation} /> },
+              { key: 'phone', header: 'Phone' },
+              { key: 'email', header: 'Email', render: (row) => row.email || '-' },
+              {
+                key: 'is_primary',
+                header: 'Primary',
+                render: (row) =>
+                  row.is_primary ? <Badge variant="approved" label="Primary" /> : <Badge variant="pending" label="Secondary" />,
+              },
+              {
+                key: 'actions',
+                header: 'Actions',
+                render: (row) => (
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    isLoading={deleteGuardian.isPending}
+                    onClick={() => handleDeleteGuardian(row.id)}
+                  >
+                    Remove
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        )}
+      </GlassCard>
+
+      <Modal isOpen={showAddModal} onClose={() => setShowAddModal(false)} title="Add Guardian Contact">
+        <AddGuardianForm
+          selectedStudentId={selectedStudentId}
+          onCancel={() => setShowAddModal(false)}
           onSuccess={() => setShowAddModal(false)}
         />
       </Modal>
@@ -240,175 +388,161 @@ const GuardianManagementTab = ({ selectedStudentId }: {
   )
 }
 
-const GuardianCard = ({ guardian }: { guardian: Guardian }) => {
-  return (
-    <GlassCard>
-      <div className="p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h4 className="font-bold text-lg">{guardian.name}</h4>
-            <Badge variant="pending" label={guardian.relation} />
-          </div>
-          {guardian.is_primary && <span className="text-yellow-500">⭐</span>}
-        </div>
+const SendNotificationTab = ({
+  selectedStudentId,
+  setSelectedStudentId,
+}: {
+  selectedStudentId: string
+  setSelectedStudentId: (studentId: string) => void
+}) => {
+  const [notificationType, setNotificationType] = useState<NotificationType>('custom')
+  const [channel, setChannel] = useState<Channel>('both')
+  const [messageType, setMessageType] = useState<MessageType>('custom')
+  const [subject, setSubject] = useState('')
+  const [message, setMessage] = useState('')
+  const [week, setWeek] = useState<4 | 8 | 12 | 15>(4)
 
-        <div className="space-y-2 text-sm">
-          <div className="flex items-center space-x-2">
-            <span>📱</span>
-            <span>{guardian.phone}</span>
-          </div>
-          {guardian.email && (
-            <div className="flex items-center space-x-2">
-              <span>📧</span>
-              <span>{guardian.email}</span>
-            </div>
-          )}
-        </div>
+  const sendNotification = useSendNotification()
 
-        <div className="flex items-center justify-between mt-4">
-          <div className="flex items-center space-x-4">
-            <label className="flex items-center space-x-2">
-              <input type="checkbox" defaultChecked />
-              <span>SMS</span>
-            </label>
-            <label className="flex items-center space-x-2">
-              <input type="checkbox" defaultChecked />
-              <span>Email</span>
-            </label>
-          </div>
-          <div className="flex space-x-2">
-            <Button variant="secondary" size="sm">Edit</Button>
-            <Button variant="danger" size="sm">Remove</Button>
-          </div>
-        </div>
-      </div>
-    </GlassCard>
-  )
-}
+  const resolvedMessage = useMemo(() => {
+    if (message.trim()) return message.trim()
+    if (messageType === 'warning_85') return 'Attendance warning: your ward is below 85% attendance.'
+    if (messageType === 'critical_75') return 'Critical attendance alert: your ward is below 75% attendance.'
+    return 'Attendance review cycle update is available.'
+  }, [message, messageType])
 
-const SendNotificationTab = () => {
-  const [notificationType, setNotificationType] = useState<'custom' | 'batch'>('custom')
+  const handleSendCustom = async () => {
+    if (!selectedStudentId) {
+      toast.error('Select a student before sending a notification.')
+      return
+    }
+
+    if (!resolvedMessage) {
+      toast.error('Message body is required.')
+      return
+    }
+
+    try {
+      await sendNotification.mutateAsync({
+        student_ids: [selectedStudentId],
+        channel,
+        message_type: messageType,
+        subject: subject.trim() || undefined,
+        message: resolvedMessage,
+      })
+      toast.success('Notification sent successfully.')
+      setSubject('')
+      setMessage('')
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Failed to send notification.'))
+    }
+  }
+
+  const handleSendBatch = async () => {
+    try {
+      await sendNotification.mutateAsync({
+        channel,
+        message_type: 'review_cycle',
+        message: `Attendance review notification for week ${week}.`,
+        week,
+      })
+      toast.success('Batch review notifications sent.')
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Failed to send batch notifications.'))
+    }
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex space-x-4">
-        <Button
-          variant={notificationType === 'custom' ? 'primary' : 'secondary'}
-          onClick={() => setNotificationType('custom')}
-        >
-          Custom Notification
-        </Button>
-        <Button
-          variant={notificationType === 'batch' ? 'primary' : 'secondary'}
-          onClick={() => setNotificationType('batch')}
-        >
-          Batch Review Notification
-        </Button>
-      </div>
+      <GlassCard className="p-4">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant={notificationType === 'custom' ? 'primary' : 'secondary'}
+            onClick={() => setNotificationType('custom')}
+          >
+            Custom Notification
+          </Button>
+          <Button
+            variant={notificationType === 'batch' ? 'primary' : 'secondary'}
+            onClick={() => setNotificationType('batch')}
+          >
+            Batch Review Notification
+          </Button>
+        </div>
+      </GlassCard>
 
       {notificationType === 'custom' ? (
-        <CustomNotificationForm />
-      ) : (
-        <BatchNotificationForm />
-      )}
-    </div>
-  )
-}
+        <GlassCard className="p-6 space-y-4">
+          <h3 className="font-sora text-lg font-semibold text-primary">Send Custom Notification</h3>
 
-const CustomNotificationForm = () => {
-  const [targetType, setTargetType] = useState<'individual' | 'section'>('individual')
-  const [channel, setChannel] = useState<'sms' | 'email' | 'both'>('both')
-  const [messageType, setMessageType] = useState<'warning_85' | 'critical_75' | 'custom'>('custom')
+          <StudentSelector
+            selectedStudentId={selectedStudentId}
+            onChange={setSelectedStudentId}
+            placeholder="Select student"
+          />
 
-  return (
-    <GlassCard>
-      <div className="p-6">
-        <h3 className="text-lg font-semibold mb-4">Send Custom Notification</h3>
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium mb-2">Target</label>
-              <select 
-                className="w-full p-2 border rounded-lg"
-                value={targetType}
-                onChange={(e) => setTargetType(e.target.value as any)}
+              <label className="mb-1 block text-sm text-muted">Channel</label>
+              <select
+                className={INPUT_CLASS}
+                value={channel}
+                onChange={(e) => setChannel(e.target.value as Channel)}
               >
-                <option value="individual">Individual Student</option>
-                <option value="section">Section</option>
+                <option value="sms">SMS</option>
+                <option value="email">Email</option>
+                <option value="both">SMS + Email</option>
               </select>
             </div>
-
             <div>
-              <label className="block text-sm font-medium mb-2">Channel</label>
-              <select 
-                className="w-full p-2 border rounded-lg"
-                value={channel}
-                onChange={(e) => setChannel(e.target.value as any)}
+              <label className="mb-1 block text-sm text-muted">Message Template</label>
+              <select
+                className={INPUT_CLASS}
+                value={messageType}
+                onChange={(e) => setMessageType(e.target.value as MessageType)}
               >
-                <option value="sms">SMS Only</option>
-                <option value="email">Email Only</option>
-                <option value="both">Both</option>
+                <option value="warning_85">Warning (Below 85%)</option>
+                <option value="critical_75">Critical (Below 75%)</option>
+                <option value="custom">Custom Message</option>
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">Message Template</label>
-            <select 
-              className="w-full p-2 border rounded-lg"
-              value={messageType}
-              onChange={(e) => setMessageType(e.target.value as any)}
-            >
-              <option value="warning_85">Warning (Below 85%)</option>
-              <option value="critical_75">Critical (Below 75%)</option>
-              <option value="custom">Custom Message</option>
-            </select>
+            <label className="mb-1 block text-sm text-muted">Subject (Optional)</label>
+            <input
+              className={INPUT_CLASS}
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="Attendance update"
+            />
           </div>
 
-          {messageType === 'custom' && (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">Subject (Email)</label>
-                <input type="text" className="w-full p-2 border rounded-lg" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-2">Message Body</label>
-                <textarea 
-                  className="w-full p-2 border rounded-lg h-32"
-                  placeholder="Enter your message..."
-                  maxLength={160}
-                />
-                <div className="text-sm text-gray-500 mt-1">
-                  {160} characters remaining
-                </div>
-              </div>
-            </div>
-          )}
+          <div>
+            <label className="mb-1 block text-sm text-muted">Message Body</label>
+            <textarea
+              className={`${INPUT_CLASS} min-h-32`}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Enter notification message"
+              maxLength={500}
+            />
+            <p className="mt-1 text-xs text-muted">{500 - message.length} characters remaining</p>
+          </div>
 
           <div className="flex justify-end">
-            <Button>Send Notification</Button>
+            <Button isLoading={sendNotification.isPending} onClick={handleSendCustom}>
+              Send Notification
+            </Button>
           </div>
-        </div>
-      </div>
-    </GlassCard>
-  )
-}
+        </GlassCard>
+      ) : (
+        <GlassCard className="p-6 space-y-4">
+          <h3 className="font-sora text-lg font-semibold text-primary">Send Batch Review Notifications</h3>
 
-const BatchNotificationForm = () => {
-  const [week, setWeek] = useState<4 | 8 | 12 | 15>(4)
-
-  return (
-    <GlassCard>
-      <div className="p-6">
-        <h3 className="text-lg font-semibold mb-4">Send Batch Review Notifications</h3>
-        <div className="space-y-6">
           <div>
-            <label className="block text-sm font-medium mb-2">Review Week</label>
-            <select 
-              className="w-full p-2 border rounded-lg"
-              value={week}
-              onChange={(e) => setWeek(parseInt(e.target.value) as any)}
-            >
+            <label className="mb-1 block text-sm text-muted">Review Week</label>
+            <select className={INPUT_CLASS} value={week} onChange={(e) => setWeek(Number(e.target.value) as 4 | 8 | 12 | 15)}>
               <option value={4}>Week 4</option>
               <option value={8}>Week 8</option>
               <option value={12}>Week 12</option>
@@ -416,73 +550,190 @@ const BatchNotificationForm = () => {
             </select>
           </div>
 
-          <div className="bg-blue-50 p-4 rounded-lg">
-            <p className="text-blue-800">
-              Will notify 245 parents (180 by SMS, 65 by email) with attendance below threshold
-            </p>
+          <div>
+            <label className="mb-1 block text-sm text-muted">Channel</label>
+            <select
+              className={INPUT_CLASS}
+              value={channel}
+              onChange={(e) => setChannel(e.target.value as Channel)}
+            >
+              <option value="sms">SMS</option>
+              <option value="email">Email</option>
+              <option value="both">SMS + Email</option>
+            </select>
           </div>
 
-          <div className="flex justify-end space-x-4">
-            <Button variant="secondary">Preview</Button>
-            <Button variant="danger">Send Batch Notifications</Button>
+          <div className="rounded-lg border border-cyan/25 bg-cyan/10 p-3 text-sm text-cyan">
+            Batch review notification for attendance compliance week {week}.
           </div>
-        </div>
-      </div>
-    </GlassCard>
+
+          <div className="flex justify-end">
+            <Button variant="danger" isLoading={sendNotification.isPending} onClick={handleSendBatch}>
+              Send Batch Notifications
+            </Button>
+          </div>
+        </GlassCard>
+      )}
+    </div>
   )
 }
 
-const AddGuardianForm = ({ onSuccess }: {
+const AddGuardianForm = ({
+  selectedStudentId,
+  onSuccess,
+  onCancel,
+}: {
+  selectedStudentId: string
   onSuccess: () => void
+  onCancel: () => void
 }) => {
+  const [name, setName] = useState('')
+  const [relation, setRelation] = useState<Guardian['relation']>('guardian')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [isPrimary, setIsPrimary] = useState(false)
+
+  const addGuardian = useAddGuardian()
+
+  const handleSubmit = async () => {
+    if (!selectedStudentId) {
+      toast.error('Select a student first.')
+      return
+    }
+
+    if (!name.trim() || !phone.trim()) {
+      toast.error('Name and phone are required.')
+      return
+    }
+
+    try {
+      await addGuardian.mutateAsync({
+        studentId: selectedStudentId,
+        guardian: {
+          name: name.trim(),
+          relation,
+          phone: phone.trim(),
+          email: email.trim() || undefined,
+          is_primary: isPrimary,
+        },
+      })
+      toast.success('Guardian added successfully.')
+      onSuccess()
+      setName('')
+      setRelation('guardian')
+      setPhone('')
+      setEmail('')
+      setIsPrimary(false)
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Failed to add guardian.'))
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div>
-        <label className="block text-sm font-medium mb-2">Name</label>
-        <input type="text" className="w-full p-2 border rounded-lg" />
+        <label className="mb-1 block text-sm text-muted">Name</label>
+        <input type="text" className={INPUT_CLASS} value={name} onChange={(e) => setName(e.target.value)} />
       </div>
 
       <div>
-        <label className="block text-sm font-medium mb-2">Relationship</label>
-        <select className="w-full p-2 border rounded-lg">
-          <option value="parent">Parent</option>
+        <label className="mb-1 block text-sm text-muted">Relationship</label>
+        <select
+          className={INPUT_CLASS}
+          value={relation}
+          onChange={(e) => setRelation(e.target.value as Guardian['relation'])}
+        >
+          <option value="father">Father</option>
+          <option value="mother">Mother</option>
           <option value="guardian">Guardian</option>
-          <option value="sibling">Sibling</option>
-          <option value="other">Other</option>
         </select>
       </div>
 
       <div>
-        <label className="block text-sm font-medium mb-2">Phone (+91)</label>
-        <input type="tel" className="w-full p-2 border rounded-lg" placeholder="+91XXXXXXXXXX" />
+        <label className="mb-1 block text-sm text-muted">Phone</label>
+        <input
+          type="tel"
+          className={INPUT_CLASS}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="+91XXXXXXXXXX"
+        />
       </div>
 
       <div>
-        <label className="block text-sm font-medium mb-2">Email</label>
-        <input type="email" className="w-full p-2 border rounded-lg" />
+        <label className="mb-1 block text-sm text-muted">Email</label>
+        <input
+          type="email"
+          className={INPUT_CLASS}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="optional"
+        />
       </div>
 
-      <div className="space-y-2">
-        <label className="flex items-center space-x-2">
-          <input type="checkbox" />
-          <span>Set as primary contact</span>
-        </label>
-        <label className="flex items-center space-x-2">
-          <input type="checkbox" defaultChecked />
-          <span>SMS opt-in</span>
-        </label>
-        <label className="flex items-center space-x-2">
-          <input type="checkbox" defaultChecked />
-          <span>Email opt-in</span>
-        </label>
-      </div>
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input
+          type="checkbox"
+          checked={isPrimary}
+          onChange={(e) => setIsPrimary(e.target.checked)}
+          className="h-4 w-4 rounded border-white/20 bg-[#0a0f1e]/60"
+        />
+        Set as primary contact
+      </label>
 
-      <div className="flex justify-end space-x-4">
-        <Button variant="secondary" onClick={onSuccess}>Cancel</Button>
-        <Button>Add Guardian</Button>
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button isLoading={addGuardian.isPending} onClick={handleSubmit}>
+          Add Guardian
+        </Button>
       </div>
     </div>
   )
 }
 
-export default Notifications
+const StudentSelector = ({
+  selectedStudentId,
+  onChange,
+  placeholder,
+}: {
+  selectedStudentId: string
+  onChange: (studentId: string) => void
+  placeholder: string
+}) => {
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 300)
+
+  const studentsQuery = useStudents({
+    page: 1,
+    per_page: 20,
+    search: debouncedSearch.trim() || undefined,
+  })
+
+  const students = studentsQuery.data?.items ?? []
+
+  return (
+    <div className="space-y-2">
+      <input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search student"
+        className={INPUT_CLASS}
+      />
+
+      <select
+        value={selectedStudentId}
+        onChange={(e) => onChange(e.target.value)}
+        className={INPUT_CLASS}
+      >
+        <option value="">{placeholder}</option>
+        {students.map((student) => (
+          <option key={student.id} value={student.id}>
+            {student.name} ({student.id})
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}

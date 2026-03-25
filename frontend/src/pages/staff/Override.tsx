@@ -1,12 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { AlertCircle, CheckCircle, Clock, Search, XCircle } from 'lucide-react';
+import axios from 'axios';
 import toast from 'react-hot-toast';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useAttendanceEvents, useOverrideAttendance } from '@/hooks/useAttendance';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCreateOverride, useOverrideHistory, OVERRIDE_HISTORY_QUERY_KEY } from '@/hooks/useOverrides';
 import { useSessions } from '@/hooks/useSessions';
 import { useStudents } from '@/hooks/useStudents';
+import { useDebounce } from '@/hooks/useDebounce';
+import { track, toOpaqueId } from '@/utils/telemetry';
 
 const overrideSchema = z.object({
   studentId: z.string().min(1, 'Please select a student'),
@@ -18,27 +22,17 @@ const overrideSchema = z.object({
 type OverrideFormValues = z.infer<typeof overrideSchema>;
 
 export default function Override() {
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [showConfirm, setShowConfirm] = useState(false);
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
-  const studentsQuery = useStudents({ page: 1, per_page: 100, search: searchQuery || undefined });
-  const sessionsQuery = useSessions({});
-  const historyQuery = useAttendanceEvents({ page: 1, per_page: 20, status: 'override' });
-  const overrideMutation = useOverrideAttendance();
+  const studentsQuery = useStudents({ page: 1, per_page: 100, search: debouncedSearch || undefined });
+  const sessionsQuery = useSessions();
+  const historyQuery = useOverrideHistory({ page: 1, per_page: 20 });
+  const createOverride = useCreateOverride();
 
-  const students = useMemo(() => {
-    const payload = studentsQuery.data as unknown;
-    if (Array.isArray(payload)) return payload;
-    if (payload && typeof payload === 'object' && 'items' in payload) {
-      return ((payload as { items?: unknown[] }).items ?? []) as Array<{
-        id: string;
-        name?: string;
-        roll_number?: string;
-      }>;
-    }
-    return [];
-  }, [studentsQuery.data]);
-
+  const students = studentsQuery.data?.items ?? [];
   const sessions = sessionsQuery.data ?? [];
   const historyRows = historyQuery.data?.items ?? [];
 
@@ -65,28 +59,47 @@ export default function Override() {
 
   const onSubmit = () => setShowConfirm(true);
 
+  const getApiErrorMessage = (error: unknown, fallback: string) => {
+    if (axios.isAxiosError(error)) {
+      const detail = error.response?.data as { detail?: unknown; message?: unknown } | undefined;
+      if (typeof detail?.detail === 'string' && detail.detail) return detail.detail;
+      if (typeof detail?.message === 'string' && detail.message) return detail.message;
+    }
+    if (error instanceof Error && error.message) return error.message;
+    return fallback;
+  };
+
   const confirmOverride = async () => {
     const payload = watch();
+    const telemetryStudentId = toOpaqueId(payload.studentId);
+    const telemetrySessionId = toOpaqueId(payload.sessionId);
+
+    track('override.submitted', {
+      studentId: telemetryStudentId ?? 'unknown',
+      sessionId: telemetrySessionId ?? 'unknown',
+    });
 
     try {
-      await overrideMutation.mutateAsync({
+      await createOverride.mutateAsync({
         student_id: payload.studentId,
         session_id: payload.sessionId,
         status: payload.newStatus,
         reason: payload.reason,
       });
 
-      toast.success('Attendance override saved.');
+      await queryClient.invalidateQueries({ queryKey: OVERRIDE_HISTORY_QUERY_KEY });
+      track('override.success');
+      toast.success('Override recorded successfully');
       setShowConfirm(false);
       reset();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to save override.';
+      const message = getApiErrorMessage(error, 'Failed to save override.');
       toast.error(message);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0f1e] text-slate-200 p-8 pb-20 font-sans">
+    <div className="min-h-screen bg-[#0a0f1e] text-slate-200 p-8 pb-20 font-sans" data-testid="override-page">
       <div className="max-w-5xl mx-auto space-y-8">
         <div>
           <h1 className="text-3xl font-bold font-sora text-white mb-2">Manual Attendance Override</h1>
@@ -106,6 +119,7 @@ export default function Override() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search by ID or name"
+                  data-testid="override-student-search"
                   className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg py-3 pl-10 pr-4"
                 />
               </div>
@@ -113,7 +127,7 @@ export default function Override() {
                 name="studentId"
                 control={control}
                 render={({ field }) => (
-                  <select {...field} className="mt-3 w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg py-3 px-3">
+                  <select {...field} data-testid="override-student-select" className="mt-3 w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg py-3 px-3">
                     <option value="">Select student</option>
                     {students.map((student) => (
                       <option key={student.id} value={student.id}>
@@ -133,7 +147,7 @@ export default function Override() {
                 name="sessionId"
                 control={control}
                 render={({ field }) => (
-                  <select {...field} className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg py-3 px-3">
+                  <select {...field} data-testid="override-session-select" className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg py-3 px-3">
                     <option value="">Select session</option>
                     {sessions.map((session) => (
                       <option key={session.id} value={session.id}>
@@ -160,6 +174,7 @@ export default function Override() {
                     <button
                       key={status.value}
                       type="button"
+                      data-testid={`override-status-${status.value}`}
                       onClick={() => setValue('newStatus', status.value as 'present' | 'absent', { shouldValidate: true })}
                       className={`flex-1 py-3 rounded-lg border flex items-center justify-center gap-2 ${
                         selected ? 'border-cyan-400 bg-cyan-400/15 text-cyan-300' : 'border-white/10 text-slate-300'
@@ -179,6 +194,7 @@ export default function Override() {
               <textarea
                 {...register('reason')}
                 placeholder="Enter reason for manual override"
+                data-testid="override-reason-input"
                 className="w-full min-h-[100px] bg-[#0a0f1e]/60 border border-white/10 rounded-lg p-3"
               />
               {errors.reason ? (
@@ -190,10 +206,11 @@ export default function Override() {
 
             <button
               type="submit"
-              disabled={overrideMutation.isPending}
+              disabled={createOverride.isPending}
+              data-testid="override-submit-button"
               className="w-full bg-gradient-to-r from-[#00d4ff] to-[#7c3aed] hover:opacity-90 text-white font-bold py-3 rounded-lg disabled:opacity-50"
             >
-              {overrideMutation.isPending ? 'Submitting...' : 'Review & Submit Override'}
+              {createOverride.isPending ? 'Submitting...' : 'Review & Submit Override'}
             </button>
           </form>
         </div>
@@ -252,10 +269,11 @@ export default function Override() {
               </button>
               <button
                 onClick={confirmOverride}
-                disabled={overrideMutation.isPending}
+                disabled={createOverride.isPending}
+                data-testid="override-confirm-button"
                 className="px-4 py-2 rounded-lg bg-cyan-500 text-slate-900 font-semibold disabled:opacity-60"
               >
-                {overrideMutation.isPending ? 'Saving...' : 'Confirm Override'}
+                {createOverride.isPending ? 'Saving...' : 'Confirm Override'}
               </button>
             </div>
           </div>
