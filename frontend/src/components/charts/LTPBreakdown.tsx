@@ -9,17 +9,116 @@ import {
   ReferenceLine,
   Legend,
 } from 'recharts'
+import Badge from '@/components/ui/Badge'
 import { SkeletonCard } from '@/components/ui/Skeleton'
 
-interface LTPBreakdownData {
+export type LTPComplianceStatus = 'eligible' | 'conditional' | 'barred'
+
+export interface LTPSessionBreakdown {
+  attended: number
+  total: number
+  percentage: number
+  pendingApiField?: boolean
+}
+
+export interface LTPSubjectBreakdown {
+  subject: string
+  lecture: LTPSessionBreakdown
+  tutorial: LTPSessionBreakdown
+  practical: LTPSessionBreakdown
+  pendingApiField?: boolean
+}
+
+interface LTPBreakdownProps {
+  subjects: LTPSubjectBreakdown[]
+  loading?: boolean
+  emptyMessage?: string
+  compact?: boolean
+}
+
+const getStatusByPercentage = (percentage: number): LTPComplianceStatus => {
+  if (percentage >= 75) return 'eligible'
+  if (percentage >= 65) return 'conditional'
+  return 'barred'
+}
+
+const SessionRow = ({
+  label,
+  data,
+  compact,
+}: {
+  label: 'L' | 'T' | 'P'
+  data: LTPSessionBreakdown
+  compact: boolean
+}) => {
+  const status = getStatusByPercentage(data.percentage)
+
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#0a0f1e]/60 px-3 py-2">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="text-xs font-semibold text-cyan w-5">{label}</span>
+        <span className="text-xs text-slate-300 truncate">
+          {data.attended}/{data.total} classes ({data.percentage.toFixed(1)}%)
+          {data.pendingApiField ? ' (pending API field)' : ''}
+        </span>
+      </div>
+      <Badge variant={status} size={compact ? 'sm' : 'md'} />
+    </div>
+  )
+}
+
+export const LTPBreakdown = ({
+  subjects,
+  loading = false,
+  emptyMessage = 'No L/T/P breakdown available.',
+  compact = false,
+}: LTPBreakdownProps): JSX.Element => {
+  if (loading) {
+    return <SkeletonCard height="220px" />
+  }
+
+  if (!subjects.length) {
+    return (
+      <div className="glass rounded-2xl border border-white/10 p-4 text-sm text-slate-400">
+        {emptyMessage}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      {subjects.map((subject) => (
+        <div key={subject.subject} className="glass rounded-2xl border border-white/10 p-4">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h4 className="text-sm font-semibold text-primary truncate">{subject.subject}</h4>
+            {subject.pendingApiField ? (
+              <span className="text-[11px] px-2 py-1 rounded border border-amber-300/40 bg-amber-500/10 text-amber-200">
+                pending API field
+              </span>
+            ) : null}
+          </div>
+          <div className="space-y-2">
+            <SessionRow label="L" data={subject.lecture} compact={compact} />
+            <SessionRow label="T" data={subject.tutorial} compact={compact} />
+            <SessionRow label="P" data={subject.practical} compact={compact} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+LTPBreakdown.displayName = 'LTPBreakdown'
+
+export interface LTPBreakdownChartData {
   subject: string
   L: number
   T: number
   P: number
 }
 
-interface LTPBreakdownProps {
-  data: LTPBreakdownData[]
+interface LTPBreakdownChartProps {
+  data: LTPBreakdownChartData[]
   loading?: boolean
 }
 
@@ -29,7 +128,7 @@ const COLORS = {
   P: '#10b981',
 }
 
-const CustomTooltip = ({ active, payload, label }: {
+const ChartTooltip = ({ active, payload, label }: {
   active?: boolean
   payload?: Array<{ dataKey: string; value: number; color: string }>
   label?: string
@@ -48,51 +147,23 @@ const CustomTooltip = ({ active, payload, label }: {
           {payload.map((entry, index) => (
             <div key={index} className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: entry.color }}
-                />
-                <span className="text-[#94a3b8] text-sm">
-                  {sessionTypes[entry.dataKey]}
-                </span>
+                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
+                <span className="text-[#94a3b8] text-sm">{sessionTypes[entry.dataKey]}</span>
               </div>
-              <span
-                className="font-medium text-sm"
-                style={{ color: entry.color }}
-              >
+              <span className="font-medium text-sm" style={{ color: entry.color }}>
                 {entry.value}%
               </span>
             </div>
           ))}
         </div>
-        <div className="mt-2 pt-2 border-t border-white/10">
-          <p className="text-xs text-[#94a3b8]">
-            R22: <span className={getComplianceStatus(payload)}>{getComplianceText(payload)}</span>
-          </p>
-        </div>
       </div>
     )
   }
+
   return null
 }
 
-const getComplianceStatus = (payload: Array<{ value: number }>): string => {
-  const values = payload.map(p => p.value)
-  const minValue = Math.min(...values)
-  if (minValue >= 75) return 'text-[#10b981]'
-  if (minValue >= 65) return 'text-[#f59e0b]'
-  return 'text-[#ef4444]'
-}
-
-const getComplianceText = (payload: Array<{ value: number }>): string => {
-  const values = payload.map(p => p.value)
-  const minValue = Math.min(...values)
-  if (minValue >= 75) return 'Eligible'
-  if (minValue >= 65) return 'Conditional'
-  return 'Barred'
-}
-
-const CustomLegend = () => {
+const ChartLegend = () => {
   const items = [
     { key: 'L', label: 'Lecture', color: COLORS.L },
     { key: 'T', label: 'Tutorial', color: COLORS.T },
@@ -103,10 +174,7 @@ const CustomLegend = () => {
     <div className="flex items-center justify-center gap-4 mt-4">
       {items.map((item) => (
         <div key={item.key} className="flex items-center gap-2">
-          <div
-            className="w-3 h-3 rounded-sm"
-            style={{ backgroundColor: item.color }}
-          />
+          <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: item.color }} />
           <span className="text-xs text-[#94a3b8]">{item.label}</span>
         </div>
       ))}
@@ -114,7 +182,7 @@ const CustomLegend = () => {
   )
 }
 
-export const LTPBreakdown = ({ data, loading }: LTPBreakdownProps): JSX.Element => {
+export const LTPBreakdownChart = ({ data, loading }: LTPBreakdownChartProps): JSX.Element => {
   if (loading) {
     return <SkeletonCard height="300px" />
   }
@@ -122,16 +190,8 @@ export const LTPBreakdown = ({ data, loading }: LTPBreakdownProps): JSX.Element 
   return (
     <div className="h-[300px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart
-          data={data}
-          margin={{ top: 16, right: 16, bottom: 16, left: 8 }}
-          barGap={4}
-        >
-          <CartesianGrid
-            strokeDasharray="3 3"
-            stroke="rgba(255,255,255,0.05)"
-            vertical={false}
-          />
+        <BarChart data={data} margin={{ top: 16, right: 16, bottom: 16, left: 8 }} barGap={4}>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
           <XAxis
             dataKey="subject"
             tick={{ fill: '#94a3b8', fontSize: 11, fontFamily: 'DM Sans' }}
@@ -149,51 +209,22 @@ export const LTPBreakdown = ({ data, loading }: LTPBreakdownProps): JSX.Element 
             domain={[0, 100]}
             tickFormatter={(value) => `${value}%`}
           />
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
+          <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
           <ReferenceLine
             y={75}
             stroke="#ef4444"
             strokeDasharray="5 5"
             strokeWidth={1.5}
-            label={{
-              value: 'Min 75%',
-              fill: '#ef4444',
-              fontSize: 10,
-              position: 'right',
-            }}
+            label={{ value: 'Min 75%', fill: '#ef4444', fontSize: 10, position: 'right' }}
           />
-          <Bar
-            dataKey="L"
-            name="Lecture"
-            fill={COLORS.L}
-            radius={[4, 4, 0, 0]}
-            maxBarSize={24}
-            animationDuration={1200}
-            animationEasing="ease-out"
-          />
-          <Bar
-            dataKey="T"
-            name="Tutorial"
-            fill={COLORS.T}
-            radius={[4, 4, 0, 0]}
-            maxBarSize={24}
-            animationDuration={1200}
-            animationEasing="ease-out"
-          />
-          <Bar
-            dataKey="P"
-            name="Practical"
-            fill={COLORS.P}
-            radius={[4, 4, 0, 0]}
-            maxBarSize={24}
-            animationDuration={1200}
-            animationEasing="ease-out"
-          />
-          <Legend content={<CustomLegend />} />
+          <Bar dataKey="L" name="Lecture" fill={COLORS.L} radius={[4, 4, 0, 0]} maxBarSize={24} animationDuration={1200} animationEasing="ease-out" />
+          <Bar dataKey="T" name="Tutorial" fill={COLORS.T} radius={[4, 4, 0, 0]} maxBarSize={24} animationDuration={1200} animationEasing="ease-out" />
+          <Bar dataKey="P" name="Practical" fill={COLORS.P} radius={[4, 4, 0, 0]} maxBarSize={24} animationDuration={1200} animationEasing="ease-out" />
+          <Legend content={<ChartLegend />} />
         </BarChart>
       </ResponsiveContainer>
     </div>
   )
 }
 
-LTPBreakdown.displayName = 'LTPBreakdown'
+LTPBreakdownChart.displayName = 'LTPBreakdownChart'
