@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '@/store/authStore'
 import { useUIStore } from '@/store/uiStore'
@@ -305,7 +305,7 @@ const UserDropdown = ({
   user, 
   onLogout 
 }: { 
-  user: { name: string; role: Role; email?: string }
+  user: { displayName: string; role: Role; email?: string }
   onLogout: () => void 
 }) => {
   const [isOpen, setIsOpen] = useState(false)
@@ -332,9 +332,9 @@ const UserDropdown = ({
           isOpen ? "bg-white/10" : "hover:bg-white/5"
         )}
       >
-        <UserAvatar name={user.name} size="md" />
+        <UserAvatar name={user.displayName} size="md" />
         <div className="hidden md:block text-left">
-          <p className="text-sm font-medium text-white">{user.name}</p>
+          <p className="text-sm font-medium text-white">{user.displayName}</p>
           <RoleBadge role={user.role} size="sm" />
         </div>
         <ChevronDown className={cn(
@@ -361,9 +361,9 @@ const UserDropdown = ({
             {/* User info */}
             <div className="p-4 border-b border-white/10">
               <div className="flex items-center gap-3">
-                <UserAvatar name={user.name} size="lg" />
+                <UserAvatar name={user.displayName} size="lg" />
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-white truncate">{user.name}</p>
+                  <p className="font-semibold text-white truncate">{user.displayName}</p>
                   <RoleBadge role={user.role} size="md" />
                   {user.email && (
                     <p className="text-xs text-muted mt-1 truncate">{user.email}</p>
@@ -406,6 +406,7 @@ export const Header = (): JSX.Element => {
   const { user, logout } = useAuthStore()
   const { toggleSidebar, setAlerts } = useUIStore()
   const location = useLocation()
+  const navigate = useNavigate()
   const time = useClock()
   const { offlineAlerts } = useDeviceStatus()
   
@@ -418,7 +419,7 @@ export const Header = (): JSX.Element => {
   
   const handleLogout = () => {
     logout()
-    window.location.href = '/login'
+    navigate('/login', { replace: true })
   }
   
   if (!user) return <></>
@@ -474,7 +475,7 @@ export const Header = (): JSX.Element => {
           
           {/* User dropdown */}
           <UserDropdown 
-            user={{ name: user.name, role: user.role, email: user.email }}
+            user={{ displayName: user.displayName, role: user.role, email: user.email }}
             onLogout={handleLogout}
           />
         </div>

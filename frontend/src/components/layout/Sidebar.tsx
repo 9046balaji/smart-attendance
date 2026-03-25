@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '@/store/authStore'
 import { useUIStore } from '@/store/uiStore'
@@ -141,6 +141,7 @@ export const Sidebar = (): JSX.Element => {
   const { user, logout } = useAuthStore()
   const { sidebarCollapsed, toggleSidebar, setSidebarCollapsed } = useUIStore()
   const location = useLocation()
+  const navigate = useNavigate()
   const [isMobileOpen, setIsMobileOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
   const sidebarRef = useRef<HTMLDivElement>(null)
@@ -172,7 +173,7 @@ export const Sidebar = (): JSX.Element => {
   
   const handleLogout = () => {
     logout()
-    window.location.href = '/login'
+    navigate('/login', { replace: true })
   }
   
   // Mobile drawer sidebar
@@ -194,6 +195,7 @@ export const Sidebar = (): JSX.Element => {
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+            data-testid="sidebar"
             className="fixed left-0 top-0 h-full w-[280px] z-50 lg:hidden"
             style={{
               background: '#0d1530',
@@ -270,14 +272,15 @@ export const Sidebar = (): JSX.Element => {
             {/* User section */}
             <div className="p-4 border-t border-white/10">
               <div className="flex items-center gap-3 mb-4">
-                <UserAvatar name={user.name} collapsed={false} />
+                <UserAvatar name={user.displayName} collapsed={false} />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-white truncate">{user.name}</p>
+                  <p className="text-sm font-medium text-white truncate">{user.displayName}</p>
                   <RoleBadge role={user.role} />
                 </div>
               </div>
               <button
                 onClick={handleLogout}
+                data-testid="sidebar-logout-button"
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-red-400 hover:bg-red-500/10 transition-colors"
               >
                 <LogOut className="w-4 h-4" />
@@ -296,6 +299,7 @@ export const Sidebar = (): JSX.Element => {
       ref={sidebarRef}
       animate={{ width: sidebarCollapsed ? 80 : 256 }}
       transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+      data-testid="sidebar"
       className="hidden lg:flex flex-col h-screen shrink-0 z-30"
       style={{
         background: 'rgba(13, 21, 48, 0.95)',
@@ -457,12 +461,13 @@ export const Sidebar = (): JSX.Element => {
       )}>
         {sidebarCollapsed ? (
           <div className="flex flex-col items-center gap-3">
-            <Tooltip content={user.name}>
-              <UserAvatar name={user.name} collapsed={true} />
+            <Tooltip content={user.displayName}>
+              <UserAvatar name={user.displayName} collapsed={true} />
             </Tooltip>
             <Tooltip content="Logout">
               <button
                 onClick={handleLogout}
+                data-testid="sidebar-logout-button"
                 className="p-2 rounded-xl text-red-400 hover:bg-red-500/10 transition-colors"
               >
                 <LogOut className="w-5 h-5" />
@@ -472,14 +477,15 @@ export const Sidebar = (): JSX.Element => {
         ) : (
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              <UserAvatar name={user.name} collapsed={false} />
+              <UserAvatar name={user.displayName} collapsed={false} />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-white truncate">{user.name}</p>
+                <p className="text-sm font-medium text-white truncate">{user.displayName}</p>
                 <RoleBadge role={user.role} />
               </div>
             </div>
             <button
               onClick={handleLogout}
+              data-testid="sidebar-logout-button"
               className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-red-400 hover:bg-red-500/10 transition-colors"
             >
               <LogOut className="w-4 h-4" />

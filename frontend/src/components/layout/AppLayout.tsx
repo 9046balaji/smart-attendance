@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
+import { ApiHealthBanner } from '@/components/common/ApiHealthBanner'
 import { useUIStore } from '@/store/uiStore'
 import { useAuthStore } from '@/store/authStore'
 import { cn } from '@/utils/cn'
@@ -111,6 +112,9 @@ export const AppLayout = (): JSX.Element => {
         >
           {/* Header - Sticky */}
           <Header />
+
+          {/* Global degraded-mode banner */}
+          <ApiHealthBanner />
           
           {/* Content Area with Page Transitions */}
           <div 
