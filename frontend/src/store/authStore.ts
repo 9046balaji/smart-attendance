@@ -2,26 +2,10 @@ import { create } from 'zustand'
 import { persist, devtools } from 'zustand/middleware'
 import { api } from '@/api/client'
 import { setToken, clearToken } from '@/api/client'
+import { adaptAccessToken, adaptAuthUser } from '@/api/adapters'
 import { ENDPOINTS } from '@/api/endpoints'
 import type { AuthUser, LoginCredentials } from '@/types/api'
-
-type AuthUserApi = Partial<AuthUser> & {
-  full_name?: string
-}
-
-const normalizeAuthUser = (raw: AuthUserApi): AuthUser => {
-  const name = (raw.name ?? raw.full_name ?? raw.username ?? 'User').toString().trim() || 'User'
-  return {
-    id: String(raw.id ?? ''),
-    username: String(raw.username ?? name),
-    email: raw.email,
-    name,
-    role: (raw.role ?? 'viewer') as AuthUser['role'],
-    is_active: raw.is_active ?? true,
-    department: raw.department,
-    permissions: raw.permissions,
-  }
-}
+import { track } from '@/utils/telemetry'
 
 interface AuthState {
   user: AuthUser | null
@@ -57,18 +41,18 @@ export const useAuthStore = create<AuthState>()(
             formData.append('username', credentials.username)
             formData.append('password', credentials.password)
 
-            const response = await api.post<{ access_token: string }>(ENDPOINTS.AUTH.LOGIN, formData, {
+            const response = await api.post(ENDPOINTS.AUTH.LOGIN, formData, {
               headers: { 'Content-Type': 'multipart/form-data' },
             })
 
-            const { access_token } = response.data
+            const access_token = adaptAccessToken(response.data, 'auth.login')
             set({ token: access_token })
             setToken(access_token)
 
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
-            const userResponse = await api.get<AuthUserApi>(ENDPOINTS.AUTH.ME)
-            const user = normalizeAuthUser(userResponse.data)
+            const userResponse = await api.get(ENDPOINTS.AUTH.ME)
+            const user = adaptAuthUser(userResponse.data, 'auth.me')
 
             set({
               user,
@@ -85,19 +69,19 @@ export const useAuthStore = create<AuthState>()(
         studentLogin: async (studentId: string, dob: string) => {
           set({ isLoading: true })
           try {
-            const response = await api.post<{ access_token: string }>('/api/v1/student/login', {
+            const response = await api.post('/api/v1/student/login', {
               student_id: studentId,
               dob,
             })
 
-            const { access_token } = response.data
+            const access_token = adaptAccessToken(response.data, 'student.login')
             set({ token: access_token })
             setToken(access_token)
 
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
-            const userResponse = await api.get<AuthUserApi>('/api/v1/student/me')
-            const user = normalizeAuthUser(userResponse.data)
+            const userResponse = await api.get('/api/v1/student/me')
+            const user = adaptAuthUser(userResponse.data, 'student.me')
 
             set({
               user,
@@ -112,9 +96,10 @@ export const useAuthStore = create<AuthState>()(
         },
 
         logout: async () => {
+          track('auth.logout')
           try {
             await api.post('/auth/logout')
-          } catch (error) {
+          } catch {
             // Ignore logout errors
           } finally {
             api.defaults.headers.common.Authorization = ''
@@ -135,22 +120,22 @@ export const useAuthStore = create<AuthState>()(
           
           try {
             api.defaults.headers.common.Authorization = `Bearer ${token}`
-            const response = await api.get<AuthUserApi>(ENDPOINTS.AUTH.ME)
-            const user = normalizeAuthUser(response.data)
+            const response = await api.get(ENDPOINTS.AUTH.ME)
+            const user = adaptAuthUser(response.data, 'auth.me')
             set({
               user,
               role: user.role,
               isAuthenticated: true,
             })
-          } catch (error) {
+          } catch {
             get().logout()
           }
         },
 
         refreshToken: async () => {
           try {
-            const response = await api.post<{ access_token: string }>(ENDPOINTS.AUTH.REFRESH)
-            const { access_token } = response.data
+            const response = await api.post(ENDPOINTS.AUTH.REFRESH)
+            const access_token = adaptAccessToken(response.data, 'auth.refresh')
             set({ token: access_token })
             setToken(access_token)
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
