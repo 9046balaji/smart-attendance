@@ -4,7 +4,7 @@ export interface User {
   id: string
   username: string
   email?: string
-  name: string
+  displayName: string
   role: Role
   is_active: boolean
   department?: string
@@ -16,9 +16,46 @@ export interface AuthUser {
   id: string
   username: string
   email?: string
-  name: string
+  displayName: string
   role: Role
   is_active: boolean
+  department?: string
+  permissions?: string[]
+}
+
+export interface StaffMeResponse {
+  id?: string | number
+  username?: string
+  email?: string
+  full_name?: string
+  name?: string
+  role?: Role
+  is_active?: boolean
+  department?: string
+  permissions?: string[]
+}
+
+export interface StudentMeResponse {
+  id?: string | number
+  username?: string
+  email?: string
+  full_name?: string
+  name?: string
+  role?: Role
+  is_active?: boolean
+  department?: string
+  permissions?: string[]
+  student_id?: string
+}
+
+export interface StaffUserResponse {
+  id?: string | number
+  username?: string
+  email?: string
+  full_name?: string
+  name?: string
+  role?: Role
+  is_active?: boolean
   department?: string
   permissions?: string[]
 }
@@ -152,6 +189,20 @@ export interface AttendanceSummaryRow {
   overall_percentage: number
 }
 
+export interface StudentPortalAttendanceRow {
+  subject_name: string
+  attended: number
+  total: number
+  percentage: number
+  eligibility?: 'eligible' | 'conditional' | 'barred'
+  lecture_count?: number
+  lecture_attended?: number
+  tutorial_count?: number
+  tutorial_attended?: number
+  practical_count?: number
+  practical_attended?: number
+}
+
 export interface AttendanceAlert {
   student_id: string
   student_name: string
@@ -195,42 +246,72 @@ export interface ReviewCycle {
   reviewed_at?: string
 }
 
+export interface ApprovalHistoryItem {
+  step: string
+  role_label: string
+  status: 'pending' | 'complete' | 'rejected' | string
+  actor_id?: string
+  timestamp?: string
+  comment?: string
+}
+
 export interface ODRequest {
   id: string
   student_id: string
-  student_name: string
-  department: string
-  year: number
-  section: string
+  student_name?: string
+  department?: string
+  year?: number
+  section?: string
   reason: string
-  event_type: 'college_event' | 'external_event' | 'medical' | 'other'
-  event_name: string
-  event_dates: string[]
+  event_type?: 'college_event' | 'external_event' | 'medical' | 'other' | string
+  event_name?: string
+  event_dates?: string[]
+  session_ids?: string[]
   supporting_document?: string
+  supporting_doc_path?: string
+  applied_on?: string
+  created_at?: string
   requested_by?: string
-  requested_at: string
-  status: 'pending' | 'approved' | 'rejected'
+  requested_at?: string
+  status: 'pending' | 'faculty_approved' | 'hod_approved' | 'approved' | 'rejected'
+  faculty_approved_by?: string
+  hod_approved_by?: string
   reviewed_by?: string
   reviewed_at?: string
+  review_note?: string
   college_approval?: string
+  rejection_reason?: string
+  resolved_at?: string
+  approval_history?: ApprovalHistoryItem[]
 }
 
 export interface CondonationRequest {
   id: string
   student_id: string
-  student_name: string
-  roll_number: string
-  department: string
-  year: number
-  section: string
-  subject_code: string
-  subject_name: string
-  attendance_rate: number
-  required_rate: number
+  student_name?: string
+  roll_number?: string
+  department?: string
+  year?: number
+  section?: string
+  subject_id?: number
+  subject_code?: string
+  subject_name?: string
+  attendance_rate?: number
+  required_rate?: number
   reason: string
+  supporting_doc_path?: string
+  applied_on?: string
+  created_at?: string
+  hod_id?: string
+  hod_decision?: 'pending' | 'approved' | 'rejected'
+  hod_remarks?: string
+  sessions_condoned?: number
+  resolved_at?: string
   reviewed_by?: string
   reviewed_at?: string
-  status: 'pending' | 'approved' | 'rejected'
+  review_note?: string
+  status?: 'pending' | 'approved' | 'rejected'
+  approval_history?: ApprovalHistoryItem[]
 }
 
 export interface Holiday {
@@ -250,7 +331,7 @@ export interface AuditLog {
   action: string
   resource: string
   ip_address?: string
-  details: Record<string, any>
+  details: Record<string, unknown>
 }
 
 export interface NotificationLog {
