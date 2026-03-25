@@ -6,6 +6,7 @@ import * as z from 'zod';
 import { Camera, User, Lock, Eye, EyeOff, Calendar, Fingerprint } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
+import { track } from '@/utils/telemetry';
 
 const staffSchema = z.object({
   username: z.string().min(3, "Username must be at least 3 characters"),
@@ -41,9 +42,14 @@ export default function Login() {
     setAuthError(null);
     try {
       await login({ username: data.username, password: data.password });
+      track('auth.login', {
+        role: useAuthStore.getState().role ?? 'unknown',
+        method: 'staff',
+      });
       navigate('/overview', { replace: true });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Login failed. Please check your credentials.';
+      track('auth.login_failed', { reason: 'staff_auth_error' });
       setAuthError(message);
     } finally {
       setIsSubmitting(false);
@@ -55,9 +61,14 @@ export default function Login() {
     setAuthError(null);
     try {
       await studentLogin(data.rollNumber, data.dob);
+      track('auth.login', {
+        role: useAuthStore.getState().role ?? 'student',
+        method: 'student',
+      });
       navigate('/student/portal', { replace: true });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Student login failed. Please verify details.';
+      track('auth.login_failed', { reason: 'student_auth_error' });
       setAuthError(message);
     } finally {
       setIsSubmitting(false);
@@ -106,12 +117,14 @@ export default function Login() {
         <div className="flex p-1 bg-white/5 rounded-lg mb-8">
           <button
             onClick={() => setActiveTab('staff')}
+            data-testid="login-tab-staff"
             className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${activeTab === 'staff' ? 'bg-[#00d4ff]/20 text-[#00d4ff] shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
           >
             Staff Login
           </button>
           <button
             onClick={() => setActiveTab('student')}
+            data-testid="login-tab-student"
             className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${activeTab === 'student' ? 'bg-[#00d4ff]/20 text-[#00d4ff] shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
           >
             Student Login
@@ -127,6 +140,7 @@ export default function Login() {
               exit={{ opacity: 0, x: 20 }}
               transition={{ duration: 0.2 }}
               onSubmit={staffForm.handleSubmit(onStaffSubmit)} 
+              data-testid="staff-login-form"
               className="space-y-5"
             >
               <div>
@@ -134,6 +148,7 @@ export default function Login() {
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
                     {...staffForm.register('username')}
+                    data-testid="staff-username-input"
                     type="text" 
                     placeholder="Username" 
                     className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#00d4ff] focus:ring-1 focus:ring-[#00d4ff] transition-all"
@@ -147,6 +162,7 @@ export default function Login() {
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
                     {...staffForm.register('password')}
+                    data-testid="staff-password-input"
                     type={showPassword ? "text" : "password"} 
                     placeholder="Password" 
                     className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-10 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#00d4ff] focus:ring-1 focus:ring-[#00d4ff] transition-all"
@@ -167,13 +183,14 @@ export default function Login() {
               </div>
 
               {authError && (
-                <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                <div data-testid="auth-inline-error" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
                   {authError}
                 </div>
               )}
 
               <button 
                 type="submit" 
+                data-testid="staff-login-submit"
                 disabled={isSubmitting}
                 className="w-full bg-[#00d4ff] hover:bg-[#00d4ff]/90 text-[#0a0f1e] font-semibold py-3 rounded-lg transition-all flex items-center justify-center disabled:opacity-70"
               >
@@ -190,6 +207,7 @@ export default function Login() {
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.2 }}
               onSubmit={studentForm.handleSubmit(onStudentSubmit)} 
+              data-testid="student-login-form"
               className="space-y-5"
             >
               <div>
@@ -197,6 +215,7 @@ export default function Login() {
                   <Fingerprint className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
                     {...studentForm.register('rollNumber')}
+                    data-testid="student-roll-input"
                     type="text" 
                     placeholder="241FA18002" 
                     className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 uppercase placeholder:text-slate-500 focus:outline-none focus:border-[#7c3aed] focus:ring-1 focus:ring-[#7c3aed] transition-all"
@@ -210,6 +229,7 @@ export default function Login() {
                   <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
                     {...studentForm.register('dob')}
+                    data-testid="student-dob-input"
                     type="date" 
                     className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#7c3aed] focus:ring-1 focus:ring-[#7c3aed] transition-all"
                   />
@@ -220,13 +240,14 @@ export default function Login() {
               <p className="text-xs text-center text-slate-500">Use your Roll Number + Date of Birth to access your attendance portal.</p>
 
               {authError && (
-                <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                <div data-testid="auth-inline-error" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
                   {authError}
                 </div>
               )}
 
               <button 
                 type="submit" 
+                data-testid="student-login-submit"
                 disabled={isSubmitting}
                 className="w-full bg-[#7c3aed] hover:bg-[#7c3aed]/90 text-white font-semibold py-3 rounded-lg transition-all flex items-center justify-center disabled:opacity-70"
               >
