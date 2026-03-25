@@ -122,12 +122,12 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     container_name: sc_frontend
     restart: unless-stopped
     ports:
       - "5173:3000"    # Host 5173 -> nginx 3000 in container
-    environment:
-      - VITE_API_URL=http://api:8000
     depends_on:
       api: { condition: service_healthy }
     healthcheck:
