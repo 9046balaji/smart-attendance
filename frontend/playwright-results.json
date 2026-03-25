@@ -1,0 +1,599 @@
+{
+  "config": {
+    "configFile": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\playwright.config.ts",
+    "rootDir": "C:/Users/ggvfj/Downloads/All Projects/Smart_attendance/frontend/e2e",
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 4
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/ggvfj/Downloads/All Projects/Smart_attendance/frontend/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 4
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "C:/Users/ggvfj/Downloads/All Projects/Smart_attendance/frontend/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 10000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "runAgents": "none",
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.58.2",
+    "workers": 8,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "auth.spec.ts",
+      "file": "auth.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Auth smoke",
+          "file": "auth.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "staff login with valid credentials lands on overview with sidebar",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 10000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Set E2E_STAFF_USERNAME and E2E_STAFF_PASSWORD to run staff auth tests.",
+                      "location": {
+                        "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                        "line": 51,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 89,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-03-23T07:56:02.373Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Set E2E_STAFF_USERNAME and E2E_STAFF_PASSWORD to run staff auth tests.",
+                          "location": {
+                            "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                            "line": 51,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-7bb4fdde16066bb732bc",
+              "file": "auth.spec.ts",
+              "line": 5,
+              "column": 3
+            },
+            {
+              "title": "staff login with wrong password shows inline error and stays on login",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 10000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Set E2E_STAFF_USERNAME and E2E_STAFF_PASSWORD to run staff auth tests.",
+                      "location": {
+                        "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                        "line": 51,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 108,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-03-23T07:56:02.652Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Set E2E_STAFF_USERNAME and E2E_STAFF_PASSWORD to run staff auth tests.",
+                          "location": {
+                            "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                            "line": 51,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-e9ad0e8a94c3f1f8fb4d",
+              "file": "auth.spec.ts",
+              "line": 13,
+              "column": 3
+            },
+            {
+              "title": "student login with valid credentials lands on student portal",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 10000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Set E2E_STUDENT_ROLL and E2E_STUDENT_DOB to run student auth tests.",
+                      "location": {
+                        "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                        "line": 51,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 43,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-03-23T07:56:02.777Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Set E2E_STUDENT_ROLL and E2E_STUDENT_DOB to run student auth tests.",
+                          "location": {
+                            "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                            "line": 51,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-15978565159b61c6b886",
+              "file": "auth.spec.ts",
+              "line": 27,
+              "column": 3
+            },
+            {
+              "title": "logout redirects to login and back navigation does not restore session",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 10000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Set E2E_STAFF_USERNAME and E2E_STAFF_PASSWORD to run logout test.",
+                      "location": {
+                        "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                        "line": 51,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "skipped",
+                      "duration": 44,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-03-23T07:56:02.830Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Set E2E_STAFF_USERNAME and E2E_STAFF_PASSWORD to run logout test.",
+                          "location": {
+                            "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                            "line": 51,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "d748ac400d08b85935ef-6ee0d21d8203b8bef173",
+              "file": "auth.spec.ts",
+              "line": 36,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "override.spec.ts",
+      "file": "override.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Override smoke",
+          "file": "override.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "staff can submit attendance override and sees success toast",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 10000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Set E2E_STAFF_USERNAME and E2E_STAFF_PASSWORD to run override smoke test.",
+                      "location": {
+                        "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                        "line": 51,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "skipped",
+                      "duration": 87,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-03-23T07:56:02.383Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Set E2E_STAFF_USERNAME and E2E_STAFF_PASSWORD to run override smoke test.",
+                          "location": {
+                            "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                            "line": 51,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "d31ac5f25f02774c0bc4-246872a10e9b32ec299e",
+              "file": "override.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "routing.spec.ts",
+      "file": "routing.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Routing guards smoke",
+          "file": "routing.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "unauthenticated user visiting /overview is redirected to /login",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 10000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 2,
+                      "status": "passed",
+                      "duration": 744,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-03-23T07:56:02.373Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "43935043b4e8ab2472fa-2478ed31d51b3bebc10b",
+              "file": "routing.spec.ts",
+              "line": 5,
+              "column": 3
+            },
+            {
+              "title": "student role visiting /sessions is redirected to /unauthorized",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 10000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Set E2E_STUDENT_ROLL and E2E_STUDENT_DOB to run student routing test.",
+                      "location": {
+                        "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                        "line": 51,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 2,
+                      "status": "skipped",
+                      "duration": 45,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-03-23T07:56:03.277Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Set E2E_STUDENT_ROLL and E2E_STUDENT_DOB to run student routing test.",
+                          "location": {
+                            "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                            "line": 51,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "43935043b4e8ab2472fa-7786e4344f5e927627fc",
+              "file": "routing.spec.ts",
+              "line": 10,
+              "column": 3
+            },
+            {
+              "title": "admin role visiting /student/portal is redirected to /unauthorized (FE-010)",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 10000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Set E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD to run admin routing test.",
+                      "location": {
+                        "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                        "line": 51,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 2,
+                      "status": "skipped",
+                      "duration": 43,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-03-23T07:56:03.330Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Set E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD to run admin routing test.",
+                          "location": {
+                            "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                            "line": 51,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "43935043b4e8ab2472fa-c197392c0bc5463fdde4",
+              "file": "routing.spec.ts",
+              "line": 21,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "sessions.spec.ts",
+      "file": "sessions.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Sessions smoke",
+          "file": "sessions.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "staff can create and end a session from sessions page",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 10000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "Set E2E_STAFF_USERNAME and E2E_STAFF_PASSWORD to run sessions smoke test.",
+                      "location": {
+                        "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                        "line": 51,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 3,
+                      "status": "skipped",
+                      "duration": 73,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-03-23T07:56:02.412Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "Set E2E_STAFF_USERNAME and E2E_STAFF_PASSWORD to run sessions smoke test.",
+                          "location": {
+                            "file": "C:\\Users\\ggvfj\\Downloads\\All Projects\\Smart_attendance\\frontend\\e2e\\helpers.ts",
+                            "line": 51,
+                            "column": 8
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "316fd374235e8aec2ba4-083da59df6051b138895",
+              "file": "sessions.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-03-23T07:56:01.148Z",
+    "duration": 2318.549,
+    "expected": 1,
+    "skipped": 8,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

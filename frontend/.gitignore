@@ -2,3 +2,4 @@ node_modules
 docs
 scripts
 dist
+e2e

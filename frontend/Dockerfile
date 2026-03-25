@@ -20,6 +20,10 @@ COPY package*.json ./
 # Copy source code
 COPY . .
 
+# Inject Vite build-time env vars
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
+
 # Build application
 RUN npm run build
 

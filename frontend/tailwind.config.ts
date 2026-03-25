@@ -50,7 +50,7 @@ export default {
     },
   },
   plugins: [
-    function({ addUtilities }: { addUtilities: any }) {
+    function({ addUtilities }: { addUtilities: (utilities: Record<string, Record<string, string>>, variants?: string[]) => void }) {
       const newUtilities = {
         '.glass': {
           background: 'rgba(255,255,255,0.04)',
