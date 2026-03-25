@@ -1,3 +1,5 @@
+import type { Role } from '@/types/api'
+
 export const VFSTR_BRANCHES = [
   { code: 'CS', name: 'Computer Science and Engineering', school: 'CSE' },
   { code: 'AI', name: 'Artificial Intelligence and Data Science', school: 'AI' },
@@ -43,9 +45,10 @@ export const ROLES = {
   student: { label: 'Student', color: 'bg-green-500' },
 }
 
-export const ROLE_PAGES = {
-  superadmin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student/portal', 'mooc', 'users', 'audit'],
-  admin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student/portal', 'mooc', 'users'],
+// ROLE_PAGES is the single source of truth for both sidebar visibility and route access. Do not add routes to App.tsx without a corresponding entry here.
+export const ROLE_PAGES: Record<Role, string[]> = {
+  superadmin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'mooc', 'users', 'audit'],
+  admin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'mooc', 'users'],
   faculty: ['overview', 'attendance', 'sessions', 'override', 'timetable', 'summary', 'compliance', 'leave-od', 'notifications'],
   viewer: ['overview', 'attendance', 'summary', 'analytics'],
   student: ['attendance', 'student/portal'],

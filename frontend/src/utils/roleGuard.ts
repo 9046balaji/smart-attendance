@@ -1,12 +1,18 @@
 import { ROLES, ROLE_PAGES } from '@/utils/constants'
+import type { Role } from '@/types/api'
 
 export const canAccess = (role: string, page: string): boolean => {
-  const allowedPages = ROLE_PAGES[role as keyof typeof ROLE_PAGES]
+  const allowedPages = ROLE_PAGES[role as Role]
   return allowedPages ? allowedPages.includes(page) : false
 }
 
 export const getAccessiblePages = (role: string): string[] => {
-  return ROLE_PAGES[role as keyof typeof ROLE_PAGES] || []
+  return ROLE_PAGES[role as Role] || []
+}
+
+export const getAllowedRolesForPage = (page: string): Role[] => {
+  const roles = (Object.keys(ROLE_PAGES) as Role[]).filter((role) => ROLE_PAGES[role].includes(page))
+  return roles
 }
 
 export const isAdminRole = (role: string): boolean => {
