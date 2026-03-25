@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, downloadFile } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
+import {
+  adaptAttendanceAlerts,
+  adaptAttendanceSummaryRows,
+  adaptPaginatedAttendanceEvents,
+} from '@/api/adapters';
 import type { AttendanceAlert, AttendanceEvent, AttendanceSummaryRow, PaginatedResponse } from '@/types/api';
+import { track } from '@/utils/telemetry';
 
 export interface AttendanceFilters {
   page?: number;
@@ -17,8 +23,8 @@ export interface AttendanceFilters {
 export function useAttendanceEvents(filters: AttendanceFilters) {
   return useQuery<PaginatedResponse<AttendanceEvent>>({
     queryKey: ['attendance', 'events', filters],
-    queryFn: async () =>
-      (await api.get<PaginatedResponse<AttendanceEvent>>(ENDPOINTS.ATTENDANCE.EVENTS, { params: filters })).data,
+    queryFn: async () => (await api.get(ENDPOINTS.ATTENDANCE.EVENTS, { params: filters })).data,
+    select: (raw) => adaptPaginatedAttendanceEvents(raw, 'attendance.events'),
     refetchInterval: 30000,
     staleTime: 20000,
     refetchOnWindowFocus: false,
@@ -28,7 +34,8 @@ export function useAttendanceEvents(filters: AttendanceFilters) {
 export function useAttendanceSummary(params: Record<string, unknown>) {
   return useQuery<AttendanceSummaryRow[]>({
     queryKey: ['attendance', 'summary', params],
-    queryFn: async () => (await api.get<AttendanceSummaryRow[]>(ENDPOINTS.ATTENDANCE.SUMMARY, { params })).data,
+    queryFn: async () => (await api.get(ENDPOINTS.ATTENDANCE.SUMMARY, { params })).data,
+    select: (raw) => adaptAttendanceSummaryRows(raw, 'attendance.summary'),
     enabled: Object.keys(params).length > 0,
     staleTime: 30000,
     refetchOnWindowFocus: false,
@@ -38,7 +45,8 @@ export function useAttendanceSummary(params: Record<string, unknown>) {
 export function useAttendanceAlerts(params: Record<string, unknown>) {
   return useQuery<AttendanceAlert[]>({
     queryKey: ['attendance', 'alerts', params],
-    queryFn: async () => (await api.get<AttendanceAlert[]>(ENDPOINTS.ATTENDANCE.ALERTS, { params })).data,
+    queryFn: async () => (await api.get(ENDPOINTS.ATTENDANCE.ALERTS, { params })).data,
+    select: (raw) => adaptAttendanceAlerts(raw, 'attendance.alerts'),
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
@@ -58,6 +66,16 @@ export function useOverrideAttendance() {
 }
 
 export function useExportReport() {
-  return (params: Record<string, unknown>, filename: string) =>
-    downloadFile(ENDPOINTS.ATTENDANCE.REPORT_EXPORT, filename, params);
+  return (
+    params: Record<string, unknown>,
+    filename: string,
+    meta?: { page?: string; format?: string }
+  ) => {
+    const extension = filename.includes('.') ? filename.split('.').pop()?.toLowerCase() : undefined;
+    track('export.clicked', {
+      page: meta?.page ?? 'attendance',
+      format: meta?.format ?? extension ?? 'unknown',
+    });
+    return downloadFile(ENDPOINTS.ATTENDANCE.REPORT_EXPORT, filename, params);
+  };
 }

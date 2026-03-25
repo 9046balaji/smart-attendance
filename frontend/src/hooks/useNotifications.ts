@@ -7,6 +7,7 @@ interface NotificationFilters {
   start_date?: string
   end_date?: string
   student_id?: string
+  search?: string
   channel?: 'sms' | 'email'
   message_type?: 'warning_85' | 'critical_75' | 'review_cycle' | 'custom'
   status?: 'sent' | 'failed' | 'bounced' | 'delivered'
@@ -49,7 +50,7 @@ export const useGuardians = (studentId: string) => {
     queryKey: ['guardians', studentId],
     queryFn: async () => {
       if (!studentId) return []
-      const response = await api.get<Guardian[]>(`/api/v1/students/${studentId}/guardians`)
+      const response = await api.get<Guardian[]>(ENDPOINTS.NOTIFICATIONS.GUARDIANS(studentId))
       return response.data
     },
     enabled: !!studentId,
@@ -75,7 +76,7 @@ export const useAddGuardian = () => {
   
   return useMutation({
     mutationFn: async ({ studentId, guardian }: { studentId: string; guardian: Partial<Guardian> }) => {
-      const response = await api.post(`/api/v1/students/${studentId}/guardians`, guardian)
+      const response = await api.post(ENDPOINTS.NOTIFICATIONS.GUARDIAN_CREATE(studentId), guardian)
       return response.data
     },
     onSuccess: (_, variables) => {
@@ -93,7 +94,7 @@ export const useUpdateGuardian = () => {
       guardianId: string; 
       updates: Partial<Guardian> 
     }) => {
-      const response = await api.patch(`/api/v1/students/${studentId}/guardians/${guardianId}`, updates)
+      const response = await api.patch(`${ENDPOINTS.NOTIFICATIONS.GUARDIANS(studentId)}/${guardianId}`, updates)
       return response.data
     },
     onSuccess: (_, variables) => {
@@ -107,7 +108,7 @@ export const useDeleteGuardian = () => {
   
   return useMutation({
     mutationFn: async ({ studentId, guardianId }: { studentId: string; guardianId: string }) => {
-      const response = await api.delete(`/api/v1/students/${studentId}/guardians/${guardianId}`)
+      const response = await api.delete(`${ENDPOINTS.NOTIFICATIONS.GUARDIANS(studentId)}/${guardianId}`)
       return response.data
     },
     onSuccess: (_, variables) => {

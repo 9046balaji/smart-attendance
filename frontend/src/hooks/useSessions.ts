@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
+import { adaptAttendanceEvents, adaptSession, adaptSessions } from '@/api/adapters';
 import type { AttendanceEvent, Session } from '@/types/api';
 
 export interface SessionFilters {
@@ -18,10 +19,11 @@ export interface CreateSessionPayload {
   subject?: string | null;
 }
 
-export function useSessions(filters: SessionFilters) {
+export function useSessions(filters: SessionFilters = {}) {
   return useQuery<Session[]>({
     queryKey: ['sessions', filters],
-    queryFn: async () => (await api.get<Session[]>(ENDPOINTS.SESSIONS.LIST, { params: filters })).data,
+    queryFn: async () => (await api.get(ENDPOINTS.SESSIONS.LIST, { params: filters })).data,
+    select: (raw) => adaptSessions(raw, 'sessions.list'),
     refetchInterval: 30000,
     staleTime: 30000,
     refetchOnWindowFocus: false,
@@ -31,7 +33,10 @@ export function useSessions(filters: SessionFilters) {
 export function useCreateSession() {
   const queryClient = useQueryClient();
   return useMutation<Session, Error, CreateSessionPayload>({
-    mutationFn: async (data) => (await api.post<Session>(ENDPOINTS.SESSIONS.CREATE, data)).data,
+    mutationFn: async (data) => {
+      const raw = (await api.post(ENDPOINTS.SESSIONS.CREATE, data)).data;
+      return adaptSession(raw, 'sessions.create');
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
     },
@@ -41,8 +46,10 @@ export function useCreateSession() {
 export function useEndSession() {
   const queryClient = useQueryClient();
   return useMutation<Session, Error, { sessionId: string; backfillAbsent?: boolean }>({
-    mutationFn: async ({ sessionId, backfillAbsent }) =>
-      (await api.patch<Session>(ENDPOINTS.SESSIONS.END(sessionId), { backfill_absent: backfillAbsent })).data,
+    mutationFn: async ({ sessionId, backfillAbsent }) => {
+      const raw = (await api.patch(ENDPOINTS.SESSIONS.END(sessionId), { backfill_absent: backfillAbsent })).data;
+      return adaptSession(raw, 'sessions.end');
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
     },
@@ -52,7 +59,8 @@ export function useEndSession() {
 export function useSessionAttendance(sessionId: string | null) {
   return useQuery<AttendanceEvent[]>({
     queryKey: ['sessions', sessionId, 'attendance'],
-    queryFn: async () => (await api.get<AttendanceEvent[]>(ENDPOINTS.SESSIONS.ATTENDANCE(sessionId as string))).data,
+    queryFn: async () => (await api.get(ENDPOINTS.SESSIONS.ATTENDANCE(sessionId as string))).data,
+    select: (raw) => adaptAttendanceEvents(raw, 'sessions.attendance'),
     enabled: !!sessionId,
     staleTime: 30000,
     refetchOnWindowFocus: false,

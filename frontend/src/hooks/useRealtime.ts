@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { AttendanceEvent, DashboardStats, Device } from '@/types/api'
 import { api } from '@/api/client'
 import { ENDPOINTS } from '@/api/endpoints'
+import { adaptPaginatedAttendanceEvents } from '@/api/adapters'
 
 export function useRealtime() {
   const [events, setEvents] = useState<AttendanceEvent[]>([])
@@ -24,7 +25,10 @@ export function useRealtime() {
           api.get(ENDPOINTS.ATTENDANCE.EVENTS, { params: { limit: 10 } })
         ])
         if (statsRes.data) setStats(statsRes.data)
-        if (eventsRes.data?.items) setEvents(eventsRes.data.items)
+        if (eventsRes.data) {
+          const normalized = adaptPaginatedAttendanceEvents(eventsRes.data, 'dashboard.realtime.events')
+          setEvents(normalized.items)
+        }
       } catch (err) {
         console.error('Failed to fetch realtime data', err)
       }
