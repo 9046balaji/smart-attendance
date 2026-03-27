@@ -1,0 +1,222 @@
+"""
+SmartClass EAP — Configuration Loader
+
+Loads eap_config.yaml with validation and sensible defaults.
+"""
+
+import os
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+# Default values applied when keys are missing from the YAML
+_DEFAULTS: dict[str, Any] = {
+    "pipeline": {
+        "enable_tier2": True,
+        "enable_tier3": False,
+        "min_valid_variants": 10,
+        "identity_check_threshold": 0.35,
+        "random_seed": 42,
+        "checkpoint_every": 500,
+        "use_gpu": False,
+    },
+    "models": {
+        "detector": "models/scrfd_2.5g_bnkps.onnx",
+        "recognizer": "models/w600k_mbf.onnx",
+    },
+    "tier1": {
+        "brightness_up_gamma": 1.4,
+        "brightness_down_gamma": 0.7,
+        "rotate_left_deg": -15.0,
+        "rotate_right_deg": 15.0,
+        "gaussian_noise_sigma": 10.0,
+        "jpeg_compress_quality": 60,
+        "clahe_clip_limit": 3.0,
+        "clahe_grid_size": [8, 8],
+        "blur_kernel_size": 3,
+        "blur_sigma": 1.0,
+    },
+    "tier2": {
+        "yaw_soft_deg": 20.0,
+        "yaw_hard_deg": 35.0,
+        "pitch_deg": 15.0,
+        "roll_deg": 10.0,
+        "illum_bright": 1.35,
+        "illum_dark": 0.55,
+        "occlusion_top_ratio": 0.20,
+        "occlusion_side_ratio": 0.30,
+        "distance_far_scale": 0.5,
+        "distance_close_scale": 1.3,
+        "glasses_library": "assets/glasses_library/",
+    },
+    "tier3": {
+        "api_key": "",
+        "num_variants": 8,
+        "steps": 4,
+        "seed": 42,
+        "width": 512,
+        "height": 512,
+        "mode": "img2img",
+        "strength": 0.60,
+        "timeout_s": 45,
+        "retry_count": 2,
+        "retry_delay_s": 3.0,
+    },
+    "output": {
+        "bundle_dir": "./faiss_bundle/",
+    },
+    "logging": {
+        "log_level": "INFO",
+        "audit_log_path": "./faiss_bundle/audit_log.jsonl",
+    },
+}
+
+
+def _deep_merge(base: dict, override: dict) -> dict:
+    """Recursively merge override dict into base dict.
+
+    Args:
+        base: Default configuration dictionary.
+        override: User-provided configuration that takes precedence.
+
+    Returns:
+        Merged dictionary with override values taking precedence.
+    """
+    result = base.copy()
+    for key, value in override.items():
+        if key in result and isinstance(result[key], dict) and isinstance(value, dict):
+            result[key] = _deep_merge(result[key], value)
+        else:
+            result[key] = value
+    return result
+
+
+def _validate_config(config: dict) -> None:
+    """Validate configuration values, raising ValueError on invalid entries.
+
+    Args:
+        config: Merged configuration dictionary.
+
+    Raises:
+        ValueError: If any configuration value is out of acceptable range.
+    """
+    pipeline = config["pipeline"]
+
+    if not 0.0 < pipeline["identity_check_threshold"] < 1.0:
+        raise ValueError(
+            f"identity_check_threshold must be in (0, 1), "
+            f"got {pipeline['identity_check_threshold']}"
+        )
+
+    if pipeline["min_valid_variants"] < 1:
+        raise ValueError(
+            f"min_valid_variants must be >= 1, got {pipeline['min_valid_variants']}"
+        )
+
+    if pipeline["checkpoint_every"] < 1:
+        raise ValueError(
+            f"checkpoint_every must be >= 1, got {pipeline['checkpoint_every']}"
+        )
+
+    if pipeline["random_seed"] < 0:
+        raise ValueError(f"random_seed must be >= 0, got {pipeline['random_seed']}")
+
+    tier1 = config["tier1"]
+    if tier1["brightness_up_gamma"] <= 0 or tier1["brightness_down_gamma"] <= 0:
+        raise ValueError("Gamma values must be positive")
+
+    if not 1 <= tier1["jpeg_compress_quality"] <= 100:
+        raise ValueError(
+            f"jpeg_compress_quality must be in [1, 100], "
+            f"got {tier1['jpeg_compress_quality']}"
+        )
+
+    tier3 = config["tier3"]
+    if tier3["mode"] not in ("img2img", "t2i"):
+        raise ValueError(
+            f"tier3.mode must be 'img2img' or 't2i', got {tier3['mode']}"
+        )
+
+    if tier3["num_variants"] < 1:
+        raise ValueError(f"tier3.num_variants must be >= 1, got {tier3['num_variants']}")
+
+    if not 0.0 <= tier3["strength"] <= 1.0:
+        raise ValueError(f"tier3.strength must be in [0, 1], got {tier3['strength']}")
+
+    if tier3["steps"] < 1:
+        raise ValueError(f"tier3.steps must be >= 1, got {tier3['steps']}")
+
+    if tier3["width"] < 64 or tier3["height"] < 64:
+        raise ValueError(
+            f"tier3.width and tier3.height must be >= 64, got "
+            f"({tier3['width']}, {tier3['height']})"
+        )
+
+    if tier3["timeout_s"] < 1:
+        raise ValueError(f"tier3.timeout_s must be >= 1, got {tier3['timeout_s']}")
+
+    if tier3["retry_count"] < 0:
+        raise ValueError(f"tier3.retry_count must be >= 0, got {tier3['retry_count']}")
+
+    if tier3["retry_delay_s"] < 0:
+        raise ValueError(
+            f"tier3.retry_delay_s must be >= 0, got {tier3['retry_delay_s']}"
+        )
+
+
+def load_config(config_path: str) -> dict:
+    """Load and validate EAP configuration from a YAML file.
+
+    Merges user config with defaults so missing keys are filled in.
+    Resolves relative model paths against the config file's directory.
+
+    Args:
+        config_path: Absolute or relative path to eap_config.yaml.
+
+    Returns:
+        Validated configuration dictionary with all keys populated.
+
+    Raises:
+        FileNotFoundError: If config_path does not exist.
+        yaml.YAMLError: If the file is not valid YAML.
+        ValueError: If any configuration value is invalid.
+    """
+    config_path = str(Path(config_path).resolve())
+
+    if not os.path.isfile(config_path):
+        raise FileNotFoundError(f"Config file not found: {config_path}")
+
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            user_config = yaml.safe_load(f) or {}
+    except yaml.YAMLError as e:
+        raise yaml.YAMLError(f"Failed to parse config file {config_path}: {e}") from e
+
+    # Merge user config over defaults
+    config = _deep_merge(_DEFAULTS, user_config)
+
+    # Resolve relative paths against project root (parent of config directory)
+    # This is because eap_config.yaml lives in eap/config/ but paths like
+    # "models/scrfd_2.5g_bnkps.onnx" are relative to the eap/ root.
+    project_root = os.path.dirname(os.path.dirname(config_path))
+    for key in ("detector", "recognizer"):
+        model_path = config["models"][key]
+        if not os.path.isabs(model_path):
+            config["models"][key] = os.path.join(project_root, model_path)
+
+    # Resolve glasses library path
+    glasses_path = config["tier2"]["glasses_library"]
+    if not os.path.isabs(glasses_path):
+        config["tier2"]["glasses_library"] = os.path.join(project_root, glasses_path)
+
+    # Resolve output/logging paths
+    for section, key in [("output", "bundle_dir"), ("logging", "audit_log_path")]:
+        path = config[section][key]
+        if not os.path.isabs(path):
+            config[section][key] = os.path.join(project_root, path)
+
+    _validate_config(config)
+
+    return config

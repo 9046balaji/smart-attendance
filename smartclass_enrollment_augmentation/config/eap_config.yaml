@@ -1,0 +1,90 @@
+# =============================================================================
+# SmartClass EAP Configuration
+# All tunable parameters for the Enrollment Augmentation Pipeline
+# =============================================================================
+
+pipeline:
+  enable_tier2: true                    # Tier-2 pose/geometry synthesis
+  enable_tier3: true                    # Set true when NVIDIA API key is ready
+  min_valid_variants: 10                # Alert if a student gets fewer valid variants
+  identity_check_threshold: 0.35        # Cosine similarity floor for identity preservation
+  random_seed: 42                       # For reproducible output across runs
+  checkpoint_every: 500                 # Save checkpoint every N students
+  use_gpu: false                        # Use GPU for ONNX inference if available
+
+models:
+  detector: "models/scrfd_2.5g_bnkps.onnx"
+  recognizer: "models/w600k_mbf.onnx"
+
+tier1:
+  brightness_up_gamma: 1.4
+  brightness_down_gamma: 0.7
+  rotate_left_deg: -15.0
+  rotate_right_deg: 15.0
+  gaussian_noise_sigma: 10.0
+  jpeg_compress_quality: 60
+  clahe_clip_limit: 3.0
+  clahe_grid_size: [8, 8]
+  blur_kernel_size: 3
+  blur_sigma: 1.0
+
+tier2:
+  # Yaw angles (degrees) for MediaPipe warp
+  yaw_soft_deg: 20.0
+  yaw_hard_deg: 35.0
+  pitch_deg: 15.0
+  roll_deg: 10.0
+  # Illumination gradient range
+  illum_bright: 1.35
+  illum_dark: 0.55
+  # Occlusion ratios
+  occlusion_top_ratio: 0.20
+  occlusion_side_ratio: 0.30
+  # Distance simulation
+  distance_far_scale: 0.5
+  distance_close_scale: 1.3
+  # Glasses overlay
+  glasses_library: "assets/glasses_library/"
+
+tier3:
+  # NVIDIA API key — leave blank to use NVIDIA_API_KEY environment variable
+  # export NVIDIA_API_KEY="nvapi-XXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+  api_key: ""
+
+  # Number of classroom prompt variants to generate (max 14)
+  num_variants: 8
+
+  # CRITICAL: Always use img2img mode.
+  # t2i (text-to-image only) generates random faces → identity check fails
+  # img2img passes the student's face as init_image → identity preserved
+  mode: "img2img"
+
+  # Noise strength: 0.55 = conservative (more face), 0.65 = more variation
+  # Recommended: 0.60 — best trade-off between identity and context injection
+  strength: 0.60
+
+  # FLUX.2-klein-4B is a 4-step distilled model — do not increase steps
+  steps: 4
+  seed: 42
+  width: 512
+  height: 512
+
+  # API reliability settings
+  timeout_s: 45
+  retry_count: 2
+  retry_delay_s: 3.0
+
+output:
+  bundle_dir: "./faiss_bundle/"
+
+logging:
+  log_level: "INFO"
+  audit_log_path: "./faiss_bundle/audit_log.jsonl"
+
+# Background compositor (Vignan classroom reference compositing)
+# No GPU required — uses your actual classroom photos
+compositor:
+  enabled: true
+  refs_dir: "assets/classroom_refs/"
+  seat_config: "assets/seat_configs.json"
+  max_variants: 12      # Adjust: 6 for speed, 12 for coverage, 18 for maximum
