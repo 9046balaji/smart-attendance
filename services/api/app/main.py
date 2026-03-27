@@ -39,6 +39,7 @@ from .routers.audit_routes import router as audit_router
 from .routers.webhook_routes import router as webhook_router
 from .routers.sessions_routes import router as sessions_router
 from .routers.student_enrollment_routes import router as student_enrollment_router
+from .routers.student_portal_routes import router as student_portal_router
 from .routers.dashboard_routes import router as dashboard_router
 from .routers.timetable_routes import router as timetable_router
 from .routers.filters import router as filters_router
@@ -109,6 +110,7 @@ app.include_router(frontend_integration_router)
 app.include_router(legacy_summary_router)
 app.include_router(system_ops_router)
 app.include_router(auth_router)
+app.include_router(student_portal_router)
 app.include_router(audit_router)
 app.include_router(webhook_router)
 app.include_router(sessions_router)

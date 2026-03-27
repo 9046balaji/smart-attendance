@@ -111,7 +111,10 @@ export default function Attendance() {
             <div className="relative w-full md:w-96">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
               <input 
+                id="attendance-search"
+                name="attendance_search"
                 type="text" 
+                autoComplete="off"
                 placeholder="Search by name or ID..." 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

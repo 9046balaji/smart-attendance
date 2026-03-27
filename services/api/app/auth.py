@@ -257,7 +257,7 @@ async def write_audit_log(
             INSERT INTO audit_log (user_id, action, resource, resource_id,
                                    details, ip_address, user_agent)
             VALUES (:user_id, :action, :resource, :resource_id,
-                    :details::jsonb, :ip::inet, :ua)
+                    CAST(:details AS jsonb), CAST(:ip AS inet), :ua)
         """),
         {
             "user_id": user_id,

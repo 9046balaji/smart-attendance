@@ -16,6 +16,7 @@ interface DataTableProps<T> {
   data: T[]
   loading?: boolean
   emptyMessage?: string
+  theme?: 'dark' | 'light'
   onRowClick?: (row: T) => void
   pagination?: {
     page: number
@@ -32,6 +33,7 @@ export default function DataTable<T extends Record<string, unknown>>({
   data,
   loading = false,
   emptyMessage = 'No data available',
+  theme = 'dark',
   onRowClick,
   pagination,
 }: DataTableProps<T>) {
@@ -106,7 +108,10 @@ export default function DataTable<T extends Record<string, unknown>>({
       <GlassCard padding="none" className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
-            <thead className="bg-white/5 border-b border-white/10">
+            <thead className={cn(
+              'border-b',
+              theme === 'light' ? 'bg-slate-100 border-slate-200' : 'bg-white/5 border-white/10'
+            )}>
               <tr>
                 {columns.map((_, i) => (
                   <th key={i} className="px-6 py-4 text-left">
@@ -117,7 +122,7 @@ export default function DataTable<T extends Record<string, unknown>>({
             </thead>
             <tbody>
               {Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b border-white/5">
+                <tr key={i} className={cn('border-b', theme === 'light' ? 'border-slate-100' : 'border-white/5')}>
                   {columns.map((_, j) => (
                     <td key={j} className="px-6 py-4">
                       <SkeletonText />
@@ -136,7 +141,12 @@ export default function DataTable<T extends Record<string, unknown>>({
     <GlassCard padding="none" className="overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full">
-          <thead className="sticky top-0 bg-[#111827] backdrop-blur-xl z-20 border-b border-white/10">
+          <thead className={cn(
+            'sticky top-0 z-20 border-b',
+            theme === 'light'
+              ? 'bg-slate-100/95 backdrop-blur-md border-slate-200'
+              : 'bg-[#111827] backdrop-blur-xl border-white/10'
+          )}>
             <tr>
               {columns.map((col, i) => (
                 <th
@@ -144,8 +154,9 @@ export default function DataTable<T extends Record<string, unknown>>({
                   onClick={() => handleSort(col.key as string, col.sortable)}
                   style={{ width: col.width }}
                   className={cn(
-                    'px-6 py-4 text-left text-xs font-medium text-muted uppercase tracking-wider',
-                    col.sortable && 'cursor-pointer hover:bg-white/5 select-none'
+                    'px-6 py-4 text-left text-xs font-medium uppercase tracking-wider',
+                    theme === 'light' ? 'text-slate-600' : 'text-muted',
+                    col.sortable && (theme === 'light' ? 'cursor-pointer hover:bg-slate-200/60 select-none' : 'cursor-pointer hover:bg-white/5 select-none')
                   )}
                 >
                   <div className="flex items-center gap-2">
@@ -168,8 +179,14 @@ export default function DataTable<T extends Record<string, unknown>>({
             {visibleData.length === 0 ? (
               <tr>
                 <td colSpan={columns.length}>
-                  <div className="py-12 px-6 text-center text-muted flex flex-col items-center gap-3">
-                    <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center text-2xl">
+                  <div className={cn(
+                    'py-12 px-6 text-center flex flex-col items-center gap-3',
+                    theme === 'light' ? 'text-slate-500' : 'text-muted'
+                  )}>
+                    <div className={cn(
+                      'w-16 h-16 rounded-full flex items-center justify-center text-2xl',
+                      theme === 'light' ? 'bg-slate-100' : 'bg-white/5'
+                    )}>
                       📊
                     </div>
                     <p className="text-sm italic">{emptyMessage}</p>
@@ -183,8 +200,8 @@ export default function DataTable<T extends Record<string, unknown>>({
                   onClick={() => onRowClick?.(row)}
                   className={cn(
                     'group relative transition-all',
-                    'border-b border-white/5',
-                    onRowClick && 'cursor-pointer hover:bg-white/5'
+                    theme === 'light' ? 'border-b border-slate-100' : 'border-b border-white/5',
+                    onRowClick && (theme === 'light' ? 'cursor-pointer hover:bg-slate-100/70' : 'cursor-pointer hover:bg-white/5')
                   )}
                 >
                   <td className="absolute left-0 top-0 bottom-0 w-0.5 bg-cyan/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
@@ -192,7 +209,10 @@ export default function DataTable<T extends Record<string, unknown>>({
                     <td
                       key={colIndex}
                       style={{ width: col.width }}
-                      className="px-6 py-4 whitespace-nowrap text-sm text-primary"
+                      className={cn(
+                        'px-6 py-4 whitespace-nowrap text-sm',
+                        theme === 'light' ? 'text-slate-800' : 'text-primary'
+                      )}
                     >
                       {col.render ? col.render(row) : (col.key ? String(row[col.key] ?? '-') : '-')}
                     </td>
@@ -205,8 +225,11 @@ export default function DataTable<T extends Record<string, unknown>>({
       </div>
       
       {pagination && pageCount > 1 && (
-        <div className="flex items-center justify-between px-6 py-4 border-t border-white/10">
-          <div className="text-sm text-muted">
+        <div className={cn(
+          'flex items-center justify-between px-6 py-4 border-t',
+          theme === 'light' ? 'border-slate-200' : 'border-white/10'
+        )}>
+          <div className={cn('text-sm', theme === 'light' ? 'text-slate-600' : 'text-muted')}>
             Showing {Math.min(pagination.page * pagination.perPage - pagination.perPage + 1, pagination.total)} to {Math.min(pagination.page * pagination.perPage, pagination.total)} of {pagination.total}
           </div>
           
@@ -216,7 +239,7 @@ export default function DataTable<T extends Record<string, unknown>>({
               disabled={pagination.page === 1}
               className={cn(
                 'px-3 py-1.5 rounded-md text-sm transition-all',
-                'bg-white/5 hover:bg-white/10 text-primary',
+                theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-800' : 'bg-white/5 hover:bg-white/10 text-primary',
                 'disabled:opacity-40 disabled:cursor-not-allowed'
               )}
             >
@@ -226,7 +249,7 @@ export default function DataTable<T extends Record<string, unknown>>({
             <div className="flex items-center gap-1">
               {getPageButtons().map((btn, i) => (
                 btn === '...' ? (
-                  <span key={`dots-${i}`} className="px-2 text-muted">...</span>
+                  <span key={`dots-${i}`} className={cn('px-2', theme === 'light' ? 'text-slate-500' : 'text-muted')}>...</span>
                 ) : (
                   <button
                     key={btn as number}
@@ -235,7 +258,9 @@ export default function DataTable<T extends Record<string, unknown>>({
                       'min-w-8 px-3 py-1.5 rounded-md text-sm font-medium transition-all',
                       btn === pagination.page
                         ? 'bg-cyan/20 text-cyan ring-1 ring-cyan/50'
-                        : 'bg-white/5 hover:bg-white/10 text-primary'
+                        : theme === 'light'
+                          ? 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                          : 'bg-white/5 hover:bg-white/10 text-primary'
                     )}
                   >
                     {btn}
@@ -249,7 +274,7 @@ export default function DataTable<T extends Record<string, unknown>>({
               disabled={pagination.page === pageCount}
               className={cn(
                 'px-3 py-1.5 rounded-md text-sm transition-all',
-                'bg-white/5 hover:bg-white/10 text-primary',
+                theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-800' : 'bg-white/5 hover:bg-white/10 text-primary',
                 'disabled:opacity-40 disabled:cursor-not-allowed'
               )}
             >

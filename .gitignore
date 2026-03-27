@@ -15,6 +15,18 @@ data.csv
 docs
 reccomanded files
 
+photos
+
+# SmartClass EAP (renamed folder) local/runtime artifacts
+smartclass_enrollment_augmentation/.env
+smartclass_enrollment_augmentation/faiss_bundle/
+smartclass_enrollment_augmentation/faiss_bundle_*/
+smartclass_enrollment_augmentation/variants_output/
+smartclass_enrollment_augmentation/variants_output_*/
+smartclass_enrollment_augmentation/students_real_attached.csv
+smartclass_enrollment_augmentation/test_photos/
+smartclass_enrollment_augmentation/assets/classroom_refs/
+smartclass_enrollment_augmentation/models
 fixes_needed.md
 *.md
 

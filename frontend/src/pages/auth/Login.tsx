@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Camera, User, Lock, Eye, EyeOff, Calendar, Fingerprint } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { track } from '@/utils/telemetry';
 
@@ -15,17 +15,43 @@ const staffSchema = z.object({
 });
 
 const studentSchema = z.object({
-  rollNumber: z.string().regex(/^\d{2}[1-9][A-Z]{2}\d{5}$/, "Invalid roll number format (e.g., 241FA18002)"),
+  rollNumber: z.string().regex(/^\d{2}[1-9][A-Z]{2}\d{5}$/i, "Invalid roll number format (e.g., 241FA18002)"),
   dob: z.string().min(1, "Date of birth is required"),
 });
 
 export default function Login() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'staff' | 'student'>('staff');
+  const location = useLocation();
+
+  const inferInitialTab = (): 'staff' | 'student' => {
+    const state = location.state as { from?: { pathname?: string } } | null;
+    const fromPath = state?.from?.pathname ?? '';
+    const search = new URLSearchParams(location.search);
+    const tabParam = search.get('tab');
+
+    if (tabParam === 'student' || fromPath.startsWith('/student')) {
+      return 'student';
+    }
+    return 'staff';
+  };
+
+  const [activeTab, setActiveTab] = useState<'staff' | 'student'>(inferInitialTab);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const { login, studentLogin } = useAuthStore();
+
+  useEffect(() => {
+    // Keep login intent when redirected from protected student pages.
+    setActiveTab(inferInitialTab());
+    setAuthError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
+  const switchTab = (tab: 'staff' | 'student') => {
+    setActiveTab(tab);
+    setAuthError(null);
+  };
   
   const staffForm = useForm<z.infer<typeof staffSchema>>({
     resolver: zodResolver(staffSchema),
@@ -60,7 +86,7 @@ export default function Login() {
     setIsSubmitting(true);
     setAuthError(null);
     try {
-      await studentLogin(data.rollNumber, data.dob);
+      await studentLogin(data.rollNumber.trim().toUpperCase(), data.dob);
       track('auth.login', {
         role: useAuthStore.getState().role ?? 'student',
         method: 'student',
@@ -116,14 +142,16 @@ export default function Login() {
 
         <div className="flex p-1 bg-white/5 rounded-lg mb-8">
           <button
-            onClick={() => setActiveTab('staff')}
+            type="button"
+            onClick={() => switchTab('staff')}
             data-testid="login-tab-staff"
             className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${activeTab === 'staff' ? 'bg-[#00d4ff]/20 text-[#00d4ff] shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
           >
             Staff Login
           </button>
           <button
-            onClick={() => setActiveTab('student')}
+            type="button"
+            onClick={() => switchTab('student')}
             data-testid="login-tab-student"
             className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${activeTab === 'student' ? 'bg-[#00d4ff]/20 text-[#00d4ff] shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
           >
@@ -148,8 +176,11 @@ export default function Login() {
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
                     {...staffForm.register('username')}
+                    id="staff-username"
+                    name="username"
                     data-testid="staff-username-input"
                     type="text" 
+                    autoComplete="username"
                     placeholder="Username" 
                     className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#00d4ff] focus:ring-1 focus:ring-[#00d4ff] transition-all"
                   />
@@ -162,8 +193,11 @@ export default function Login() {
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
                     {...staffForm.register('password')}
+                    id="staff-password"
+                    name="password"
                     data-testid="staff-password-input"
                     type={showPassword ? "text" : "password"} 
+                    autoComplete="current-password"
                     placeholder="Password" 
                     className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-10 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#00d4ff] focus:ring-1 focus:ring-[#00d4ff] transition-all"
                   />
@@ -215,8 +249,11 @@ export default function Login() {
                   <Fingerprint className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
                     {...studentForm.register('rollNumber')}
+                    id="student-roll-number"
+                    name="rollNumber"
                     data-testid="student-roll-input"
                     type="text" 
+                    autoComplete="username"
                     placeholder="241FA18002" 
                     className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 uppercase placeholder:text-slate-500 focus:outline-none focus:border-[#7c3aed] focus:ring-1 focus:ring-[#7c3aed] transition-all"
                   />
@@ -229,8 +266,11 @@ export default function Login() {
                   <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
                     {...studentForm.register('dob')}
+                    id="student-dob"
+                    name="dob"
                     data-testid="student-dob-input"
                     type="date" 
+                    autoComplete="bday"
                     className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#7c3aed] focus:ring-1 focus:ring-[#7c3aed] transition-all"
                   />
                 </div>

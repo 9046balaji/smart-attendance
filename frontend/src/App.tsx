@@ -108,7 +108,7 @@ function App() {
               
               {/* ── Student Portal (special layout — no sidebar) ── */}
               <Route path="/student/portal" element={
-                <PrivateRoute pageId="student/portal">
+                <PrivateRoute pageId="student/portal" redirectTo="/login?tab=student">
                   <StudentPortal />
                 </PrivateRoute>
               } />
@@ -122,7 +122,11 @@ function App() {
                 
                 {/* All authenticated users */}
                 <Route path="/overview" element={<Overview />} />
-                <Route path="/attendance" element={<Attendance />} />
+                <Route path="/attendance" element={
+                  <PrivateRoute pageId="attendance">
+                    <Attendance />
+                  </PrivateRoute>
+                } />
                 <Route path="/timetable" element={<Timetable />} />
                 <Route path="/summary" element={<Summary />} />
                 <Route path="/analytics" element={<Analytics />} />

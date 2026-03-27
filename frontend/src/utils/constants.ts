@@ -51,5 +51,5 @@ export const ROLE_PAGES: Record<Role, string[]> = {
   admin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'mooc', 'users'],
   faculty: ['overview', 'attendance', 'sessions', 'override', 'timetable', 'summary', 'compliance', 'leave-od', 'notifications'],
   viewer: ['overview', 'attendance', 'summary', 'analytics'],
-  student: ['attendance', 'student/portal'],
+  student: ['student/portal'],
 }

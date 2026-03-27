@@ -31,6 +31,12 @@ export interface StudentODRequest {
   requested_at: string
 }
 
+export interface StudentEligibility {
+  overall_percentage: number
+  overall_status: 'eligible' | 'conditional' | 'barred'
+  subjects: StudentPortalAttendanceRow[]
+}
+
 export function adaptStudent(raw: unknown, context = 'student'): Student {
   const data = toObject(raw, context)
 
@@ -138,4 +144,18 @@ export function adaptStudentODRequests(raw: unknown, context = 'student od reque
     throw new Error(`${context}: expected an array response`)
   }
   return raw.map((entry, index) => adaptStudentODRequest(entry, `${context}[${index}]`))
+}
+
+export function adaptStudentEligibility(raw: unknown, context = 'student eligibility'): StudentEligibility {
+  const data = toObject(raw, context)
+
+  const subjectsRaw = requiredArray(data, 'subjects', context)
+
+  return {
+    overall_percentage: requiredNumber(data, 'overall_percentage', context),
+    overall_status: requiredEnum(data, 'overall_status', ['eligible', 'conditional', 'barred'], context),
+    subjects: subjectsRaw.map((entry, index) =>
+      adaptStudentPortalAttendanceRow(entry, `${context}.subjects[${index}]`)
+    ),
+  }
 }

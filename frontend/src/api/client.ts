@@ -6,6 +6,20 @@ export const getToken = (): string | null => localStorage.getItem('access_token'
 export const setToken = (token: string): void => localStorage.setItem('access_token', token);
 export const clearToken = (): void => localStorage.removeItem('access_token');
 
+const decodeTokenRole = (token: string | null): string | null => {
+  if (!token) return null;
+  try {
+    const payloadPart = token.split('.')[1];
+    if (!payloadPart) return null;
+    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const parsed = JSON.parse(atob(padded)) as { role?: string };
+    return parsed.role ?? null;
+  } catch {
+    return null;
+  }
+};
+
 const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
 
 const apiClient: AxiosInstance = axios.create({
@@ -47,7 +61,19 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
-    if (error.response?.status !== 401 || originalRequest?._retry) {
+    const requestUrl = String(originalRequest?.url ?? '');
+    const role = decodeTokenRole(getToken());
+    const isStudentSession = role === 'student';
+    const isStudentRequest = requestUrl.includes('/api/v1/student/');
+    const isAuthTokenRequest = requestUrl.includes(ENDPOINTS.AUTH.LOGIN) || requestUrl.includes(ENDPOINTS.STUDENT_PORTAL.LOGIN);
+    const isRefreshRequest = requestUrl.includes(ENDPOINTS.AUTH.REFRESH);
+
+    // Student flow does not use the staff refresh-token endpoint.
+    if ((isStudentSession || isStudentRequest) && error.response?.status === 401) {
+      return Promise.reject(error);
+    }
+
+    if (error.response?.status !== 401 || originalRequest?._retry || isAuthTokenRequest || isRefreshRequest) {
       return Promise.reject(error);
     }
 

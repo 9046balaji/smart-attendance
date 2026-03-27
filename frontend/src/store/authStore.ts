@@ -13,6 +13,7 @@ interface AuthState {
   role: Role | null
   isAuthenticated: boolean
   isLoading: boolean
+  hasHydrated: boolean
 
   login: (credentials: LoginCredentials) => Promise<void>
   studentLogin: (studentId: string, dob: string) => Promise<void>
@@ -20,9 +21,23 @@ interface AuthState {
   refreshToken: () => Promise<void>
   checkAuth: () => Promise<void>
   setUser: (user: AuthUser) => void
+  setHasHydrated: (value: boolean) => void
 }
 
 type Role = AuthUser['role']
+
+const decodeJwtRole = (token: string): Role | null => {
+  try {
+    const payloadPart = token.split('.')[1]
+    if (!payloadPart) return null
+    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4)
+    const parsed = JSON.parse(atob(padded)) as { role?: Role }
+    return parsed.role ?? null
+  } catch {
+    return null
+  }
+}
 
 export const useAuthStore = create<AuthState>()(
   devtools(
@@ -33,6 +48,7 @@ export const useAuthStore = create<AuthState>()(
         role: null,
         isAuthenticated: false,
         isLoading: false,
+        hasHydrated: false,
 
         login: async (credentials: LoginCredentials) => {
           set({ isLoading: true })
@@ -115,12 +131,22 @@ export const useAuthStore = create<AuthState>()(
         },
 
         checkAuth: async () => {
-          const { token } = get()
+          const { token, role } = get()
           if (!token) return
           
           try {
             api.defaults.headers.common.Authorization = `Bearer ${token}`
-            const response = await api.get(ENDPOINTS.AUTH.ME)
+            const tokenRole = role ?? decodeJwtRole(token)
+            const primaryEndpoint = tokenRole === 'student' ? '/api/v1/student/me' : ENDPOINTS.AUTH.ME
+            let response
+
+            try {
+              response = await api.get(primaryEndpoint)
+            } catch {
+              // Fallback endpoint helps when persisted role is stale or missing.
+              response = await api.get(primaryEndpoint === ENDPOINTS.AUTH.ME ? '/api/v1/student/me' : ENDPOINTS.AUTH.ME)
+            }
+
             const user = adaptAuthUser(response.data, 'auth.me')
             set({
               user,
@@ -147,10 +173,29 @@ export const useAuthStore = create<AuthState>()(
         setUser: (user: AuthUser) => {
           set({ user, role: user.role, isAuthenticated: !!user })
         },
+
+        setHasHydrated: (value: boolean) => {
+          set({ hasHydrated: value })
+        },
       }),
       {
         name: 'auth-storage',
-        partialize: (state) => ({ token: state.token }),
+        partialize: (state) => ({
+          token: state.token,
+          role: state.role,
+          isAuthenticated: state.isAuthenticated,
+        }),
+        onRehydrateStorage: () => (state) => {
+          if (state?.token) {
+            api.defaults.headers.common.Authorization = `Bearer ${state.token}`
+            useAuthStore.setState({
+              token: state.token,
+              role: state.role ?? decodeJwtRole(state.token),
+              isAuthenticated: true,
+            })
+          }
+          state?.setHasHydrated(true)
+        },
       }
     )
   )

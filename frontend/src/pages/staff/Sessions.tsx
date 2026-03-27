@@ -8,6 +8,26 @@ import { useAuthStore } from '@/store/authStore';
 
 type SessionFilter = 'all' | 'active' | 'ended' | 'scheduled';
 
+function parseSessionDate(value?: string | null): Date | null {
+  if (!value) return null;
+
+  const direct = new Date(value);
+  if (!Number.isNaN(direct.getTime())) {
+    return direct;
+  }
+
+  // Accept plain time strings like "08:30" from older API responses.
+  if (/^\d{2}:\d{2}(:\d{2})?$/.test(value)) {
+    const normalized = value.length === 5 ? `${value}:00` : value;
+    const withAnchorDate = new Date(`1970-01-01T${normalized}`);
+    if (!Number.isNaN(withAnchorDate.getTime())) {
+      return withAnchorDate;
+    }
+  }
+
+  return null;
+}
+
 export default function Sessions() {
   const { user } = useAuthStore();
   const [filter, setFilter] = useState<SessionFilter>('all');
@@ -40,13 +60,14 @@ export default function Sessions() {
   const normalizedSessions = useMemo(
     () => {
       return sessions.map((session) => {
-        const endTime = session.end_time ? new Date(session.end_time) : null;
-        const startTime = new Date(session.start_time);
+        const endTime = parseSessionDate(session.end_time);
+        const startTime = parseSessionDate(session.start_time);
         const status = endTime ? 'ended' : session.status === 'scheduled' ? 'scheduled' : 'active';
         return {
           ...session,
           startTime,
           endTime,
+          startLabel: startTime ? format(startTime, 'dd MMM HH:mm') : session.start_time || '-',
           status,
           displayTitle: session.subject_name ?? session.subject_code ?? session.id,
           displayRoom: session.room_name ?? session.room_id,
@@ -117,6 +138,8 @@ export default function Sessions() {
           <h2 className="text-sm font-semibold text-slate-300">Start New Session</h2>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <input
+              id="session-room-id"
+              name="room_id"
               value={newRoomId}
               onChange={(e) => setNewRoomId(e.target.value)}
               placeholder="Room ID"
@@ -124,6 +147,8 @@ export default function Sessions() {
               className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm"
             />
             <input
+              id="session-class-id"
+              name="class_id"
               value={newClassId}
               onChange={(e) => setNewClassId(e.target.value)}
               placeholder="Class ID"
@@ -131,6 +156,8 @@ export default function Sessions() {
               className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm"
             />
             <input
+              id="session-subject"
+              name="subject"
               value={newSubject}
               onChange={(e) => setNewSubject(e.target.value)}
               placeholder="Subject"
@@ -210,7 +237,7 @@ export default function Sessions() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center"><Clock className="w-4 h-4 mr-2" /> Start</span>
-                  <span>{format(session.startTime, 'dd MMM HH:mm')}</span>
+                  <span>{session.startLabel}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center"><Users className="w-4 h-4 mr-2" /> Attendance</span>

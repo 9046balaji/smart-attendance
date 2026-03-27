@@ -12,23 +12,44 @@ interface PrivateRouteProps {
 }
 
 export const PrivateRoute = ({ children, allowedRoles, pageId, redirectTo = '/login' }: PrivateRouteProps) => {
-  const { isAuthenticated, role } = useAuthStore();
+  const { isAuthenticated, role, hasHydrated, token } = useAuthStore();
   const location = useLocation();
   const resolvedAllowedRoles = allowedRoles ?? (pageId ? getAllowedRolesForPage(pageId) : undefined);
 
-  if (!isAuthenticated) {
+  const tokenRole = (() => {
+    if (!token) return null;
+    try {
+      const payloadPart = token.split('.')[1];
+      if (!payloadPart) return null;
+      const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded)) as { role?: Role };
+      return payload.role ?? null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const effectiveAuthenticated = isAuthenticated || !!token;
+  const effectiveRole = role ?? tokenRole;
+
+  if (!hasHydrated && !token) {
+    return null;
+  }
+
+  if (!effectiveAuthenticated) {
     return <Navigate to={redirectTo} replace state={{ from: location }} />;
   }
 
   // If authenticated but role is null, treat as unauthenticated
-  if (!role) {
+  if (!effectiveRole) {
     return <Navigate to={redirectTo} replace state={{ from: location }} />;
   }
 
-  if (resolvedAllowedRoles && !resolvedAllowedRoles.includes(role)) {
+  if (resolvedAllowedRoles && !resolvedAllowedRoles.includes(effectiveRole)) {
     track('auth.access_denied', {
       path: location.pathname,
-      userRole: role,
+      userRole: effectiveRole,
     });
     return <Navigate to="/unauthorized" replace />;
   }

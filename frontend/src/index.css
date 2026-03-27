@@ -120,3 +120,61 @@ h1, h2, h3, h4, h5, h6 {
 .glow-red {
   box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
 }
+
+/* Scoped light mode overrides for Student Portal readability */
+.student-portal-light .text-primary {
+  color: #0f172a !important;
+}
+
+.student-portal-light .text-muted {
+  color: #475569 !important;
+}
+
+.student-portal-light .glass {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.student-portal-light thead {
+  border-color: rgba(148, 163, 184, 0.35) !important;
+}
+
+.student-portal-light [class*="text-[#f1f5f9]"] {
+  color: #0f172a !important;
+}
+
+.student-portal-light [class*="text-[#94a3b8]"] {
+  color: #475569 !important;
+}
+
+.student-portal-light [class*="bg-[#111827"] {
+  background-color: #f1f5f9 !important;
+}
+
+.student-portal-light [class*="border-white/"] {
+  border-color: rgba(148, 163, 184, 0.35) !important;
+}
+
+.student-portal-light .recharts-cartesian-axis-tick-value,
+.student-portal-light .recharts-text {
+  fill: #475569 !important;
+}
+
+.student-portal-light .recharts-tooltip-wrapper .glass {
+  background: #ffffff !important;
+  border-color: rgba(148, 163, 184, 0.45) !important;
+}
+
+.student-portal-light [class*="bg-[#0a0f1e"] {
+  background-color: #ffffff !important;
+}
+
+.student-portal-light [class*="bg-white/5"] {
+  background-color: rgba(241, 245, 249, 0.9) !important;
+}
+
+.student-portal-light [class*="text-slate-200"],
+.student-portal-light [class*="text-slate-300"],
+.student-portal-light [class*="text-slate-400"] {
+  color: #334155 !important;
+}
