@@ -1,0 +1,292 @@
+"""
+SmartClass EAP — Embedding Aggregator & FAISS Bundle Builder
+
+Aggregates per-student embedding bundles into quality-weighted mean
+embeddings and constructs the FAISS IndexFlatIP index.
+
+Output format matches the edge node's faiss_search.py interface:
+    - faiss_index.bin: IndexFlatIP with L2-normalized 512-dim float32 vectors
+    - student_map.json: dict keyed by string integer index
+    - bundle_manifest.json: version, checksum, metadata
+"""
+
+import hashlib
+import json
+import logging
+import os
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from typing import Optional
+
+import numpy as np
+
+try:
+    import faiss
+
+    _FAISS_AVAILABLE = True
+except ImportError:
+    _FAISS_AVAILABLE = False
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class StudentEntry:
+    """Metadata for a single student in the FAISS bundle.
+
+    This is the exact schema expected by the edge node's faiss_search.py,
+    keyed by the string integer index in student_map.json.
+    """
+
+    student_id: str
+    name: str
+    roll_number: str
+    embedding_idx: int
+    variant_count: int
+    source_quality_score: float
+    enrollment_timestamp: str
+
+
+class EmbeddingAggregator:
+    """Aggregates embeddings and builds the FAISS vector store.
+
+    For each student:
+    1. Receives N valid variant embeddings (each 512-dim, L2-normalized)
+    2. Computes centroid (mean of all embeddings)
+    3. Computes quality weights (cosine similarity of each embedding to centroid)
+    4. Computes quality-weighted mean embedding
+    5. L2-normalizes the final embedding
+    6. Adds to FAISS IndexFlatIP
+
+    The IndexFlatIP performs inner product search on L2-normalized vectors,
+    which is mathematically equivalent to cosine similarity search.
+    """
+
+    EMBEDDING_DIM = 512
+
+    def __init__(self, embedding_dim: int = 512) -> None:
+        """Initialize the embedding aggregator and FAISS index.
+
+        Args:
+            embedding_dim: Dimensionality of face embeddings (default 512).
+
+        Raises:
+            ImportError: If faiss is not installed.
+        """
+        if not _FAISS_AVAILABLE:
+            raise ImportError(
+                "faiss is required for FAISS bundle construction. "
+                "Install with: pip install faiss-cpu==1.7.4"
+            )
+
+        self.dim = embedding_dim
+        self.index = faiss.IndexFlatIP(embedding_dim)
+        self.student_map: dict[str, dict] = {}
+        self._current_idx = 0
+        self._student_stats: list[dict] = []  # For enrollment report
+
+        logger.info(
+            "EmbeddingAggregator initialized: dim=%d, IndexFlatIP", embedding_dim
+        )
+
+    def add_student(
+        self,
+        student_id: str,
+        name: str,
+        roll_number: str,
+        embeddings: list[np.ndarray],
+        source_quality_score: float,
+    ) -> int:
+        """Compute quality-weighted mean embedding and add to FAISS index.
+
+        Args:
+            student_id: Unique student identifier.
+            name: Student's full name.
+            roll_number: Student's roll/enrollment number.
+            embeddings: List of L2-normalized 512-dim embeddings from valid
+                        variants. Must contain at least 1 embedding.
+            source_quality_score: Detection confidence of the source photo.
+
+        Returns:
+            The FAISS index position (integer) for this student.
+
+        Raises:
+            ValueError: If no embeddings provided or dimensions mismatch.
+        """
+        if len(embeddings) == 0:
+            raise ValueError(f"No valid embeddings for student {student_id}")
+
+        # Validate embedding dimensions
+        for i, emb in enumerate(embeddings):
+            if emb.shape != (self.dim,):
+                raise ValueError(
+                    f"Embedding {i} for student {student_id} has shape "
+                    f"{emb.shape}, expected ({self.dim},)"
+                )
+
+        # Stack into matrix: shape (N, 512)
+        emb_matrix = np.vstack(embeddings).astype(np.float32)
+
+        # Step 1: Compute centroid (simple mean)
+        centroid = emb_matrix.mean(axis=0)
+        centroid_norm = np.linalg.norm(centroid)
+        if centroid_norm < 1e-10:
+            # Degenerate case: all embeddings cancel out
+            logger.warning(
+                "Student %s: centroid has near-zero norm, using unweighted mean",
+                student_id,
+            )
+            final_embedding = centroid
+        else:
+            centroid = centroid / centroid_norm
+
+            # Step 2: Compute quality weights (cosine similarity to centroid)
+            # Higher similarity to centroid = more "typical" embedding = more weight
+            weights = (emb_matrix @ centroid).clip(min=0)  # Non-negative
+            weight_sum = weights.sum()
+            if weight_sum < 1e-6:
+                # Fallback: uniform weights
+                weights = np.ones(len(embeddings), dtype=np.float32)
+                weights /= weights.sum()
+            else:
+                weights /= weight_sum
+
+            # Step 3: Quality-weighted mean
+            final_embedding = (weights[:, np.newaxis] * emb_matrix).sum(axis=0)
+
+        # Step 4: L2-normalize for FAISS IndexFlatIP (cosine via inner product)
+        final_norm = np.linalg.norm(final_embedding)
+        if final_norm > 1e-10:
+            final_embedding = final_embedding / final_norm
+        final_embedding = final_embedding.astype(np.float32)
+
+        # Step 5: Add to FAISS index
+        self.index.add(final_embedding.reshape(1, -1))
+        idx = self._current_idx
+
+        # Step 6: Store student metadata (keyed by string index for edge compat)
+        entry = StudentEntry(
+            student_id=student_id,
+            name=name,
+            roll_number=roll_number,
+            embedding_idx=idx,
+            variant_count=len(embeddings),
+            source_quality_score=round(float(source_quality_score), 4),
+            enrollment_timestamp=datetime.now(timezone.utc).isoformat(),
+        )
+        self.student_map[str(idx)] = asdict(entry)
+
+        # Track stats for enrollment report
+        self._student_stats.append({
+            "student_id": student_id,
+            "name": name,
+            "roll_number": roll_number,
+            "variant_count": len(embeddings),
+            "quality_score": round(float(source_quality_score), 4),
+        })
+
+        self._current_idx += 1
+        return idx
+
+    def get_student_stats(self) -> list[dict]:
+        """Return per-student enrollment statistics for reporting.
+
+        Returns:
+            List of dicts with student_id, name, roll_number,
+            variant_count, quality_score.
+        """
+        return self._student_stats.copy()
+
+    def save_bundle(self, output_dir: str) -> str:
+        """Save the complete FAISS bundle to disk.
+
+        Writes:
+        - faiss_index.bin: The FAISS IndexFlatIP index
+        - student_map.json: Student metadata keyed by string index
+        - bundle_manifest.json: Version, counts, checksums
+
+        Args:
+            output_dir: Directory to write the bundle files.
+
+        Returns:
+            Absolute path to the output directory.
+
+        Raises:
+            OSError: If the directory cannot be created or files written.
+        """
+        try:
+            os.makedirs(output_dir, exist_ok=True)
+        except OSError as e:
+            raise OSError(f"Cannot create output directory {output_dir}: {e}") from e
+
+        # Save FAISS index
+        index_path = os.path.join(output_dir, "faiss_index.bin")
+        try:
+            faiss.write_index(self.index, index_path)
+        except Exception as e:
+            raise IOError(f"Failed to write FAISS index to {index_path}: {e}") from e
+
+        # Save student map (edge node reads this directly)
+        map_path = os.path.join(output_dir, "student_map.json")
+        try:
+            with open(map_path, "w", encoding="utf-8") as f:
+                json.dump(self.student_map, f, indent=2, ensure_ascii=False)
+        except IOError as e:
+            raise IOError(f"Failed to write student map to {map_path}: {e}") from e
+
+        # Compute checksums for manifest
+        index_checksum = self._file_checksum(index_path)
+        map_checksum = self._file_checksum(map_path)
+
+        # Save bundle manifest
+        manifest = {
+            "version": "1.0",
+            "student_count": self._current_idx,
+            "embedding_dim": self.dim,
+            "index_type": "IndexFlatIP",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "faiss_index_size_bytes": os.path.getsize(index_path),
+            "checksums": {
+                "faiss_index_bin_sha256": index_checksum,
+                "student_map_json_sha256": map_checksum,
+            },
+        }
+        manifest_path = os.path.join(output_dir, "bundle_manifest.json")
+        try:
+            with open(manifest_path, "w", encoding="utf-8") as f:
+                json.dump(manifest, f, indent=2)
+        except IOError as e:
+            raise IOError(
+                f"Failed to write manifest to {manifest_path}: {e}"
+            ) from e
+
+        logger.info(
+            "FAISS bundle saved: %d students → %s",
+            self._current_idx,
+            output_dir,
+        )
+        return os.path.abspath(output_dir)
+
+    @staticmethod
+    def _file_checksum(file_path: str) -> str:
+        """Compute SHA-256 checksum of a file.
+
+        Args:
+            file_path: Path to the file.
+
+        Returns:
+            Hex-encoded SHA-256 hash.
+        """
+        sha = hashlib.sha256()
+        with open(file_path, "rb") as f:
+            for chunk in iter(lambda: f.read(8192), b""):
+                sha.update(chunk)
+        return sha.hexdigest()
+
+    def get_index_count(self) -> int:
+        """Return the current number of vectors in the FAISS index.
+
+        Returns:
+            Number of indexed student embeddings.
+        """
+        return self.index.ntotal
