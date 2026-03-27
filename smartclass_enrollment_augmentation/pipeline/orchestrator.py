@@ -1,0 +1,627 @@
+"""
+SmartClass EAP — Pipeline Orchestrator
+
+Coordinates all pipeline stages for student enrollment:
+1. Load and validate source image
+2. Detect face, align to 112×112, assess quality
+3. Run Tier-1 classical augmentation (10 variants)
+4. Run Tier-2 pose/geometry synthesis (~15 variants)
+5. Run Tier-3 generative augmentation (optional, ~20 variants)
+6. Validate identity preservation on all variants
+7. Extract embeddings and compute quality-weighted mean
+8. Add to FAISS index
+9. Checkpoint every N students
+10. Generate enrollment report and audit log
+
+Optional: --save-variants writes all augmented images to disk,
+organised one folder per student named {roll_number}_{name}/
+with accepted/ and rejected/ sub-folders so you can visually
+inspect every augmentation tier's output.
+"""
+
+import logging
+import os
+import re
+import time
+from typing import Optional
+
+import cv2
+import numpy as np
+from tqdm import tqdm
+
+from pipeline.preprocessor import FacePreprocessor
+from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
+from pipeline.tier2_pose import Tier2PoseSynthesizer, Tier2Config
+from pipeline.identity_validator import IdentityValidator
+from pipeline.embedding_aggregator import EmbeddingAggregator
+from pipeline.checkpoint_manager import CheckpointManager
+from pipeline.face_swapper import FaceSwapper
+
+from utils.io_helpers import safe_imread, compute_image_hash, load_student_csv
+from utils.audit_logger import AuditLogger
+from utils.report_generator import generate_enrollment_report
+
+
+logger = logging.getLogger(__name__)
+
+# Maximum length of the sanitised name segment in folder names
+_MAX_NAME_LEN = 30
+
+
+def _safe_folder_name(roll: str, name: str, student_id: str) -> str:
+    """Build a filesystem-safe folder name for a student.
+
+    Priority: roll_number if present, otherwise student_id.
+    Name is appended after an underscore, spaces replaced by hyphens,
+    non-alphanumeric characters removed.
+
+    Examples
+    --------
+    roll="R042", name="Arun Kumar"  → "R042_Arun-Kumar"
+    roll="",     name="Arun Kumar"  → "S007_Arun-Kumar"
+    roll="R042", name=""            → "R042"
+    """
+    prefix = roll.strip() if roll.strip() else student_id.strip()
+    # Keep only safe characters in the prefix
+    prefix = re.sub(r"[^\w\-]", "_", prefix)
+
+    if name.strip():
+        safe_name = re.sub(r"\s+", "-", name.strip())          # spaces → hyphens
+        safe_name = re.sub(r"[^\w\-]", "", safe_name)          # strip special chars
+        safe_name = safe_name[:_MAX_NAME_LEN]
+        return f"{prefix}_{safe_name}"
+
+    return prefix
+
+
+class EnrollmentOrchestrator:
+    """Main pipeline coordinator for the Enrollment Augmentation Pipeline.
+
+    Processes students from a CSV manifest, runs augmentation tiers,
+    validates identity, and builds the FAISS bundle. Supports checkpointing
+    and graceful error handling per-student.
+    """
+
+    def __init__(self, config: dict) -> None:
+        """Initialize all pipeline components from configuration.
+
+        Args:
+            config: Validated configuration dictionary (from config_loader).
+
+        Raises:
+            RuntimeError: If critical pipeline components fail to initialize.
+        """
+        self.cfg = config
+        pipeline_cfg = config["pipeline"]
+
+        # Seed global numpy RNG for reproducibility (hard constraint)
+        self._seed = pipeline_cfg["random_seed"]
+        np.random.seed(self._seed)
+
+        use_gpu = pipeline_cfg.get("use_gpu", False)
+
+        # Initialize face detector/preprocessor
+        self.preprocessor = FacePreprocessor(
+            detector_model_path=config["models"]["detector"],
+            use_gpu=use_gpu,
+        )
+
+        # Initialize identity validator (uses same MobileFaceNet as edge)
+        self.validator = IdentityValidator(
+            recognizer_model_path=config["models"]["recognizer"],
+            threshold=pipeline_cfg["identity_check_threshold"],
+            use_gpu=use_gpu,
+        )
+
+        # Initialize Tier-1 augmentor
+        tier1_cfg = Tier1Config(**{
+            k: v for k, v in config.get("tier1", {}).items()
+            if k in Tier1Config.__dataclass_fields__
+        })
+        self.tier1 = Tier1Augmentor(config=tier1_cfg, random_seed=self._seed)
+
+        # Initialize Tier-2 augmentor
+        self.tier2: Optional[Tier2PoseSynthesizer] = None
+        if pipeline_cfg.get("enable_tier2", True):
+            tier2_cfg = Tier2Config(**{
+                k: v for k, v in config.get("tier2", {}).items()
+                if k in Tier2Config.__dataclass_fields__
+            })
+            self.tier2 = Tier2PoseSynthesizer(
+                config=tier2_cfg, random_seed=self._seed
+            )
+
+        # Initialize Face Swapper
+        self.swapper = FaceSwapper(
+            refs_dir        = "assets/classroom_refs/",
+            detector_path   = config["models"]["detector"],
+            recognizer_path = config["models"]["recognizer"],
+            swapper_path    = "models/inswapper_128.onnx",
+            use_gpu         = pipeline_cfg.get("use_gpu", False),
+            max_variants    = 15,
+        )
+        if self.swapper.is_available():
+            logger.info("FaceSwapper ready — students will be placed into real classroom seats")
+        else:
+            logger.info(
+                "FaceSwapper not available. "
+                "Run: python download_inswapper.py  and add classroom JPEGs to assets/classroom_refs/"
+            )
+
+        # Initialize Background Compositor
+        try:
+            from pipeline.background_compositor import BackgroundCompositor
+            comp_cfg = config.get("compositor", {})
+            if comp_cfg.get("enabled", True):
+                self.compositor = BackgroundCompositor(
+                    refs_dir=comp_cfg.get("refs_dir", "assets/classroom_refs/"),
+                    seat_config=comp_cfg.get("seat_config", None),
+                    max_variants=comp_cfg.get("max_variants", 12),
+                )
+            else:
+                self.compositor = None
+        except (ImportError, Exception) as e:
+            logger.warning("BackgroundCompositor unavailable or failed to initialize: %s", e)
+            self.compositor = None
+
+        # Initialize Tier-3 augmentor (optional, GPU required)
+        self.tier3 = None
+        if pipeline_cfg.get("enable_tier3", False):
+            try:
+                from pipeline.tier3_generative import Tier3GenerativeAugmentor, Tier3Config
+                tier3_cfg = Tier3Config(**{
+                    k: v for k, v in config.get("tier3", {}).items()
+                    if k in Tier3Config.__dataclass_fields__
+                })
+                self.tier3 = Tier3GenerativeAugmentor(config=tier3_cfg)
+            except (ImportError, NotImplementedError) as e:
+                logger.warning("Tier-3 unavailable: %s", e)
+                self.tier3 = None
+
+        # Initialize embedding aggregator
+        self.aggregator = EmbeddingAggregator()
+
+        # Initialize audit logger
+        self.audit = AuditLogger(config["logging"]["audit_log_path"])
+
+        # Pipeline statistics
+        self.stats: dict = {
+            "total": 0,
+            "enrolled": 0,
+            "failed_detection": 0,
+            "failed_other": 0,
+            "low_variant_count": 0,
+            "total_variants_accepted": 0,
+            "total_variants_rejected": 0,
+            "skipped_checkpoint": 0,
+        }
+
+        logger.info("EnrollmentOrchestrator initialized successfully")
+
+    # =========================================================================
+    # PUBLIC API
+    # =========================================================================
+
+    def enroll_batch(
+        self,
+        csv_path: str,
+        output_dir: str,
+        resume: bool = False,
+        save_variants_dir: Optional[str] = None,
+    ) -> str:
+        """Process all students from a CSV manifest and build the FAISS bundle.
+
+        Args:
+            csv_path: Path to students.csv manifest file.
+            output_dir: Directory to write the FAISS bundle.
+            resume: If True, attempt to resume from a checkpoint.
+            save_variants_dir: Optional directory to save augmented variant
+                images to disk.  When set, each student gets a sub-folder
+                named ``{roll_number}_{name}/`` (or ``{student_id}_{name}/``
+                when roll is blank) containing two sub-folders::
+
+                    accepted/   ← variants that passed identity check
+                    rejected/   ← variants that failed (for debugging)
+
+                File names are zero-padded and prefixed with the variant name,
+                e.g. ``01_brightness_up.jpg``.  The aligned source crop is
+                always saved as ``00_source.jpg`` inside ``accepted/``.
+
+                Set via CLI: ``--save-variants ./variants_output/``
+
+        Returns:
+            Absolute path to the output directory.
+
+        Raises:
+            FileNotFoundError: If csv_path does not exist.
+        """
+        start_time = time.time()
+
+        # Load all students into memory for indexing and checkpoint support
+        students = list(load_student_csv(csv_path))
+        total = len(students)
+        logger.info("Starting enrollment: %d students from %s", total, csv_path)
+
+        if save_variants_dir:
+            os.makedirs(save_variants_dir, exist_ok=True)
+            logger.info("Variant images will be saved to: %s", save_variants_dir)
+
+        # Initialize checkpoint manager
+        checkpoint_mgr = CheckpointManager(
+            output_dir=output_dir,
+            checkpoint_every=self.cfg["pipeline"]["checkpoint_every"],
+        )
+
+        # Handle resume from checkpoint
+        start_idx = 0
+        if resume:
+            checkpoint = checkpoint_mgr.load_checkpoint()
+            if checkpoint is not None:
+                start_idx = checkpoint[0] + 1
+                self.aggregator.index = checkpoint[1]
+                self.aggregator.student_map = checkpoint[2]
+                self.aggregator._current_idx = checkpoint[1].ntotal
+                self.stats.update(checkpoint[3])
+                self.stats["skipped_checkpoint"] = start_idx
+                logger.info(
+                    "Resumed from checkpoint: skipping first %d students", start_idx
+                )
+
+        # Process students with progress bar
+        min_variants = self.cfg["pipeline"]["min_valid_variants"]
+
+        for idx in tqdm(
+            range(start_idx, total),
+            desc="Enrolling students",
+            initial=start_idx,
+            total=total,
+        ):
+            student = students[idx]
+            self.stats["total"] += 1
+
+            try:
+                self._enroll_single_student(
+                    student,
+                    min_variants,
+                    save_variants_dir=save_variants_dir,
+                )
+            except ValueError as e:
+                self.stats["failed_detection"] += 1
+                self.audit.log_enrollment_failed(student["student_id"], str(e))
+                logger.warning("Student %s failed: %s", student["student_id"], e)
+            except Exception as e:
+                self.stats["failed_other"] += 1
+                self.audit.log_enrollment_failed(
+                    student["student_id"], f"unexpected: {type(e).__name__}"
+                )
+                logger.error(
+                    "Unexpected error for student %s: %s",
+                    student["student_id"],
+                    e,
+                    exc_info=True,
+                )
+
+            # Checkpoint if needed
+            if checkpoint_mgr.should_checkpoint(self.stats["total"]):
+                checkpoint_mgr.save_checkpoint(
+                    last_student_index=idx,
+                    faiss_index=self.aggregator.index,
+                    student_map=self.aggregator.student_map,
+                    stats=self.stats,
+                )
+
+        # Finalize
+        duration = time.time() - start_time
+        self.stats["duration_seconds"] = duration
+
+        # Save FAISS bundle
+        bundle_path = self.aggregator.save_bundle(output_dir)
+
+        # Generate enrollment report
+        report_path = os.path.join(output_dir, "enrollment_report.html")
+        generate_enrollment_report(
+            student_stats=self.aggregator.get_student_stats(),
+            pipeline_stats=self.stats,
+            output_path=report_path,
+        )
+
+        # Write batch summary to audit log
+        self.audit.log_batch_summary(
+            total_students=self.stats["total"],
+            enrolled=self.stats["enrolled"],
+            failed=self.stats["failed_detection"] + self.stats["failed_other"],
+            low_variant=self.stats["low_variant_count"],
+            total_variants_accepted=self.stats["total_variants_accepted"],
+            total_variants_rejected=self.stats["total_variants_rejected"],
+            duration_seconds=duration,
+        )
+
+        # Clear checkpoint on success
+        checkpoint_mgr.clear_checkpoint()
+
+        # Clean up Tier-2 resources
+        if self.tier2 is not None:
+            self.tier2.close()
+
+        self._print_summary()
+
+        if save_variants_dir:
+            print(f"[EAP] Variant images saved to: {os.path.abspath(save_variants_dir)}")
+
+        return bundle_path
+
+    # =========================================================================
+    # PRIVATE — SINGLE STUDENT
+    # =========================================================================
+
+    def _enroll_single_student(
+        self,
+        student: dict,
+        min_variants: int,
+        save_variants_dir: Optional[str] = None,
+    ) -> None:
+        """Process a single student through the full augmentation pipeline.
+
+        All intermediate images live only in memory (numpy arrays).
+        If *save_variants_dir* is provided, accepted and rejected images
+        are written to disk after identity validation.
+
+        Args:
+            student: Dict with student_id, name, roll_number, photo_path.
+            min_variants: Minimum valid variants required (alert if below).
+            save_variants_dir: Root directory for per-student variant folders.
+                               None means no images are written to disk.
+
+        Raises:
+            ValueError: If the source image fails preprocessing.
+        """
+        student_id   = student["student_id"]
+        photo_path   = student["photo_path"]
+        name         = student.get("name", "")
+        roll_number  = student.get("roll_number", "")
+
+        # Log enrollment start (image hash only — no PII in audit trail)
+        image_hash = compute_image_hash(photo_path)
+        self.audit.log_enrollment_start(student_id, image_hash)
+
+        # --- Stage 1: Preprocess ---
+        img    = safe_imread(photo_path)
+        result = self.preprocessor.preprocess(img)
+        aligned_face = result.aligned_face        # 112×112 BGR, RAM only
+
+        # Get source embedding for identity checks
+        source_embedding = self.validator.get_embedding(aligned_face)
+
+        # --- Stage 2: Augment ---
+        all_candidates: list[tuple[str, np.ndarray]] = []
+        all_candidates.append(("source", aligned_face))
+
+        # Tier-1: 10 classical variants
+        all_candidates.extend(self.tier1.augment(aligned_face))
+
+        # Tier-2: ~15 pose/geometry variants (if enabled)
+        if self.tier2 is not None:
+            try:
+                all_candidates.extend(self.tier2.augment(aligned_face))
+            except Exception as e:
+                logger.warning(
+                    "Tier-2 failed for %s: %s — continuing with Tier-1 only",
+                    student_id, e,
+                )
+
+        # Background Compositor — student face composited onto classroom reference photos
+        if hasattr(self, 'compositor') and self.compositor is not None and self.compositor.is_available():
+            try:
+                bg_variants = self.compositor.augment(aligned_face)
+                all_candidates.extend(bg_variants)
+                logger.debug(
+                    "BackgroundCompositor: %d variants for student %s",
+                    len(bg_variants), student_id,
+                )
+            except Exception as e:
+                logger.warning(
+                    "BackgroundCompositor failed for %s: %s — continuing without background variants",
+                    student_id, e,
+                )
+
+        # Face swapper — student placed into real seated positions in classroom photos
+        if hasattr(self, 'swapper') and self.swapper is not None and self.swapper.is_available():
+            try:
+                swap_variants = self.swapper.augment(aligned_face, source_embedding)
+                all_candidates.extend(swap_variants)
+                logger.debug(
+                    "FaceSwapper: %d seated variants for student %s",
+                    len(swap_variants), student_id,
+                )
+            except Exception as e:
+                logger.warning(
+                    "FaceSwapper failed for %s: %s — continuing without swap variants",
+                    student_id, e,
+                )
+
+        # Tier-3: ~20 generative variants (if enabled and available)
+        if self.tier3 is not None:
+            try:
+                all_candidates.extend(self.tier3.augment(aligned_face))
+            except NotImplementedError:
+                pass
+            except Exception as e:
+                logger.warning(
+                    "Tier-3 failed for %s: %s — continuing without generative variants",
+                    student_id, e,
+                )
+
+        # --- Stage 3: Validate identity ---
+        accepted, rejected = self.validator.batch_validate(
+            source_embedding, all_candidates
+        )
+
+        num_accepted = len(accepted)
+        num_rejected = len(rejected)
+
+        self.stats["total_variants_accepted"] += num_accepted
+        self.stats["total_variants_rejected"] += num_rejected
+
+        # Check minimum variant threshold
+        if num_accepted < min_variants:
+            self.stats["low_variant_count"] += 1
+            self.audit.log_low_variant_alert(student_id, num_accepted, min_variants)
+            logger.warning(
+                "Student %s: only %d valid variants (< %d minimum)",
+                student_id, num_accepted, min_variants,
+            )
+
+        if num_accepted == 0:
+            raise ValueError(f"No valid variants produced for student {student_id}")
+
+        # --- Stage 4 (optional): Save variant images to disk ---
+        if save_variants_dir:
+            self._save_student_variants(
+                student_id=student_id,
+                name=name,
+                roll_number=roll_number,
+                all_candidates=all_candidates,
+                accepted=accepted,
+                rejected=rejected,
+                root_dir=save_variants_dir,
+            )
+
+        # --- Stage 5: Extract embeddings ---
+        embeddings: list[np.ndarray] = [source_embedding]
+        for variant_name, img_variant, _ in accepted:
+            if variant_name != "source":
+                embeddings.append(self.validator.get_embedding(img_variant))
+
+        # --- Stage 6: Add to FAISS ---
+        quality_score = result.quality.confidence
+        self.aggregator.add_student(
+            student_id=student_id,
+            name=name,
+            roll_number=roll_number,
+            embeddings=embeddings,
+            source_quality_score=quality_score,
+        )
+
+        # Compute mean similarity for audit log
+        similarities = [sim for _, _, sim in accepted]
+        mean_sim = float(np.mean(similarities)) if similarities else 0.0
+
+        self.audit.log_enrollment_complete(
+            student_id=student_id,
+            variant_count=len(all_candidates),
+            accepted_count=num_accepted,
+            rejected_count=num_rejected,
+            mean_similarity=mean_sim,
+        )
+
+        self.stats["enrolled"] += 1
+
+    # =========================================================================
+    # PRIVATE — VARIANT SAVING
+    # =========================================================================
+
+    def _save_student_variants(
+        self,
+        student_id: str,
+        name: str,
+        roll_number: str,
+        all_candidates: list[tuple[str, np.ndarray]],
+        accepted: list[tuple[str, np.ndarray, float]],
+        rejected: list[tuple[str, float]],
+        root_dir: str,
+    ) -> None:
+        """Save all variant images to a per-student folder on disk."""
+        folder_name = _safe_folder_name(roll_number, name, student_id)
+        student_dir = os.path.join(root_dir, folder_name)
+
+        accepted_dir = os.path.join(student_dir, "accepted")
+        os.makedirs(accepted_dir, exist_ok=True)
+
+        candidate_dict = {k: v for k, v in all_candidates}
+
+        # --- Write accepted variants ---
+        encode_params = [cv2.IMWRITE_JPEG_QUALITY, 95]
+        for idx, (variant_name, img, similarity) in enumerate(accepted):
+            # Filename: 00_source.jpg, 01_brightness_up.jpg, …
+            filename = f"{idx:02d}_{variant_name}.jpg"
+            filepath = os.path.join(accepted_dir, filename)
+            try:
+                cv2.imwrite(filepath, img, encode_params)
+            except cv2.error as e:
+                logger.warning(
+                    "Could not save variant %s for %s: %s",
+                    variant_name, student_id, e,
+                )
+
+        # --- Write rejected variants ---
+        if rejected:
+            rejected_dir = os.path.join(student_dir, "rejected")
+            os.makedirs(rejected_dir, exist_ok=True)
+            for idx, (variant_name, similarity) in enumerate(rejected):
+                img = candidate_dict.get(variant_name)
+                if img is not None:
+                    filename = f"{idx:02d}_{variant_name}.jpg"
+                    filepath = os.path.join(rejected_dir, filename)
+                    try:
+                        cv2.imwrite(filepath, img, encode_params)
+                    except cv2.error:
+                        pass
+
+        # --- Write a similarity score manifest ---
+        # A plain text file so you can open it in any editor
+        manifest_lines = [
+            f"# Variant similarity scores for {name or student_id} ({roll_number})",
+            f"# Identity threshold: {self.validator.threshold:.2f}",
+            f"# Accepted: {len(accepted)}   Rejected: {len(rejected)}",
+            "",
+        ]
+        for idx, (variant_name, _, similarity) in enumerate(accepted):
+            manifest_lines.append(
+                f"{idx:02d}_accepted  {variant_name:<28}  sim={similarity:.4f}"
+            )
+        for idx, (variant_name, similarity) in enumerate(rejected):
+            manifest_lines.append(
+                f"{idx:02d}_rejected  {variant_name:<28}  sim={similarity:.4f}  "
+                f"(below threshold)"
+            )
+
+        manifest_path = os.path.join(student_dir, "variants_manifest.txt")
+        try:
+            with open(manifest_path, "w", encoding="utf-8") as f:
+                f.write("\n".join(manifest_lines) + "\n")
+        except IOError as e:
+            logger.warning("Could not write manifest for %s: %s", student_id, e)
+
+        logger.debug(
+            "Saved %d accepted variant images for %s -> %s",
+            len(accepted), student_id, student_dir,
+        )
+
+    # =========================================================================
+    # PRIVATE — SUMMARY PRINT
+    # =========================================================================
+
+    def _print_summary(self) -> None:
+        """Print enrollment summary to console."""
+        s = self.stats
+        total_variants = s["total_variants_accepted"] + s["total_variants_rejected"]
+        accept_rate  = s["total_variants_accepted"] / max(1, total_variants)
+        avg_variants = s["total_variants_accepted"] / max(1, s["enrolled"])
+        duration     = s.get("duration_seconds", 0)
+
+        mins = int(duration // 60)
+        secs = int(duration % 60)
+
+        print(f"\n{'='*60}")
+        print("EAP ENROLLMENT COMPLETE")
+        print(f"  Students processed   : {s['total']}")
+        print(f"  Successfully enrolled: {s['enrolled']}")
+        print(f"  Failed (detection)   : {s['failed_detection']}")
+        print(f"  Failed (other)       : {s['failed_other']}")
+        print(f"  Low variant alerts   : {s['low_variant_count']}")
+        print(f"  Variant accept rate  : {accept_rate:.1%}")
+        print(f"  Avg variants/student : {avg_variants:.1f}")
+        print(f"  Duration             : {mins}m {secs}s")
+        if s.get("skipped_checkpoint", 0) > 0:
+            print(f"  Resumed from student : {s['skipped_checkpoint']}")
+        print(f"{'='*60}\n")
