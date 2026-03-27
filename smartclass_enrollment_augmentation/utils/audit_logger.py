@@ -1,0 +1,203 @@
+"""
+SmartClass EAP — DPDP-Compliant Audit Logger
+
+Writes append-only JSON-lines audit log with hashed student IDs.
+No PII (names, images, raw biometrics) ever appears in the audit trail.
+"""
+
+import hashlib
+import json
+import os
+import logging
+from datetime import datetime, timezone
+from typing import Optional
+
+
+logger = logging.getLogger(__name__)
+
+
+class AuditLogger:
+    """Append-only audit logger for DPDP Act 2023 compliance.
+
+    Each log entry contains only:
+    - student_id_hash (SHA-256 of student_id)
+    - timestamp (UTC ISO 8601)
+    - event type
+    - numeric metadata (counts, scores — no images, no names)
+
+    Attributes:
+        log_path: Absolute path to the audit log file (.jsonl).
+    """
+
+    def __init__(self, log_path: str) -> None:
+        """Initialize the audit logger.
+
+        Args:
+            log_path: Path to the .jsonl audit log file. Parent dirs created
+                      automatically if they don't exist.
+
+        Raises:
+            OSError: If the log file cannot be created or opened.
+        """
+        self.log_path = log_path
+        try:
+            os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        except OSError as e:
+            raise OSError(f"Cannot create audit log directory: {e}") from e
+
+    @staticmethod
+    def _hash_id(student_id: str) -> str:
+        """Compute SHA-256 hash of a student ID for pseudonymization.
+
+        Args:
+            student_id: Raw student identifier.
+
+        Returns:
+            Hex-encoded SHA-256 hash string.
+        """
+        return hashlib.sha256(student_id.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _hash_image(image_bytes: bytes) -> str:
+        """Compute SHA-256 hash of image data for audit trail.
+
+        Args:
+            image_bytes: Raw bytes of the source image.
+
+        Returns:
+            Hex-encoded SHA-256 hash string.
+        """
+        return hashlib.sha256(image_bytes).hexdigest()
+
+    def _write_entry(self, entry: dict) -> None:
+        """Append a single JSON entry to the audit log.
+
+        Args:
+            entry: Dictionary to serialize as one JSON line.
+
+        Raises:
+            IOError: If the log file cannot be written.
+        """
+        try:
+            with open(self.log_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        except IOError as e:
+            logger.error("Failed to write audit log entry: %s", e)
+            raise
+
+    def log_enrollment_start(
+        self,
+        student_id: str,
+        source_image_hash: str,
+    ) -> None:
+        """Log the start of a student's enrollment processing.
+
+        Args:
+            student_id: Raw student ID (will be hashed before logging).
+            source_image_hash: Pre-computed hash of the source image bytes.
+        """
+        self._write_entry({
+            "event": "enrollment_start",
+            "student_id_hash": self._hash_id(student_id),
+            "source_image_hash": source_image_hash,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+
+    def log_enrollment_complete(
+        self,
+        student_id: str,
+        variant_count: int,
+        accepted_count: int,
+        rejected_count: int,
+        mean_similarity: float,
+    ) -> None:
+        """Log successful completion of a student's enrollment.
+
+        Args:
+            student_id: Raw student ID (will be hashed).
+            variant_count: Total augmented variants generated.
+            accepted_count: Variants that passed identity check.
+            rejected_count: Variants that failed identity check.
+            mean_similarity: Average cosine similarity of accepted variants.
+        """
+        self._write_entry({
+            "event": "enrollment_complete",
+            "student_id_hash": self._hash_id(student_id),
+            "variant_count": variant_count,
+            "accepted_count": accepted_count,
+            "rejected_count": rejected_count,
+            "mean_similarity": round(mean_similarity, 4),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+
+    def log_enrollment_failed(
+        self,
+        student_id: str,
+        reason: str,
+    ) -> None:
+        """Log a failed enrollment attempt.
+
+        Args:
+            student_id: Raw student ID (will be hashed).
+            reason: Machine-readable failure reason (no PII).
+        """
+        self._write_entry({
+            "event": "enrollment_failed",
+            "student_id_hash": self._hash_id(student_id),
+            "reason": reason,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+
+    def log_low_variant_alert(
+        self,
+        student_id: str,
+        variant_count: int,
+        min_required: int,
+    ) -> None:
+        """Log a low-variant-count alert for manual review.
+
+        Args:
+            student_id: Raw student ID (will be hashed).
+            variant_count: Actual valid variants produced.
+            min_required: Minimum required variants from config.
+        """
+        self._write_entry({
+            "event": "low_variant_alert",
+            "student_id_hash": self._hash_id(student_id),
+            "variant_count": variant_count,
+            "min_required": min_required,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+
+    def log_batch_summary(
+        self,
+        total_students: int,
+        enrolled: int,
+        failed: int,
+        low_variant: int,
+        total_variants_accepted: int,
+        total_variants_rejected: int,
+        duration_seconds: float,
+    ) -> None:
+        """Log aggregate batch statistics at pipeline completion.
+
+        Args:
+            total_students: Total students in input CSV.
+            enrolled: Successfully enrolled count.
+            failed: Failed enrollment count.
+            low_variant: Students with < min variants.
+            total_variants_accepted: Total accepted augmented variants.
+            total_variants_rejected: Total rejected variants.
+            duration_seconds: Wall-clock time for the batch.
+        """
+        self._write_entry({
+            "event": "batch_summary",
+            "total_students": total_students,
+            "enrolled": enrolled,
+            "failed": failed,
+            "low_variant_alerts": low_variant,
+            "total_variants_accepted": total_variants_accepted,
+            "total_variants_rejected": total_variants_rejected,
+            "duration_seconds": round(duration_seconds, 2),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
