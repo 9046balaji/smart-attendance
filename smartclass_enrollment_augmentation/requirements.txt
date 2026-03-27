@@ -1,0 +1,37 @@
+# SmartClass EAP — Core Dependencies
+# Python 3.11+ required
+
+# Computer Vision & Image Processing
+opencv-python-headless==4.9.0.80
+numpy==1.26.4
+Pillow==10.3.0
+
+# ONNX Runtime (CPU — install onnxruntime-gpu for GPU support)
+onnxruntime==1.17.1
+
+# Face Detection & Alignment
+insightface==0.7.3
+
+# Face Mesh (Tier-2 pose synthesis)
+mediapipe==0.10.14
+
+# FAISS Vector Search
+faiss-cpu==1.7.4
+
+# Configuration
+PyYAML==6.0.1
+
+# Progress Bars
+tqdm==4.66.2
+
+# Testing
+pytest==8.1.1
+pytest-cov==5.0.0
+
+# Note: For GPU-accelerated inference, replace:
+#   onnxruntime -> onnxruntime-gpu==1.17.1
+#   faiss-cpu   -> faiss-gpu==1.7.4
+#
+# Tier-3 generative augmentation (optional, GPU only):
+#   torch==2.2.0 torchvision==0.17.0
+#   diffusers==0.27.0 transformers==4.40.0 accelerate==0.29.0
