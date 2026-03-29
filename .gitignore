@@ -109,6 +109,8 @@ db.sqlite3-journal
 *.sqlite
 *.sqlite-journal
 
+facial_recognition-main
+
 # Flask stuff:
 instance/
 .webassets-cache
