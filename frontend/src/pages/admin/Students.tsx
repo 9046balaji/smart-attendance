@@ -50,14 +50,24 @@ function getApiErrorMessage(error: unknown, fallback: string): string {
 }
 
 function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: () => void }) {
-  const [mode, setMode] = useState<'file' | 'camera'>('file');
+  const [mode, setMode] = useState<'file' | 'camera' | 'guided'>('file');
   const [file, setFile] = useState<File | null>(null);
   const [capturedFile, setCapturedFile] = useState<File | null>(null);
+  const [guidedShots, setGuidedShots] = useState<File[]>([]);
+  const [guidedStep, setGuidedStep] = useState(0);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const enrollFace = useEnrollFace();
+
+  const GUIDED_POSES = [
+    'Look straight',
+    'Turn slightly left',
+    'Turn slightly right',
+    'Tilt slightly up',
+    'Natural smile',
+  ];
 
   const stopCamera = () => {
     if (streamRef.current) {
@@ -71,7 +81,7 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
 
   useEffect(() => {
     const startCamera = async () => {
-      if (mode !== 'camera') {
+      if (mode === 'file') {
         stopCamera();
         return;
       }
@@ -94,7 +104,7 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
-  const captureFromCamera = (): File | null => {
+  const captureFromCamera = (filename = `${student.id}_camera_enroll.jpg`): File | null => {
     if (!videoRef.current || !canvasRef.current) return null;
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -114,13 +124,34 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
     for (let i = 0; i < binary.length; i += 1) {
       bytes[i] = binary.charCodeAt(i);
     }
-    return new File([bytes], `${student.id}_camera_enroll.jpg`, { type: 'image/jpeg' });
+    return new File([bytes], filename, { type: 'image/jpeg' });
+  };
+
+  const captureGuidedShot = () => {
+    const shot = captureFromCamera(`${student.id}_guided_${guidedStep + 1}.jpg`);
+    if (!shot) {
+      toast.error('Could not capture guided photo.');
+      return;
+    }
+    const nextShots = [...guidedShots, shot].slice(0, GUIDED_POSES.length);
+    setGuidedShots(nextShots);
+    setGuidedStep(Math.min(nextShots.length, GUIDED_POSES.length - 1));
+    toast.success(`Captured step ${nextShots.length}/${GUIDED_POSES.length}`);
   };
 
   const submit = () => {
-    const selected = mode === 'camera' ? capturedFile : file;
+    const selected =
+      mode === 'camera'
+        ? capturedFile
+        : mode === 'guided'
+          ? guidedShots[guidedShots.length - 1] ?? null
+          : file;
     if (!selected) {
-      toast.error(mode === 'camera' ? 'Please capture a photo first.' : 'Please select an image.');
+      if (mode === 'guided') {
+        toast.error('Please complete at least one guided capture.');
+      } else {
+        toast.error(mode === 'camera' ? 'Please capture a photo first.' : 'Please select an image.');
+      }
       return;
     }
 
@@ -159,19 +190,39 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
         </div>
 
         <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg border border-white/10 bg-black/10 p-1">
+        <div className="mb-4 grid grid-cols-3 gap-2 rounded-lg border border-white/10 bg-black/10 p-1">
           <button
             type="button"
-            onClick={() => setMode('file')}
+            onClick={() => {
+              setMode('file');
+              setCapturedFile(null);
+            }}
             className={`rounded-md px-3 py-2 text-sm ${mode === 'file' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
           >
             Upload File
           </button>
           <button
             type="button"
-            onClick={() => setMode('camera')}
+            onClick={() => {
+              setMode('camera');
+              setGuidedShots([]);
+              setGuidedStep(0);
+            }}
             className={`rounded-md px-3 py-2 text-sm ${mode === 'camera' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
           >
             Use Camera
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('guided');
+              setCapturedFile(null);
+              setGuidedShots([]);
+              setGuidedStep(0);
+            }}
+            className={`rounded-md px-3 py-2 text-sm ${mode === 'guided' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
+          >
+            Guided
           </button>
         </div>
 
@@ -189,25 +240,52 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
               <canvas ref={canvasRef} className="hidden" />
             </div>
             {cameraError ? <p className="text-sm text-red-300">{cameraError}</p> : null}
-            <button
-              type="button"
-              onClick={() => {
-                const shot = captureFromCamera();
-                if (!shot) {
-                  toast.error('Could not capture image from camera.');
-                  return;
-                }
-                setCapturedFile(shot);
-                toast.success('Photo captured.');
-              }}
-              className="inline-flex items-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-300"
-            >
-              <Camera className="mr-2 h-4 w-4" />
-              Capture Photo
-            </button>
-            <p className="text-xs text-slate-400">
-              {capturedFile ? `Captured: ${capturedFile.name}` : 'No photo captured yet.'}
-            </p>
+            {mode === 'camera' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const shot = captureFromCamera();
+                    if (!shot) {
+                      toast.error('Could not capture image from camera.');
+                      return;
+                    }
+                    setCapturedFile(shot);
+                    toast.success('Photo captured.');
+                  }}
+                  className="inline-flex items-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-300"
+                >
+                  <Camera className="mr-2 h-4 w-4" />
+                  Capture Photo
+                </button>
+                <p className="text-xs text-slate-400">
+                  {capturedFile ? `Captured: ${capturedFile.name}` : 'No photo captured yet.'}
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="rounded-lg border border-white/10 bg-white/5 p-3">
+                  <p className="text-sm text-slate-200">
+                    Step {Math.min(guidedShots.length + 1, GUIDED_POSES.length)}/{GUIDED_POSES.length}: {GUIDED_POSES[Math.min(guidedStep, GUIDED_POSES.length - 1)]}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Capture each pose for better enrollment quality. Enrollment uses the latest captured guided frame.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={captureGuidedShot}
+                  disabled={guidedShots.length >= GUIDED_POSES.length}
+                  className="inline-flex items-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-300 disabled:opacity-50"
+                >
+                  <Camera className="mr-2 h-4 w-4" />
+                  Capture Guided Shot
+                </button>
+                <div className="text-xs text-slate-400">
+                  Captured {guidedShots.length}/{GUIDED_POSES.length}
+                </div>
+              </>
+            )}
           </div>
         )}
 
