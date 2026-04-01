@@ -60,10 +60,16 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error?.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+
+    if (!originalRequest) {
+      return Promise.reject(error);
+    }
+
+    const token = getToken();
 
     const requestUrl = String(originalRequest?.url ?? '');
-    const role = decodeTokenRole(getToken());
+    const role = decodeTokenRole(token);
     const isStudentSession = role === 'student';
     const isStudentRequest = requestUrl.includes('/api/v1/student/');
     const isAuthTokenRequest = requestUrl.includes(ENDPOINTS.AUTH.LOGIN) || requestUrl.includes(ENDPOINTS.STUDENT_PORTAL.LOGIN);
@@ -78,11 +84,17 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // Do not trigger refresh for anonymous sessions.
+    if (!token) {
+      return Promise.reject(error);
+    }
+
     if (isRefreshing) {
       return new Promise<string>((resolve, reject) => {
         failedQueue.push({ resolve, reject });
       })
         .then((token) => {
+          originalRequest.headers = originalRequest.headers ?? {};
           originalRequest.headers.Authorization = `Bearer ${token}`;
           return apiClient(originalRequest);
         })
@@ -103,6 +115,7 @@ apiClient.interceptors.response.use(
       setToken(newToken);
       processQueue(null, newToken);
 
+      originalRequest.headers = originalRequest.headers ?? {};
       originalRequest.headers.Authorization = `Bearer ${newToken}`;
       return apiClient(originalRequest);
     } catch (refreshError) {

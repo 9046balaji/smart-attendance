@@ -51,11 +51,32 @@ const LoadingFallback = () => (
 
 // Public route component that redirects authenticated users
 const PublicRoute = ({ children }: { children: React.ReactNode }) => {
-  const { isAuthenticated, role } = useAuthStore();
-  
-  if (isAuthenticated) {
+  const { isAuthenticated, role, token, hasHydrated } = useAuthStore();
+
+  const tokenRole = (() => {
+    if (!token) return null;
+    try {
+      const payloadPart = token.split('.')[1];
+      if (!payloadPart) return null;
+      const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded)) as { role?: string };
+      return payload.role ?? null;
+    } catch {
+      return null;
+    }
+  })();
+
+  if (!hasHydrated && !token) {
+    return null;
+  }
+
+  const effectiveAuthenticated = isAuthenticated || !!token;
+  const effectiveRole = role ?? tokenRole;
+
+  if (effectiveAuthenticated) {
     // Students go to student portal, others go to overview
-    return role === 'student' 
+    return effectiveRole === 'student' 
       ? <Navigate to="/student/portal" replace /> 
       : <Navigate to="/overview" replace />;
   }
