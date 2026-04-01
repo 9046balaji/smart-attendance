@@ -60,10 +60,14 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
   const [capturedFile, setCapturedFile] = useState<File | null>(null);
   const [guidedShots, setGuidedShots] = useState<GuidedShot[]>([]);
   const [guidedStep, setGuidedStep] = useState(0);
+  const [guidedCountdown, setGuidedCountdown] = useState<number | null>(null);
+  const [isGuidedAutoCapturing, setIsGuidedAutoCapturing] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const guidedShotsRef = useRef<GuidedShot[]>([]);
+  const guidedAutoStopRef = useRef(false);
   const enrollFace = useEnrollFace();
 
   const GUIDED_POSES = [
@@ -75,6 +79,9 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
   ];
 
   const stopCamera = () => {
+    guidedAutoStopRef.current = true;
+    setIsGuidedAutoCapturing(false);
+    setGuidedCountdown(null);
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -108,6 +115,10 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
     return () => stopCamera();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
+
+  useEffect(() => {
+    guidedShotsRef.current = guidedShots;
+  }, [guidedShots]);
 
   const calculateSharpness = (context: CanvasRenderingContext2D, width: number, height: number): number => {
     if (width < 3 || height < 3) return 0;
@@ -170,16 +181,57 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
     };
   };
 
-  const captureGuidedShot = () => {
-    const shot = captureFromCamera(`${student.id}_guided_${guidedStep + 1}.jpg`);
+  const captureGuidedShot = (showToast = true): boolean => {
+    const current = guidedShotsRef.current;
+    const nextIndex = current.length + 1;
+    const shot = captureFromCamera(`${student.id}_guided_${nextIndex}.jpg`);
     if (!shot) {
-      toast.error('Could not capture guided photo.');
-      return;
+      if (showToast) {
+        toast.error('Could not capture guided photo.');
+      }
+      return false;
     }
-    const nextShots = [...guidedShots, shot].slice(0, GUIDED_POSES.length);
+    const nextShots = [...current, shot].slice(0, GUIDED_POSES.length);
     setGuidedShots(nextShots);
     setGuidedStep(Math.min(nextShots.length, GUIDED_POSES.length - 1));
-    toast.success(`Captured step ${nextShots.length}/${GUIDED_POSES.length}`);
+    if (showToast) {
+      toast.success(`Captured step ${nextShots.length}/${GUIDED_POSES.length}`);
+    }
+    return true;
+  };
+
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  const startGuidedAutoCapture = async () => {
+    if (isGuidedAutoCapturing) return;
+    if (guidedShotsRef.current.length >= GUIDED_POSES.length) {
+      toast('Guided capture already complete.');
+      return;
+    }
+
+    guidedAutoStopRef.current = false;
+    setIsGuidedAutoCapturing(true);
+
+    while (!guidedAutoStopRef.current && guidedShotsRef.current.length < GUIDED_POSES.length) {
+      for (let c = 3; c >= 1; c -= 1) {
+        if (guidedAutoStopRef.current) break;
+        setGuidedCountdown(c);
+        await wait(1000);
+      }
+      if (guidedAutoStopRef.current) break;
+
+      const ok = captureGuidedShot(false);
+      if (!ok) {
+        toast.error('Auto-capture failed, please capture manually.');
+        break;
+      }
+      setGuidedCountdown(null);
+      await wait(250);
+    }
+
+    setGuidedCountdown(null);
+    setIsGuidedAutoCapturing(false);
+    guidedAutoStopRef.current = false;
   };
 
   const submit = () => {
@@ -189,6 +241,11 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
             current.sharpness > best.sharpness ? current : best
           )
         : null;
+
+    const successMessage =
+      mode === 'guided' && bestGuided
+        ? `Face enrolled successfully (guided: ${guidedShots.length} shots, selected sharpness ${bestGuided.sharpness.toFixed(0)})`
+        : 'Face enrolled successfully';
 
     const selected =
       mode === 'camera'
@@ -209,7 +266,7 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
       { studentId: student.id, imageFile: selected },
       {
         onSuccess: () => {
-          toast.success('Face enrolled successfully');
+          toast.success(successMessage);
           stopCamera();
           onClose();
         },
@@ -239,13 +296,14 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
           </button>
         </div>
 
-        <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg border border-white/10 bg-black/10 p-1">
         <div className="mb-4 grid grid-cols-3 gap-2 rounded-lg border border-white/10 bg-black/10 p-1">
           <button
             type="button"
             onClick={() => {
               setMode('file');
               setCapturedFile(null);
+              guidedAutoStopRef.current = true;
+              setGuidedCountdown(null);
             }}
             className={`rounded-md px-3 py-2 text-sm ${mode === 'file' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
           >
@@ -257,6 +315,8 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
               setMode('camera');
               setGuidedShots([]);
               setGuidedStep(0);
+              guidedAutoStopRef.current = true;
+              setGuidedCountdown(null);
             }}
             className={`rounded-md px-3 py-2 text-sm ${mode === 'camera' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
           >
@@ -269,6 +329,8 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
               setCapturedFile(null);
               setGuidedShots([]);
               setGuidedStep(0);
+              guidedAutoStopRef.current = true;
+              setGuidedCountdown(null);
             }}
             className={`rounded-md px-3 py-2 text-sm ${mode === 'guided' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
           >
@@ -319,17 +381,38 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
                     Step {Math.min(guidedShots.length + 1, GUIDED_POSES.length)}/{GUIDED_POSES.length}: {GUIDED_POSES[Math.min(guidedStep, GUIDED_POSES.length - 1)]}
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
-                    Capture each pose for better enrollment quality. Enrollment uses the latest captured guided frame.
+                    Capture each pose for better enrollment quality. Enrollment uses the sharpest guided frame.
                   </p>
                 </div>
+                {guidedCountdown !== null ? (
+                  <div className="rounded-lg border border-cyan-400/40 bg-cyan-500/10 p-3 text-center text-cyan-200">
+                    Auto-capturing in {guidedCountdown}...
+                  </div>
+                ) : null}
                 <button
                   type="button"
                   onClick={captureGuidedShot}
-                  disabled={guidedShots.length >= GUIDED_POSES.length}
+                  disabled={guidedShots.length >= GUIDED_POSES.length || isGuidedAutoCapturing}
                   className="inline-flex items-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-300 disabled:opacity-50"
                 >
                   <Camera className="mr-2 h-4 w-4" />
                   Capture Guided Shot
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isGuidedAutoCapturing) {
+                      guidedAutoStopRef.current = true;
+                      setIsGuidedAutoCapturing(false);
+                      setGuidedCountdown(null);
+                      return;
+                    }
+                    void startGuidedAutoCapture();
+                  }}
+                  disabled={guidedShots.length >= GUIDED_POSES.length}
+                  className="inline-flex items-center rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-sm text-violet-300 disabled:opacity-50"
+                >
+                  {isGuidedAutoCapturing ? 'Stop Auto Capture' : 'Start Auto Capture'}
                 </button>
                 <div className="text-xs text-slate-400">
                   Captured {guidedShots.length}/{GUIDED_POSES.length}
