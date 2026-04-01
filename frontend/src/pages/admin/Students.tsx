@@ -8,6 +8,11 @@ import type { Student } from '@/types/api';
 
 type TabId = 'list' | 'import' | 'status';
 
+type GuidedShot = {
+  file: File;
+  sharpness: number;
+};
+
 function getApiErrorMessage(error: unknown, fallback: string): string {
   if (!isAxiosError(error)) {
     return error instanceof Error ? error.message : fallback;
@@ -53,7 +58,7 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
   const [mode, setMode] = useState<'file' | 'camera' | 'guided'>('file');
   const [file, setFile] = useState<File | null>(null);
   const [capturedFile, setCapturedFile] = useState<File | null>(null);
-  const [guidedShots, setGuidedShots] = useState<File[]>([]);
+  const [guidedShots, setGuidedShots] = useState<GuidedShot[]>([]);
   const [guidedStep, setGuidedStep] = useState(0);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -104,7 +109,41 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
-  const captureFromCamera = (filename = `${student.id}_camera_enroll.jpg`): File | null => {
+  const calculateSharpness = (context: CanvasRenderingContext2D, width: number, height: number): number => {
+    if (width < 3 || height < 3) return 0;
+    const rgba = context.getImageData(0, 0, width, height).data;
+    const gray = new Float32Array(width * height);
+
+    for (let i = 0, p = 0; i < rgba.length; i += 4, p += 1) {
+      gray[p] = 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
+    }
+
+    let sum = 0;
+    let sumSq = 0;
+    let count = 0;
+    for (let y = 1; y < height - 1; y += 1) {
+      for (let x = 1; x < width - 1; x += 1) {
+        const idx = y * width + x;
+        const lap =
+          gray[idx - width] +
+          gray[idx - 1] +
+          gray[idx + 1] +
+          gray[idx + width] -
+          4 * gray[idx];
+        sum += lap;
+        sumSq += lap * lap;
+        count += 1;
+      }
+    }
+
+    if (count === 0) return 0;
+    const mean = sum / count;
+    return Math.max(0, sumSq / count - mean * mean);
+  };
+
+  const captureFromCamera = (
+    filename = `${student.id}_camera_enroll.jpg`
+  ): { file: File; sharpness: number } | null => {
     if (!videoRef.current || !canvasRef.current) return null;
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -114,6 +153,7 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const sharpness = calculateSharpness(context, canvas.width, canvas.height);
 
     const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
     const base64 = dataUrl.split(',')[1];
@@ -124,7 +164,10 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
     for (let i = 0; i < binary.length; i += 1) {
       bytes[i] = binary.charCodeAt(i);
     }
-    return new File([bytes], filename, { type: 'image/jpeg' });
+    return {
+      file: new File([bytes], filename, { type: 'image/jpeg' }),
+      sharpness,
+    };
   };
 
   const captureGuidedShot = () => {
@@ -140,11 +183,18 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
   };
 
   const submit = () => {
+    const bestGuided =
+      guidedShots.length > 0
+        ? guidedShots.reduce((best, current) =>
+            current.sharpness > best.sharpness ? current : best
+          )
+        : null;
+
     const selected =
       mode === 'camera'
         ? capturedFile
         : mode === 'guided'
-          ? guidedShots[guidedShots.length - 1] ?? null
+          ? bestGuided?.file ?? null
           : file;
     if (!selected) {
       if (mode === 'guided') {
@@ -250,7 +300,7 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
                       toast.error('Could not capture image from camera.');
                       return;
                     }
-                    setCapturedFile(shot);
+                    setCapturedFile(shot.file);
                     toast.success('Photo captured.');
                   }}
                   className="inline-flex items-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-300"
@@ -283,6 +333,9 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
                 </button>
                 <div className="text-xs text-slate-400">
                   Captured {guidedShots.length}/{GUIDED_POSES.length}
+                  {guidedShots.length > 0
+                    ? ` • best sharpness: ${Math.max(...guidedShots.map((shot) => shot.sharpness)).toFixed(0)}`
+                    : ''}
                 </div>
               </>
             )}
