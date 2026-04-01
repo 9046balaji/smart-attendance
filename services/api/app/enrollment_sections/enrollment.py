@@ -34,6 +34,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..schemas import StudentImport
 from ..runtime import get_redis
 from ..crypto_utils import encrypt_file
+from .face_augmentation import (
+    compute_quality_weighted_embedding,
+    generate_enrollment_fallback_variants,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -612,14 +616,33 @@ async def process_face_enrollment_multi(
             first_valid_image = image.copy()
         aligned_faces.append(align_face(image, faces[0]))
 
-    if len(aligned_faces) < min_valid_faces:
+    raw_valid_faces = len(aligned_faces)
+    if raw_valid_faces == 0:
+        raise ValueError("No valid single-face images found for enrollment.")
+
+    # Fallback: if we have at least one valid aligned face but below threshold,
+    # synthesize a few conservative variants to stabilize centroid enrollment.
+    working_faces: list[np.ndarray] = list(aligned_faces)
+    if raw_valid_faces < min_valid_faces:
+        needed = min_valid_faces - raw_valid_faces
+        for idx, aligned in enumerate(aligned_faces):
+            remaining = needed - (len(working_faces) - raw_valid_faces)
+            if remaining <= 0:
+                break
+            variants = generate_enrollment_fallback_variants(
+                aligned,
+                needed=remaining,
+                random_seed=42 + idx,
+            )
+            working_faces.extend(variants)
+
+    if len(working_faces) < min_valid_faces:
         raise ValueError(
-            f"Need at least {min_valid_faces} valid single-face images; got {len(aligned_faces)}."
+            f"Need at least {min_valid_faces} valid single-face images; got {raw_valid_faces}."
         )
 
-    embeddings = recognizer.get_embeddings_batch(aligned_faces)
-    centroid = embeddings.mean(axis=0).astype(np.float32)
-    centroid /= max(float(np.linalg.norm(centroid)), 1e-6)
+    embeddings = recognizer.get_embeddings_batch(working_faces)
+    centroid = compute_quality_weighted_embedding(list(embeddings))
 
     PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
     photo_filename = f"{student_id}.jpg"
@@ -676,7 +699,7 @@ async def process_face_enrollment_multi(
         "photo_path": relative_photo_path,
         "embedding_dim": 512,
         "faiss_index_updated": faiss_updated,
-        "faces_detected": len(aligned_faces),
+        "faces_detected": raw_valid_faces,
     }
 
 
