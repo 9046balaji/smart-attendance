@@ -1,4 +1,4 @@
-import { ReactNode, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Camera, CheckCircle, FileSpreadsheet, UploadCloud, Users, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -50,20 +50,86 @@ function getApiErrorMessage(error: unknown, fallback: string): string {
 }
 
 function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: () => void }) {
+  const [mode, setMode] = useState<'file' | 'camera'>('file');
   const [file, setFile] = useState<File | null>(null);
+  const [capturedFile, setCapturedFile] = useState<File | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const enrollFace = useEnrollFace();
 
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  };
+
+  useEffect(() => {
+    const startCamera = async () => {
+      if (mode !== 'camera') {
+        stopCamera();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+        });
+        streamRef.current = stream;
+        setCameraError(null);
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch {
+        setCameraError('Camera access denied or unavailable.');
+      }
+    };
+
+    void startCamera();
+    return () => stopCamera();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
+  const captureFromCamera = (): File | null => {
+    if (!videoRef.current || !canvasRef.current) return null;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const context = canvas.getContext('2d');
+    if (!context || video.videoWidth === 0 || video.videoHeight === 0) return null;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+    const base64 = dataUrl.split(',')[1];
+    if (!base64) return null;
+
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new File([bytes], `${student.id}_camera_enroll.jpg`, { type: 'image/jpeg' });
+  };
+
   const submit = () => {
-    if (!file) {
-      toast.error('Please select an image.');
+    const selected = mode === 'camera' ? capturedFile : file;
+    if (!selected) {
+      toast.error(mode === 'camera' ? 'Please capture a photo first.' : 'Please select an image.');
       return;
     }
 
     enrollFace.mutate(
-      { studentId: student.id, imageFile: file },
+      { studentId: student.id, imageFile: selected },
       {
         onSuccess: () => {
           toast.success('Face enrolled successfully');
+          stopCamera();
           onClose();
         },
         onError: (error) => {
@@ -81,20 +147,78 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
             <h2 className="text-lg font-semibold text-white">Enroll Face</h2>
             <p className="text-sm text-slate-400">{student.name} ({student.id})</p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">
+          <button
+            onClick={() => {
+              stopCamera();
+              onClose();
+            }}
+            className="text-slate-400 hover:text-white"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="w-full text-sm"
-        />
+        <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg border border-white/10 bg-black/10 p-1">
+          <button
+            type="button"
+            onClick={() => setMode('file')}
+            className={`rounded-md px-3 py-2 text-sm ${mode === 'file' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
+          >
+            Upload File
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('camera')}
+            className={`rounded-md px-3 py-2 text-sm ${mode === 'camera' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
+          >
+            Use Camera
+          </button>
+        </div>
+
+        {mode === 'file' ? (
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            className="w-full text-sm"
+          />
+        ) : (
+          <div className="space-y-3">
+            <div className="overflow-hidden rounded-lg border border-white/10 bg-black">
+              <video ref={videoRef} autoPlay playsInline muted className="w-full max-h-64 object-cover" />
+              <canvas ref={canvasRef} className="hidden" />
+            </div>
+            {cameraError ? <p className="text-sm text-red-300">{cameraError}</p> : null}
+            <button
+              type="button"
+              onClick={() => {
+                const shot = captureFromCamera();
+                if (!shot) {
+                  toast.error('Could not capture image from camera.');
+                  return;
+                }
+                setCapturedFile(shot);
+                toast.success('Photo captured.');
+              }}
+              className="inline-flex items-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-300"
+            >
+              <Camera className="mr-2 h-4 w-4" />
+              Capture Photo
+            </button>
+            <p className="text-xs text-slate-400">
+              {capturedFile ? `Captured: ${capturedFile.name}` : 'No photo captured yet.'}
+            </p>
+          </div>
+        )}
 
         <div className="mt-6 flex justify-end gap-3">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg bg-white/10 text-slate-300">
+          <button
+            onClick={() => {
+              stopCamera();
+              onClose();
+            }}
+            className="px-4 py-2 rounded-lg bg-white/10 text-slate-300"
+          >
             Cancel
           </button>
           <button

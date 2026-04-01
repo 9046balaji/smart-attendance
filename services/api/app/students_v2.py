@@ -25,6 +25,26 @@ PROJECT_ROOT = _parents[3] if len(_parents) > 3 else _parents[-1]
 PHOTOS_DIR = PROJECT_ROOT / "data" / "photos"
 
 
+def _decode_uploaded_image(image_bytes: bytes):
+    """Decode uploaded bytes into BGR image, honoring EXIF orientation when possible."""
+    import numpy as np
+    import cv2
+
+    # Prefer Pillow path so orientation tags from mobile captures are respected.
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(io.BytesIO(image_bytes)) as pil_img:
+            pil_img = ImageOps.exif_transpose(pil_img).convert("RGB")
+            rgb = np.array(pil_img)
+        return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    except Exception:
+        pass
+
+    img_array = np.frombuffer(image_bytes, dtype=np.uint8)
+    return cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 #  XLSX Parser — extended student import format
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -383,11 +403,9 @@ async def face_enroll_student_v2(
     # Attempt face detection and embedding
     is_face_placeholder = False
     try:
-        import cv2
         import numpy as np
 
-        img_array = np.frombuffer(image_bytes, dtype=np.uint8)
-        img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+        img = _decode_uploaded_image(image_bytes)
         if img is None:
             raise ValueError("Could not decode image")
 

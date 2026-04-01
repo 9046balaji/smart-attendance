@@ -61,6 +61,23 @@ _STUDENT_ID_RE = re.compile(r"^\d{3}[A-Z]{2}\d{5}$")
 _ROMAN_MAP = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6}
 
 
+def _decode_uploaded_image(photo_bytes: bytes) -> Optional[np.ndarray]:
+    """Decode uploaded bytes into BGR image, honoring EXIF orientation when available."""
+    # Prefer Pillow path so mobile portrait captures are correctly rotated.
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(io.BytesIO(photo_bytes)) as pil_img:
+            pil_img = ImageOps.exif_transpose(pil_img).convert("RGB")
+            rgb = np.array(pil_img)
+        return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    except Exception:
+        pass
+
+    img_array = np.frombuffer(photo_bytes, dtype=np.uint8)
+    return cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+
+
 def _get_faiss_master_key_bytes() -> Optional[bytes]:
     key_hex = os.getenv("FAISS_MASTER_KEY", "")
     if not key_hex:
@@ -466,8 +483,7 @@ async def process_face_enrollment(
     student_name = student_row["name"]
 
     # Decode image
-    img_array = np.frombuffer(photo_bytes, dtype=np.uint8)
-    image = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+    image = _decode_uploaded_image(photo_bytes)
     if image is None:
         raise ValueError("Could not decode image — invalid or corrupted file.")
 
@@ -584,8 +600,7 @@ async def process_face_enrollment_multi(
     first_valid_image: Optional[np.ndarray] = None
 
     for raw in photos_bytes:
-        img_array = np.frombuffer(raw, dtype=np.uint8)
-        image = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+        image = _decode_uploaded_image(raw)
         if image is None:
             continue
 
