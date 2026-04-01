@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { ENDPOINTS } from '@/api/endpoints';
+import { getApiBaseUrl } from '@/api/baseUrl';
 
 const HEALTH_CHECK_INTERVAL_MS = 30_000;
 const HEALTH_CHECK_TIMEOUT_MS = 8_000;
 
 export const API_HEALTH_QUERY_KEY = ['system', 'api-health'] as const;
-
-const getApiBaseUrl = (): string => import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
 
 const buildHealthUrls = (): string[] => {
   const baseUrl = getApiBaseUrl();

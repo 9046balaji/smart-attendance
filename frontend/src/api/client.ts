@@ -1,5 +1,6 @@
 import axios, { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
 import { ENDPOINTS } from '@/api/endpoints';
+import { getApiBaseUrl } from '@/api/baseUrl';
 
 // Single source of truth for raw JWT storage.
 export const getToken = (): string | null => localStorage.getItem('access_token');
@@ -20,7 +21,7 @@ const decodeTokenRole = (token: string | null): string | null => {
   }
 };
 
-const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+const baseURL = getApiBaseUrl();
 
 const apiClient: AxiosInstance = axios.create({
   baseURL,
