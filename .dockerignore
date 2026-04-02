@@ -3,4 +3,5 @@
 
 !Dockerfile
 !requirements.txt
+!requirements.docker.txt
 !src/**

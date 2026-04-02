@@ -14,8 +14,6 @@
 #   docker compose up -d
 #   docker compose logs -f edge
 
-version: "3.9"
-
 services:
 
   # ── Redis 7 (Streams) — central message broker ─────────────────────────────
@@ -96,6 +94,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        REQUIREMENTS_FILE: requirements.docker.txt
     container_name: sc_edge
     restart: unless-stopped
     volumes:
@@ -131,7 +131,7 @@ services:
     depends_on:
       api: { condition: service_healthy }
     healthcheck:
-      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:3000 || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 3

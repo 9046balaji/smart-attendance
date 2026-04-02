@@ -28,6 +28,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PYTHONPATH=/opt/smartclass/src
 
+ARG REQUIREMENTS_FILE=requirements.txt
+
 # ── System deps ───────────────────────────────────────────────────────────────
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libglib2.0-0 \
@@ -40,7 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # ── Python deps ───────────────────────────────────────────────────────────────
 WORKDIR /opt/smartclass
-COPY requirements.txt .
+COPY ${REQUIREMENTS_FILE} ./requirements.txt
 RUN pip install --upgrade pip \
     && pip install -r requirements.txt
 

@@ -1,0 +1,29 @@
+# Docker-optimized dependencies for edge container runtime.
+# Keeps local development requirements.txt unchanged.
+
+# Core inference (CPU-optimized for smaller image footprint in Docker)
+onnxruntime>=1.17.0
+opencv-python-headless>=4.9.0
+numpy>=1.26.0
+
+# Tracking
+scipy>=1.12.0
+
+# Embedding index
+faiss-cpu>=1.7.4
+
+# Messaging
+redis>=5.0.0
+
+# Config and utilities
+pyyaml>=6.0.1
+cryptography>=42.0.0
+
+# Monitoring
+prometheus-client>=0.20.0
+psutil>=5.9.0
+
+# Utilities and reports
+aiofiles>=23.2
+jinja2>=3.1
+fpdf2>=2.7
