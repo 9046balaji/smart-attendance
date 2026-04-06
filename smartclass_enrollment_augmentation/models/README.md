@@ -1,108 +1,21 @@
-# models/ - Why We Use Each Model
+# Enrollment Models
 
-This folder contains all model assets used by the enrollment pipeline.
+## Why we use these models
+This folder contains the face models used by the SmartClass enrollment pipeline.
 
-The goal is simple: convert one student photo into a robust identity profile
-that still matches under classroom conditions (pose, lighting, distance,
-occlusion, and seat position).
+During enrollment, each student photo is first cleaned and aligned, then converted into embeddings, and finally saved in a FAISS bundle. These models make that process accurate and consistent.
 
-## Model Inventory
+- `scrfd_2.5g_bnkps.onnx`: detects faces in the photo so we can crop and align them correctly.
+- `w600k_mbf.onnx`: creates face embeddings (numeric identity vectors) used for matching and validation.
+- `face_landmarker.task`: gives face landmarks for Tier-2 pose and angle augmentations.
+- `inswapper_128.onnx`: helps place student faces into real classroom seat scenes for realistic variants.
 
-```
-models/
-|- scrfd_2.5g_bnkps.onnx      # face detection for preprocessing
-|- w600k_mbf.onnx             # main embedding model for enrollment/validation
-|- inswapper_128.onnx         # realistic seat placement (face swap stage)
-|- face_landmarker.task       # 3D landmarks for Tier-2 pose synthesis
-|- buffalo_m/                 # InsightFace pack used by inswapper pipeline
-|  |- 1k3d68.onnx
-|  |- 2d106det.onnx
-|  |- det_2.5g.onnx
-|  |- genderage.onnx
-|  |- w600k_r50.onnx
-`- README.md
-```
+We use these models so one student photo can be turned into strong, real-world enrollment data that works better in classroom attendance conditions.
 
-## Why each model is used
+## In simple flow
+- Detect and align face
+- Create multiple realistic variants (lighting, pose, classroom context)
+- Validate identity similarity
+- Build final student embedding for recognition
 
-### 1) `scrfd_2.5g_bnkps.onnx` (Face Detector)
-
-- Used in: preprocessing stage before all tiers.
-- Purpose: detect faces and landmarks, then align to a stable `112x112` crop.
-- Why needed: every downstream step expects a clean, aligned face. Without
-    consistent alignment, similarity scores become noisy and enrollment quality drops.
-
-### 2) `w600k_mbf.onnx` (Main Recognizer / Embedding Model)
-
-- Used in: identity validation and final embedding aggregation.
-- Purpose: generate 512-D embeddings for source and variants.
-- Why needed: this is the canonical identity space for enrollment. The system's
-    cosine threshold is calibrated in this embedding space, so all accept/reject
-    decisions depend on it.
-
-### 3) `face_landmarker.task` (MediaPipe Face Landmarker)
-
-- Used in: Tier-2 pose/geometry synthesis.
-- Purpose: extract dense facial landmarks to perform realistic warps
-    (yaw/pitch/roll, pose-like transformations).
-- Why needed: classical pixel-only transforms cannot produce realistic viewpoint
-    changes. Landmarks make synthetic pose variation more natural and useful.
-
-### 4) `inswapper_128.onnx` (Face Swapper)
-
-- Used in: seat-placement augmentation stage.
-- Purpose: blend the student's face into real classroom reference images.
-- Why needed: gives real background context (desks, lighting, angle, classroom
-    layout) while preserving identity, improving robustness to real deployment scenes.
-
-### 5) `buffalo_m/` model pack (Support models for swapping)
-
-- Used in: `pipeline/face_swapper.py` through InsightFace `FaceAnalysis`.
-- Purpose: provides detector/landmark/recognition models required by the
-    swapper pipeline internals.
-- Why needed: `inswapper_128` works correctly only with compatible face analysis
-    models (notably `w600k_r50` in this pack). This avoids embedding mismatch issues.
-
-## How this fits the three-tier pipeline
-
-- Tier-1 (classical): no extra model beyond detector/recognizer.
-- Tier-2 (pose): adds `face_landmarker.task` for geometry-aware synthesis.
-- Tier-3 (generative, optional): API-driven generation path; does not require a
-    local diffusion checkpoint in `models/` for the current implementation.
-
-## Which models are mandatory
-
-For default full run (Tier-1 + Tier-2):
-
-- Required: `scrfd_2.5g_bnkps.onnx`, `w600k_mbf.onnx`, `face_landmarker.task`
-- Strongly recommended: `inswapper_128.onnx` + `buffalo_m/` for classroom seat variants
-
-If swapper assets are missing, pipeline continues but seat-placement variants are skipped.
-
-## Download and setup
-
-Run once from project root:
-
-```bash
-python download_models.py
-```
-
-This fetches:
-
-- `inswapper_128.onnx`
-- `buffalo_m.zip` (then extracts to `models/buffalo_m/`)
-- `face_landmarker.task`
-
-Core detector/recognizer (`scrfd_2.5g_bnkps.onnx`, `w600k_mbf.onnx`) are expected
-at the same location and are referenced by `config/eap_config.yaml`.
-
-## Practical note on model consistency
-
-Enrollment quality depends heavily on consistency:
-
-- same alignment method,
-- same recognizer embedding model,
-- same preprocessing normalization.
-
-Changing any one of these without re-calibration can shift cosine scores and reduce
-match reliability.
+Because of this, attendance recognition stays more reliable even when students are seen at different angles, with different lighting, or from classroom camera distance.

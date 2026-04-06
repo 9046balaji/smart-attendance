@@ -28,7 +28,8 @@ smartclass_enrollment_augmentation/test_photos/
 smartclass_enrollment_augmentation/assets/classroom_refs/
 smartclass_enrollment_augmentation/models
 fixes_needed.md
-*.md
+
+.github/instructions/
 
 backup
 frontend/node_modules
