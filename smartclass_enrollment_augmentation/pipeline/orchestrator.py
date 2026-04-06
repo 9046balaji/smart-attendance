@@ -93,6 +93,7 @@ class EnrollmentOrchestrator:
         """
         self.cfg = config
         pipeline_cfg = config["pipeline"]
+        self._project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
         # Seed global numpy RNG for reproducibility (hard constraint)
         self._seed = pipeline_cfg["random_seed"]
@@ -133,10 +134,10 @@ class EnrollmentOrchestrator:
 
         # Initialize Face Swapper
         self.swapper = FaceSwapper(
-            refs_dir        = "assets/classroom_refs/",
+            refs_dir        = os.path.join(self._project_root, "assets", "classroom_refs"),
             detector_path   = config["models"]["detector"],
             recognizer_path = config["models"]["recognizer"],
-            swapper_path    = "models/inswapper_128.onnx",
+            swapper_path    = os.path.join(self._project_root, "models", "inswapper_128.onnx"),
             use_gpu         = pipeline_cfg.get("use_gpu", False),
             max_variants    = 15,
         )
@@ -153,9 +154,15 @@ class EnrollmentOrchestrator:
             from pipeline.background_compositor import BackgroundCompositor
             comp_cfg = config.get("compositor", {})
             if comp_cfg.get("enabled", True):
+                refs_dir = comp_cfg.get("refs_dir", "assets/classroom_refs/")
+                seat_config = comp_cfg.get("seat_config", None)
+                if refs_dir and not os.path.isabs(refs_dir):
+                    refs_dir = os.path.join(self._project_root, refs_dir)
+                if seat_config and not os.path.isabs(seat_config):
+                    seat_config = os.path.join(self._project_root, seat_config)
                 self.compositor = BackgroundCompositor(
-                    refs_dir=comp_cfg.get("refs_dir", "assets/classroom_refs/"),
-                    seat_config=comp_cfg.get("seat_config", None),
+                    refs_dir=refs_dir,
+                    seat_config=seat_config,
                     max_variants=comp_cfg.get("max_variants", 12),
                 )
             else:
@@ -179,7 +186,9 @@ class EnrollmentOrchestrator:
                 self.tier3 = None
 
         # Initialize embedding aggregator
-        self.aggregator = EmbeddingAggregator()
+        self.aggregator = EmbeddingAggregator(
+            model_name=os.path.basename(config["models"]["recognizer"]),
+        )
 
         # Initialize audit logger
         self.audit = AuditLogger(config["logging"]["audit_log_path"])
@@ -379,6 +388,10 @@ class EnrollmentOrchestrator:
         photo_path   = student["photo_path"]
         name         = student.get("name", "")
         roll_number  = student.get("roll_number", "")
+        branch       = student.get("branch", "")
+        year         = student.get("year", 0)
+        section      = student.get("section", "")
+        dob          = student.get("dob", "")
 
         # Log enrollment start (image hash only — no PII in audit trail)
         image_hash = compute_image_hash(photo_path)
@@ -498,6 +511,10 @@ class EnrollmentOrchestrator:
             student_id=student_id,
             name=name,
             roll_number=roll_number,
+            branch=branch,
+            year=year,
+            section=section,
+            dob=dob,
             embeddings=embeddings,
             source_quality_score=quality_score,
         )
@@ -527,7 +544,7 @@ class EnrollmentOrchestrator:
         roll_number: str,
         all_candidates: list[tuple[str, np.ndarray]],
         accepted: list[tuple[str, np.ndarray, float]],
-        rejected: list[tuple[str, float]],
+        rejected: list[tuple[str, np.ndarray, float]],
         root_dir: str,
     ) -> None:
         """Save all variant images to a per-student folder on disk."""
@@ -536,8 +553,6 @@ class EnrollmentOrchestrator:
 
         accepted_dir = os.path.join(student_dir, "accepted")
         os.makedirs(accepted_dir, exist_ok=True)
-
-        candidate_dict = {k: v for k, v in all_candidates}
 
         # --- Write accepted variants ---
         encode_params = [cv2.IMWRITE_JPEG_QUALITY, 95]
@@ -557,8 +572,7 @@ class EnrollmentOrchestrator:
         if rejected:
             rejected_dir = os.path.join(student_dir, "rejected")
             os.makedirs(rejected_dir, exist_ok=True)
-            for idx, (variant_name, similarity) in enumerate(rejected):
-                img = candidate_dict.get(variant_name)
+            for idx, (variant_name, img, similarity) in enumerate(rejected):
                 if img is not None:
                     filename = f"{idx:02d}_{variant_name}.jpg"
                     filepath = os.path.join(rejected_dir, filename)
@@ -579,7 +593,7 @@ class EnrollmentOrchestrator:
             manifest_lines.append(
                 f"{idx:02d}_accepted  {variant_name:<28}  sim={similarity:.4f}"
             )
-        for idx, (variant_name, similarity) in enumerate(rejected):
+        for idx, (variant_name, _, similarity) in enumerate(rejected):
             manifest_lines.append(
                 f"{idx:02d}_rejected  {variant_name:<28}  sim={similarity:.4f}  "
                 f"(below threshold)"

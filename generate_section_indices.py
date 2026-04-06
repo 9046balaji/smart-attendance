@@ -62,10 +62,9 @@ def load_inputs(index_path, map_path):
 
     logger.info("Loading student map: %s", map_path)
     with open(map_path, "r", encoding="utf-8") as f:
-        student_map = json.load(f)
+        raw_map = json.load(f)
 
-    if not isinstance(student_map, list):
-        raise ValueError("student_map.json must be a JSON list")
+    student_map = normalize_student_map(raw_map, index.d)
 
     if index.ntotal != len(student_map):
         raise ValueError(
@@ -75,8 +74,41 @@ def load_inputs(index_path, map_path):
     return index, student_map
 
 
+def normalize_student_map(raw_map, index_dim):
+    """Accept student map as list, edge envelope, or legacy dict keyed by index."""
+    if isinstance(raw_map, list):
+        return raw_map
+
+    if not isinstance(raw_map, dict):
+        raise ValueError("student_map.json must be a JSON list or envelope object")
+
+    # Edge envelope format
+    schema_version = int(raw_map.get("schema_version", 0) or 0)
+    if schema_version >= 1:
+        students = raw_map.get("students")
+        if not isinstance(students, list):
+            raise ValueError("student_map envelope requires students[] list")
+        embedding_dim = int(raw_map.get("embedding_dim", 0) or 0)
+        if embedding_dim and embedding_dim != int(index_dim):
+            raise ValueError(
+                f"FAISS dim mismatch: index={index_dim} map={embedding_dim}"
+            )
+        return students
+
+    # Legacy EAP format: {"0": {...}, "1": {...}}
+    try:
+        sorted_items = sorted(raw_map.items(), key=lambda item: int(item[0]))
+    except (ValueError, TypeError):
+        raise ValueError("Unsupported student_map dict format")
+
+    records = [record for _, record in sorted_items if isinstance(record, dict)]
+    if len(records) != len(sorted_items):
+        raise ValueError("Legacy student_map contains invalid non-object entries")
+    return records
+
+
 def section_keys_for_record(record):
-    department = record.get("department")
+    department = record.get("department") or record.get("branch")
     year = record.get("year")
     section = record.get("section")
 

@@ -89,14 +89,21 @@ def compute_image_hash(image_path: str) -> str:
 def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
     """Load student records from a CSV manifest.
 
-    Expected CSV columns: student_id, name, roll_number, photo_path.
-    Missing optional columns default to empty strings.
+    Expected CSV columns:
+    - Required: student_id, photo_path, year, section, and one of branch/department
+    - Optional: name, roll_number, dob
+
+    Notes:
+    - branch/department are treated as aliases.
+    - dob defaults to an empty string when missing.
 
     Args:
         csv_path: Path to students.csv file.
 
     Yields:
-        Dict with keys: student_id, name, roll_number, photo_path.
+        Dict with keys:
+        student_id, name, roll_number, branch, department,
+        year, section, dob, photo_path.
 
     Raises:
         FileNotFoundError: If csv_path does not exist.
@@ -113,12 +120,18 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
                 raise ValueError(f"CSV file is empty: {csv_path}")
 
             # Verify required columns
-            required = {"student_id", "photo_path"}
+            fieldnames = {name.strip() for name in reader.fieldnames if name}
+            required = {"student_id", "photo_path", "year", "section"}
             missing = required - set(reader.fieldnames)
             if missing:
                 raise ValueError(
                     f"CSV missing required columns {missing}. "
                     f"Found: {reader.fieldnames}"
+                )
+            if "branch" not in fieldnames and "department" not in fieldnames:
+                raise ValueError(
+                    "CSV missing required institutional column: provide either "
+                    "'branch' or 'department'"
                 )
 
             for row_num, row in enumerate(reader, start=2):
@@ -136,6 +149,43 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
                     )
                     continue
 
+                branch = row.get("branch", "").strip() or row.get("department", "").strip()
+                if not branch:
+                    logger.warning(
+                        "Row %d (student %s): missing branch/department, skipping",
+                        row_num,
+                        student_id,
+                    )
+                    continue
+
+                year_raw = row.get("year", "").strip()
+                if not year_raw:
+                    logger.warning(
+                        "Row %d (student %s): empty year, skipping",
+                        row_num,
+                        student_id,
+                    )
+                    continue
+                try:
+                    year = int(year_raw)
+                except ValueError:
+                    logger.warning(
+                        "Row %d (student %s): invalid year '%s', skipping",
+                        row_num,
+                        student_id,
+                        year_raw,
+                    )
+                    continue
+
+                section = row.get("section", "").strip()
+                if not section:
+                    logger.warning(
+                        "Row %d (student %s): empty section, skipping",
+                        row_num,
+                        student_id,
+                    )
+                    continue
+
                 # Resolve photo path relative to CSV directory if not absolute
                 if not os.path.isabs(photo_path):
                     csv_dir = os.path.dirname(os.path.abspath(csv_path))
@@ -145,6 +195,11 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
                     "student_id": student_id,
                     "name": row.get("name", "").strip(),
                     "roll_number": row.get("roll_number", "").strip(),
+                    "branch": branch,
+                    "department": branch,
+                    "year": year,
+                    "section": section,
+                    "dob": row.get("dob", "").strip(),
                     "photo_path": photo_path,
                 }
     except csv.Error as e:

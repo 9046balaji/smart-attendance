@@ -36,6 +36,9 @@ def _default_key_path() -> str:
 class SearchResult:
     student_id: str
     student_name: str
+    roll_number: str
+    branch: str
+    section: str
     cosine_similarity: float   # 0.0 → 1.0 (1.0 = perfect match)
     matched: bool              # True if above threshold
 
@@ -80,10 +83,16 @@ class FAISSIndex:
         self._index: Optional[faiss.Index] = None
         self._student_ids:   list[str] = []
         self._student_names: list[str] = []
+        self._student_roll_numbers: list[str] = []
+        self._student_branches: list[str] = []
+        self._student_sections: list[str] = []
         self._removed_student_ids: set[str] = set()
         self._section_index: Optional[faiss.Index] = None
         self._section_student_ids: list[str] = []
         self._section_student_names: list[str] = []
+        self._section_student_roll_numbers: list[str] = []
+        self._section_student_branches: list[str] = []
+        self._section_student_sections: list[str] = []
 
         if os.path.exists(index_path) and os.path.exists(student_map_path):
             self.load()
@@ -105,7 +114,7 @@ class FAISSIndex:
         """
         with self._lock:
             if self._index is None or self._index.ntotal == 0:
-                return SearchResult("", "", 0.0, False)
+                return SearchResult("", "", "", "", "", 0.0, False)
 
             query = embedding.astype(np.float32).reshape(1, -1)
             faiss.normalize_L2(query)          # ensure unit norm
@@ -115,14 +124,17 @@ class FAISSIndex:
             idx   = int(indices[0][0])
 
             if idx < 0 or idx >= len(self._student_ids):
-                return SearchResult("", "", dist, False)
+                return SearchResult("", "", "", "", "", dist, False)
 
             if self._student_ids[idx] in self._removed_student_ids:
-                return SearchResult("", "", 0.0, False)
+                return SearchResult("", "", "", "", "", 0.0, False)
 
             return SearchResult(
                 student_id=self._student_ids[idx],
                 student_name=self._student_names[idx],
+                roll_number=self._student_roll_numbers[idx],
+                branch=self._student_branches[idx],
+                section=self._student_sections[idx],
                 cosine_similarity=dist,
                 matched=dist >= self._threshold,
             )
@@ -227,6 +239,9 @@ class FAISSIndex:
             normalized = self._normalize_student_map(smap, int(section_index.d))
             sec_ids = [s["id"] for s in normalized]
             sec_names = [s.get("name", s["id"]) for s in normalized]
+            sec_rolls = [s.get("roll_number", "") for s in normalized]
+            sec_branches = [s.get("branch", s.get("department", "")) for s in normalized]
+            sec_sections = [s.get("section", "") for s in normalized]
             if int(section_index.ntotal) != len(sec_ids):
                 raise ValueError(
                     f"section index/map mismatch: ntotal={section_index.ntotal} map={len(sec_ids)}"
@@ -236,6 +251,9 @@ class FAISSIndex:
                 self._section_index = section_index
                 self._section_student_ids = sec_ids
                 self._section_student_names = sec_names
+                self._section_student_roll_numbers = sec_rolls
+                self._section_student_branches = sec_branches
+                self._section_student_sections = sec_sections
 
             logger.info("Loaded section-scoped FAISS index: %d vectors", section_index.ntotal)
         except Exception as exc:
@@ -262,6 +280,9 @@ class FAISSIndex:
             normalized = self._normalize_student_map(smap, int(new_index.d))
             candidate_ids = [s["id"] for s in normalized]
             candidate_names = [s.get("name", s["id"]) for s in normalized]
+            candidate_roll_numbers = [s.get("roll_number", "") for s in normalized]
+            candidate_branches = [s.get("branch", s.get("department", "")) for s in normalized]
+            candidate_sections = [s.get("section", "") for s in normalized]
 
             if int(new_index.ntotal) != len(candidate_ids):
                 raise ValueError(
@@ -273,6 +294,9 @@ class FAISSIndex:
                 self._index = new_index
                 self._student_ids = candidate_ids
                 self._student_names = candidate_names
+                self._student_roll_numbers = candidate_roll_numbers
+                self._student_branches = candidate_branches
+                self._student_sections = candidate_sections
                 self._removed_student_ids &= set(self._student_ids)
 
             # Old index is eligible for safe GC after pointer swap.

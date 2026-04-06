@@ -53,34 +53,9 @@ from config.config_loader import load_config
 from pipeline.orchestrator import EnrollmentOrchestrator
 
 
-def _load_dotenv(dotenv_path: str) -> None:
-    """Load simple KEY=VALUE pairs from a .env file into os.environ.
-
-    Existing environment variables are preserved.
-    """
-    if not os.path.isfile(dotenv_path):
-        return
-
-    try:
-        with open(dotenv_path, "r", encoding="utf-8") as f:
-            for raw_line in f:
-                line = raw_line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, value = line.split("=", 1)
-                key = key.strip()
-                value = value.strip().strip('"').strip("'")
-                if key and key not in os.environ:
-                    os.environ[key] = value
-    except OSError:
-        # Ignore .env loading failures and continue with normal env handling.
-        pass
-
-
 def main() -> None:
     """CLI entry point for the Enrollment Augmentation Pipeline."""
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    _load_dotenv(os.path.join(script_dir, ".env"))
 
     output_default = os.getenv("EAP_OUTPUT_DIR", "./faiss_bundle/")
     save_variants_default = os.getenv("EAP_SAVE_VARIANTS_DIR")

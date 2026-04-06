@@ -171,7 +171,7 @@ class IdentityValidator:
         self,
         source_embedding: np.ndarray,
         candidates: list[tuple[str, np.ndarray]],
-    ) -> tuple[list[tuple[str, np.ndarray, float]], list[tuple[str, float]]]:
+    ) -> tuple[list[tuple[str, np.ndarray, float]], list[tuple[str, np.ndarray, float]]]:
         """Validate a batch of candidate images against the source identity.
 
         Args:
@@ -181,10 +181,10 @@ class IdentityValidator:
         Returns:
             Tuple of (accepted, rejected):
                 accepted: List of (name, image, similarity) for passing variants.
-                rejected: List of (name, similarity) for failing variants.
+                rejected: List of (name, image, similarity) for failing variants.
         """
         accepted: list[tuple[str, np.ndarray, float]] = []
-        rejected: list[tuple[str, float]] = []
+        rejected: list[tuple[str, np.ndarray, float]] = []
 
         for name, img in candidates:
             try:
@@ -192,7 +192,7 @@ class IdentityValidator:
                 if is_valid:
                     accepted.append((name, img, sim))
                 else:
-                    rejected.append((name, sim))
+                    rejected.append((name, img, sim))
                     logger.debug(
                         "Rejected variant '%s': similarity=%.3f < threshold=%.2f",
                         name,
@@ -201,6 +201,6 @@ class IdentityValidator:
                     )
             except ValueError as e:
                 logger.warning("Skipping variant '%s': %s", name, e)
-                rejected.append((name, 0.0))
+                rejected.append((name, img, 0.0))
 
         return accepted, rejected

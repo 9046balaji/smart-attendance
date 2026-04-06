@@ -6,7 +6,7 @@ embeddings and constructs the FAISS IndexFlatIP index.
 
 Output format matches the edge node's faiss_search.py interface:
     - faiss_index.bin: IndexFlatIP with L2-normalized 512-dim float32 vectors
-    - student_map.json: dict keyed by string integer index
+    - student_map.json: envelope with schema_version and students[] list
     - bundle_manifest.json: version, checksum, metadata
 """
 
@@ -34,13 +34,16 @@ logger = logging.getLogger(__name__)
 class StudentEntry:
     """Metadata for a single student in the FAISS bundle.
 
-    This is the exact schema expected by the edge node's faiss_search.py,
-    keyed by the string integer index in student_map.json.
+    This schema is serialized into student_map.json envelope `students[]`.
     """
 
-    student_id: str
+    id: str
     name: str
     roll_number: str
+    branch: str
+    year: int
+    section: str
+    dob: str
     embedding_idx: int
     variant_count: int
     source_quality_score: float
@@ -64,7 +67,7 @@ class EmbeddingAggregator:
 
     EMBEDDING_DIM = 512
 
-    def __init__(self, embedding_dim: int = 512) -> None:
+    def __init__(self, embedding_dim: int = 512, model_name: str = "w600k_mbf.onnx") -> None:
         """Initialize the embedding aggregator and FAISS index.
 
         Args:
@@ -80,6 +83,7 @@ class EmbeddingAggregator:
             )
 
         self.dim = embedding_dim
+        self.model_name = model_name
         self.index = faiss.IndexFlatIP(embedding_dim)
         self.student_map: dict[str, dict] = {}
         self._current_idx = 0
@@ -94,6 +98,10 @@ class EmbeddingAggregator:
         student_id: str,
         name: str,
         roll_number: str,
+        branch: str,
+        year: int,
+        section: str,
+        dob: str,
         embeddings: list[np.ndarray],
         source_quality_score: float,
     ) -> int:
@@ -103,6 +111,10 @@ class EmbeddingAggregator:
             student_id: Unique student identifier.
             name: Student's full name.
             roll_number: Student's roll/enrollment number.
+            branch: Department/branch code (e.g. CSE).
+            year: Academic year number.
+            section: Class section code.
+            dob: Date of birth string (optional; empty allowed).
             embeddings: List of L2-normalized 512-dim embeddings from valid
                         variants. Must contain at least 1 embedding.
             source_quality_score: Detection confidence of the source photo.
@@ -166,9 +178,13 @@ class EmbeddingAggregator:
 
         # Step 6: Store student metadata (keyed by string index for edge compat)
         entry = StudentEntry(
-            student_id=student_id,
+            id=student_id,
             name=name,
             roll_number=roll_number,
+            branch=branch,
+            year=int(year),
+            section=section,
+            dob=dob,
             embedding_idx=idx,
             variant_count=len(embeddings),
             source_quality_score=round(float(source_quality_score), 4),
@@ -227,10 +243,20 @@ class EmbeddingAggregator:
             raise IOError(f"Failed to write FAISS index to {index_path}: {e}") from e
 
         # Save student map (edge node reads this directly)
+        sorted_entries = sorted(
+            self.student_map.values(),
+            key=lambda item: int(item.get("embedding_idx", 0)),
+        )
+        map_payload = {
+            "schema_version": 1,
+            "model": self.model_name,
+            "embedding_dim": self.dim,
+            "students": sorted_entries,
+        }
         map_path = os.path.join(output_dir, "student_map.json")
         try:
             with open(map_path, "w", encoding="utf-8") as f:
-                json.dump(self.student_map, f, indent=2, ensure_ascii=False)
+                json.dump(map_payload, f, indent=2, ensure_ascii=False)
         except IOError as e:
             raise IOError(f"Failed to write student map to {map_path}: {e}") from e
 
