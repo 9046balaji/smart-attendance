@@ -40,6 +40,7 @@ class SearchResult:
     branch: str
     section: str
     cosine_similarity: float   # 0.0 → 1.0 (1.0 = perfect match)
+    confidence: float          # Normalized confidence derived from cosine distance
     matched: bool              # True if above threshold
 
 
@@ -48,6 +49,7 @@ class SearchCandidate:
     student_id: str
     student_name: str
     cosine_similarity: float
+    confidence: float
     matched: bool
 
 
@@ -114,30 +116,69 @@ class FAISSIndex:
         """
         with self._lock:
             if self._index is None or self._index.ntotal == 0:
-                return SearchResult("", "", "", "", "", 0.0, False)
+                return SearchResult("", "", "", "", "", 0.0, 0.0, False)
 
             query = embedding.astype(np.float32).reshape(1, -1)
             faiss.normalize_L2(query)          # ensure unit norm
 
-            distances, indices = self._index.search(query, top_k)
-            dist  = float(distances[0][0])     # inner product = cosine similarity for L2-normalized
-            idx   = int(indices[0][0])
+            # Try section-scoped index first when loaded; fallback to global.
+            if self._section_index is not None and self._section_index.ntotal > 0:
+                scoped_result = self._search_single_index(
+                    self._section_index,
+                    self._section_student_ids,
+                    self._section_student_names,
+                    self._section_student_roll_numbers,
+                    self._section_student_branches,
+                    self._section_student_sections,
+                    query,
+                    top_k,
+                )
+                if scoped_result.matched:
+                    return scoped_result
 
-            if idx < 0 or idx >= len(self._student_ids):
-                return SearchResult("", "", "", "", "", dist, False)
-
-            if self._student_ids[idx] in self._removed_student_ids:
-                return SearchResult("", "", "", "", "", 0.0, False)
-
-            return SearchResult(
-                student_id=self._student_ids[idx],
-                student_name=self._student_names[idx],
-                roll_number=self._student_roll_numbers[idx],
-                branch=self._student_branches[idx],
-                section=self._student_sections[idx],
-                cosine_similarity=dist,
-                matched=dist >= self._threshold,
+            return self._search_single_index(
+                self._index,
+                self._student_ids,
+                self._student_names,
+                self._student_roll_numbers,
+                self._student_branches,
+                self._student_sections,
+                query,
+                top_k,
             )
+
+    def _search_single_index(
+        self,
+        index: faiss.Index,
+        student_ids: list[str],
+        student_names: list[str],
+        student_roll_numbers: list[str],
+        student_branches: list[str],
+        student_sections: list[str],
+        query: np.ndarray,
+        top_k: int,
+    ) -> SearchResult:
+        distances, indices = index.search(query, top_k)
+        dist = float(distances[0][0])
+        idx = int(indices[0][0])
+        confidence = self._similarity_to_confidence(dist)
+
+        if idx < 0 or idx >= len(student_ids):
+            return SearchResult("", "", "", "", "", dist, confidence, False)
+
+        if student_ids[idx] in self._removed_student_ids:
+            return SearchResult("", "", "", "", "", 0.0, 0.0, False)
+
+        return SearchResult(
+            student_id=student_ids[idx],
+            student_name=student_names[idx],
+            roll_number=student_roll_numbers[idx],
+            branch=student_branches[idx],
+            section=student_sections[idx],
+            cosine_similarity=dist,
+            confidence=confidence,
+            matched=dist >= self._threshold,
+        )
 
     def search_batch(self, embeddings: np.ndarray, top_k: int = 2) -> list[BatchSearchResult]:
         """
@@ -225,10 +266,17 @@ class FAISSIndex:
                     student_id=sid,
                     student_name=student_names[idx],
                     cosine_similarity=score,
+                    confidence=self._similarity_to_confidence(score),
                     matched=score >= self._threshold,
                 ))
             all_results.append(BatchSearchResult(candidates=candidates))
         return all_results
+
+    @staticmethod
+    def _similarity_to_confidence(similarity: float) -> float:
+        """Convert cosine similarity to normalized confidence via cosine distance."""
+        cosine_distance = max(0.0, 1.0 - float(similarity))
+        return 1.0 / (1.0 + cosine_distance)
 
     def load_section_scope(self,
                            section_index_path: str,

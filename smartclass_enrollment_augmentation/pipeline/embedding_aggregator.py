@@ -44,6 +44,7 @@ class StudentEntry:
     year: int
     section: str
     dob: str
+    augmentation_used: bool
     embedding_idx: int
     variant_count: int
     source_quality_score: float
@@ -102,6 +103,7 @@ class EmbeddingAggregator:
         year: int,
         section: str,
         dob: str,
+        augmentation_used: bool,
         embeddings: list[np.ndarray],
         source_quality_score: float,
     ) -> int:
@@ -115,6 +117,7 @@ class EmbeddingAggregator:
             year: Academic year number.
             section: Class section code.
             dob: Date of birth string (optional; empty allowed).
+            augmentation_used: True when at least one non-source variant was used.
             embeddings: List of L2-normalized 512-dim embeddings from valid
                         variants. Must contain at least 1 embedding.
             source_quality_score: Detection confidence of the source photo.
@@ -127,6 +130,13 @@ class EmbeddingAggregator:
         """
         if len(embeddings) == 0:
             raise ValueError(f"No valid embeddings for student {student_id}")
+
+        # Hard guard: enforce embedding dimensional consistency.
+        if not all(np.asarray(emb).shape == (self.dim,) for emb in embeddings):
+            raise ValueError(
+                f"Embedding dimensional mismatch for student {student_id}; "
+                f"expected all embeddings to be ({self.dim},)"
+            )
 
         # Validate embedding dimensions
         for i, emb in enumerate(embeddings):
@@ -185,6 +195,7 @@ class EmbeddingAggregator:
             year=int(year),
             section=section,
             dob=dob,
+            augmentation_used=bool(augmentation_used),
             embedding_idx=idx,
             variant_count=len(embeddings),
             source_quality_score=round(float(source_quality_score), 4),
@@ -197,6 +208,10 @@ class EmbeddingAggregator:
             "student_id": student_id,
             "name": name,
             "roll_number": roll_number,
+            "branch": branch,
+            "year": int(year),
+            "section": section,
+            "augmentation_used": bool(augmentation_used),
             "variant_count": len(embeddings),
             "quality_score": round(float(source_quality_score), 4),
         })
@@ -253,6 +268,7 @@ class EmbeddingAggregator:
             "embedding_dim": self.dim,
             "students": sorted_entries,
         }
+        self._validate_student_map_payload(map_payload)
         map_path = os.path.join(output_dir, "student_map.json")
         try:
             with open(map_path, "w", encoding="utf-8") as f:
@@ -308,6 +324,39 @@ class EmbeddingAggregator:
             for chunk in iter(lambda: f.read(8192), b""):
                 sha.update(chunk)
         return sha.hexdigest()
+
+    def _validate_student_map_payload(self, payload: dict) -> None:
+        """Validate student map envelope and student records before writing."""
+        if int(payload.get("schema_version", 0)) < 1:
+            raise ValueError("student_map schema_version must be >= 1")
+        if int(payload.get("embedding_dim", 0)) != self.dim:
+            raise ValueError(
+                f"student_map embedding_dim mismatch: "
+                f"payload={payload.get('embedding_dim')} expected={self.dim}"
+            )
+        students = payload.get("students")
+        if not isinstance(students, list):
+            raise ValueError("student_map students must be a list")
+
+        required_str = ("id", "name", "roll_number", "branch", "section", "dob")
+        for i, student in enumerate(students):
+            if not isinstance(student, dict):
+                raise ValueError(f"student[{i}] must be an object")
+            for key in required_str:
+                if not isinstance(student.get(key, ""), str):
+                    raise ValueError(f"student[{i}].{key} must be a string")
+            if not isinstance(student.get("year"), int):
+                raise ValueError(f"student[{i}].year must be an integer")
+            if not isinstance(student.get("augmentation_used"), bool):
+                raise ValueError(f"student[{i}].augmentation_used must be boolean")
+            if not isinstance(student.get("embedding_idx"), int):
+                raise ValueError(f"student[{i}].embedding_idx must be an integer")
+            if not isinstance(student.get("variant_count"), int):
+                raise ValueError(f"student[{i}].variant_count must be an integer")
+            if not isinstance(student.get("source_quality_score"), (int, float)):
+                raise ValueError(f"student[{i}].source_quality_score must be numeric")
+            if not isinstance(student.get("enrollment_timestamp", ""), str):
+                raise ValueError(f"student[{i}].enrollment_timestamp must be a string")
 
     def get_index_count(self) -> int:
         """Return the current number of vectors in the FAISS index.

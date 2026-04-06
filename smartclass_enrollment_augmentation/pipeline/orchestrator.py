@@ -501,9 +501,11 @@ class EnrollmentOrchestrator:
 
         # --- Stage 5: Extract embeddings ---
         embeddings: list[np.ndarray] = [source_embedding]
+        augmentation_used = False
         for variant_name, img_variant, _ in accepted:
             if variant_name != "source":
                 embeddings.append(self.validator.get_embedding(img_variant))
+            augmentation_used = True
 
         # --- Stage 6: Add to FAISS ---
         quality_score = result.quality.confidence
@@ -515,6 +517,7 @@ class EnrollmentOrchestrator:
             year=year,
             section=section,
             dob=dob,
+            augmentation_used=augmentation_used,
             embeddings=embeddings,
             source_quality_score=quality_score,
         )
