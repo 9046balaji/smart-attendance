@@ -38,14 +38,14 @@ SETUP
        export NVIDIA_API_KEY="nvapi-XXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 3. Enable in eap_config.yaml:
        pipeline:
-         enable_tier3: true
+      enable_tier3: false
        tier3:
          api_key: ""          # leave blank to use env var
          num_variants: 8      # 8 is recommended
          mode: "img2img"      # required for identity preservation
          strength: 0.60       # 0.55 = more face, 0.70 = more context
 4. Run:
-       python enroll.py --input students.csv --output ./faiss_bundle/
+    python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
 
 Cost estimate at NVIDIA pricing (as of 2026):
   ~0.001–0.003 USD per image × 8 variants × 15,000 students = $120–$360 total

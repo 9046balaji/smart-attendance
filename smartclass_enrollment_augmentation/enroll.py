@@ -5,12 +5,12 @@ Usage:
     # Full batch enrollment
     python enroll.py --input students.csv --output ./faiss_bundle/
 
+    # Full batch + Tier-3 generative augmentation (optional)
+    python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
+
     # Save every augmented variant image to disk for visual inspection
     python enroll.py --input students.csv --output ./faiss_bundle/ \\
                      --save-variants ./variants_output/
-
-    # CPU-only mode (no Tier-3 generative augmentation)
-    python enroll.py --input students.csv --output ./faiss_bundle/ --no-tier3
 
     # Resume from checkpoint after interruption
     python enroll.py --input students.csv --output ./faiss_bundle/ --resume
@@ -99,9 +99,12 @@ Examples:
   python enroll.py --input students.csv --output ./faiss_bundle/ \\
                    --save-variants ./variants_output/
 
-  # Fast smoke test: Tier-1 only, no GPU required
+    # Fast smoke test: Tier-1 only, no GPU required
   python enroll.py --input students.csv --output ./faiss_bundle/ \\
                    --no-tier2 --no-tier3 --save-variants ./variants_output/
+
+    # Enable Tier-3 only when needed
+    python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
         """,
     )
 
@@ -139,10 +142,16 @@ Examples:
         action="store_true",
         help="Disable Tier-2 pose/geometry augmentation",
     )
-    parser.add_argument(
+    tier3_group = parser.add_mutually_exclusive_group()
+    tier3_group.add_argument(
+        "--tier3",
+        action="store_true",
+        help="Enable Tier-3 generative augmentation (optional, API key required)",
+    )
+    tier3_group.add_argument(
         "--no-tier3",
         action="store_true",
-        help="Disable Tier-3 generative augmentation (GPU not required)",
+        help="Force-disable Tier-3 generative augmentation",
     )
     parser.add_argument(
         "--resume",
@@ -179,6 +188,8 @@ Examples:
     # Apply CLI overrides
     if args.no_tier2:
         config["pipeline"]["enable_tier2"] = False
+    if args.tier3:
+        config["pipeline"]["enable_tier3"] = True
     if args.no_tier3:
         config["pipeline"]["enable_tier3"] = False
     if args.gpu:

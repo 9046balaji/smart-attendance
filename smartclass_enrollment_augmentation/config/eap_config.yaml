@@ -5,7 +5,7 @@
 
 pipeline:
   enable_tier2: true                    # Tier-2 pose/geometry synthesis
-  enable_tier3: true                    # Set true when NVIDIA API key is ready
+  enable_tier3: false                   # Keep false by default; enable only when needed
   min_valid_variants: 10                # Alert if a student gets fewer valid variants
   identity_check_threshold: 0.35        # Cosine similarity floor for identity preservation
   random_seed: 42                       # For reproducible output across runs

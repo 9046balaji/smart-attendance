@@ -1,0 +1,267 @@
+# SmartClass Enrollment Augmentation (EAP)
+
+Enrollment Augmentation Pipeline (EAP) builds a production-ready face enrollment bundle for classroom attendance.
+
+The pipeline takes one source image per student, generates identity-preserving variants, validates them, computes robust embeddings, and exports a FAISS bundle for fast recognition.
+
+## What Changed (Tier Behavior)
+
+The full run now behaves as follows:
+
+- Tier 1: always runs in full mode.
+- Tier 2: always runs in full mode (unless you explicitly disable it).
+- Tier 3: disabled by default, runs only when you explicitly request it.
+
+This keeps regular enrollment fast and stable while allowing on-demand generative expansion.
+
+## Pipeline Architecture
+
+```mermaid
+flowchart TD
+    A[students.csv] --> B[Load Student Rows]
+    B --> C[Read Source Photo]
+    C --> D[Preprocess Face<br/>detect + align 112x112]
+    D --> E[Source Embedding]
+
+    D --> F[Tier 1 Classical Augmentations]
+    D --> G[Tier 2 Pose and Geometry Augmentations]
+
+    D -. optional .-> H[Tier 3 Generative Augmentations<br/>requires --tier3 + NVIDIA API key]
+
+    D --> I[Background Compositor Variants]
+    E --> J[Face Swapper Variants]
+
+    F --> K[Candidate Variant Pool]
+    G --> K
+    H --> K
+    I --> K
+    J --> K
+
+    E --> L[Identity Validator]
+    K --> L
+
+    L --> M[Accepted Variants]
+    L --> N[Rejected Variants]
+
+    M --> O[Embedding Aggregator<br/>quality weighted mean]
+    O --> P[FAISS Index + student_map.json]
+    P --> Q[Bundle Manifest + HTML Report + Audit Log]
+```
+
+## High-Level Components
+
+- `enroll.py`: CLI entry point and config override handling.
+- `pipeline/orchestrator.py`: end-to-end pipeline coordinator.
+- `pipeline/preprocessor.py`: face detect, crop, align, quality checks.
+- `pipeline/tier1_classical.py`: photometric and geometric classical augmentations.
+- `pipeline/tier2_pose.py`: pose and occlusion synthesis.
+- `pipeline/tier3_generative.py`: optional FLUX-based generative variants.
+- `pipeline/background_compositor.py`: inserts aligned faces into classroom backgrounds.
+- `pipeline/face_swapper.py`: seat-aware swaps into real classroom references.
+- `pipeline/identity_validator.py`: cosine similarity filtering to preserve identity.
+- `pipeline/embedding_aggregator.py`: robust enrollment embedding and FAISS build.
+- `pipeline/checkpoint_manager.py`: resume-safe batching.
+- `utils/report_generator.py`: HTML enrollment report.
+- `utils/audit_logger.py`: JSONL audit trail.
+
+## Folder Layout (Key Paths)
+
+- `config/eap_config.yaml`: pipeline toggles and tier parameters.
+- `assets/classroom_refs/`: classroom background references.
+- `assets/glasses_library/`: overlays used by Tier 2.
+- `models/`: ONNX and MediaPipe model files.
+- `tests/`: unit and integration tests.
+
+## Requirements
+
+- Python 3.11+
+- CPU path:
+  - `onnxruntime`
+  - `faiss-cpu`
+- Optional GPU path:
+  - `onnxruntime-gpu` and compatible CUDA
+- Optional Tier 3:
+  - NVIDIA API key (`NVIDIA_API_KEY`)
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+## Model Setup
+
+Download required models:
+
+```bash
+python download_models.py
+```
+
+Expected core files after setup:
+
+- `models/scrfd_2.5g_bnkps.onnx`
+- `models/w600k_mbf.onnx`
+- `models/inswapper_128.onnx`
+- `models/face_landmarker.task`
+
+## Input CSV Format
+
+Create a CSV like this:
+
+```csv
+student_id,name,roll_number,photo_path
+S001,Anjali,R001,photos/anjali.jpg
+S002,Ravi,R002,photos/ravi.jpg
+```
+
+Required columns:
+
+- `student_id`
+- `name`
+- `roll_number`
+- `photo_path`
+
+## Usage
+
+### 1. Full Enrollment (Recommended Default)
+
+Runs Tier 1 + Tier 2 automatically. Tier 3 stays off.
+
+```bash
+python enroll.py --input students.csv --output ./faiss_bundle/
+```
+
+### 2. Full Enrollment + Optional Tier 3
+
+Use this only when needed.
+
+```bash
+python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
+```
+
+### 3. Tier 1 Only (Fast Smoke Test)
+
+```bash
+python enroll.py --input students.csv --output ./faiss_bundle/ --no-tier2 --no-tier3
+```
+
+### 4. Resume Interrupted Batch
+
+```bash
+python enroll.py --input students.csv --output ./faiss_bundle/ --resume
+```
+
+### 5. Save Variant Images for Visual QA
+
+```bash
+python enroll.py --input students.csv --output ./faiss_bundle/ --save-variants ./variants_output/
+```
+
+Optional flags:
+
+- `--config <path>`: use a custom YAML config.
+- `--gpu`: request GPU ONNX execution.
+- `--seed <int>`: reproducibility override.
+- `--log-level DEBUG|INFO|WARNING|ERROR`
+
+## Tier Control Summary
+
+Current CLI behavior:
+
+- Default run: Tier 3 is disabled.
+- `--tier3`: force-enable Tier 3 for this run.
+- `--no-tier3`: force-disable Tier 3 for this run.
+
+Config behavior:
+
+- `config/eap_config.yaml` has `pipeline.enable_tier3: false` by default.
+
+Precedence:
+
+- CLI flags override config values for the current process.
+
+## Outputs
+
+Main output directory (`--output`, default from env/config):
+
+- `faiss.index`: vector index.
+- `student_map.json`: metadata map for student lookup.
+- `bundle_manifest.json`: bundle metadata.
+- `enrollment_report.html`: run summary and per-student stats.
+- `audit_log.jsonl`: audit trail events.
+
+If `--save-variants` is used, each student gets:
+
+- `accepted/`: identity-approved variants.
+- `rejected/`: filtered variants.
+- `variants_manifest.txt`: similarity scores.
+
+## Configuration Notes
+
+Main config file: `config/eap_config.yaml`
+
+Important keys:
+
+- `pipeline.enable_tier2`
+- `pipeline.enable_tier3`
+- `pipeline.identity_check_threshold`
+- `pipeline.min_valid_variants`
+- `pipeline.use_gpu`
+- `tier3.*` (only relevant when Tier 3 is enabled)
+
+## Security Notes
+
+- Do not commit real API keys into `.env`.
+- Prefer environment variables for secrets:
+  - `NVIDIA_API_KEY`
+- Rotate keys immediately if exposed.
+
+## Troubleshooting
+
+- `No face detected`: use clearer front-facing source photos with better lighting.
+- Very low accepted variants:
+  - lower `identity_check_threshold` slightly and re-test,
+  - verify source image quality,
+  - enable `--save-variants` to inspect failures.
+- Tier 3 does not run:
+  - ensure `--tier3` is present,
+  - verify `NVIDIA_API_KEY` is set,
+  - check logs for API/network errors.
+- Slow runtime:
+  - run without Tier 3,
+  - reduce Tier 2/Tier 3 variant counts,
+  - disable optional heavy modules if not required.
+
+## Development and Tests
+
+Run tests:
+
+```bash
+pytest tests -q
+```
+
+Generate synthetic smoke-test data:
+
+```bash
+python make_test_data.py --count 5
+```
+
+Then run pipeline against synthetic CSV (detection may fail for synthetic faces, expected):
+
+```bash
+python enroll.py --input students_test.csv --output ./faiss_bundle_test/ --no-tier3
+```
+
+## Quick Start
+
+```bash
+pip install -r requirements.txt
+python download_models.py
+python enroll.py --input students_real_attached.csv --output ./faiss_bundle/
+```
+
+When you need extra generative diversity:
+
+```bash
+python enroll.py --input students_real_attached.csv --output ./faiss_bundle/ --tier3
+```
