@@ -12,6 +12,23 @@ export default function Attendance() {
   const { data, isLoading } = useAttendanceEvents(filters);
   const exportReport = useExportReport();
 
+  const aggregateFilters = useMemo<AttendanceFilters>(
+    () => ({
+      date: filters.date,
+      department: filters.department,
+      year: filters.year,
+      section: filters.section,
+      search: filters.search,
+      page: 1,
+      per_page: 1,
+    }),
+    [filters.date, filters.department, filters.year, filters.section, filters.search],
+  );
+
+  const { data: presentTotals } = useAttendanceEvents({ ...aggregateFilters, status: 'present' });
+  const { data: absentTotals } = useAttendanceEvents({ ...aggregateFilters, status: 'absent' });
+  const { data: lateTotals } = useAttendanceEvents({ ...aggregateFilters, status: 'late' });
+
   const rows = data?.items ?? [];
 
   const filteredData = rows.filter((student) => {
@@ -23,9 +40,9 @@ export default function Attendance() {
     return matchesSearch && matchesStatus;
   });
 
-  const presentCount = rows.filter((s) => s.status === 'present').length;
-  const absentCount = rows.filter((s) => s.status === 'absent').length;
-  const lateCount = rows.filter((s) => s.status === 'late').length;
+  const presentCount = presentTotals?.total ?? rows.filter((s) => s.status === 'present').length;
+  const absentCount = absentTotals?.total ?? rows.filter((s) => s.status === 'absent').length;
+  const lateCount = lateTotals?.total ?? rows.filter((s) => s.status === 'late').length;
 
   const ltpSubjects = useMemo<LTPSubjectBreakdown[]>(() => {
     // TODO(api): Replace this placeholder once /attendance/events (or summary endpoint used by this page)
