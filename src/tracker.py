@@ -149,9 +149,11 @@ class ByteTracker:
         for d_idx, t_idx in matched:
             self._tracks[t_idx].update(detections[d_idx])
 
-        # Mark unmatched tracks as lost
+        # Only tentative tracks are dropped immediately when unmatched.
+        # Confirmed tracks are allowed to coast via predict() until max_age pruning.
         for t_idx in unmatched_trk:
-            self._tracks[t_idx].state = "lost"
+            if self._tracks[t_idx].state == "tentative":
+                self._tracks[t_idx].state = "lost"
 
         # Create new tracks for unmatched detections
         for d_idx in unmatched_det:

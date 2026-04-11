@@ -503,6 +503,10 @@ class FAISSIndex:
             self._index        = index
             self._student_ids  = list(student_ids)
             self._student_names = list(student_names)
+            # Keep all metadata vectors aligned with FAISS row order.
+            self._student_roll_numbers = ["" for _ in student_ids]
+            self._student_branches = ["" for _ in student_ids]
+            self._student_sections = ["" for _ in student_ids]
             self._removed_student_ids &= set(self._student_ids)
             logger.info("FAISS index built: %d vectors → %s", index.ntotal, self._index_path)
 

@@ -284,7 +284,8 @@ class EventSender:
         Build mTLS context from client cert + key + CA.
         Ref: imp.md §4 Security / 04_SECURITY_COMPLIANCE.md
         """
-        mtls = self._redis_cfg.get("mtls", {})
+        # Prefer HTTP fallback mTLS config for HTTP transport.
+        mtls = self._http_cfg.get("mtls", {}) or self._redis_cfg.get("mtls", {})
         cert = mtls.get("cert")
         key  = mtls.get("key")
         ca   = mtls.get("ca")

@@ -503,7 +503,9 @@ class EdgePipeline:
                 return f.read().strip()
 
         device_id = "EDGE-" + str(uuid.uuid4())[:8].upper()
-        os.makedirs(os.path.dirname(id_file), exist_ok=True)
+        id_dir = os.path.dirname(id_file)
+        if id_dir:
+            os.makedirs(id_dir, exist_ok=True)
         with open(id_file, "w", encoding="utf-8") as f:
             f.write(device_id)
         logger.info("Generated new device ID: %s -> %s", device_id, id_file)
