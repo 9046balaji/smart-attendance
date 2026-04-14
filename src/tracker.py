@@ -52,6 +52,7 @@ class Track:
     candidate_margins: dict = field(default_factory=dict)     # {student_id: [margins]}
     candidate_names: dict = field(default_factory=dict)       # {student_id: name}
     quality_samples: list = field(default_factory=list)        # quality scores per frame
+    bbox_history: list = field(default_factory=list)           # history of tight bounding boxes across frames
     temporal_confirmed: bool = False
     temporal_student_id: Optional[str] = None
     temporal_student_name: Optional[str] = None
@@ -181,6 +182,10 @@ class Track:
         self.age   = 0
         self.hits += 1
 
+        self.bbox_history.append({"bbox": self.bbox.copy()})
+        if len(self.bbox_history) > self._MAX_EVIDENCE_WINDOW:
+            self.bbox_history.pop(0)
+
         if self.hits >= 3:
             self.state = "confirmed"
 
@@ -195,6 +200,8 @@ class Track:
         s  = w * h
         r  = w / max(h, 1e-6)
         self._kf_state = np.array([cx, cy, s, r, 0, 0, 0], dtype=np.float64)
+        
+        self.bbox_history.append({"bbox": self.bbox.copy()})
 
 
 class ByteTracker:

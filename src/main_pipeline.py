@@ -28,6 +28,7 @@ from recognizer import MobileFaceNetRecognizer
 from review_queue import ReviewQueue
 from tracker import ByteTracker
 from identity_evidence_engine import IdentityEvidenceEngine
+from liveness import TemporalLivenessChecker
 logger = logging.getLogger(__name__)
 
 
@@ -139,6 +140,9 @@ class CameraPipeline:
             min_preferred=float(pipeline_cfg.get("quality_min_preferred", 0.50)),
             min_face_px=int(pipeline_cfg.get("min_face_pixels", 24)),
         ) if self._quality_enabled else None
+        
+        # Anti-Spoofing Liveness
+        self._liveness = TemporalLivenessChecker(min_frames=5, min_motion_variance=1.5)
 
         # Temporal aggregation config
         self._temporal_enabled = bool(pipeline_cfg.get("temporal_aggregation_enabled", False))
@@ -234,10 +238,25 @@ class CameraPipeline:
                     continue
                 if not self._is_track_geometry_valid(track):
                     continue
+                
+                # Zero-Shot Liveness Gate (Anti-Spoofing)
+                liveness_res = self._liveness.verify_liveness(track.bbox_history)
+                if not liveness_res.is_live:
+                    if liveness_res.reason == "insufficient_frames":
+                        # Wait for more track frames before investing GPU cycles
+                        continue
+                    else:
+                        logger.debug(
+                            "[%s] Liveness reject track=%d reason=%s",
+                            self._camera_id, track.track_id, liveness_res.reason
+                        )
+                        track.failed_attempts += 1
+                        continue
+
                 try:
                     aligned = align_face(frame.image, track)
 
-                    # Quality scoring gate
+                    # Quality scoring gate (FIQA equivalent including Pose + Blur)
                     if self._quality_enabled and self._quality_scorer:
                         qr = self._quality_scorer.score(aligned, track.bbox, track.kps)
                         if qr.rejected:
@@ -246,6 +265,7 @@ class CameraPipeline:
                                 self._camera_id, track.track_id,
                                 qr.reject_reason, qr.quality_score,
                             )
+                            track.failed_attempts += 1
                             continue
                         quality_scores.append(qr.quality_score)
                     else:
