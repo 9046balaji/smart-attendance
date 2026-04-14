@@ -16,7 +16,8 @@ docs
 reccomanded files
 
 photos
-
+data.md
+walkthrough.md
 # SmartClass EAP (renamed folder) local/runtime artifacts
 smartclass_enrollment_augmentation/.env
 smartclass_enrollment_augmentation/faiss_bundle/

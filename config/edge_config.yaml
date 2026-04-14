@@ -24,6 +24,11 @@ models:
     input_size: [640, 640]
     conf_threshold: 0.45
     nms_threshold: 0.4
+    # ── Multi-Scale Detection (for group photos / dense classrooms) ─────────
+    multi_scale_enabled: true
+    scales: [0.5, 0.75, 1.0, 1.5]
+    tile_size: 640
+    tile_overlap: 0.20
   recognition:
     path: models/buffalo_sc/w600k_mbf.onnx      # MobileFaceNet (FP32 for local testing)
     input_size: [112, 112]
@@ -56,6 +61,26 @@ pipeline:
   idle_detect_every_n_frames: 10
   idle_recognize_every_m_frames: 20
 
+  # ── Face Quality Scoring ──────────────────────────────────────────────────
+  quality_scoring_enabled: true
+  quality_min_reject: 0.25       # Hard reject crops below this composite quality
+  quality_min_preferred: 0.50    # Down-weight crops below this in temporal aggregation
+  min_face_pixels: 24            # Hard reject faces smaller than NxN pixels
+
+  # ── Temporal Identity Aggregation ─────────────────────────────────────────
+  temporal_aggregation_enabled: true
+  candidate_accept_threshold: 0.45  # Relaxed single-frame candidate gate
+  candidate_margin_threshold: 0.04  # Relaxed single-frame margin
+  min_confirm_frames: 3          # Minimum consistent votes before confirming
+  final_similarity_threshold: 0.55  # Track-level confirmed identity threshold
+  final_margin_threshold: 0.05   # Track-level confirmed margin
+  id_stability_ratio: 0.70      # Majority vote ratio for candidate ID
+
+  # ── Review Queue ──────────────────────────────────────────────────────────
+  review_queue_enabled: true
+  review_similarity_low: 0.40    # Lower bound of borderline band
+  review_similarity_high: 0.55   # Upper bound of borderline band
+
 # ─── Mobile Bridge (optional mobile selfie attendance endpoint) ──────────────
 mobile_bridge:
   enabled: false
@@ -68,8 +93,8 @@ faiss:
   # Use encrypted paths in hardened mode; FAISS loader supports plaintext fallback.
   index_path: data/faiss_index.enc
   student_map_path: data/student_map.enc
-  section_index_path: data/faiss_section.bin
-  section_student_map_path: data/student_map_section.json
+  section_index_path: data/sections/AIML_Y3_D.faiss
+  section_student_map_path: data/sections/AIML_Y3_D_map.json
   index_type: "Flat"             # IVFFlat for >10k; Flat is fine for 15k (per Roadmap)
 
 # ─── Secure FAISS Sync (optional, for ENG-401) ─────────────────────────────

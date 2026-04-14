@@ -22,8 +22,10 @@ from edge_metrics import (
 )
 from event_sender import AttendanceEvent, EventSender
 from face_align import align_face
+from face_quality import FaceQualityScorer
 from faiss_search import FAISSIndex
 from recognizer import MobileFaceNetRecognizer
+from review_queue import ReviewQueue
 from tracker import ByteTracker
 
 logger = logging.getLogger(__name__)
@@ -111,8 +113,15 @@ class CameraPipeline:
             pipeline_cfg.get("recognition_attempt_min_interval_sec", 0.75)
         )
 
-        self._conf_threshold = float(model_cfg.get("detection", {}).get("conf_threshold", 0.45))
-        self._nms_threshold = float(model_cfg.get("detection", {}).get("nms_threshold", 0.4))
+        det_cfg = model_cfg.get("detection", {})
+        self._conf_threshold = float(det_cfg.get("conf_threshold", 0.45))
+        self._nms_threshold = float(det_cfg.get("nms_threshold", 0.4))
+
+        # Multi-scale detection config
+        self._multi_scale_enabled = bool(det_cfg.get("multi_scale_enabled", False))
+        self._det_scales = det_cfg.get("scales", [0.5, 0.75, 1.0, 1.5])
+        self._tile_size = det_cfg.get("tile_size", None)
+        self._tile_overlap = float(det_cfg.get("tile_overlap", 0.2))
 
         recognition_cfg = model_cfg.get("recognition", {})
         self._accept_threshold = float(
@@ -122,6 +131,30 @@ class CameraPipeline:
             )
         )
         self._margin_threshold = float(recognition_cfg.get("margin_threshold", 0.08))
+
+        # Quality scoring config
+        self._quality_enabled = bool(pipeline_cfg.get("quality_scoring_enabled", False))
+        self._quality_scorer = FaceQualityScorer(
+            min_reject=float(pipeline_cfg.get("quality_min_reject", 0.25)),
+            min_preferred=float(pipeline_cfg.get("quality_min_preferred", 0.50)),
+            min_face_px=int(pipeline_cfg.get("min_face_pixels", 24)),
+        ) if self._quality_enabled else None
+
+        # Temporal aggregation config
+        self._temporal_enabled = bool(pipeline_cfg.get("temporal_aggregation_enabled", False))
+        self._candidate_accept_threshold = float(pipeline_cfg.get("candidate_accept_threshold", 0.45))
+        self._candidate_margin_threshold = float(pipeline_cfg.get("candidate_margin_threshold", 0.04))
+        self._min_confirm_frames = int(pipeline_cfg.get("min_confirm_frames", 3))
+        self._final_similarity_threshold = float(pipeline_cfg.get("final_similarity_threshold", 0.55))
+        self._final_margin_threshold = float(pipeline_cfg.get("final_margin_threshold", 0.05))
+        self._id_stability_ratio = float(pipeline_cfg.get("id_stability_ratio", 0.70))
+
+        # Review queue config
+        self._review_enabled = bool(pipeline_cfg.get("review_queue_enabled", False))
+        self._review_queue = ReviewQueue(
+            similarity_low=float(pipeline_cfg.get("review_similarity_low", 0.40)),
+            similarity_high=float(pipeline_cfg.get("review_similarity_high", 0.55)),
+        ) if self._review_enabled else None
 
         self._tracker = ByteTracker()
         self._frame_num = 0
@@ -171,7 +204,14 @@ class CameraPipeline:
 
         if self._frame_num % max(1, detect_every) == 0:
             t_det = time.time()
-            detections = self._detector.detect(frame.image, self._conf_threshold, self._nms_threshold)
+            if self._multi_scale_enabled:
+                detections = self._detector.detect_multiscale(
+                    frame.image, self._conf_threshold, self._nms_threshold,
+                    scales=self._det_scales, tile_size=self._tile_size,
+                    tile_overlap=self._tile_overlap,
+                )
+            else:
+                detections = self._detector.detect(frame.image, self._conf_threshold, self._nms_threshold)
             detect_ms = (time.time() - t_det) * 1000.0
             num_detected = len(detections)
             tracks = self._tracker.update(detections)
@@ -179,9 +219,14 @@ class CameraPipeline:
             tracks = self._tracker.predict()
 
         if self._frame_num % max(1, recognize_every) == 0 and session:
-            unrecognized = self._tracker.get_unrecognized()
+            # Get tracks that need recognition (not yet confirmed)
+            unrecognized = [
+                t for t in self._tracker.get_unrecognized()
+                if not t.temporal_confirmed
+            ]
             candidate_tracks = []
             aligned_faces = []
+            quality_scores = []
 
             for track in unrecognized:
                 if not self._can_attempt_recognition(track, now):
@@ -189,7 +234,23 @@ class CameraPipeline:
                 if not self._is_track_geometry_valid(track):
                     continue
                 try:
-                    aligned_faces.append(align_face(frame.image, track))
+                    aligned = align_face(frame.image, track)
+
+                    # Quality scoring gate
+                    if self._quality_enabled and self._quality_scorer:
+                        qr = self._quality_scorer.score(aligned, track.bbox, track.kps)
+                        if qr.rejected:
+                            logger.debug(
+                                "[%s] quality reject track=%d reason=%s score=%.3f",
+                                self._camera_id, track.track_id,
+                                qr.reject_reason, qr.quality_score,
+                            )
+                            continue
+                        quality_scores.append(qr.quality_score)
+                    else:
+                        quality_scores.append(1.0)
+
+                    aligned_faces.append(aligned)
                     candidate_tracks.append(track)
                 except Exception as exc:
                     logger.debug("Alignment error for track %d: %s", track.track_id, exc)
@@ -200,62 +261,123 @@ class CameraPipeline:
                 batch_results = self._faiss.search_batch(embeddings, top_k=2)
                 recog_ms = (time.time() - t_rec) * 1000.0
 
-                for track, result in zip(candidate_tracks, batch_results):
+                for i, (track, result) in enumerate(zip(candidate_tracks, batch_results)):
                     track.last_attempt_ts = now
                     if not result.candidates:
                         track.failed_attempts += 1
                         continue
 
                     top1 = result.candidates[0]
-                    top2 = result.candidates[1].cosine_similarity if len(result.candidates) > 1 else -1.0
-                    margin = top1.cosine_similarity - top2 if len(result.candidates) > 1 else 1.0
+                    top2_sim = result.candidates[1].cosine_similarity if len(result.candidates) > 1 else -1.0
+                    margin = top1.cosine_similarity - top2_sim if len(result.candidates) > 1 else 1.0
+                    quality = quality_scores[i] if i < len(quality_scores) else 1.0
 
-                    if not self._passes_recognition_gate(
-                        top1_student_id=top1.student_id,
-                        top1_similarity=top1.cosine_similarity,
-                        top2_similarity=top2,
-                        accept_threshold=self._accept_threshold,
-                        margin_threshold=self._margin_threshold,
-                    ):
-                        track.failed_attempts += 1
-                        logger.debug(
-                            "[%s] reject track=%d top1=%.3f top2=%.3f margin=%.3f",
-                            self._camera_id,
-                            track.track_id,
-                            top1.cosine_similarity,
-                            top2,
-                            margin,
+                    # ── Temporal Aggregation Path ──────────────────────────
+                    if self._temporal_enabled:
+                        # Relaxed candidate gate for temporal aggregation
+                        if self._passes_recognition_gate(
+                            top1_student_id=top1.student_id,
+                            top1_similarity=top1.cosine_similarity,
+                            top2_similarity=top2_sim,
+                            accept_threshold=self._candidate_accept_threshold,
+                            margin_threshold=self._candidate_margin_threshold,
+                        ):
+                            track.add_candidate_vote(
+                                top1.student_id, top1.student_name,
+                                top1.cosine_similarity, margin, quality,
+                            )
+                        else:
+                            track.failed_attempts += 1
+                            # Check review queue for borderline
+                            if self._review_enabled and self._review_queue:
+                                if self._review_queue.should_review(top1.cosine_similarity):
+                                    self._review_queue.add(
+                                        track_id=track.track_id,
+                                        camera_id=self._camera_id,
+                                        quality_score=quality,
+                                        candidates=[{
+                                            "student_id": c.student_id,
+                                            "student_name": c.student_name,
+                                            "similarity": c.cosine_similarity,
+                                        } for c in result.candidates],
+                                        crop=aligned_faces[i] if i < len(aligned_faces) else None,
+                                        session_id=session.get("id", ""),
+                                    )
+                            continue
+
+                        # Evaluate accumulated evidence
+                        confirmed, sid, sname, avg_sim, avg_margin = track.evaluate_identity(
+                            min_confirm_frames=self._min_confirm_frames,
+                            final_similarity_threshold=self._final_similarity_threshold,
+                            final_margin_threshold=self._final_margin_threshold,
+                            id_stability_ratio=self._id_stability_ratio,
                         )
-                        continue
 
-                    track.student_id = top1.student_id
-                    track.student_name = top1.student_name
-                    track.recognition_confidence = top1.cosine_similarity
-                    track.is_recognized = True
-                    track.recognition_frames += 1
-                    track.failed_attempts = 0
+                        if not confirmed:
+                            continue
 
+                        # Temporal confirmation successful
+                        track.temporal_confirmed = True
+                        track.temporal_student_id = sid
+                        track.temporal_student_name = sname
+                        track.temporal_confidence = avg_sim
+                        track.student_id = sid
+                        track.student_name = sname
+                        track.recognition_confidence = avg_sim
+                        track.is_recognized = True
+                        track.recognition_frames = track.total_candidate_votes
+                        track.failed_attempts = 0
+
+                        logger.info(
+                            "[%s] TEMPORAL CONFIRMED: %s (%s) avg_sim=%.3f avg_margin=%.3f votes=%d",
+                            self._camera_id, sname, sid, avg_sim, avg_margin,
+                            track.total_candidate_votes,
+                        )
+
+                    else:
+                        # ── Legacy Single-Frame Path ──────────────────────
+                        if not self._passes_recognition_gate(
+                            top1_student_id=top1.student_id,
+                            top1_similarity=top1.cosine_similarity,
+                            top2_similarity=top2_sim,
+                            accept_threshold=self._accept_threshold,
+                            margin_threshold=self._margin_threshold,
+                        ):
+                            track.failed_attempts += 1
+                            logger.debug(
+                                "[%s] reject track=%d top1=%.3f top2=%.3f margin=%.3f",
+                                self._camera_id, track.track_id,
+                                top1.cosine_similarity, top2_sim, margin,
+                            )
+                            continue
+
+                        track.student_id = top1.student_id
+                        track.student_name = top1.student_name
+                        track.recognition_confidence = top1.cosine_similarity
+                        track.is_recognized = True
+                        track.recognition_frames += 1
+                        track.failed_attempts = 0
+
+                    # ── Emit Attendance Event ─────────────────────────────
                     emit_ts = time.time()
-                    last = self._last_sent.get(top1.student_id, 0.0)
+                    last = self._last_sent.get(track.student_id, 0.0)
                     if (emit_ts - last) < self._cooldown_sec:
                         continue
 
-                    self._last_sent[top1.student_id] = emit_ts
+                    self._last_sent[track.student_id] = emit_ts
                     if not clock_valid:
                         logger.warning(
                             "[%s] dropping event due to invalid clock student=%s ts=%.2f",
-                            self._camera_id,
-                            top1.student_id,
-                            emit_ts,
+                            self._camera_id, track.student_id, emit_ts,
                         )
                         continue
 
                     evt = AttendanceEvent(
                         device_id=self._device_id,
                         room_id=self._room_id,
-                        student_id=top1.student_id,
+                        student_id=track.student_id,
                         student_name=None,
-                        confidence=top1.cosine_similarity,
+                        confidence=track.recognition_confidence,
                         timestamp=emit_ts,
                         session_id=session["id"],
                         camera_id=self._camera_id,
@@ -266,12 +388,8 @@ class CameraPipeline:
 
                     logger.info(
                         "[%s] %s (%s) conf=%.3f margin=%.3f session=%s",
-                        self._camera_id,
-                        top1.student_name,
-                        top1.student_id,
-                        top1.cosine_similarity,
-                        margin,
-                        session["id"],
+                        self._camera_id, track.student_name, track.student_id,
+                        track.recognition_confidence, margin, session["id"],
                     )
 
         if num_detected > 0 or num_recognized > 0 or len(tracks) > 0:

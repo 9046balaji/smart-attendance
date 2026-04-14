@@ -47,10 +47,95 @@ class Track:
     pending_fallback_name: Optional[str] = None
     pending_fallback_frames: int = 0
 
+    # Temporal identity evidence window (for multi-frame aggregation)
+    candidate_votes: dict = field(default_factory=dict)       # {student_id: [sim_scores]}
+    candidate_margins: dict = field(default_factory=dict)     # {student_id: [margins]}
+    candidate_names: dict = field(default_factory=dict)       # {student_id: name}
+    quality_samples: list = field(default_factory=list)        # quality scores per frame
+    temporal_confirmed: bool = False
+    temporal_student_id: Optional[str] = None
+    temporal_student_name: Optional[str] = None
+    temporal_confidence: float = 0.0
+
     # Kalman state: [cx, cy, s, r, dcx, dcy, ds]
     # cx, cy = centre; s = area; r = aspect ratio; d* = velocities
     _kf_state: np.ndarray = field(default_factory=lambda: np.zeros(7))
     _kf_cov:   np.ndarray = field(default_factory=lambda: np.eye(7) * 10)
+
+    _MAX_EVIDENCE_WINDOW: int = 15  # Cap rolling window size
+
+    def add_candidate_vote(self,
+                           student_id: str,
+                           student_name: str,
+                           similarity: float,
+                           margin: float,
+                           quality: float = 1.0) -> None:
+        """Add a single-frame candidate vote to the rolling evidence window."""
+        if student_id not in self.candidate_votes:
+            self.candidate_votes[student_id] = []
+            self.candidate_margins[student_id] = []
+            self.candidate_names[student_id] = student_name
+
+        self.candidate_votes[student_id].append(similarity)
+        self.candidate_margins[student_id].append(margin)
+        self.quality_samples.append(quality)
+
+        # Cap window size
+        if len(self.candidate_votes[student_id]) > self._MAX_EVIDENCE_WINDOW:
+            self.candidate_votes[student_id] = self.candidate_votes[student_id][-self._MAX_EVIDENCE_WINDOW:]
+            self.candidate_margins[student_id] = self.candidate_margins[student_id][-self._MAX_EVIDENCE_WINDOW:]
+        if len(self.quality_samples) > self._MAX_EVIDENCE_WINDOW:
+            self.quality_samples = self.quality_samples[-self._MAX_EVIDENCE_WINDOW:]
+
+    def evaluate_identity(self,
+                          min_confirm_frames: int = 3,
+                          final_similarity_threshold: float = 0.55,
+                          final_margin_threshold: float = 0.05,
+                          id_stability_ratio: float = 0.70) -> tuple[bool, str, str, float, float]:
+        """
+        Evaluate temporal identity using accumulated candidate votes.
+
+        Returns:
+            (confirmed, student_id, student_name, avg_similarity, avg_margin)
+        """
+        if not self.candidate_votes:
+            return False, "", "", 0.0, 0.0
+
+        # Find the candidate with the most votes
+        total_votes = sum(len(v) for v in self.candidate_votes.values())
+        if total_votes < min_confirm_frames:
+            return False, "", "", 0.0, 0.0
+
+        best_id = max(self.candidate_votes, key=lambda sid: len(self.candidate_votes[sid]))
+        best_count = len(self.candidate_votes[best_id])
+        best_sims = self.candidate_votes[best_id]
+        best_margins = self.candidate_margins[best_id]
+
+        # Check stability: dominant candidate must have enough share of votes
+        stability = best_count / max(total_votes, 1)
+        if stability < id_stability_ratio:
+            return False, "", "", 0.0, 0.0
+
+        # Check minimum frames
+        if best_count < min_confirm_frames:
+            return False, "", "", 0.0, 0.0
+
+        # Check similarity and margin thresholds
+        avg_sim = float(np.mean(best_sims))
+        avg_margin = float(np.mean(best_margins))
+
+        if avg_sim < final_similarity_threshold:
+            return False, "", "", avg_sim, avg_margin
+        if avg_margin < final_margin_threshold:
+            return False, "", "", avg_sim, avg_margin
+
+        student_name = self.candidate_names.get(best_id, best_id)
+        return True, best_id, student_name, avg_sim, avg_margin
+
+    @property
+    def total_candidate_votes(self) -> int:
+        """Total number of candidate votes across all IDs."""
+        return sum(len(v) for v in self.candidate_votes.values())
 
     def predict(self) -> None:
         """Kalman predict step — advance state without new detection."""

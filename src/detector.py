@@ -195,6 +195,134 @@ class SCRFDDetector:
             ))
         return faces
 
+    # ── Multi-Scale Detection ─────────────────────────────────────────────────
+
+    def detect_multiscale(self,
+                          image: np.ndarray,
+                          conf_threshold: float = 0.45,
+                          nms_threshold: float = 0.4,
+                          scales: list[float] | None = None,
+                          tile_size: int | None = None,
+                          tile_overlap: float = 0.2) -> list[DetectedFace]:
+        """
+        Multi-scale detection with optional tiling for small/far faces.
+
+        For each scale, the image is resized and run through detect().
+        Boxes and keypoints are projected back to original coordinates.
+        Results are merged across scales with global NMS.
+
+        If tile_size is set and the (scaled) image exceeds tile_size,
+        the image is split into overlapping tiles for finer detection.
+
+        Args:
+            image:          BGR uint8 image
+            conf_threshold: Detection confidence threshold
+            nms_threshold:  NMS IoU threshold
+            scales:         List of scale factors (e.g. [0.5, 0.75, 1.0, 1.5])
+            tile_size:      Optional tile size for large images (e.g. 640)
+            tile_overlap:   Overlap fraction between tiles (0.0–0.5)
+
+        Returns:
+            Deduplicated list of DetectedFace.
+        """
+        if scales is None:
+            scales = [1.0]
+
+        all_faces: list[DetectedFace] = []
+        h_orig, w_orig = image.shape[:2]
+
+        for sc in scales:
+            if abs(sc - 1.0) < 1e-6:
+                scaled_img = image
+            else:
+                new_w = max(1, int(w_orig * sc))
+                new_h = max(1, int(h_orig * sc))
+                scaled_img = cv2.resize(image, (new_w, new_h))
+
+            sh, sw = scaled_img.shape[:2]
+
+            # Decide whether to tile
+            if tile_size and (sw > tile_size * 1.3 or sh > tile_size * 1.3):
+                tile_faces = self._detect_tiled(
+                    scaled_img, conf_threshold, nms_threshold,
+                    tile_size, tile_overlap
+                )
+            else:
+                tile_faces = self.detect(scaled_img, conf_threshold, nms_threshold)
+
+            # Project back to original coordinates
+            if abs(sc - 1.0) > 1e-6:
+                inv_sc = 1.0 / sc
+                for f in tile_faces:
+                    f.bbox = f.bbox * inv_sc
+                    f.kps = f.kps * inv_sc
+
+            all_faces.extend(tile_faces)
+
+        # Global NMS across all scales
+        if len(all_faces) <= 1:
+            return all_faces
+        return self._nms_merge(all_faces, nms_threshold)
+
+    def _detect_tiled(self,
+                      image: np.ndarray,
+                      conf_threshold: float,
+                      nms_threshold: float,
+                      tile_size: int,
+                      tile_overlap: float) -> list[DetectedFace]:
+        """Split image into overlapping tiles, detect on each, merge results."""
+        h, w = image.shape[:2]
+        stride = max(1, int(tile_size * (1.0 - tile_overlap)))
+        all_faces: list[DetectedFace] = []
+
+        for y0 in range(0, h, stride):
+            for x0 in range(0, w, stride):
+                x1 = min(x0 + tile_size, w)
+                y1 = min(y0 + tile_size, h)
+                tile = image[y0:y1, x0:x1]
+
+                if tile.shape[0] < 32 or tile.shape[1] < 32:
+                    continue
+
+                faces = self.detect(tile, conf_threshold, nms_threshold)
+                # Offset to global coordinates
+                for f in faces:
+                    f.bbox += np.array([x0, y0, x0, y0], dtype=np.float32)
+                    f.kps += np.array([x0, y0], dtype=np.float32)
+                all_faces.extend(faces)
+
+        if len(all_faces) <= 1:
+            return all_faces
+        return self._nms_merge(all_faces, nms_threshold)
+
+    @staticmethod
+    def _nms_merge(faces: list[DetectedFace],
+                   nms_threshold: float) -> list[DetectedFace]:
+        """Apply NMS across a merged list of DetectedFace from multiple sources."""
+        if not faces:
+            return []
+
+        bboxes = np.array([f.bbox for f in faces], dtype=np.float32)
+        scores = np.array([f.score for f in faces], dtype=np.float32)
+
+        x1, y1, x2, y2 = bboxes[:, 0], bboxes[:, 1], bboxes[:, 2], bboxes[:, 3]
+        areas = (x2 - x1) * (y2 - y1)
+        order = scores.argsort()[::-1]
+        keep: list[int] = []
+
+        while order.size > 0:
+            i = order[0]
+            keep.append(int(i))
+            xx1 = np.maximum(x1[i], x1[order[1:]])
+            yy1 = np.maximum(y1[i], y1[order[1:]])
+            xx2 = np.minimum(x2[i], x2[order[1:]])
+            yy2 = np.minimum(y2[i], y2[order[1:]])
+            inter = np.maximum(0, xx2 - xx1) * np.maximum(0, yy2 - yy1)
+            iou = inter / (areas[i] + areas[order[1:]] - inter + 1e-6)
+            order = order[1:][iou < nms_threshold]
+
+        return [faces[k] for k in keep]
+
     @staticmethod
     def _build_session_options(opts: dict) -> ort.SessionOptions:
         """
