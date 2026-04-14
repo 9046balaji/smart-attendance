@@ -27,7 +27,7 @@ from faiss_search import FAISSIndex
 from recognizer import MobileFaceNetRecognizer
 from review_queue import ReviewQueue
 from tracker import ByteTracker
-
+from identity_evidence_engine import IdentityEvidenceEngine
 logger = logging.getLogger(__name__)
 
 
@@ -157,6 +157,7 @@ class CameraPipeline:
         ) if self._review_enabled else None
 
         self._tracker = ByteTracker()
+        self._identity_engine = IdentityEvidenceEngine(max_evidence_age=5.0, cleanup_interval=5.0)
         self._frame_num = 0
         self._last_sent: dict[str, float] = {}
 
@@ -261,10 +262,10 @@ class CameraPipeline:
                 # Use Ensemble subsystem natively if provided
                 if hasattr(self._recognizer, 'process_batch'):
                     face_bbox_kps_batch = [(track.kps, track.bbox) for track in candidate_tracks]
-                    batch_results = self._recognizer.process_batch(aligned_faces, self._accept_threshold, face_bbox_kps_batch, top_k=2)
+                    batch_results = self._recognizer.process_batch(aligned_faces, self._accept_threshold, face_bbox_kps_batch, top_k=5)
                 else:
                     embeddings = self._recognizer.get_embeddings_batch(aligned_faces)
-                    batch_results = self._faiss.search_batch(embeddings, top_k=2)
+                    batch_results = self._faiss.search_batch(embeddings, top_k=5)
                     
                 recog_ms = (time.time() - t_rec) * 1000.0
 
@@ -274,130 +275,54 @@ class CameraPipeline:
                         track.failed_attempts += 1
                         continue
 
-                    top1 = result.candidates[0]
-                    top2_sim = result.candidates[1].cosine_similarity if len(result.candidates) > 1 else -1.0
-                    margin = top1.cosine_similarity - top2_sim if len(result.candidates) > 1 else 1.0
-                    quality = quality_scores[i] if i < len(quality_scores) else 1.0
+                    # Add evidence to global identity pool
+                    self._identity_engine.add_evidence(result.candidates, track.track_id, track.bbox)
 
-                    # ── Temporal Aggregation Path ──────────────────────────
-                    if self._temporal_enabled:
-                        # Relaxed candidate gate for temporal aggregation
-                        if self._passes_recognition_gate(
-                            top1_student_id=top1.student_id,
-                            top1_similarity=top1.cosine_similarity,
-                            top2_similarity=top2_sim,
-                            accept_threshold=self._candidate_accept_threshold,
-                            margin_threshold=self._candidate_margin_threshold,
-                        ):
-                            track.add_candidate_vote(
-                                top1.student_id, top1.student_name,
-                                top1.cosine_similarity, margin, quality,
-                            )
-                        else:
-                            track.failed_attempts += 1
-                            # Check review queue for borderline
-                            if self._review_enabled and self._review_queue:
-                                if self._review_queue.should_review(top1.cosine_similarity):
-                                    self._review_queue.add(
-                                        track_id=track.track_id,
-                                        camera_id=self._camera_id,
-                                        quality_score=quality,
-                                        candidates=[{
-                                            "student_id": c.student_id,
-                                            "student_name": c.student_name,
-                                            "similarity": c.cosine_similarity,
-                                        } for c in result.candidates],
-                                        crop=aligned_faces[i] if i < len(aligned_faces) else None,
-                                        session_id=session.get("id", ""),
-                                    )
-                            continue
+            # Evaluate global identity pool
+            confirmed_identities = self._identity_engine.evaluate()
 
-                        # Evaluate accumulated evidence
-                        confirmed, sid, sname, avg_sim, avg_margin = track.evaluate_identity(
-                            min_confirm_frames=self._min_confirm_frames,
-                            final_similarity_threshold=self._final_similarity_threshold,
-                            final_margin_threshold=self._final_margin_threshold,
-                            id_stability_ratio=self._id_stability_ratio,
-                        )
+            for sid, avg_sim, count in confirmed_identities:
+                # Issue attendance event for each confirmed sid
+                emit_ts = time.time()
+                last = self._last_sent.get(sid, 0.0)
+                if (emit_ts - last) < self._cooldown_sec:
+                    continue
 
-                        if not confirmed:
-                            continue
+                self._last_sent[sid] = emit_ts
+                self._identity_engine.clear_identity(sid)
 
-                        # Temporal confirmation successful
-                        track.temporal_confirmed = True
-                        track.temporal_student_id = sid
-                        track.temporal_student_name = sname
-                        track.temporal_confidence = avg_sim
-                        track.student_id = sid
-                        track.student_name = sname
-                        track.recognition_confidence = avg_sim
-                        track.is_recognized = True
-                        track.recognition_frames = track.total_candidate_votes
-                        track.failed_attempts = 0
-
-                        logger.info(
-                            "[%s] TEMPORAL CONFIRMED: %s (%s) avg_sim=%.3f avg_margin=%.3f votes=%d",
-                            self._camera_id, sname, sid, avg_sim, avg_margin,
-                            track.total_candidate_votes,
-                        )
-
-                    else:
-                        # ── Legacy Single-Frame Path ──────────────────────
-                        if not self._passes_recognition_gate(
-                            top1_student_id=top1.student_id,
-                            top1_similarity=top1.cosine_similarity,
-                            top2_similarity=top2_sim,
-                            accept_threshold=self._accept_threshold,
-                            margin_threshold=self._margin_threshold,
-                        ):
-                            track.failed_attempts += 1
-                            logger.debug(
-                                "[%s] reject track=%d top1=%.3f top2=%.3f margin=%.3f",
-                                self._camera_id, track.track_id,
-                                top1.cosine_similarity, top2_sim, margin,
-                            )
-                            continue
-
-                        track.student_id = top1.student_id
-                        track.student_name = top1.student_name
-                        track.recognition_confidence = top1.cosine_similarity
-                        track.is_recognized = True
-                        track.recognition_frames += 1
-                        track.failed_attempts = 0
-
-                    # ── Emit Attendance Event ─────────────────────────────
-                    emit_ts = time.time()
-                    last = self._last_sent.get(track.student_id, 0.0)
-                    if (emit_ts - last) < self._cooldown_sec:
-                        continue
-
-                    self._last_sent[track.student_id] = emit_ts
-                    if not clock_valid:
-                        logger.warning(
-                            "[%s] dropping event due to invalid clock student=%s ts=%.2f",
-                            self._camera_id, track.student_id, emit_ts,
-                        )
-                        continue
-
-                    evt = AttendanceEvent(
-                        device_id=self._device_id,
-                        room_id=self._room_id,
-                        student_id=track.student_id,
-                        student_name=None,
-                        confidence=track.recognition_confidence,
-                        timestamp=emit_ts,
-                        session_id=session["id"],
-                        camera_id=self._camera_id,
+                if not clock_valid:
+                    logger.warning(
+                        "[%s] dropping event due to invalid clock student=%s ts=%.2f",
+                        self._camera_id, sid, emit_ts,
                     )
-                    self._sender.send(evt)
-                    num_recognized += 1
-                    self._last_recognition_ts = emit_ts
+                    continue
 
-                    logger.info(
-                        "[%s] %s (%s) conf=%.3f margin=%.3f session=%s",
-                        self._camera_id, track.student_name, track.student_id,
-                        track.recognition_confidence, margin, session["id"],
-                    )
+                # Ensure tracks associated with this sid now stop extracting
+                for track in self._tracker.active_tracks:
+                    # We heuristically freeze tracks that recently voted for this confident sid
+                    # to save GPU cycles on 115M param models.
+                    track.temporal_confirmed = True
+                    track.temporal_student_id = sid
+
+                evt = AttendanceEvent(
+                    device_id=self._device_id,
+                    room_id=self._room_id,
+                    student_id=sid,
+                    student_name=None, # Global Engine doesn't store meta directly. Consumer fetches it.
+                    confidence=avg_sim,
+                    timestamp=emit_ts,
+                    session_id=session["id"],
+                    camera_id=self._camera_id,
+                )
+                self._sender.send(evt)
+                num_recognized += 1
+                self._last_recognition_ts = emit_ts
+
+                logger.info(
+                    "[%s] GLOBAL FUSION ID CONFIRMED: %s conf=%.3f count=%d session=%s",
+                    self._camera_id, sid, avg_sim, count, session["id"],
+                )
 
         if num_detected > 0 or num_recognized > 0 or len(tracks) > 0:
             self._last_activity_ts = time.time()

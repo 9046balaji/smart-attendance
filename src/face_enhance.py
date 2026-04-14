@@ -112,6 +112,40 @@ def apply_retinex_to_face(crop: np.ndarray) -> np.ndarray:
     return blended
 
 def enhance_face(crop: np.ndarray) -> np.ndarray:
-    """Wrapper that decides the best lighting correction strategy."""
-    return apply_retinex_to_face(crop)
+    """
+    Dynamic Enhancement Pipeline (V3).
+    Routes faces through specialized enhancement blocks based on 
+    image quality, brightness, and contrast.
+    """
+    if crop is None or crop.size == 0:
+        return crop
 
+    # Analyze crop
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    mean_val = float(gray.mean())
+    std_val = float(gray.std())
+    h, w = crop.shape[:2]
+    
+    # 1. Dark or deeply shadowed -> Multi-Scale Retinex with Color Restoration
+    if mean_val < 65:
+        return apply_retinex_to_face(crop)
+        
+    # 2. Low Contrast (washed out from ambient glare or distance) -> CLAHE
+    if std_val < 40:
+        lab = cv2.cvtColor(crop, cv2.COLOR_BGR2LAB)
+        l, a, b = cv2.split(lab)
+        clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(4, 4))
+        l = clahe.apply(l)
+        return cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR)
+        
+    # 3. Small Face (< 60px context) -> Apply Identity-Preserving Sharpening
+    if max(w, h) < 60:
+        # Note: In offline/high-end edge, this routes to Real-ESRGAN.
+        # Fallback to Laplacian sharpening for real-time inference constraints.
+        kernel = np.array([[0, -0.5, 0], 
+                           [-0.5, 3, -0.5], 
+                           [0, -0.5, 0]])
+        return cv2.filter2D(crop, -1, kernel)
+        
+    # 4. Optimal Face Quality -> Keep original to avoid hallucinating noise
+    return crop.copy()
