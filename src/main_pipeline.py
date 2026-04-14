@@ -257,8 +257,15 @@ class CameraPipeline:
 
             if aligned_faces:
                 t_rec = time.time()
-                embeddings = self._recognizer.get_embeddings_batch(aligned_faces)
-                batch_results = self._faiss.search_batch(embeddings, top_k=2)
+                
+                # Use Ensemble subsystem natively if provided
+                if hasattr(self._recognizer, 'process_batch'):
+                    face_bbox_kps_batch = [(track.kps, track.bbox) for track in candidate_tracks]
+                    batch_results = self._recognizer.process_batch(aligned_faces, self._accept_threshold, face_bbox_kps_batch, top_k=2)
+                else:
+                    embeddings = self._recognizer.get_embeddings_batch(aligned_faces)
+                    batch_results = self._faiss.search_batch(embeddings, top_k=2)
+                    
                 recog_ms = (time.time() - t_rec) * 1000.0
 
                 for i, (track, result) in enumerate(zip(candidate_tracks, batch_results)):
