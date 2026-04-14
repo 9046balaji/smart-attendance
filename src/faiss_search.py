@@ -246,12 +246,22 @@ class FAISSIndex:
                           student_names: list[str],
                           queries: np.ndarray,
                           top_k: int) -> list[BatchSearchResult]:
-        distances, indices = index.search(queries, top_k)
+        # For multi-variant indices, search more broadly to find distinct students.
+        # If index has many embeddings per student, we need a larger search window.
+        unique_students = len(set(student_ids))
+        total_entries = len(student_ids)
+        avg_per_student = total_entries / max(unique_students, 1)
+        # Search deep enough to find top_k distinct students
+        internal_top_k = min(int(top_k * max(avg_per_student, 1) * 2), index.ntotal)
+        internal_top_k = max(internal_top_k, top_k)
+
+        distances, indices = index.search(queries, internal_top_k)
 
         all_results: list[BatchSearchResult] = []
         for row_idx in range(queries.shape[0]):
-            candidates: list[SearchCandidate] = []
-            for rank in range(top_k):
+            # Deduplicate by student ID — keep best (first encountered) per student
+            seen_ids: dict[str, SearchCandidate] = {}
+            for rank in range(internal_top_k):
                 idx = int(indices[row_idx][rank])
                 score = float(distances[row_idx][rank])
 
@@ -262,13 +272,20 @@ class FAISSIndex:
                 if sid in self._removed_student_ids:
                     continue
 
-                candidates.append(SearchCandidate(
-                    student_id=sid,
-                    student_name=student_names[idx],
-                    cosine_similarity=score,
-                    confidence=self._similarity_to_confidence(score),
-                    matched=score >= self._threshold,
-                ))
+                # Keep the best score for each unique student
+                if sid not in seen_ids:
+                    seen_ids[sid] = SearchCandidate(
+                        student_id=sid,
+                        student_name=student_names[idx],
+                        cosine_similarity=score,
+                        confidence=self._similarity_to_confidence(score),
+                        matched=score >= self._threshold,
+                    )
+
+                if len(seen_ids) >= top_k:
+                    break
+
+            candidates = list(seen_ids.values())
             all_results.append(BatchSearchResult(candidates=candidates))
         return all_results
 

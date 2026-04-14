@@ -69,8 +69,8 @@ pipeline:
 
   # ── Temporal Identity Aggregation ─────────────────────────────────────────
   temporal_aggregation_enabled: true
-  candidate_accept_threshold: 0.45  # Relaxed single-frame candidate gate
-  candidate_margin_threshold: 0.04  # Relaxed single-frame margin
+  candidate_accept_threshold: 0.35  # Relaxed for group photos / multi-variant
+  candidate_margin_threshold: 0.02  # Relaxed for multi-variant indices
   min_confirm_frames: 3          # Minimum consistent votes before confirming
   final_similarity_threshold: 0.55  # Track-level confirmed identity threshold
   final_margin_threshold: 0.05   # Track-level confirmed margin
