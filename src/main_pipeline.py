@@ -83,13 +83,14 @@ class CameraPipeline:
         self,
         camera_id: str,
         detector: SCRFDDetector,
-        recognizer: MobileFaceNetRecognizer,
+        recognizer: object,
         faiss_index: FAISSIndex,
         event_sender: EventSender,
         pipeline_cfg: dict,
         model_cfg: dict,
         device_id: str,
         room_id: str,
+        attendance_last_sent: dict[str, float],
     ):
         self._camera_id = camera_id
         self._detector = detector
@@ -163,7 +164,7 @@ class CameraPipeline:
         self._tracker = ByteTracker()
         self._identity_engine = IdentityEvidenceEngine(max_evidence_age=5.0, cleanup_interval=5.0)
         self._frame_num = 0
-        self._last_sent: dict[str, float] = {}
+        self._last_sent = attendance_last_sent
 
         self._fps_counter = 0
         self._fps_ts = time.time()
@@ -206,8 +207,10 @@ class CameraPipeline:
         num_detected = 0
         num_recognized = 0
         clock_valid = self._is_clock_valid()
+        detect_ran = False
 
         if self._frame_num % max(1, detect_every) == 0:
+            detect_ran = True
             t_det = time.time()
             if self._multi_scale_enabled:
                 detections = self._detector.detect_multiscale(
@@ -254,20 +257,36 @@ class CameraPipeline:
                         continue
 
                 try:
-                    aligned = align_face(frame.image, track)
+                    aligned = None
+                    if detect_ran and getattr(track, "age", 1) == 0:
+                        # Use freshly observed keypoints only on detection frames.
+                        aligned = align_face(frame.image, track)
+                        track.last_aligned_face = aligned
+                        track.last_aligned_ts = now
+                    else:
+                        # Between detections, reuse the latest aligned crop rather than warping
+                        # current pixels with stale keypoints.
+                        aligned = getattr(track, "last_aligned_face", None)
+                        aligned_ts = float(getattr(track, "last_aligned_ts", 0.0) or 0.0)
+                        if aligned is None:
+                            continue
+                        if (now - aligned_ts) > max(1.5, self._max_frame_age_sec * 3.0):
+                            continue
 
                     # Quality scoring gate (FIQA equivalent including Pose + Blur)
                     if self._quality_enabled and self._quality_scorer:
-                        qr = self._quality_scorer.score(aligned, track.bbox, track.kps)
-                        if qr.rejected:
-                            logger.debug(
-                                "[%s] quality reject track=%d reason=%s score=%.3f",
-                                self._camera_id, track.track_id,
-                                qr.reject_reason, qr.quality_score,
-                            )
-                            track.failed_attempts += 1
-                            continue
-                        quality_scores.append(qr.quality_score)
+                        if detect_ran and getattr(track, "age", 1) == 0:
+                            qr = self._quality_scorer.score(aligned, track.bbox, track.kps)
+                            if qr.rejected:
+                                logger.debug(
+                                    "[%s] quality reject track=%d reason=%s score=%.3f",
+                                    self._camera_id, track.track_id,
+                                    qr.reject_reason, qr.quality_score,
+                                )
+                                track.failed_attempts += 1
+                                continue
+                            track.last_quality_score = float(qr.quality_score)
+                        quality_scores.append(float(getattr(track, "last_quality_score", 1.0)))
                     else:
                         quality_scores.append(1.0)
 
@@ -295,13 +314,28 @@ class CameraPipeline:
                         track.failed_attempts += 1
                         continue
 
+                    top1_similarity = self._candidate_similarity(result.candidates[0])
+                    if (
+                        self._review_enabled
+                        and self._review_queue
+                        and self._review_queue.should_review(top1_similarity)
+                    ):
+                        self._review_queue.add(
+                            track_id=track.track_id,
+                            camera_id=self._camera_id,
+                            quality_score=quality_scores[i] if i < len(quality_scores) else 1.0,
+                            candidates=[self._candidate_to_dict(c) for c in result.candidates],
+                            crop=aligned_faces[i] if i < len(aligned_faces) else None,
+                            session_id=session.get("id", ""),
+                        )
+
                     # Add evidence to global identity pool
                     self._identity_engine.add_evidence(result.candidates, track.track_id, track.bbox)
 
             # Evaluate global identity pool
             confirmed_identities = self._identity_engine.evaluate()
 
-            for sid, avg_sim, count in confirmed_identities:
+            for sid, avg_sim, count, track_ids in confirmed_identities:
                 # Issue attendance event for each confirmed sid
                 emit_ts = time.time()
                 last = self._last_sent.get(sid, 0.0)
@@ -320,16 +354,17 @@ class CameraPipeline:
 
                 # Ensure tracks associated with this sid now stop extracting
                 for track in self._tracker.active_tracks:
-                    # We heuristically freeze tracks that recently voted for this confident sid
-                    # to save GPU cycles on 115M param models.
-                    track.temporal_confirmed = True
-                    track.temporal_student_id = sid
+                    if int(track.track_id) in track_ids:
+                        track.temporal_confirmed = True
+                        track.temporal_student_id = sid
+
+                student_name = self._faiss.get_student_name(sid) or None
 
                 evt = AttendanceEvent(
                     device_id=self._device_id,
                     room_id=self._room_id,
                     student_id=sid,
-                    student_name=None, # Global Engine doesn't store meta directly. Consumer fetches it.
+                    student_name=student_name,
                     confidence=avg_sim,
                     timestamp=emit_ts,
                     session_id=session["id"],
@@ -419,6 +454,37 @@ class CameraPipeline:
     def _is_clock_valid() -> bool:
         return datetime.utcnow().year >= 2024
 
+    @staticmethod
+    def _candidate_similarity(candidate) -> float:
+        if isinstance(candidate, dict):
+            val = candidate.get("cosine_similarity", candidate.get("similarity", 0.0))
+            try:
+                return float(val)
+            except (TypeError, ValueError):
+                return 0.0
+
+        val = getattr(candidate, "cosine_similarity", None)
+        if val is None:
+            val = getattr(candidate, "similarity", 0.0)
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return 0.0
+
+    @staticmethod
+    def _candidate_to_dict(candidate) -> dict:
+        if isinstance(candidate, dict):
+            sid = candidate.get("student_id") or candidate.get("id", "")
+            name = candidate.get("student_name") or candidate.get("name", "")
+        else:
+            sid = getattr(candidate, "student_id", None) or getattr(candidate, "id", "")
+            name = getattr(candidate, "student_name", None) or getattr(candidate, "name", "")
+        return {
+            "student_id": sid,
+            "student_name": name,
+            "similarity": CameraPipeline._candidate_similarity(candidate),
+        }
+
 
 class EdgePipeline:
     """Top-level pipeline coordinator for one edge node."""
@@ -456,7 +522,11 @@ class EdgePipeline:
 
         ort_cfg = self._cfg.get("onnxruntime", {})
         self._detector = SCRFDDetector(self._cfg["models"]["detection"]["path"], ort_cfg)
-        self._recognizer = MobileFaceNetRecognizer(self._cfg["models"]["recognition"]["path"], ort_cfg)
+        self._base_recognizer = MobileFaceNetRecognizer(
+            self._cfg["models"]["recognition"]["path"],
+            ort_cfg,
+        )
+        self._recognizer: object = self._base_recognizer
         self._faiss = FAISSIndex(
             self._cfg["faiss"]["index_path"],
             self._cfg["faiss"]["student_map_path"],
@@ -471,6 +541,23 @@ class EdgePipeline:
         if section_index_path and section_map_path:
             self._faiss.load_section_scope(section_index_path, section_map_path)
 
+        ensemble_cfg = self._cfg.get("ensemble", {})
+        if bool(ensemble_cfg.get("enabled", False)):
+            try:
+                from ensemble_recognizer import EnsembleFaceSystem
+
+                self._recognizer = EnsembleFaceSystem(
+                    adaface_dir=ensemble_cfg.get("adaface_dir", ""),
+                    mfn_model_path=self._cfg["models"]["recognition"]["path"],
+                    ort_session_opts=ort_cfg,
+                    variants_dir=ensemble_cfg.get("variants_dir", ""),
+                    student_csv=ensemble_cfg.get("student_csv", ""),
+                )
+                logger.info("Ensemble recognizer enabled for camera pipelines.")
+            except Exception as exc:
+                logger.exception("Ensemble init failed, falling back to MobileFaceNet: %s", exc)
+                self._recognizer = self._base_recognizer
+
         self._sender = EventSender(self._cfg.get("central", {}), self._device_id)
 
         self._mobile_bridge = None
@@ -481,7 +568,7 @@ class EdgePipeline:
             self._mobile_bridge = MobileBridge(
                 config=mobile_cfg,
                 detector=self._detector,
-                recognizer=self._recognizer,
+                recognizer=self._base_recognizer,
                 faiss_index=self._faiss,
                 event_sender=self._sender,
                 device_id=self._device_id,
@@ -490,6 +577,7 @@ class EdgePipeline:
 
         self._timetable = TimetableSession(self._cfg.get("timetable", {}))
         self._capture = MultiCameraCapture(self._cfg["cameras"])
+        self._attendance_last_sent: dict[str, float] = {}
 
         pipeline_cfg = self._cfg.get("pipeline", {})
         self._camera_pipelines: dict[str, CameraPipeline] = {
@@ -503,6 +591,7 @@ class EdgePipeline:
                 model_cfg=self._cfg.get("models", {}),
                 device_id=self._device_id,
                 room_id=self._room_id,
+                attendance_last_sent=self._attendance_last_sent,
             )
             for cam in self._cfg["cameras"]
             if cam.get("enabled", True)
@@ -528,6 +617,9 @@ class EdgePipeline:
         self._capture.start()
         logger.info("Pipeline running. Press Ctrl+C to stop.")
 
+        queue_depth = 0
+        last_queue_poll = 0.0
+
         while self._running:
             frame = self._capture.get_frame(timeout=0.5)
             if frame is None:
@@ -542,6 +634,12 @@ class EdgePipeline:
                 continue
 
             stats = cam_pipe.process(frame, session)
+
+            now = time.time()
+            if now - last_queue_poll >= 1.0:
+                queue_depth = self._sender.get_offline_queue_depth()
+                last_queue_poll = now
+
             update_pipeline_metrics(
                 fps=stats["fps"],
                 num_faces=stats["detected"],
@@ -552,7 +650,7 @@ class EdgePipeline:
             )
             update_health_state(
                 fps=stats["fps"],
-                queue_depth=0,
+                queue_depth=queue_depth,
                 active_tracks=stats["active_tracks"],
                 faiss_enrolled=self._faiss.total_enrolled,
                 last_recognition_ts=stats["last_recognition_ts"],

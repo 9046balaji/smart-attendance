@@ -40,6 +40,7 @@ class RTSPCameraThread(threading.Thread):
     """
 
     RECONNECT_DELAY_SEC = 5
+    MAX_RECONNECT_DELAY_SEC = 60
     MAX_QUEUE_SIZE = 10       # Keep only latest frames; stale frames are dropped
 
     def __init__(self, camera_cfg: dict, output_queue: queue.Queue):
@@ -55,6 +56,7 @@ class RTSPCameraThread(threading.Thread):
         self.output_queue = output_queue
         self._stop_event = threading.Event()
         self._frame_num = 0
+        self._failure_count = 0
 
     def run(self) -> None:
         if not self.enabled:
@@ -64,15 +66,27 @@ class RTSPCameraThread(threading.Thread):
         while not self._stop_event.is_set():
             cap = self._open_stream()
             if cap is None:
-                time.sleep(self.RECONNECT_DELAY_SEC)
+                self._failure_count += 1
+                delay = min(
+                    self.RECONNECT_DELAY_SEC * (2 ** max(0, self._failure_count - 1)),
+                    self.MAX_RECONNECT_DELAY_SEC,
+                )
+                logger.warning("[%s] Reconnect backoff %.1fs (open failed)", self.camera_id, delay)
+                time.sleep(delay)
                 continue
 
             logger.info("[%s] Stream opened: %s", self.camera_id, self.url)
+            self._failure_count = 0
             while not self._stop_event.is_set():
                 ret, raw = cap.read()
                 if not ret:
+                    self._failure_count += 1
+                    delay = min(
+                        self.RECONNECT_DELAY_SEC * (2 ** max(0, self._failure_count - 1)),
+                        self.MAX_RECONNECT_DELAY_SEC,
+                    )
                     logger.warning("[%s] Stream lost — reconnecting in %ds.",
-                                   self.camera_id, self.RECONNECT_DELAY_SEC)
+                                   self.camera_id, int(delay))
                     break
 
                 self._frame_num += 1
@@ -94,7 +108,11 @@ class RTSPCameraThread(threading.Thread):
 
             cap.release()
             if not self._stop_event.is_set():
-                time.sleep(self.RECONNECT_DELAY_SEC)
+                delay = min(
+                    self.RECONNECT_DELAY_SEC * (2 ** max(0, self._failure_count - 1)),
+                    self.MAX_RECONNECT_DELAY_SEC,
+                )
+                time.sleep(delay)
 
     def stop(self) -> None:
         self._stop_event.set()

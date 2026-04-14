@@ -47,6 +47,11 @@ def simplest_color_balance(img: np.ndarray, low_clip: float, high_clip: float) -
     total = img.shape[0] * img.shape[1]
     for i in range(img.shape[2]):
         unique, counts = np.unique(img[:, :, i], return_counts=True)
+        if unique.size == 0:
+            continue
+
+        low_val = float(unique[0])
+        high_val = float(unique[-1])
         current = 0
         for u, c in zip(unique, counts):
             if float(current) / total < low_clip:

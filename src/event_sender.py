@@ -126,6 +126,17 @@ class EventSender:
         except Exception as exc:
             logger.error("Audit log write failed: %s", exc)
 
+    def get_offline_queue_depth(self) -> int:
+        """Return current pending SQLite queue size for health/metrics reporting."""
+        try:
+            con = sqlite3.connect(self._db_path, check_same_thread=False)
+            count = int(con.execute("SELECT COUNT(*) FROM pending_events").fetchone()[0])
+            con.close()
+            return count
+        except Exception as exc:
+            logger.debug("Queue depth read failed: %s", exc)
+            return 0
+
     def _sign_payload(self, payload_dict: dict) -> str:
         """HMAC signature over canonical JSON with API-key hash as shared key material."""
         key_material = hashlib.sha256(self._api_key.encode("utf-8")).hexdigest()

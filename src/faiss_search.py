@@ -545,6 +545,28 @@ class FAISSIndex:
         with self._lock:
             return student_id in self._student_ids and student_id not in self._removed_student_ids
 
+    def get_student_name(self, student_id: str) -> str:
+        """Resolve student name from loaded section/global maps."""
+        with self._lock:
+            if student_id in self._removed_student_ids:
+                return ""
+
+            if self._section_student_ids:
+                try:
+                    idx = self._section_student_ids.index(student_id)
+                    return self._section_student_names[idx]
+                except ValueError:
+                    pass
+
+            if self._student_ids:
+                try:
+                    idx = self._student_ids.index(student_id)
+                    return self._student_names[idx]
+                except ValueError:
+                    pass
+
+        return ""
+
     @property
     def total_enrolled(self) -> int:
         with self._lock:

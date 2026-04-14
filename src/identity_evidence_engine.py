@@ -1,6 +1,7 @@
 import time
 from collections import defaultdict
 import logging
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -48,16 +49,21 @@ class IdentityEvidenceEngine:
         now = time.time()
 
         for cand in candidates:
+            student_id = self._extract_candidate_student_id(cand)
+            similarity = self._extract_candidate_similarity(cand)
+            if not student_id or similarity is None:
+                continue
+
             # We don't ingest extremely low scores to avoid memory pollution
-            if cand.similarity < 0.15:
+            if similarity < 0.15:
                 continue
                 
-            weighted_sim = cand.similarity * weight
-            self.pool[cand.id].append({
+            weighted_sim = similarity * weight
+            self.pool[student_id].append({
                 "ts": now,
                 "track_id": track_id,
                 "sim": weighted_sim,
-                "raw_sim": cand.similarity,
+                "raw_sim": similarity,
                 "quality": weight
             })
 
@@ -65,7 +71,7 @@ class IdentityEvidenceEngine:
         """
         Evaluates the global identity pool and yields verified students.
         Returns:
-            verified: List of (student_id, avg_weighted_score, frame_count)
+            verified: List of (student_id, avg_weighted_score, frame_count, contributing_track_ids)
         """
         accepted = []
         now = time.time()
@@ -82,6 +88,7 @@ class IdentityEvidenceEngine:
             scores = [e["sim"] for e in valid_evidence]
             count = len(scores)
             avg_score = sum(scores) / count
+            track_ids = {int(e["track_id"]) for e in valid_evidence if "track_id" in e}
             
             # Adaptive Threshold Matrix
             if count == 1:
@@ -92,7 +99,7 @@ class IdentityEvidenceEngine:
                 threshold = 0.40
                 
             if avg_score >= threshold:
-                accepted.append((student_id, avg_score, count))
+                accepted.append((student_id, avg_score, count, track_ids))
 
         return accepted
 
@@ -116,3 +123,34 @@ class IdentityEvidenceEngine:
                 del self.pool[student_id]
             else:
                 self.pool[student_id] = valid_evidence
+
+    @staticmethod
+    def _extract_candidate_student_id(candidate: Any) -> Optional[str]:
+        if isinstance(candidate, dict):
+            sid = candidate.get("student_id") or candidate.get("id")
+            return str(sid) if sid else None
+
+        sid = getattr(candidate, "student_id", None) or getattr(candidate, "id", None)
+        return str(sid) if sid else None
+
+    @staticmethod
+    def _extract_candidate_similarity(candidate: Any) -> Optional[float]:
+        if isinstance(candidate, dict):
+            raw = (
+                candidate.get("cosine_similarity")
+                if "cosine_similarity" in candidate
+                else candidate.get("similarity", candidate.get("score"))
+            )
+        else:
+            raw = getattr(candidate, "cosine_similarity", None)
+            if raw is None:
+                raw = getattr(candidate, "similarity", None)
+            if raw is None:
+                raw = getattr(candidate, "score", None)
+
+        if raw is None:
+            return None
+        try:
+            return float(raw)
+        except (TypeError, ValueError):
+            return None
