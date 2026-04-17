@@ -60,6 +60,22 @@ function inferDepartment(branch: string): string {
   return branch.toUpperCase();
 }
 
+function getYearLabel(batchYearStr: string): string {
+  const batchYear = parseInt(batchYearStr, 10);
+  if (isNaN(batchYear)) return batchYearStr;
+  const currentDate = new Date();
+  // Assume generic Indian engineering academic year turnover in July (month index 6)
+  const currentAcademicYear = currentDate.getMonth() < 6 ? currentDate.getFullYear() - 1 : currentDate.getFullYear();
+  const yearNumber = currentAcademicYear - batchYear + 1;
+  
+  if (yearNumber === 1) return '1st Year';
+  if (yearNumber === 2) return '2nd Year';
+  if (yearNumber === 3) return '3rd Year';
+  if (yearNumber === 4) return '4th Year';
+  
+  return `${yearNumber}th Year (${batchYearStr})`;
+}
+
 export default function Attendance(): JSX.Element {
   const [selectedDate, setSelectedDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [selectedYear, setSelectedYear] = useState('2025');
@@ -276,7 +292,7 @@ export default function Attendance(): JSX.Element {
               >
                 {years.map((year) => (
                   <option key={year} value={year}>
-                    {year}
+                    {getYearLabel(year)}
                   </option>
                 ))}
               </select>
@@ -360,7 +376,7 @@ export default function Attendance(): JSX.Element {
               <div className="rounded-xl border border-white/10 bg-[#0a0f1e]/60 p-3">
                 <p className="text-xs uppercase tracking-wide text-slate-400">Selected</p>
                 <p className="mt-1 text-sm text-white">
-                  {selectedYear} / {selectedDepartment || '-'} / {selectedBranch || '-'} / {selectedSection || '-'}
+                  {getYearLabel(selectedYear)} / {selectedDepartment || '-'} / {selectedBranch || '-'} / {selectedSection || '-'}
                 </p>
               </div>
               <div className="rounded-xl border border-white/10 bg-[#0a0f1e]/60 p-3">
@@ -415,60 +431,44 @@ export default function Attendance(): JSX.Element {
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-white/10">
-              <table className="min-w-full divide-y divide-white/10 text-sm">
-                <thead className="bg-[#0a0f1e]/70 text-left text-xs uppercase tracking-wider text-slate-400">
-                  <tr>
-                    <th className="px-3 py-3">Present</th>
-                    <th className="px-3 py-3">Student</th>
-                    <th className="px-3 py-3">Student ID</th>
-                    <th className="px-3 py-3">Roll No</th>
-                    <th className="px-3 py-3">Branch</th>
-                    <th className="px-3 py-3">Section</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5 bg-slate-900/20 text-slate-200">
-                  {filteredStudents.map((student: EnrollmentStudent) => {
-                    const isPresent = selection[student.student_id] ?? true;
-                    return (
-                      <tr key={student.student_id} className="hover:bg-white/5">
-                        <td className="px-3 py-3">
-                          <input
-                            type="checkbox"
-                            checked={isPresent}
-                            onChange={() => toggleStudent(student.student_id)}
-                            className="h-4 w-4 accent-cyan"
-                            aria-label={`Mark ${student.name} as present`}
-                          />
-                        </td>
-                        <td className="px-3 py-3 font-medium text-white">{student.name}</td>
-                        <td className="px-3 py-3 font-mono text-xs">{student.student_id}</td>
-                        <td className="px-3 py-3">{student.roll_number}</td>
-                        <td className="px-3 py-3">
-                          <span className="inline-flex items-center gap-1 rounded-full border border-cyan/30 bg-cyan/10 px-2 py-1 text-xs text-cyan">
-                            <GraduationCap className="h-3 w-3" />
-                            {student.branch}
-                          </span>
-                        </td>
-                        <td className="px-3 py-3">
-                          <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 py-1 text-xs text-slate-200">
-                            <Layers className="h-3 w-3" />
-                            {student.section}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
+            <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0a0f1e]/70 p-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+                {filteredStudents.map((student: EnrollmentStudent) => {
+                  const isPresent = selection[student.student_id] ?? true;
+                  const isAbsent = !isPresent;
+                  return (
+                    <div 
+                      key={student.student_id} 
+                      className={`flex items-center gap-2 p-3 rounded-xl border transition-colors cursor-pointer min-w-0 ${
+                        isPresent 
+                          ? 'border-emerald-400/30 bg-emerald-500/10' 
+                          : 'border-rose-400/30 bg-rose-500/10'
+                      }`}
+                      onClick={() => toggleStudent(student.student_id)}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isAbsent}
+                        onChange={() => toggleStudent(student.student_id)}
+                        onClick={(e) => e.stopPropagation()}
+                        className={`h-4 w-4 flex-shrink-0 ${
+                          isAbsent ? 'accent-rose-500' : 'accent-emerald-500'
+                        }`}
+                        aria-label={`Mark ${student.name} as absent`}
+                      />
+                      <span className="font-mono text-sm font-semibold text-white break-all leading-tight" title={student.roll_number}>
+                        {student.roll_number}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
 
-                  {filteredStudents.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-3 py-12 text-center text-sm text-slate-500">
-                        No students found for the current filter.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+              {filteredStudents.length === 0 && (
+                <div className="py-12 text-center text-sm text-slate-500">
+                  No students found for the current filter.
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
