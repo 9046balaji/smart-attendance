@@ -2,6 +2,12 @@ import axios, { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } 
 import { ENDPOINTS } from '@/api/endpoints';
 import { getApiBaseUrl } from '@/api/baseUrl';
 
+const BYPASS_LOGIN_KEY = 'SMARTCLASS_DEV_BYPASS_LOGIN';
+
+function isBypassModeEnabled(): boolean {
+  return window.localStorage.getItem(BYPASS_LOGIN_KEY) !== 'off';
+}
+
 // Single source of truth for raw JWT storage.
 export const getToken = (): string | null => localStorage.getItem('access_token');
 export const setToken = (token: string): void => localStorage.setItem('access_token', token);
@@ -45,6 +51,10 @@ const PUBLIC_ENDPOINTS = [ENDPOINTS.AUTH.LOGIN, ENDPOINTS.STUDENT_PORTAL.LOGIN];
 
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    if (isBypassModeEnabled()) {
+      return config;
+    }
+
     const isPublic = PUBLIC_ENDPOINTS.some((ep) => config.url?.includes(ep));
     if (!isPublic) {
       const token = getToken();
@@ -63,6 +73,10 @@ apiClient.interceptors.response.use(
     const originalRequest = error?.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
     if (!originalRequest) {
+      return Promise.reject(error);
+    }
+
+    if (isBypassModeEnabled()) {
       return Promise.reject(error);
     }
 

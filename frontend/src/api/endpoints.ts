@@ -14,6 +14,9 @@ export const ENDPOINTS = {
   ATTENDANCE: {
     EVENTS: '/api/v1/attendance/events',
     OVERRIDE: '/api/v1/attendance/override',
+    MARK: '/api/v1/attendance/mark',
+    MARK_BULK: '/api/v1/attendance/mark-bulk',
+    OVERRIDE_RECORD: (id: string | number) => `/api/v1/attendance/${id}/override`,
     SUMMARY: '/api/v1/attendance/summary',
     REPORT: '/api/v1/attendance/report',
     EXPORT: '/api/v1/attendance/report/export',
