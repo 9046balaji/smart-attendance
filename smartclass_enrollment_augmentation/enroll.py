@@ -29,9 +29,11 @@ Usage:
 """
 
 import argparse
+import csv
 import logging
 import os
 import sys
+import tempfile
 
 # Add parent directory to path so eap package is importable
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -178,6 +180,7 @@ Examples:
             "move_student",
             "delete_student",
             "reactivate_student",
+            "bulk_actions",
         ],
         default="full",
         help=(
@@ -187,7 +190,8 @@ Examples:
             "(requires --student-id). "
             "'move_student': move student to --move-to section path. "
             "'delete_student': deactivate or hard-delete student. "
-            "'reactivate_student': reactivate student record."
+            "'reactivate_student': reactivate student record. "
+            "'bulk_actions': apply many enroll/update/move/delete/reactivate operations from --changes-csv."
         ),
     )
     parser.add_argument(
@@ -229,6 +233,21 @@ Examples:
         "--reactivate-embeddings",
         action="store_true",
         help="For --mode reactivate_student: reactivate all embeddings too",
+    )
+    parser.add_argument(
+        "--changes-csv",
+        default=None,
+        metavar="FILE",
+        help=(
+            "CSV file for --mode bulk_actions. Supported operation values: "
+            "enroll, update, move, delete, reactivate. "
+            "Columns are operation-specific; common key is student_id."
+        ),
+    )
+    parser.add_argument(
+        "--continue-on-error",
+        action="store_true",
+        help="For --mode bulk_actions: continue processing remaining rows after an error",
     )
     parser.add_argument(
         "--session-version",
@@ -280,10 +299,13 @@ Examples:
         parser.error("--mode move_student requires --student-id and --move-to")
     if args.mode in ("delete_student", "reactivate_student") and not args.student_id:
         parser.error(f"--mode {args.mode} requires --student-id")
+    if args.mode == "bulk_actions" and not args.changes_csv:
+        parser.error("--mode bulk_actions requires --changes-csv")
     if args.compile_edge and not args.target and args.mode not in (
         "move_student",
         "delete_student",
         "reactivate_student",
+        "bulk_actions",
     ):
         parser.error("--compile-edge requires --target (e.g. '2026/CSE/CSE/A')")
 
@@ -318,6 +340,9 @@ Examples:
     if args.input and not os.path.isfile(args.input):
         print(f"[ERROR] Input CSV not found: {args.input}", file=sys.stderr)
         sys.exit(1)
+    if args.changes_csv and not os.path.isfile(args.changes_csv):
+        print(f"[ERROR] Changes CSV not found: {args.changes_csv}", file=sys.stderr)
+        sys.exit(1)
 
     # Print run summary
     print("[EAP] SmartClass Enrollment Augmentation Pipeline")
@@ -340,6 +365,9 @@ Examples:
         print(f"[EAP] Deleting student: {args.student_id} (hard={args.hard_delete})")
     if args.mode == "reactivate_student":
         print(f"[EAP] Reactivating student: {args.student_id}")
+    if args.mode == "bulk_actions":
+        print(f"[EAP] Bulk actions file: {args.changes_csv}")
+        print(f"[EAP] Continue on error: {args.continue_on_error}")
     if args.save_variants:
         print(f"[EAP] Variants: saving to {args.save_variants}")
         print(f"[EAP]           folder per student → {{roll}}_{{name}}/accepted/")
@@ -354,6 +382,7 @@ Examples:
         "move_student",
         "delete_student",
         "reactivate_student",
+        "bulk_actions",
     ) and not os.environ.get("DATABASE_URL"):
         db_config_url = config.get("database", {}).get("url", "")
         if not db_config_url:
@@ -366,6 +395,285 @@ Examples:
 
     # ── Run pipeline ──────────────────────────────────────────────────────────
     try:
+        def _parse_bool(value: str | None, default: bool = False) -> bool:
+            if value is None:
+                return default
+            text = str(value).strip().lower()
+            if not text:
+                return default
+            if text in ("1", "true", "yes", "y", "on"):
+                return True
+            if text in ("0", "false", "no", "n", "off"):
+                return False
+            return default
+
+        def _build_target_path(student_data: dict) -> str:
+            year = str(student_data["year"]).strip()
+            branch = str(student_data["branch"]).strip()
+            department = str(student_data.get("department") or branch).strip()
+            section = str(student_data["section"]).strip()
+            return f"{year}/{department}/{branch}/{section}"
+
+        def _build_student_from_change_row(row: dict, row_number: int) -> dict:
+            student_id = (row.get("student_id") or "").strip()
+            name = (row.get("name") or "").strip()
+            roll_number = (row.get("roll_number") or student_id).strip()
+            branch = (row.get("branch") or row.get("department") or "").strip()
+            department = (row.get("department") or branch).strip()
+            year_raw = (row.get("year") or "").strip()
+            section = (row.get("section") or "").strip()
+            photo_path = (row.get("photo_path") or "").strip()
+            dob = (row.get("dob") or "").strip()
+
+            missing = []
+            if not student_id:
+                missing.append("student_id")
+            if not branch:
+                missing.append("branch/department")
+            if not year_raw:
+                missing.append("year")
+            if not section:
+                missing.append("section")
+            if not photo_path:
+                missing.append("photo_path")
+            if missing:
+                raise ValueError(
+                    f"row {row_number}: missing required fields for enroll/update: {', '.join(missing)}"
+                )
+
+            try:
+                year = int(year_raw)
+            except ValueError as e:
+                raise ValueError(
+                    f"row {row_number}: invalid year '{year_raw}'"
+                ) from e
+
+            # Resolve relative photo paths relative to the changes CSV directory.
+            if not os.path.isabs(photo_path):
+                photo_path = os.path.abspath(
+                    os.path.join(os.path.dirname(os.path.abspath(args.changes_csv)), photo_path)
+                )
+
+            return {
+                "student_id": student_id,
+                "name": name,
+                "roll_number": roll_number,
+                "branch": branch,
+                "department": department,
+                "year": year,
+                "section": section,
+                "dob": dob,
+                "photo_path": photo_path,
+            }
+
+        if args.mode == "bulk_actions":
+            from hub.database_manager import DatabaseManager
+
+            db_url = (
+                config.get("database", {}).get("url")
+                or os.environ.get("DATABASE_URL")
+            )
+            if not db_url:
+                print(
+                    "[ERROR] --mode bulk_actions requires DATABASE_URL or config[database][url]",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+
+            db = DatabaseManager(db_url)
+            orchestrator = EnrollmentOrchestrator(config)
+
+            impacted_targets: set[str] = set()
+            enroll_rows: list[dict] = []
+            update_rows: list[tuple[dict, int]] = []
+            failures: list[str] = []
+            processed = 0
+
+            with open(args.changes_csv, newline="", encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                if reader.fieldnames is None:
+                    print(f"[ERROR] Changes CSV is empty: {args.changes_csv}", file=sys.stderr)
+                    sys.exit(1)
+
+                for row_number, row in enumerate(reader, start=2):
+                    op = (row.get("operation") or "").strip().lower()
+                    if not op:
+                        msg = f"row {row_number}: missing operation"
+                        failures.append(msg)
+                        if not args.continue_on_error:
+                            raise ValueError(msg)
+                        continue
+
+                    try:
+                        if op == "enroll":
+                            student_data = _build_student_from_change_row(row, row_number)
+                            enroll_rows.append(student_data)
+                            impacted_targets.add(_build_target_path(student_data))
+
+                        elif op == "update":
+                            student_data = _build_student_from_change_row(row, row_number)
+                            session_version_raw = (row.get("session_version") or "").strip()
+                            if session_version_raw:
+                                session_version = int(session_version_raw)
+                            else:
+                                session_version = args.session_version
+                            update_rows.append((student_data, session_version))
+                            impacted_targets.add(_build_target_path(student_data))
+
+                        elif op == "move":
+                            student_id = (row.get("student_id") or "").strip()
+                            target_path = (row.get("target_path") or row.get("move_to") or "").strip()
+                            if not student_id or not target_path:
+                                raise ValueError(
+                                    f"row {row_number}: move requires student_id and target_path"
+                                )
+                            old_path, new_path = db.move_student_to_section(student_id, target_path)
+                            impacted_targets.add(new_path)
+                            if old_path and old_path != new_path:
+                                impacted_targets.add(old_path)
+                            processed += 1
+
+                        elif op == "delete":
+                            student_id = (row.get("student_id") or "").strip()
+                            if not student_id:
+                                raise ValueError(f"row {row_number}: delete requires student_id")
+                            hard_delete = _parse_bool(row.get("hard_delete"), default=False)
+                            old_path = db.get_student_section_path(student_id)
+                            if hard_delete:
+                                deleted = db.hard_delete_student(student_id)
+                                if not deleted:
+                                    raise ValueError(f"row {row_number}: student not found: {student_id}")
+                            else:
+                                keep_active = _parse_bool(
+                                    row.get("keep_embeddings_active"),
+                                    default=args.keep_embeddings_active,
+                                )
+                                db.deactivate_student(
+                                    student_id,
+                                    deactivate_embeddings=(not keep_active),
+                                )
+                            if old_path:
+                                impacted_targets.add(old_path)
+                            processed += 1
+
+                        elif op == "reactivate":
+                            student_id = (row.get("student_id") or "").strip()
+                            if not student_id:
+                                raise ValueError(f"row {row_number}: reactivate requires student_id")
+                            reactivate_embeddings = _parse_bool(
+                                row.get("reactivate_embeddings"),
+                                default=args.reactivate_embeddings,
+                            )
+                            db.reactivate_student(
+                                student_id,
+                                reactivate_embeddings=reactivate_embeddings,
+                            )
+                            section_path = db.get_student_section_path(student_id)
+                            if section_path:
+                                impacted_targets.add(section_path)
+                            processed += 1
+
+                        else:
+                            raise ValueError(
+                                f"row {row_number}: unsupported operation '{op}' "
+                                "(expected enroll|update|move|delete|reactivate)"
+                            )
+
+                    except Exception as e:
+                        msg = f"row {row_number}: {e}"
+                        failures.append(msg)
+                        if not args.continue_on_error:
+                            raise
+
+            if enroll_rows:
+                temp_fields = [
+                    "student_id",
+                    "name",
+                    "roll_number",
+                    "branch",
+                    "department",
+                    "year",
+                    "section",
+                    "dob",
+                    "photo_path",
+                ]
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    suffix=".csv",
+                    delete=False,
+                    newline="",
+                    encoding="utf-8",
+                ) as temp_file:
+                    temp_path = temp_file.name
+                    writer = csv.DictWriter(temp_file, fieldnames=temp_fields)
+                    writer.writeheader()
+                    writer.writerows(enroll_rows)
+
+                try:
+                    orchestrator.enroll_batch_incremental(
+                        csv_path=temp_path,
+                        output_dir=args.output,
+                        save_variants_dir=args.save_variants,
+                        session_version=args.session_version,
+                    )
+                    processed += len(enroll_rows)
+                finally:
+                    try:
+                        os.unlink(temp_path)
+                    except OSError:
+                        pass
+
+            for student_data, session_version in update_rows:
+                try:
+                    orchestrator.update_student(
+                        student_data=student_data,
+                        output_dir=args.output,
+                        session_version=session_version,
+                        save_variants_dir=args.save_variants,
+                    )
+                    processed += 1
+                except Exception as e:
+                    msg = f"student {student_data['student_id']}: update failed: {e}"
+                    failures.append(msg)
+                    if not args.continue_on_error:
+                        raise
+
+            print(f"[EAP] Bulk actions processed: {processed}")
+            print(f"[EAP] Impacted targets      : {len(impacted_targets)}")
+            if failures:
+                print(f"[WARNING] Bulk action failures: {len(failures)}")
+                for msg in failures[:20]:
+                    print(f"[WARNING] {msg}")
+                if len(failures) > 20:
+                    print(f"[WARNING] ... plus {len(failures) - 20} more")
+
+            if args.compile_edge:
+                from edge.edge_compiler import compile_edge_bundle, compile_edge_bundles
+
+                edge_out = args.edge_output or os.path.join(args.output, "edge_bundle")
+                if args.target:
+                    targets = [t.strip() for t in args.target.split(",") if t.strip()]
+                else:
+                    targets = sorted(impacted_targets)
+
+                if not targets:
+                    print("[WARNING] No targets available for edge compilation")
+                elif len(targets) == 1:
+                    out = compile_edge_bundle(targets[0], edge_out, db)
+                    print(f"[EAP] Edge bundle compiled [{targets[0]}] -> {out}")
+                else:
+                    out_map = compile_edge_bundles(targets, edge_out, db)
+                    for target, out in out_map.items():
+                        print(f"[EAP] Edge bundle compiled [{target}] -> {out}")
+
+            if failures and not args.continue_on_error:
+                sys.exit(1)
+            if failures:
+                print("[EAP] Bulk actions completed with warnings")
+            else:
+                print("[EAP] Bulk actions completed successfully")
+            return
+
         if args.mode in ("move_student", "delete_student", "reactivate_student"):
             from hub.database_manager import DatabaseManager
 

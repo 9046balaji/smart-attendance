@@ -238,6 +238,40 @@ Direct edge compiler multi-target mode:
 python edge/edge_compiler.py --targets 2026/CSE/CSE/A,2026/CSE/CSE/B --output ./bundles/
 ```
 
+### 9. Batch Add / Move / Delete / Reactivate / Update in One Run
+
+Run many operations from a single changes CSV:
+
+```bash
+python enroll.py --mode bulk_actions --changes-csv ./changes.csv --output ./faiss_bundle/ --compile-edge --edge-output ./bundles/
+```
+
+If you want to continue processing even when some rows fail:
+
+```bash
+python enroll.py --mode bulk_actions --changes-csv ./changes.csv --output ./faiss_bundle/ --compile-edge --continue-on-error
+```
+
+`changes.csv` format (operation values: `enroll`, `update`, `move`, `delete`, `reactivate`):
+
+```csv
+operation,student_id,name,roll_number,branch,department,year,section,dob,photo_path,target_path,hard_delete,keep_embeddings_active,reactivate_embeddings,session_version
+enroll,CS2026001,Arun Kumar,CS2026001,CSE,CSE,2026,A,2007-06-01,photos/2026/CS2026001.jpg,,,,,
+update,CS2026002,Anu Priya,CS2026002,CSE,CSE,2026,A,2007-08-12,photos/updates/CS2026002_new.jpg,,,,,2
+move,CS2026003,,,,,,,,,2026/CSE/CSE/B,,,,
+delete,CS2026004,,,,,,,,,,false,false,,
+reactivate,CS2026004,,,,,,,,,,,,true,
+```
+
+Notes:
+
+- `enroll` and `update` rows require: `student_id`, `branch` (or `department`), `year`, `section`, `photo_path`.
+- `move` rows require: `student_id`, `target_path` (`YEAR/DEPT/BRANCH/SECTION`).
+- `delete` rows require: `student_id`; optional `hard_delete=true`.
+- `reactivate` rows require: `student_id`; optional `reactivate_embeddings=true`.
+- Relative `photo_path` values are resolved relative to `changes.csv` location.
+- When `--compile-edge` is set without `--target`, only impacted targets are compiled once at the end.
+
 Optional flags:
 
 - `--config <path>`: use a custom YAML config.
