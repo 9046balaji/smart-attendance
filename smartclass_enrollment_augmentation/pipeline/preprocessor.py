@@ -15,6 +15,7 @@ from typing import Optional
 
 import cv2
 import numpy as np
+import onnxruntime as ort
 
 try:
     import insightface
@@ -26,6 +27,23 @@ except ImportError:
     _INSIGHTFACE_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
+
+
+def _select_onnx_providers(use_gpu: bool) -> list[str]:
+    """Return a provider chain that only includes CUDA when available."""
+    providers = ["CPUExecutionProvider"]
+    if not use_gpu:
+        return providers
+
+    available = set(ort.get_available_providers())
+    if "CUDAExecutionProvider" in available:
+        return ["CUDAExecutionProvider", "CPUExecutionProvider"]
+
+    logger.warning(
+        "GPU requested for FacePreprocessor but CUDAExecutionProvider is unavailable. "
+        "Falling back to CPUExecutionProvider."
+    )
+    return providers
 
 
 @dataclass
@@ -104,8 +122,10 @@ class FacePreprocessor:
 
         # Initialize InsightFace model
         try:
+            provider_chain = _select_onnx_providers(use_gpu)
             self._detector = insightface.model_zoo.get_model(
-                detector_model_path
+                detector_model_path,
+                providers=provider_chain,
             )
             ctx_id = 0 if use_gpu else -1
             # input_size=(640, 640) is required for SCRFD models —

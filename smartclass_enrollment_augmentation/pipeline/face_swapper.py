@@ -44,6 +44,7 @@ from typing import Optional
 
 import cv2
 import numpy as np
+import onnxruntime as ort
 
 try:
     import insightface
@@ -55,6 +56,23 @@ except ImportError:
 
 
 logger = logging.getLogger(__name__)
+
+
+def _select_onnx_providers(use_gpu: bool) -> list[str]:
+    """Return providers with CUDA only when it is available at runtime."""
+    providers = ["CPUExecutionProvider"]
+    if not use_gpu:
+        return providers
+
+    available = set(ort.get_available_providers())
+    if "CUDAExecutionProvider" in available:
+        return ["CUDAExecutionProvider", "CPUExecutionProvider"]
+
+    logger.warning(
+        "GPU requested for FaceSwapper but CUDAExecutionProvider is unavailable. "
+        "Falling back to CPUExecutionProvider."
+    )
+    return providers
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -158,10 +176,8 @@ class FaceSwapper:
         self.enable_color_harm   = enable_color_harmonize
         self._refs: list[ClassroomRef] = []
 
-        ctx_id = 0 if use_gpu else -1
-        provider_chain = ["CPUExecutionProvider"]
-        if use_gpu:
-            provider_chain = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+        provider_chain = _select_onnx_providers(use_gpu)
+        ctx_id = 0 if use_gpu and provider_chain[0] == "CUDAExecutionProvider" else -1
 
         # ── FaceAnalysis with buffalo_m ──────────────────────────────────
         # buffalo_m includes:
@@ -209,6 +225,7 @@ class FaceSwapper:
             try:
                 self._swapper = insightface.model_zoo.get_model(
                     swapper_path,
+                    providers=provider_chain,
                     download=False,
                     download_zip=False,
                 )

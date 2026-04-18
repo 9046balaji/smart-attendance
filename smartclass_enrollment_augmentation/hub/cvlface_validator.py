@@ -30,8 +30,10 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import io
+import warnings
 import importlib.util
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from typing import Optional
 
 import numpy as np
@@ -356,11 +358,44 @@ class CVLFaceValidator:
                 raise RuntimeError(f"Could not create import spec for {wrapper_path}")
             module = importlib.util.module_from_spec(spec)
             sys.modules[spec.name] = module
-            spec.loader.exec_module(module)
 
-            cfg = module.ModelConfig()
-            model = module.CVLFaceRecognitionModel(cfg)
-            return model
+            with CVLFaceValidator._quiet_startup_context():
+                spec.loader.exec_module(module)
+                cfg = module.ModelConfig()
+                model = module.CVLFaceRecognitionModel(cfg)
+                return model
+
+    @staticmethod
+    @contextmanager
+    def _quiet_startup_context():
+        """Suppress noisy optional CVLFace bootstrap warnings unless disabled.
+
+        Set CVLFACE_QUIET_STARTUP=0 to see full third-party stdout/stderr.
+        """
+        quiet = os.environ.get("CVLFACE_QUIET_STARTUP", "1").strip().lower()
+        if quiet in {"0", "false", "no", "off"}:
+            yield
+            return
+
+        null_fd = os.open(os.devnull, os.O_WRONLY)
+        stdout_backup = os.dup(1)
+        stderr_backup = os.dup(2)
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Importing from timm.models.layers is deprecated")
+            warnings.filterwarnings("ignore", category=FutureWarning)
+            warnings.filterwarnings("ignore", category=UserWarning)
+            try:
+                # Redirect OS-level fds so subprocess noise is also silenced.
+                os.dup2(null_fd, 1)
+                os.dup2(null_fd, 2)
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    yield
+            finally:
+                os.dup2(stdout_backup, 1)
+                os.dup2(stderr_backup, 2)
+                os.close(stdout_backup)
+                os.close(stderr_backup)
+                os.close(null_fd)
 
     @staticmethod
     def _resolve_model_source(cache_dir: str) -> tuple[str, bool]:
