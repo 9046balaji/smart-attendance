@@ -159,6 +159,9 @@ class FaceSwapper:
         self._refs: list[ClassroomRef] = []
 
         ctx_id = 0 if use_gpu else -1
+        provider_chain = ["CPUExecutionProvider"]
+        if use_gpu:
+            provider_chain = ["CUDAExecutionProvider", "CPUExecutionProvider"]
 
         # ── FaceAnalysis with buffalo_m ──────────────────────────────────
         # buffalo_m includes:
@@ -178,7 +181,7 @@ class FaceSwapper:
                 name="buffalo_m",    # Includes w600k_r50 — required for inswapper
                 root=eap_root,       # Points to eap/models/buffalo_m downloaded by user
                 allowed_modules=["detection", "recognition"],
-                providers=["CUDAExecutionProvider" if use_gpu else "CPUExecutionProvider"],
+                providers=provider_chain,
             )
             self._app.prepare(ctx_id=ctx_id, det_size=(640, 640))
             logger.info("FaceAnalysis (buffalo_m) initialized — correct model for inswapper")
@@ -260,25 +263,13 @@ class FaceSwapper:
             return []
 
         # ── Get source Face object with CORRECT embedding ─────────────────
-        # Since the enrolled face is a tightly cropped 112x112 image, FaceAnalysis 
-        # detector might fail to detect it. Instead, we directly extract the ArcFace 
-        # R50 embedding using the recognizer module and pass it in a dummy Face struct.
-        try:
-            emb = self._app.models['recognition'].get_feat(face)[0]
-        except Exception as e:
-            logger.debug("Failed to extract ArcFace embedding from source face: %s", e)
+        # Since the enrolled face is a tightly cropped 112×112 image, FaceAnalysis
+        # detector would fail to detect it (no context around the face). We bypass
+        # detection entirely and call the recognition model's get_feat() directly.
+        # This gives us the ArcFace R50 embedding in the correct space for inswapper.
+        src_face_obj = self._make_source_face(face)
+        if src_face_obj is None:
             return []
-
-        try:
-            from insightface.app.common import Face
-            src_face_obj = Face(embedding=emb)
-        except ImportError:
-            class _DummyFace:
-                pass
-            src_face_obj = _DummyFace()
-            src_face_obj.embedding = emb
-            norm = np.linalg.norm(emb)
-            src_face_obj.normed_embedding = emb / norm if norm > 0 else emb
 
         # ── Generate swap variants ────────────────────────────────────────
         variants: list[tuple[str, np.ndarray]] = []
@@ -344,8 +335,7 @@ class FaceSwapper:
 
         # ── Step 1: Swap using model_zoo API ─────────────────────────────
         # This is the CORRECT way to use inswapper:
-        # - It internally accesses src_face_obj.embedding (ArcFace R50 space)
-        # - It handles paste_back internally
+        # - It internally accesses src_face_obj.normed_embedding (ArcFace R50 space)
         # - paste_back=True returns the full ref photo with face replaced
         try:
             swapped_full = self._swapper.get(
@@ -361,9 +351,33 @@ class FaceSwapper:
         if swapped_full is None:
             return []
 
-        # ── Step 2: Optional color harmonization ─────────────────────────
-        # Match the color temperature of the swapped face region to the
-        # surrounding scene — reduces the "artificial" look of swaps.
+        # ── Step 2: Pre-rejection — quick identity check (Issue 5 fix) ───
+        # Reject obviously failed swaps (blurry blobs, color artifacts) before
+        # spending compute on norm_crop and multiscale generation.
+        # Threshold 0.20 is lower than the validator threshold (0.35) — only
+        # catches catastrophic failures, not borderline cases.
+        try:
+            kps_pre = target_face_obj.kps
+            swapped_crop_pre = norm_crop(swapped_full, kps_pre, image_size=self.OUT_SIZE)
+            rec_model = self._app.models.get('recognition')
+            if rec_model is not None:
+                swap_emb = rec_model.get_feat(swapped_crop_pre).flatten()
+                swap_norm = float(np.linalg.norm(swap_emb))
+                src_normed = src_face_obj.normed_embedding
+                if swap_norm > 1e-10:
+                    quick_sim = float(np.dot(src_normed, swap_emb / swap_norm))
+                    if quick_sim < 0.20:
+                        logger.debug(
+                            "Swap pre-rejected: quick_sim=%.3f < 0.20 (likely failed swap)",
+                            quick_sim,
+                        )
+                        return []
+        except Exception as e:
+            logger.debug("Pre-rejection check failed (skipping check): %s", e)
+
+        # ── Step 3: Optional color harmonization (Issue 4 fix) ───────────
+        # Match the color temperature of the swapped face region ONLY to the
+        # surrounding scene — previously shifted the entire background image.
         if self.enable_color_harm:
             swapped_full = self._harmonize_color(
                 original=ref.photo,
@@ -371,7 +385,7 @@ class FaceSwapper:
                 kps=target_face_obj.kps,
             )
 
-        # ── Step 3: Crop aligned 112×112 from swapped result ─────────────
+        # ── Step 4: Crop aligned 112×112 from swapped result ─────────────
         crops: list[tuple[str, np.ndarray]] = []
 
         try:
@@ -382,7 +396,7 @@ class FaceSwapper:
             logger.debug("norm_crop after swap failed: %s", e)
             return []
 
-        # ── Step 4: Optional multi-scale crops ───────────────────────────
+        # ── Step 5: Optional multi-scale crops ───────────────────────────
         if self.enable_multiscale and crops:
             base = crops[0][1]
             # Far: downscale then upscale → simulates student further from camera
@@ -394,7 +408,63 @@ class FaceSwapper:
         return crops
 
     # ─────────────────────────────────────────────────────────────────────────
-    # COLOR HARMONIZATION (NEW IMPROVEMENT)
+    # ROBUST SOURCE FACE CREATION (Issue 1 fix)
+    # ─────────────────────────────────────────────────────────────────────────
+
+    def _make_source_face(self, face_112: np.ndarray) -> Optional[object]:
+        """Extract ArcFace R50 embedding from a 112×112 face and wrap it.
+
+        The enrolled face crop (112×112) is too small for FaceAnalysis.get()
+        detection (no border context), so we call get_feat() directly on the
+        recognition model — this bypasses detection and goes straight to the
+        ArcFace R50 feature extractor.
+
+        inswapper_128 reads `.normed_embedding` from the source face object
+        internally. Previous code used `Face(embedding=emb)` which, depending
+        on insightface version, might not set `.normed_embedding` — causing
+        silent wrong-identity swaps. The `_MinimalFace` pattern below always
+        sets both attributes explicitly, regardless of insightface version.
+
+        Args:
+            face_112: Aligned 112×112 BGR uint8 face crop (ArcFace canonical).
+
+        Returns:
+            Object with `.embedding` (raw) and `.normed_embedding` (L2-normalised),
+            or None if extraction fails.
+        """
+        # Step 1: Extract ArcFace R50 embedding via internal recognition model
+        try:
+            rec_model = self._app.models.get('recognition')
+            if rec_model is None:
+                logger.warning("No recognition model in FaceAnalysis app — cannot create source face")
+                return None
+            raw = rec_model.get_feat(face_112)  # shape (1, 512) in insightface 0.7.x
+            if raw is None or raw.size == 0:
+                return None
+            emb = raw.flatten().astype(np.float32)  # → (512,)
+        except Exception as e:
+            logger.debug("get_feat() failed for source face: %s", e)
+            return None
+
+        # Step 2: L2-normalise
+        norm = float(np.linalg.norm(emb))
+        if norm < 1e-10:
+            logger.warning("Near-zero embedding norm from recognition model — skipping")
+            return None
+        normed_emb = emb / norm
+
+        # Step 3: Create a minimal duck-type Face object.
+        # Using __slots__ prevents accidental attribute pollution and works with
+        # ALL insightface versions (dataclass, namedtuple, or plain class).
+        class _MinimalFace:
+            __slots__ = ('embedding', 'normed_embedding')
+        face_obj = _MinimalFace()
+        face_obj.embedding = emb
+        face_obj.normed_embedding = normed_emb
+        return face_obj
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # COLOR HARMONIZATION (Issue 4 fix: face-ROI only, not full image)
     # ─────────────────────────────────────────────────────────────────────────
 
     def _harmonize_color(
@@ -404,27 +474,24 @@ class FaceSwapper:
         kps:      np.ndarray,
         blend: float = 0.35,
     ) -> np.ndarray:
-        """Partially match the swapped face color to the original scene.
+        """Partially match the color temperature of the swapped FACE REGION.
 
-        Computes the mean LAB values in the face region of both the original
-        and swapped images, then applies a partial color shift to make the
-        swapped face look more naturally lit.
-
-        This reduces the "different lighting/camera" look that inswapper
-        sometimes produces when the source photo and classroom photo have
-        very different color temperatures.
+        Previously (Issue 4) the LAB shift was applied to the entire image,
+        altering the classroom background. This version restricts the shift
+        to the face bounding box derived from the 5-point landmarks.
 
         Args:
-            original: The original reference photo (before swap).
-            swapped:  The swapped reference photo (after paste_back).
-            kps:      5-point face landmarks to locate the face region.
-            blend:    Strength of harmonization (0=none, 1=full match).
+            original: Original reference photo (before swap).
+            swapped:  Swapped reference photo (after paste_back).
+            kps:      5-point face landmarks (used to locate the face region).
+            blend:    Harmonization strength 0=none, 1=full match (default 0.35).
 
         Returns:
-            Color-harmonized version of `swapped`.
+            Harmonized image — only the face ROI is color-adjusted; background
+            pixels remain unchanged.
         """
         try:
-            # Get face bounding box from landmarks
+            # Derive face bounding box from 5-point landmarks (with padding)
             x_min = int(max(0, kps[:, 0].min() - 20))
             y_min = int(max(0, kps[:, 1].min() - 30))
             x_max = int(min(original.shape[1], kps[:, 0].max() + 20))
@@ -433,22 +500,26 @@ class FaceSwapper:
             if x_max <= x_min or y_max <= y_min:
                 return swapped
 
-            # Compute mean LAB in face region for both images
+            # Compute mean LAB in the face region for both images
             orig_roi    = cv2.cvtColor(original[y_min:y_max, x_min:x_max], cv2.COLOR_BGR2LAB)
-            swapped_roi = cv2.cvtColor(swapped[y_min:y_max,  x_min:x_max], cv2.COLOR_BGR2LAB)
+            swapped_roi_bgr = swapped[y_min:y_max, x_min:x_max]
+            swapped_roi = cv2.cvtColor(swapped_roi_bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
 
             orig_mean    = orig_roi.mean(axis=(0, 1)).astype(np.float32)
             swapped_mean = swapped_roi.mean(axis=(0, 1)).astype(np.float32)
+            delta = (orig_mean - swapped_mean) * blend
 
-            delta = (orig_mean - swapped_mean) * blend  # partial shift
+            # Apply LAB shift ONLY to the face ROI — background stays unchanged
+            adjusted_roi = swapped_roi.copy()
+            adjusted_roi[:, :, 0] = np.clip(adjusted_roi[:, :, 0] + delta[0], 0, 255)
+            adjusted_roi[:, :, 1] = np.clip(adjusted_roi[:, :, 1] + delta[1], 0, 255)
+            adjusted_roi[:, :, 2] = np.clip(adjusted_roi[:, :, 2] + delta[2], 0, 255)
+            adjusted_roi_bgr = cv2.cvtColor(adjusted_roi.astype(np.uint8), cv2.COLOR_LAB2BGR)
 
-            # Apply shift to the full swapped image (L, A, B channels)
-            result_lab = cv2.cvtColor(swapped, cv2.COLOR_BGR2LAB).astype(np.float32)
-            result_lab[:, :, 0] = np.clip(result_lab[:, :, 0] + delta[0], 0, 255)
-            result_lab[:, :, 1] = np.clip(result_lab[:, :, 1] + delta[1], 0, 255)
-            result_lab[:, :, 2] = np.clip(result_lab[:, :, 2] + delta[2], 0, 255)
-
-            return cv2.cvtColor(result_lab.astype(np.uint8), cv2.COLOR_LAB2BGR)
+            # Paste harmonized face ROI back into full image (background untouched)
+            result = swapped.copy()
+            result[y_min:y_max, x_min:x_max] = adjusted_roi_bgr
+            return result
 
         except Exception as e:
             logger.debug("Color harmonization failed: %s", e)
