@@ -72,6 +72,9 @@ _DEFAULTS: dict[str, Any] = {
     "output": {
         "bundle_dir": "./faiss_bundle/",
     },
+    "database": {
+        "url": "",
+    },
     "logging": {
         "log_level": "INFO",
         "audit_log_path": "./faiss_bundle/audit_log.jsonl",
