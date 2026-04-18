@@ -210,6 +210,28 @@ def compile_edge_bundle(
     return abs_output
 
 
+def compile_edge_bundles(
+    targets: list[str],
+    output_root: str,
+    db: Any,
+) -> dict[str, str]:
+    """Compile multiple target bundles in one invocation.
+
+    Each target is compiled into a deterministic subdirectory under output_root.
+    Returns a mapping of target_path -> compiled_output_dir.
+    """
+    os.makedirs(output_root, exist_ok=True)
+    results: dict[str, str] = {}
+    for target in targets:
+        target_norm = target.strip().strip("/")
+        if not target_norm:
+            continue
+        dirname = target_norm.replace("/", "__")
+        out_dir = os.path.join(output_root, dirname)
+        results[target_norm] = compile_edge_bundle(target_norm, out_dir, db)
+    return results
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # REVERSE MAP (for runtime edge node lookups)
 # ──────────────────────────────────────────────────────────────────────────────
@@ -278,8 +300,13 @@ Examples:
     )
     parser.add_argument(
         "--target",
-        required=True,
-        help="Hierarchy path (e.g. '2026/CSE/CSE/A') or 'ALL'",
+        required=False,
+        help="Single hierarchy path (e.g. '2026/CSE/CSE/A') or 'ALL'",
+    )
+    parser.add_argument(
+        "--targets",
+        required=False,
+        help="Comma-separated list of targets to compile in one run",
     )
     parser.add_argument(
         "--output",
@@ -298,6 +325,11 @@ Examples:
     )
     args = parser.parse_args()
 
+    if not args.target and not args.targets:
+        parser.error("Provide --target or --targets")
+    if args.target and args.targets:
+        parser.error("Use only one of --target or --targets")
+
     logging.basicConfig(
         level=getattr(logging, args.log_level),
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -311,8 +343,16 @@ Examples:
         raise SystemExit(1)
 
     try:
-        out = compile_edge_bundle(args.target, args.output, db)
-        print(f"[OK] Edge bundle compiled → {out}")
+        if args.targets:
+            targets = [t.strip() for t in args.targets.split(",") if t.strip()]
+            if not targets:
+                parser.error("--targets did not include any valid paths")
+            out_map = compile_edge_bundles(targets, args.output, db)
+            for target, out in out_map.items():
+                print(f"[OK] Edge bundle compiled [{target}] → {out}")
+        else:
+            out = compile_edge_bundle(args.target, args.output, db)
+            print(f"[OK] Edge bundle compiled → {out}")
     except Exception as e:
         print(f"[ERROR] Compilation failed: {e}")
         raise SystemExit(1)

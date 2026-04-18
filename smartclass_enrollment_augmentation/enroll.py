@@ -107,7 +107,7 @@ Examples:
     )
     parser.add_argument(
         "--input",
-        required=True,
+        required=False,
         help="Path to students.csv manifest file",
     )
     parser.add_argument(
@@ -171,13 +171,23 @@ Examples:
     # ── Hub-and-Spoke mode flags ──────────────────────────────────────────────
     parser.add_argument(
         "--mode",
-        choices=["full", "incremental", "update_student"],
+        choices=[
+            "full",
+            "incremental",
+            "update_student",
+            "move_student",
+            "delete_student",
+            "reactivate_student",
+        ],
         default="full",
         help=(
             "Enrollment mode (default: full). "
             "'incremental': skip already-enrolled students in Hub DB. "
             "'update_student': re-enroll one student with a new photo "
-            "(requires --student-id)."
+            "(requires --student-id). "
+            "'move_student': move student to --move-to section path. "
+            "'delete_student': deactivate or hard-delete student. "
+            "'reactivate_student': reactivate student record."
         ),
     )
     parser.add_argument(
@@ -186,8 +196,10 @@ Examples:
         metavar="PATH",
         help=(
             "Hierarchy path for edge bundle compilation, e.g. '2026/CSE/CSE/A'. "
+            "Accepts comma-separated targets for one-run multi-compile. "
             "Also used to filter logging output to a specific section. "
-            "Required when --compile-edge is set."
+            "Required with --compile-edge for enrollment modes; lifecycle modes "
+            "can auto-compile impacted targets when omitted."
         ),
     )
     parser.add_argument(
@@ -196,6 +208,27 @@ Examples:
         dest="student_id",
         metavar="ID",
         help="Institution student ID — required for --mode update_student",
+    )
+    parser.add_argument(
+        "--move-to",
+        default=None,
+        metavar="PATH",
+        help="Target section path for --mode move_student (e.g. 2026/CSE/CSE/B)",
+    )
+    parser.add_argument(
+        "--hard-delete",
+        action="store_true",
+        help="For --mode delete_student: permanently delete student + embeddings",
+    )
+    parser.add_argument(
+        "--keep-embeddings-active",
+        action="store_true",
+        help="For soft delete: keep embeddings active (not recommended)",
+    )
+    parser.add_argument(
+        "--reactivate-embeddings",
+        action="store_true",
+        help="For --mode reactivate_student: reactivate all embeddings too",
     )
     parser.add_argument(
         "--session-version",
@@ -219,7 +252,7 @@ Examples:
         dest="compile_edge",
         help=(
             "Compile a FAISS edge bundle from the Hub DB after enrollment. "
-            "Requires --target to specify the section/branch path."
+            "Supports comma-separated --target for one-run multi-compile."
         ),
     )
     edge_group.add_argument(
@@ -239,9 +272,19 @@ Examples:
     args = parser.parse_args()
 
     # Validate mode-specific requirements
+    if args.mode in ("full", "incremental", "update_student") and not args.input:
+        parser.error(f"--mode {args.mode} requires --input")
     if args.mode == "update_student" and not args.student_id:
         parser.error("--mode update_student requires --student-id")
-    if args.compile_edge and not args.target:
+    if args.mode == "move_student" and (not args.student_id or not args.move_to):
+        parser.error("--mode move_student requires --student-id and --move-to")
+    if args.mode in ("delete_student", "reactivate_student") and not args.student_id:
+        parser.error(f"--mode {args.mode} requires --student-id")
+    if args.compile_edge and not args.target and args.mode not in (
+        "move_student",
+        "delete_student",
+        "reactivate_student",
+    ):
         parser.error("--compile-edge requires --target (e.g. '2026/CSE/CSE/A')")
 
     # Load configuration
@@ -272,7 +315,7 @@ Examples:
     )
 
     # Validate input file exists
-    if not os.path.isfile(args.input):
+    if args.input and not os.path.isfile(args.input):
         print(f"[ERROR] Input CSV not found: {args.input}", file=sys.stderr)
         sys.exit(1)
 
@@ -280,7 +323,7 @@ Examples:
     print("[EAP] SmartClass Enrollment Augmentation Pipeline")
     print(f"[EAP] Config  : {args.config}")
     print(f"[EAP] Mode    : {args.mode}")
-    print(f"[EAP] Input   : {args.input}")
+    print(f"[EAP] Input   : {args.input or '<not required for this mode>'}")
     print(f"[EAP] Output  : {args.output}")
     print(f"[EAP] Tier-2  : {'enabled' if config['pipeline'].get('enable_tier2', True) else 'disabled'}")
     print(f"[EAP] Tier-3  : {'enabled' if config['pipeline'].get('enable_tier3', False) else 'disabled'}")
@@ -291,6 +334,12 @@ Examples:
         print("[EAP] Incremental: skipping already-enrolled students")
     if args.mode == "update_student":
         print(f"[EAP] Updating student: {args.student_id}")
+    if args.mode == "move_student":
+        print(f"[EAP] Moving student: {args.student_id} -> {args.move_to}")
+    if args.mode == "delete_student":
+        print(f"[EAP] Deleting student: {args.student_id} (hard={args.hard_delete})")
+    if args.mode == "reactivate_student":
+        print(f"[EAP] Reactivating student: {args.student_id}")
     if args.save_variants:
         print(f"[EAP] Variants: saving to {args.save_variants}")
         print(f"[EAP]           folder per student → {{roll}}_{{name}}/accepted/")
@@ -299,7 +348,13 @@ Examples:
     print()
 
     # ── Warn on Hub-dependent modes without DB ────────────────────────────────
-    if args.mode in ("incremental", "update_student") and not os.environ.get("DATABASE_URL"):
+    if args.mode in (
+        "incremental",
+        "update_student",
+        "move_student",
+        "delete_student",
+        "reactivate_student",
+    ) and not os.environ.get("DATABASE_URL"):
         db_config_url = config.get("database", {}).get("url", "")
         if not db_config_url:
             print(
@@ -311,6 +366,90 @@ Examples:
 
     # ── Run pipeline ──────────────────────────────────────────────────────────
     try:
+        if args.mode in ("move_student", "delete_student", "reactivate_student"):
+            from hub.database_manager import DatabaseManager
+
+            db_url = (
+                config.get("database", {}).get("url")
+                or os.environ.get("DATABASE_URL")
+            )
+            if not db_url:
+                print(
+                    f"[ERROR] --mode {args.mode} requires DATABASE_URL or config[database][url]",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+
+            db = DatabaseManager(db_url)
+            impacted_targets: list[str] = []
+
+            if args.mode == "move_student":
+                old_path, new_path = db.move_student_to_section(
+                    args.student_id,
+                    args.move_to,
+                )
+                impacted_targets = [new_path]
+                if old_path and old_path != new_path:
+                    impacted_targets.append(old_path)
+                print(
+                    f"[EAP] Student {args.student_id} moved: "
+                    f"{old_path or '<none>'} -> {new_path}"
+                )
+
+            elif args.mode == "delete_student":
+                old_path = db.get_student_section_path(args.student_id)
+                if args.hard_delete:
+                    deleted = db.hard_delete_student(args.student_id)
+                    if not deleted:
+                        print(f"[ERROR] Student not found: {args.student_id}", file=sys.stderr)
+                        sys.exit(1)
+                    print(f"[EAP] Student {args.student_id} hard-deleted")
+                else:
+                    result = db.deactivate_student(
+                        args.student_id,
+                        deactivate_embeddings=(not args.keep_embeddings_active),
+                    )
+                    print(
+                        f"[EAP] Student {args.student_id} deactivated; "
+                        f"embeddings_deactivated={result['embeddings_deactivated']}"
+                    )
+                if old_path:
+                    impacted_targets = [old_path]
+
+            elif args.mode == "reactivate_student":
+                result = db.reactivate_student(
+                    args.student_id,
+                    reactivate_embeddings=args.reactivate_embeddings,
+                )
+                section_path = db.get_student_section_path(args.student_id)
+                print(
+                    f"[EAP] Student {args.student_id} reactivated; "
+                    f"embeddings_reactivated={result['embeddings_reactivated']}"
+                )
+                if section_path:
+                    impacted_targets = [section_path]
+
+            if args.compile_edge:
+                from edge.edge_compiler import compile_edge_bundle, compile_edge_bundles
+
+                edge_out = args.edge_output or os.path.join(args.output, "edge_bundle")
+                if args.target:
+                    explicit_targets = [t.strip() for t in args.target.split(",") if t.strip()]
+                    if len(explicit_targets) == 1:
+                        out = compile_edge_bundle(explicit_targets[0], edge_out, db)
+                        print(f"[EAP] Edge bundle compiled -> {out}")
+                    else:
+                        out_map = compile_edge_bundles(explicit_targets, edge_out, db)
+                        for target, out in out_map.items():
+                            print(f"[EAP] Edge bundle compiled [{target}] -> {out}")
+                elif impacted_targets:
+                    out_map = compile_edge_bundles(impacted_targets, edge_out, db)
+                    for target, out in out_map.items():
+                        print(f"[EAP] Edge bundle compiled [{target}] -> {out}")
+                else:
+                    print("[WARNING] No impacted target found for edge compile")
+            return
+
         orchestrator = EnrollmentOrchestrator(config)
 
         if args.mode == "full":
@@ -364,7 +503,7 @@ Examples:
             print(f"[EAP] Compiling edge bundle for '{args.target}' → {edge_out}")
             try:
                 from hub.database_manager import DatabaseManager
-                from edge.edge_compiler import compile_edge_bundle
+                from edge.edge_compiler import compile_edge_bundle, compile_edge_bundles
                 db_url = (
                     config.get("database", {}).get("url")
                     or os.environ.get("DATABASE_URL")
@@ -376,8 +515,14 @@ Examples:
                     )
                     sys.exit(1)
                 db = DatabaseManager(db_url)
-                out = compile_edge_bundle(args.target, edge_out, db)
-                print(f"[EAP] Edge bundle compiled → {out}")
+                targets = [t.strip() for t in args.target.split(",") if t.strip()]
+                if len(targets) == 1:
+                    out = compile_edge_bundle(targets[0], edge_out, db)
+                    print(f"[EAP] Edge bundle compiled → {out}")
+                else:
+                    out_map = compile_edge_bundles(targets, edge_out, db)
+                    for target, out in out_map.items():
+                        print(f"[EAP] Edge bundle compiled [{target}] → {out}")
             except ImportError as e:
                 print(
                     f"[ERROR] Edge compilation requires Hub dependencies: {e}\n"

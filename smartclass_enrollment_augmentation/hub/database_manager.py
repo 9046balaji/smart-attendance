@@ -53,7 +53,7 @@ logger = logging.getLogger(__name__)
 # ──────────────────────────────────────────────────────────────────────────────
 
 try:
-    from sqlalchemy import create_engine, select, update, and_
+    from sqlalchemy import create_engine, select, update, and_, or_
     from sqlalchemy.orm import Session
     _SQLALCHEMY_OK = True
 except ImportError:
@@ -360,9 +360,13 @@ class DatabaseManager:
                 # All active students
                 node_ids_stmt = select(OrganizationNode.id)
             else:
+                section_path = section_path.strip().strip("/")
                 # All nodes whose full_path starts with the given prefix
                 node_ids_stmt = select(OrganizationNode.id).where(
-                    OrganizationNode.full_path.like(f"{section_path}%")
+                    or_(
+                        OrganizationNode.full_path == section_path,
+                        OrganizationNode.full_path.like(f"{section_path}/%"),
+                    )
                 )
 
             node_ids = [row[0] for row in session.execute(node_ids_stmt).all()]
@@ -383,6 +387,136 @@ class DatabaseManager:
                 session.expunge(s)
                 result.append(s)
             return result
+
+    def get_student_section_path(self, student_id: str) -> Optional[str]:
+        """Return the current section full_path for a student, if any."""
+        with Session(self._engine) as session:
+            stmt = select(Student).where(Student.student_id == student_id)
+            student = session.execute(stmt).scalar_one_or_none()
+            if student is None or student.section_id is None:
+                return None
+
+            node_stmt = select(OrganizationNode).where(OrganizationNode.id == student.section_id)
+            node = session.execute(node_stmt).scalar_one_or_none()
+            return node.full_path if node is not None else None
+
+    def move_student_to_section(
+        self,
+        student_id: str,
+        target_path: str,
+    ) -> tuple[Optional[str], str]:
+        """Move an existing student to another section path.
+
+        Args:
+            student_id: Institution student ID.
+            target_path: Section path in form YEAR/DEPT/BRANCH/SECTION.
+
+        Returns:
+            Tuple of (old_section_path, new_section_path).
+        """
+        year, dept, branch, section = self._parse_section_path(target_path)
+
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = select(Student).where(Student.student_id == student_id)
+                student = session.execute(stmt).scalar_one_or_none()
+                if student is None:
+                    raise ValueError(f"Student not found: {student_id}")
+
+                old_path = None
+                if student.section_id is not None:
+                    old_node_stmt = select(OrganizationNode).where(OrganizationNode.id == student.section_id)
+                    old_node = session.execute(old_node_stmt).scalar_one_or_none()
+                    old_path = old_node.full_path if old_node is not None else None
+
+                section_node = self._get_or_create_section(session, year, dept, branch, section)
+                student.section_id = section_node.id
+                student.is_active = True
+                session.commit()
+                return old_path, section_node.full_path
+
+    def deactivate_student(
+        self,
+        student_id: str,
+        deactivate_embeddings: bool = True,
+    ) -> dict:
+        """Soft-delete a student by setting is_active=False.
+
+        Optionally deactivates all embeddings so future edge compiles exclude
+        the student completely.
+        """
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = select(Student).where(Student.student_id == student_id)
+                student = session.execute(stmt).scalar_one_or_none()
+                if student is None:
+                    raise ValueError(f"Student not found: {student_id}")
+
+                student.is_active = False
+                emb_count = 0
+                if deactivate_embeddings:
+                    emb_stmt = (
+                        update(FaceEmbedding)
+                        .where(
+                            and_(
+                                FaceEmbedding.student_id == student_id,
+                                FaceEmbedding.is_active == True,  # noqa: E712
+                            )
+                        )
+                        .values(is_active=False)
+                    )
+                    emb_result = session.execute(emb_stmt)
+                    emb_count = emb_result.rowcount
+
+                session.commit()
+                return {
+                    "student_id": student_id,
+                    "student_deactivated": True,
+                    "embeddings_deactivated": emb_count,
+                }
+
+    def reactivate_student(
+        self,
+        student_id: str,
+        reactivate_embeddings: bool = False,
+    ) -> dict:
+        """Reactivate a student; optionally reactivate all embeddings."""
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = select(Student).where(Student.student_id == student_id)
+                student = session.execute(stmt).scalar_one_or_none()
+                if student is None:
+                    raise ValueError(f"Student not found: {student_id}")
+
+                student.is_active = True
+                emb_count = 0
+                if reactivate_embeddings:
+                    emb_stmt = (
+                        update(FaceEmbedding)
+                        .where(FaceEmbedding.student_id == student_id)
+                        .values(is_active=True)
+                    )
+                    emb_result = session.execute(emb_stmt)
+                    emb_count = emb_result.rowcount
+
+                session.commit()
+                return {
+                    "student_id": student_id,
+                    "student_reactivated": True,
+                    "embeddings_reactivated": emb_count,
+                }
+
+    def hard_delete_student(self, student_id: str) -> bool:
+        """Hard-delete a student record and cascading embeddings."""
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = select(Student).where(Student.student_id == student_id)
+                student = session.execute(stmt).scalar_one_or_none()
+                if student is None:
+                    return False
+                session.delete(student)
+                session.commit()
+                return True
 
     def get_active_embeddings(
         self, student_id: str
@@ -490,3 +624,21 @@ class DatabaseManager:
         session.flush()  # Assign PK without full commit
         logger.info("Created section node: %s", path)
         return node
+
+    @staticmethod
+    def _parse_section_path(path: str) -> tuple[int, str, str, str]:
+        """Parse a section path like YEAR/DEPT/BRANCH/SECTION."""
+        normalized = path.strip().strip("/")
+        parts = [p.strip() for p in normalized.split("/") if p.strip()]
+        if len(parts) != 4:
+            raise ValueError(
+                "target_path must be YEAR/DEPARTMENT/BRANCH/SECTION, "
+                f"got '{path}'"
+            )
+
+        try:
+            year = int(parts[0])
+        except ValueError as e:
+            raise ValueError(f"Invalid year in target_path '{path}'") from e
+
+        return year, parts[1], parts[2], parts[3]

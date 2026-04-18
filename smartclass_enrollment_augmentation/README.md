@@ -190,6 +190,54 @@ python enroll.py --input students.csv --output ./faiss_bundle/ --resume
 python enroll.py --input students.csv --output ./faiss_bundle/ --save-variants ./variants_output/
 ```
 
+### 6. Incremental New-Student Enrollment (Hub DB)
+
+Enroll only students not already present in Hub:
+
+```bash
+python enroll.py --input students.csv --output ./faiss_bundle/ --mode incremental
+```
+
+### 7. Move / Delete / Reactivate a Student (No Full Rebuild)
+
+Move student to another section path:
+
+```bash
+python enroll.py --mode move_student --student-id CS2026001 --move-to 2026/CSE/CSE/B
+```
+
+Soft delete (deactivate student and embeddings):
+
+```bash
+python enroll.py --mode delete_student --student-id CS2026001
+```
+
+Hard delete (permanent):
+
+```bash
+python enroll.py --mode delete_student --student-id CS2026001 --hard-delete
+```
+
+Reactivate student (optionally embeddings too):
+
+```bash
+python enroll.py --mode reactivate_student --student-id CS2026001 --reactivate-embeddings
+```
+
+### 8. Compile Multiple Targets in One Run
+
+Single command multi-target edge compilation:
+
+```bash
+python enroll.py --input students.csv --output ./faiss_bundle/ --compile-edge --target 2026/CSE/CSE/A,2026/CSE/CSE/B --edge-output ./bundles/
+```
+
+Direct edge compiler multi-target mode:
+
+```bash
+python edge/edge_compiler.py --targets 2026/CSE/CSE/A,2026/CSE/CSE/B --output ./bundles/
+```
+
 Optional flags:
 
 - `--config <path>`: use a custom YAML config.
