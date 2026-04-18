@@ -2,15 +2,24 @@
 SmartClass Enrollment Augmentation Pipeline — CLI Entry Point
 
 Usage:
-    # Full batch enrollment
+    # Full batch enrollment (default mode)
     python enroll.py --input students.csv --output ./faiss_bundle/
 
-    # Full batch + Tier-3 generative augmentation (optional)
-    python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
+    # Incremental: only enroll students not yet in the Hub database
+    python enroll.py --input students.csv --output ./faiss_bundle/ --mode incremental
+
+    # Update a single student's photo (temporal face versioning)
+    python enroll.py --input students.csv --output ./faiss_bundle/ \\
+                     --mode update_student --student-id CS2026001 --session-version 2
 
     # Save every augmented variant image to disk for visual inspection
     python enroll.py --input students.csv --output ./faiss_bundle/ \\
                      --save-variants ./variants_output/
+
+    # After enrollment, compile an edge bundle for a specific section
+    python enroll.py --input students.csv --output ./faiss_bundle/ \\
+                     --compile-edge --target 2026/CSE/CSE/A \\
+                     --edge-output ./bundles/room_101/
 
     # Resume from checkpoint after interruption
     python enroll.py --input students.csv --output ./faiss_bundle/ --resume
@@ -67,22 +76,30 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Standard run
+  # Standard full batch
   python enroll.py --input students.csv --output ./faiss_bundle/
+
+  # Incremental: only new students not yet in Hub DB
+  python enroll.py --input students.csv --output ./faiss_bundle/ --mode incremental
+
+  # Update a single student's appearance image
+  python enroll.py --input all_students.csv --output ./faiss_bundle/ \\
+                   --mode update_student --student-id CS2026001 --session-version 2
 
   # Save all variant images organised by student folder
   python enroll.py --input students.csv --output ./faiss_bundle/ \\
                    --save-variants ./variants_output/
 
-    # Fast smoke test: Tier-1 only, no GPU required
+  # Fast smoke test: Tier-1 only, no GPU required
   python enroll.py --input students.csv --output ./faiss_bundle/ \\
                    --no-tier2 --no-tier3 --save-variants ./variants_output/
 
-    # Enable Tier-3 only when needed
-    python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
+  # Enable Tier-3 only when needed
+  python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
         """,
     )
 
+    # ── Core flags ───────────────────────────────────────────────────────────
     parser.add_argument(
         "--config",
         default=os.path.join(script_dir, "config", "eap_config.yaml"),
@@ -151,7 +168,81 @@ Examples:
         help="Logging level override",
     )
 
+    # ── Hub-and-Spoke mode flags ──────────────────────────────────────────────
+    parser.add_argument(
+        "--mode",
+        choices=["full", "incremental", "update_student"],
+        default="full",
+        help=(
+            "Enrollment mode (default: full). "
+            "'incremental': skip already-enrolled students in Hub DB. "
+            "'update_student': re-enroll one student with a new photo "
+            "(requires --student-id)."
+        ),
+    )
+    parser.add_argument(
+        "--target",
+        default=None,
+        metavar="PATH",
+        help=(
+            "Hierarchy path for edge bundle compilation, e.g. '2026/CSE/CSE/A'. "
+            "Also used to filter logging output to a specific section. "
+            "Required when --compile-edge is set."
+        ),
+    )
+    parser.add_argument(
+        "--student-id",
+        default=None,
+        dest="student_id",
+        metavar="ID",
+        help="Institution student ID — required for --mode update_student",
+    )
+    parser.add_argument(
+        "--session-version",
+        type=int,
+        default=1,
+        dest="session_version",
+        metavar="N",
+        help=(
+            "Temporal session number for Hub dual-write (default: 1). "
+            "Use 2 for a 6-month face update, 3 for following-year update, etc. "
+            "Old sessions remain active (multi-session identity tracking)."
+        ),
+    )
+
+    # ── Edge compilation flags ────────────────────────────────────────────────
+    edge_group = parser.add_mutually_exclusive_group()
+    edge_group.add_argument(
+        "--compile-edge",
+        action="store_true",
+        default=False,
+        dest="compile_edge",
+        help=(
+            "Compile a FAISS edge bundle from the Hub DB after enrollment. "
+            "Requires --target to specify the section/branch path."
+        ),
+    )
+    edge_group.add_argument(
+        "--no-compile-edge",
+        action="store_false",
+        dest="compile_edge",
+        help="Skip edge bundle compilation after enrollment (default)",
+    )
+    parser.add_argument(
+        "--edge-output",
+        default=None,
+        metavar="DIR",
+        dest="edge_output",
+        help="Output directory for compiled edge bundle (default: <output>/edge_bundle/)",
+    )
+
     args = parser.parse_args()
+
+    # Validate mode-specific requirements
+    if args.mode == "update_student" and not args.student_id:
+        parser.error("--mode update_student requires --student-id")
+    if args.compile_edge and not args.target:
+        parser.error("--compile-edge requires --target (e.g. '2026/CSE/CSE/A')")
 
     # Load configuration
     try:
@@ -188,29 +279,116 @@ Examples:
     # Print run summary
     print("[EAP] SmartClass Enrollment Augmentation Pipeline")
     print(f"[EAP] Config  : {args.config}")
+    print(f"[EAP] Mode    : {args.mode}")
     print(f"[EAP] Input   : {args.input}")
     print(f"[EAP] Output  : {args.output}")
     print(f"[EAP] Tier-2  : {'enabled' if config['pipeline'].get('enable_tier2', True) else 'disabled'}")
     print(f"[EAP] Tier-3  : {'enabled' if config['pipeline'].get('enable_tier3', False) else 'disabled'}")
     print(f"[EAP] GPU     : {'enabled' if config['pipeline'].get('use_gpu', False) else 'disabled'}")
     print(f"[EAP] Seed    : {config['pipeline']['random_seed']}")
+    print(f"[EAP] Session : v{args.session_version}")
+    if args.mode == "incremental":
+        print("[EAP] Incremental: skipping already-enrolled students")
+    if args.mode == "update_student":
+        print(f"[EAP] Updating student: {args.student_id}")
     if args.save_variants:
         print(f"[EAP] Variants: saving to {args.save_variants}")
-        print(f"[EAP]           folder per student -> {{roll}}_{{name}}/accepted/")
+        print(f"[EAP]           folder per student → {{roll}}_{{name}}/accepted/")
+    if args.compile_edge:
+        print(f"[EAP] Edge compile: {args.target} → {args.edge_output or '<output>/edge_bundle/'}")
     print()
 
-    # Run pipeline
+    # ── Warn on Hub-dependent modes without DB ────────────────────────────────
+    if args.mode in ("incremental", "update_student") and not os.environ.get("DATABASE_URL"):
+        db_config_url = config.get("database", {}).get("url", "")
+        if not db_config_url:
+            print(
+                f"[WARNING] --mode {args.mode} requires a Hub database, but DATABASE_URL "
+                "is not set and config[database][url] is empty.\n"
+                "          Running in flat FAISS-only mode (Hub dual-write disabled).",
+                file=sys.stderr,
+            )
+
+    # ── Run pipeline ──────────────────────────────────────────────────────────
     try:
         orchestrator = EnrollmentOrchestrator(config)
-        bundle_path = orchestrator.enroll_batch(
-            csv_path=args.input,
-            output_dir=args.output,
-            resume=args.resume,
-            save_variants_dir=args.save_variants,
-        )
+
+        if args.mode == "full":
+            bundle_path = orchestrator.enroll_batch(
+                csv_path=args.input,
+                output_dir=args.output,
+                resume=args.resume,
+                save_variants_dir=args.save_variants,
+            )
+
+        elif args.mode == "incremental":
+            bundle_path = orchestrator.enroll_batch_incremental(
+                csv_path=args.input,
+                output_dir=args.output,
+                save_variants_dir=args.save_variants,
+                session_version=args.session_version,
+            )
+
+        elif args.mode == "update_student":
+            # Load the full CSV and find the matching student row
+            from utils.io_helpers import load_student_csv
+            students = list(load_student_csv(args.input))
+            matched = [s for s in students if s["student_id"] == args.student_id]
+            if not matched:
+                print(
+                    f"[ERROR] student_id '{args.student_id}' not found in {args.input}",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+            student_data = matched[0]
+            orchestrator.update_student(
+                student_data=student_data,
+                output_dir=args.output,
+                session_version=args.session_version,
+                save_variants_dir=args.save_variants,
+            )
+            bundle_path = args.output
+            print(f"[EAP] Student {args.student_id} updated (session_v{args.session_version})")
+
+        else:
+            print(f"[ERROR] Unknown mode: {args.mode}", file=sys.stderr)
+            sys.exit(1)
+
         print(f"[EAP] FAISS bundle ready at : {bundle_path}")
         if args.save_variants:
             print(f"[EAP] Variant images saved  : {os.path.abspath(args.save_variants)}")
+
+        # ── Post-enrollment edge compilation ──────────────────────────────────
+        if args.compile_edge:
+            edge_out = args.edge_output or os.path.join(args.output, "edge_bundle")
+            print(f"[EAP] Compiling edge bundle for '{args.target}' → {edge_out}")
+            try:
+                from hub.database_manager import DatabaseManager
+                from edge.edge_compiler import compile_edge_bundle
+                db_url = (
+                    config.get("database", {}).get("url")
+                    or os.environ.get("DATABASE_URL")
+                )
+                if not db_url:
+                    print(
+                        "[ERROR] --compile-edge requires DATABASE_URL or config[database][url]",
+                        file=sys.stderr,
+                    )
+                    sys.exit(1)
+                db = DatabaseManager(db_url)
+                out = compile_edge_bundle(args.target, edge_out, db)
+                print(f"[EAP] Edge bundle compiled → {out}")
+            except ImportError as e:
+                print(
+                    f"[ERROR] Edge compilation requires Hub dependencies: {e}\n"
+                    "Install: pip install sqlalchemy pgvector 'psycopg[binary]'",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+            except Exception as e:
+                logging.error("Edge compilation failed: %s", e, exc_info=True)
+                print(f"[ERROR] Edge compilation failed: {e}", file=sys.stderr)
+                sys.exit(1)
 
     except KeyboardInterrupt:
         print("\n[EAP] Interrupted by user. Checkpoint may have been saved.")
