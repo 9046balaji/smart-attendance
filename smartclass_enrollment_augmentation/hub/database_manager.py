@@ -1,0 +1,492 @@
+"""
+SmartClass EAP — Hub Database Manager
+
+Provides thread-safe CRUD operations for the PostgreSQL + pgvector Hub database.
+
+USAGE:
+    from hub.database_manager import DatabaseManager
+
+    # Either set DATABASE_URL env var or pass it directly
+    db = DatabaseManager("postgresql+psycopg://user:pass@localhost/smartclass")
+
+    # Enroll a student hierarchy
+    student = db.upsert_student_hierarchy(
+        year=2026, department="CSE", branch="CSE", section="A",
+        student_data={"student_id": "CS2026001", "name": "Arun Kumar", ...}
+    )
+
+    # Store all accepted variant embeddings
+    count = db.add_face_embeddings(
+        student_id="CS2026001",
+        embeddings=[emb1, emb2, ...],   # list of (512,) float32 arrays
+        session_timestamp=datetime.now(timezone.utc),
+        quality_score=0.98,
+    )
+
+TEMPORAL VERSIONING:
+    When a student's appearance changes (e.g. 6-month face update), call
+    add_face_embeddings() with session_version=2. The old session=1 embeddings
+    remain is_active=True. Both sessions will appear in the next compiled
+    FAISS edge bundle, covering both old and new appearance.
+
+    Use deactivate_old_session() only if you want to REMOVE an old session
+    (e.g. data-quality issue with the original enrollment photo).
+
+DEPENDENCIES (install separately):
+    pip install sqlalchemy==2.0.* pgvector psycopg[binary]
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from datetime import datetime, timezone
+from threading import Lock
+from typing import Optional
+
+import numpy as np
+
+logger = logging.getLogger(__name__)
+
+# ──────────────────────────────────────────────────────────────────────────────
+# OPTIONAL IMPORTS — graceful if not installed
+# ──────────────────────────────────────────────────────────────────────────────
+
+try:
+    from sqlalchemy import create_engine, select, update, and_
+    from sqlalchemy.orm import Session
+    _SQLALCHEMY_OK = True
+except ImportError:
+    _SQLALCHEMY_OK = False
+    logger.warning("SQLAlchemy not installed — DatabaseManager is disabled")
+
+try:
+    from .models import Base, OrganizationNode, Student, FaceEmbedding, NodeType
+    _MODELS_OK = True
+except ImportError:
+    _MODELS_OK = False
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# DATABASE MANAGER
+# ──────────────────────────────────────────────────────────────────────────────
+
+class DatabaseManager:
+    """Thread-safe CRUD manager for the SmartClass Hub PostgreSQL database.
+
+    All Session objects are created and closed within each method call, so
+    this class is safe to use from multiple threads (one session per thread,
+    never shared across calls).
+
+    Args:
+        database_url: SQLAlchemy connection URL. If None, reads DATABASE_URL
+                      environment variable. Must use psycopg (v3) driver, e.g.
+                      "postgresql+psycopg://user:pass@localhost/smartclass"
+    """
+
+    def __init__(self, database_url: Optional[str] = None) -> None:
+        if not _SQLALCHEMY_OK or not _MODELS_OK:
+            raise ImportError(
+                "DatabaseManager requires: sqlalchemy pgvector psycopg[binary] — "
+                "install them with: pip install sqlalchemy pgvector 'psycopg[binary]'"
+            )
+
+        url = database_url or os.environ.get("DATABASE_URL")
+        if not url:
+            raise ValueError(
+                "No database URL provided. Either pass database_url= or "
+                "set the DATABASE_URL environment variable."
+            )
+
+        self._engine = create_engine(
+            url,
+            pool_size=5,
+            max_overflow=10,
+            pool_pre_ping=True,   # Detect stale connections
+        )
+        self._lock = Lock()
+
+        # Create all tables if they don't exist (idempotent)
+        Base.metadata.create_all(self._engine)
+        logger.info("Hub database ready: %s", url[:40] + ("..." if len(url) > 40 else ""))
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # HIERARCHY + STUDENT UPSERT
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def upsert_student_hierarchy(
+        self,
+        year: int,
+        department: str,
+        branch: str,
+        section: str,
+        student_data: dict,
+    ) -> "Student":
+        """Ensure the section hierarchy exists and upsert the student record.
+
+        Creates OrganizationNode rows for the section path if they don't
+        already exist (get-or-create — safe to call repeatedly).
+        Then creates or updates the Student record.
+
+        Args:
+            year:         Academic year (e.g. 2026).
+            department:   Department code (e.g. "CSE").
+            branch:       Branch code (e.g. "CSE" or "AIML").
+            section:      Section letter (e.g. "A").
+            student_data: Dict with keys: student_id (required), name,
+                          roll_number, dob (all optional except student_id).
+
+        Returns:
+            The upserted Student ORM object (detached — do not use lazily).
+
+        Raises:
+            KeyError: If student_data does not contain 'student_id'.
+        """
+        student_id = student_data["student_id"]
+
+        with self._lock:
+            with Session(self._engine) as session:
+                section_node = self._get_or_create_section(
+                    session, year, department, branch, section
+                )
+
+                # Upsert student
+                stmt = select(Student).where(Student.student_id == student_id)
+                student = session.execute(stmt).scalar_one_or_none()
+
+                if student is None:
+                    student = Student(
+                        student_id=student_id,
+                        name=student_data.get("name", ""),
+                        roll_number=student_data.get("roll_number", ""),
+                        dob=student_data.get("dob"),
+                        section_id=section_node.id,
+                    )
+                    session.add(student)
+                    logger.debug("Created student: %s", student_id)
+                else:
+                    # Update mutable fields on re-enroll
+                    student.section_id = section_node.id
+                    if "name" in student_data:
+                        student.name = student_data["name"]
+                    if "roll_number" in student_data:
+                        student.roll_number = student_data["roll_number"]
+                    if "dob" in student_data:
+                        student.dob = student_data["dob"]
+                    logger.debug("Updated student: %s", student_id)
+
+                session.commit()
+                session.refresh(student)
+
+                # Detach from session before returning so caller can use it freely
+                session.expunge(student)
+                return student
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # FACE EMBEDDINGS
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def add_face_embeddings(
+        self,
+        student_id: str,
+        embeddings: list,           # list[np.ndarray] — each (512,) float32
+        session_timestamp: Optional[datetime] = None,
+        quality_score: float = 0.0,
+        variant_count: int = 0,
+        source_img_hash: str = "",
+        model_version: str = "w600k_mbf.onnx",
+        session_version: int = 1,
+    ) -> int:
+        """Insert face embedding rows for a student in a single transaction.
+
+        One database row is created per embedding vector. This preserves ALL
+        individual variant embeddings (unlike EmbeddingAggregator which centroid-
+        merges them). The EdgeCompiler reads these rows to build the FAISS index.
+
+        TEMPORAL NOTE: session_version differentiates enrollment sessions.
+        - session_version=1: initial enrollment
+        - session_version=2: 6-month face update (old v1 rows stay active)
+        Old sessions are never automatically deactivated here. Use
+        deactivate_old_session() explicitly if needed.
+
+        Args:
+            student_id:        Institution student ID (must exist in Student table).
+            embeddings:        List of (512,) float32 L2-normalised numpy arrays.
+            session_timestamp: When the source photo was taken (default: now).
+            quality_score:     Mean cosine quality score for this session.
+            variant_count:     Total augmented variants tried (accepted + rejected).
+            source_img_hash:   SHA-256 hex of the source image (for dedup).
+            model_version:     ONNX model filename that produced these embeddings.
+            session_version:   Temporal session number (1=initial, 2=6mo, ...).
+
+        Returns:
+            Number of embedding rows inserted.
+        """
+        if not embeddings:
+            logger.warning("add_face_embeddings called with empty list for %s", student_id)
+            return 0
+
+        ts = session_timestamp or datetime.now(timezone.utc)
+        count = 0
+
+        with self._lock:
+            with Session(self._engine) as session:
+                for emb in embeddings:
+                    arr = np.asarray(emb, dtype=np.float32)
+                    if arr.shape != (512,):
+                        logger.warning(
+                            "Skipping embedding with wrong shape %s for student %s",
+                            arr.shape, student_id,
+                        )
+                        continue
+
+                    # pgvector accepts a Python list of floats
+                    vec_list = arr.tolist()
+
+                    entry = FaceEmbedding(
+                        student_id=student_id,
+                        vector=vec_list,
+                        session_timestamp=ts,
+                        quality_score=quality_score,
+                        variant_count=variant_count,
+                        source_img_hash=source_img_hash or None,
+                        model_version=model_version,
+                        session_version=session_version,
+                        is_active=True,
+                    )
+                    session.add(entry)
+                    count += 1
+
+                session.commit()
+                logger.info(
+                    "Stored %d embeddings for %s (session_v%d)",
+                    count, student_id, session_version,
+                )
+        return count
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # QUERIES
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def get_active_embeddings_for_section(
+        self, section_path: str
+    ) -> list[tuple["Student", list[np.ndarray]]]:
+        """Return all active students and their embedding vectors for a section.
+
+        Used by EdgeCompiler to build FAISS bundles.
+
+        Args:
+            section_path: Hierarchy path string, e.g. "2026/CSE/CSE/A".
+
+        Returns:
+            List of (Student, [embedding_arrays]) tuples. The Student object
+            is detached from the session (safe to use after return).
+
+        Raises:
+            ValueError: If the section path is not found in the database.
+        """
+        with Session(self._engine) as session:
+            node_stmt = select(OrganizationNode).where(
+                OrganizationNode.full_path == section_path
+            )
+            node = session.execute(node_stmt).scalar_one_or_none()
+            if node is None:
+                raise ValueError(
+                    f"Section not found in database: '{section_path}'. "
+                    f"Run enrollment first with --target {section_path}"
+                )
+
+            # Get all active students in this section
+            student_stmt = select(Student).where(
+                and_(
+                    Student.section_id == node.id,
+                    Student.is_active == True,  # noqa: E712
+                )
+            )
+            students = session.execute(student_stmt).scalars().all()
+
+            result: list[tuple[Student, list[np.ndarray]]] = []
+            for student in students:
+                emb_stmt = select(FaceEmbedding).where(
+                    and_(
+                        FaceEmbedding.student_id == student.student_id,
+                        FaceEmbedding.is_active == True,  # noqa: E712
+                    )
+                )
+                emb_rows = session.execute(emb_stmt).scalars().all()
+                emb_arrays = [
+                    np.array(row.vector, dtype=np.float32) for row in emb_rows
+                ]
+
+                # Detach from session
+                session.expunge(student)
+                result.append((student, emb_arrays))
+
+            return result
+
+    def get_student(self, student_id: str) -> Optional["Student"]:
+        """Look up a student by institution ID.
+
+        Returns the Student ORM object (detached) or None if not found.
+        Useful for incremental enrollment checks (skip already-enrolled students).
+        """
+        with Session(self._engine) as session:
+            stmt = select(Student).where(Student.student_id == student_id)
+            student = session.execute(stmt).scalar_one_or_none()
+            if student is not None:
+                session.expunge(student)
+            return student
+
+    def get_students_in_subtree(
+        self, section_path: str
+    ) -> list["Student"]:
+        """Return all active students under a hierarchy path (prefix match).
+
+        Supports partial paths:
+          - "2026/CSE/CSE/A"  → one section
+          - "2026/CSE/CSE"    → all sections in branch
+          - "2026/CSE"        → all sections in department
+          - "2026"            → all students in year cohort
+          - "ALL"             → entire university
+
+        Args:
+            section_path: Hierarchy path prefix or "ALL".
+
+        Returns:
+            List of detached Student objects.
+        """
+        with Session(self._engine) as session:
+            if section_path.upper() == "ALL":
+                # All active students
+                node_ids_stmt = select(OrganizationNode.id)
+            else:
+                # All nodes whose full_path starts with the given prefix
+                node_ids_stmt = select(OrganizationNode.id).where(
+                    OrganizationNode.full_path.like(f"{section_path}%")
+                )
+
+            node_ids = [row[0] for row in session.execute(node_ids_stmt).all()]
+
+            if not node_ids:
+                return []
+
+            student_stmt = select(Student).where(
+                and_(
+                    Student.section_id.in_(node_ids),
+                    Student.is_active == True,  # noqa: E712
+                )
+            )
+            students = session.execute(student_stmt).scalars().all()
+
+            result = []
+            for s in students:
+                session.expunge(s)
+                result.append(s)
+            return result
+
+    def get_active_embeddings(
+        self, student_id: str
+    ) -> list[np.ndarray]:
+        """Return all active embedding vectors for one student (all sessions)."""
+        with Session(self._engine) as session:
+            stmt = select(FaceEmbedding).where(
+                and_(
+                    FaceEmbedding.student_id == student_id,
+                    FaceEmbedding.is_active == True,  # noqa: E712
+                )
+            )
+            rows = session.execute(stmt).scalars().all()
+            return [np.array(row.vector, dtype=np.float32) for row in rows]
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # SESSION MANAGEMENT
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def deactivate_old_session(
+        self, student_id: str, session_version: int
+    ) -> int:
+        """Mark all FaceEmbedding rows for a session as is_active=False.
+
+        Use this to REMOVE an old session from future edge bundle compilations.
+        Rows are NOT deleted — they remain for audit trail purposes.
+
+        TEMPORAL NOTE: Under normal temporal versioning, you do NOT call this.
+        Both old and new sessions should stay active. Call this only if you
+        want to explicitly retire a session (e.g. bad quality enrollment).
+
+        Args:
+            student_id:      Institution student ID.
+            session_version: The session number to deactivate (e.g. 1).
+
+        Returns:
+            Number of rows deactivated.
+        """
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = (
+                    update(FaceEmbedding)
+                    .where(
+                        and_(
+                            FaceEmbedding.student_id == student_id,
+                            FaceEmbedding.session_version == session_version,
+                            FaceEmbedding.is_active == True,  # noqa: E712
+                        )
+                    )
+                    .values(is_active=False)
+                )
+                result = session.execute(stmt)
+                session.commit()
+                count = result.rowcount
+                logger.info(
+                    "Deactivated %d embeddings for %s session_v%d",
+                    count, student_id, session_version,
+                )
+                return count
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # INTERNAL HELPERS
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def _get_or_create_section(
+        self,
+        session: "Session",
+        year: int,
+        dept: str,
+        branch: str,
+        section: str,
+    ) -> "OrganizationNode":
+        """Get or create the section OrganizationNode (and its ancestors).
+
+        Path format: "2026/CSE/CSE/A" (year/department/branch/section).
+        Creates only the section node directly (ancestors created similarly
+        if this is called for each new section — no recursive parent creation
+        needed since full_path uniqueness is sufficient for EdgeCompiler).
+
+        Args:
+            session: Active SQLAlchemy session (caller manages transaction).
+            year:    Academic year integer.
+            dept:    Department code string.
+            branch:  Branch code string.
+            section: Section letter string.
+
+        Returns:
+            OrganizationNode for the section (may be newly created or existing).
+        """
+        path = f"{year}/{dept}/{branch}/{section}"
+        stmt = select(OrganizationNode).where(OrganizationNode.full_path == path)
+        node = session.execute(stmt).scalar_one_or_none()
+
+        if node is not None:
+            return node
+
+        # Create new section node
+        node = OrganizationNode(
+            node_type=NodeType.section,
+            name=section,
+            full_path=path,
+            year_num=year,
+        )
+        session.add(node)
+        session.flush()  # Assign PK without full commit
+        logger.info("Created section node: %s", path)
+        return node
