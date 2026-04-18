@@ -16,6 +16,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import platform
 import sys
@@ -67,6 +68,16 @@ def _check_model_files(models_dir: str) -> Dict[str, bool]:
     return {name: os.path.exists(path) for name, path in required.items()}
 
 
+def _check_cvlface_readiness(models_dir: str) -> Dict[str, bool]:
+    cvlface_dir = os.path.join(models_dir, "cvlface_adaface_vit_base_kprpe_webface12m")
+    return {
+        "cvlface local folder": os.path.isdir(cvlface_dir),
+        "torch installed": importlib.util.find_spec("torch") is not None,
+        "transformers installed": importlib.util.find_spec("transformers") is not None,
+        "PIL installed": importlib.util.find_spec("PIL") is not None,
+    }
+
+
 def _print_section(title: str) -> None:
     print("\n" + "=" * 72)
     print(title)
@@ -79,6 +90,7 @@ def _recommend_install_commands() -> None:
     print("1. pip install -r requirements.txt")
     print("2. pip uninstall -y onnxruntime ; pip install onnxruntime-gpu==1.17.1")
     print("3. python download_models.py")
+    print("4. pip install torch torchvision timm")
 
 
 def _write_config_gpu(config_path: str, enable_gpu: bool) -> None:
@@ -134,6 +146,11 @@ def main() -> None:
         print(f"{name:24s}: {'OK' if ok else 'MISSING'}")
         if not ok:
             missing.append(name)
+
+    _print_section("CVLFace Readiness (optional)")
+    cvlface_status = _check_cvlface_readiness(args.models_dir)
+    for name, ok in cvlface_status.items():
+        print(f"{name:24s}: {'OK' if ok else 'MISSING'}")
 
     _print_section("Config Preview")
     try:

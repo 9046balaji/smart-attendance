@@ -11,6 +11,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import sys
 from typing import List, Tuple
@@ -47,11 +48,15 @@ def main() -> None:
     checks.append(_check_path("buffalo_m pack", os.path.join(project_root, "models", "buffalo_m"), expect_dir=True))
     checks.append(_check_path("face_landmarker", os.path.join(project_root, "models", "face_landmarker.task")))
 
-    # Optional CVLFace cache location from config.
+    # Optional CVLFace locations.
     cvlface_dir = cfg.get("cvlface", {}).get("model_cache_dir", "./models/cvlface/")
     if not os.path.isabs(cvlface_dir):
         cvlface_dir = os.path.join(project_root, cvlface_dir)
-    checks.append(_check_path("cvlface cache (optional)", cvlface_dir, expect_dir=True))
+    checks.append(_check_path("cvlface config path (optional)", cvlface_dir, expect_dir=True))
+
+    # Common local bundled location (used only if config path points to it).
+    bundled_cvlface = os.path.join(project_root, "models", "cvlface_adaface_vit_base_kprpe_webface12m")
+    checks.append(_check_path("cvlface bundled path (optional)", bundled_cvlface, expect_dir=True))
 
     print("=" * 80)
     print("SmartClass EAP Model Path Verification")
@@ -70,6 +75,16 @@ def main() -> None:
         print(f"[RESULT] FAILED: {failed_required} required model path(s) missing.")
         print("Run: python download_models.py")
         raise SystemExit(1)
+
+    torch_ok = importlib.util.find_spec("torch") is not None
+    transformers_ok = importlib.util.find_spec("transformers") is not None
+    pil_ok = importlib.util.find_spec("PIL") is not None
+    print(
+        "[INFO] CVLFace optional deps: "
+        f"torch={'OK' if torch_ok else 'MISSING'}, "
+        f"transformers={'OK' if transformers_ok else 'MISSING'}, "
+        f"PIL={'OK' if pil_ok else 'MISSING'}"
+    )
 
     print("[RESULT] PASSED: required model paths are correctly resolved.")
 
