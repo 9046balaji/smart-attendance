@@ -62,6 +62,7 @@ _preload_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
 
 from config.config_loader import load_config
 from pipeline.orchestrator import EnrollmentOrchestrator
+from utils.audit_logger import AuditLogger
 
 
 def main() -> None:
@@ -335,6 +336,13 @@ Examples:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
+    logger = logging.getLogger(__name__)
+
+    audit_logger = None
+    try:
+        audit_logger = AuditLogger(config["logging"]["audit_log_path"])
+    except Exception as e:
+        logger.warning("Audit logger unavailable: %s", e)
 
     # Validate input file exists
     if args.input and not os.path.isfile(args.input):
@@ -531,6 +539,13 @@ Examples:
                             impacted_targets.add(new_path)
                             if old_path and old_path != new_path:
                                 impacted_targets.add(old_path)
+                            if audit_logger is not None:
+                                audit_logger.log_student_moved(
+                                    student_id=student_id,
+                                    from_path=old_path or "<none>",
+                                    to_path=new_path,
+                                    source="bulk_actions",
+                                )
                             processed += 1
 
                         elif op == "delete":
@@ -543,6 +558,12 @@ Examples:
                                 deleted = db.hard_delete_student(student_id)
                                 if not deleted:
                                     raise ValueError(f"row {row_number}: student not found: {student_id}")
+                                if audit_logger is not None:
+                                    audit_logger.log_student_deactivated(
+                                        student_id=student_id,
+                                        method="hard",
+                                        source="bulk_actions",
+                                    )
                             else:
                                 keep_active = _parse_bool(
                                     row.get("keep_embeddings_active"),
@@ -552,6 +573,17 @@ Examples:
                                     student_id,
                                     deactivate_embeddings=(not keep_active),
                                 )
+                                if audit_logger is not None:
+                                    audit_logger.log_student_deactivated(
+                                        student_id=student_id,
+                                        method="soft",
+                                        source="bulk_actions",
+                                        reason=(
+                                            "embeddings_kept_active"
+                                            if keep_active
+                                            else "embeddings_deactivated"
+                                        ),
+                                    )
                             if old_path:
                                 impacted_targets.add(old_path)
                             processed += 1
@@ -564,10 +596,16 @@ Examples:
                                 row.get("reactivate_embeddings"),
                                 default=args.reactivate_embeddings,
                             )
-                            db.reactivate_student(
+                            reactivate_result = db.reactivate_student(
                                 student_id,
                                 reactivate_embeddings=reactivate_embeddings,
                             )
+                            if audit_logger is not None:
+                                audit_logger.log_student_reactivated(
+                                    student_id=student_id,
+                                    source="bulk_actions",
+                                    embeddings_reactivated=reactivate_result["embeddings_reactivated"],
+                                )
                             section_path = db.get_student_section_path(student_id)
                             if section_path:
                                 impacted_targets.add(section_path)
@@ -696,6 +734,13 @@ Examples:
                     args.student_id,
                     args.move_to,
                 )
+                if audit_logger is not None:
+                    audit_logger.log_student_moved(
+                        student_id=args.student_id,
+                        from_path=old_path or "<none>",
+                        to_path=new_path,
+                        source="lifecycle_mode",
+                    )
                 impacted_targets = [new_path]
                 if old_path and old_path != new_path:
                     impacted_targets.append(old_path)
@@ -711,12 +756,29 @@ Examples:
                     if not deleted:
                         print(f"[ERROR] Student not found: {args.student_id}", file=sys.stderr)
                         sys.exit(1)
+                    if audit_logger is not None:
+                        audit_logger.log_student_deactivated(
+                            student_id=args.student_id,
+                            method="hard",
+                            source="lifecycle_mode",
+                        )
                     print(f"[EAP] Student {args.student_id} hard-deleted")
                 else:
                     result = db.deactivate_student(
                         args.student_id,
                         deactivate_embeddings=(not args.keep_embeddings_active),
                     )
+                    if audit_logger is not None:
+                        audit_logger.log_student_deactivated(
+                            student_id=args.student_id,
+                            method="soft",
+                            source="lifecycle_mode",
+                            reason=(
+                                "embeddings_kept_active"
+                                if args.keep_embeddings_active
+                                else "embeddings_deactivated"
+                            ),
+                        )
                     print(
                         f"[EAP] Student {args.student_id} deactivated; "
                         f"embeddings_deactivated={result['embeddings_deactivated']}"
@@ -729,6 +791,12 @@ Examples:
                     args.student_id,
                     reactivate_embeddings=args.reactivate_embeddings,
                 )
+                if audit_logger is not None:
+                    audit_logger.log_student_reactivated(
+                        student_id=args.student_id,
+                        source="lifecycle_mode",
+                        embeddings_reactivated=result["embeddings_reactivated"],
+                    )
                 section_path = db.get_student_section_path(args.student_id)
                 print(
                     f"[EAP] Student {args.student_id} reactivated; "

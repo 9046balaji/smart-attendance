@@ -282,6 +282,22 @@ Notes:
 - Relative `photo_path` values are resolved relative to `changes.csv` location.
 - When `--compile-edge` is set without `--target`, only impacted targets are compiled once at the end.
 
+### 10. Portable Manifest Builder (No Hardcoded Paths)
+
+Generate a students CSV manifest from section spreadsheets and photo folders:
+
+```bash
+python build_manifests.py \
+  --year 3 \
+  --branch AIML \
+  --department CSE \
+  --pair "photos/3AIML A Sec.xlsx::photos/sec-a::A" \
+  --pair "photos/3AIML B Sec.xlsx::photos/sec-b::B" \
+  --output photos/all_students.csv
+```
+
+Use `--relative-photo-paths` if you need portable paths in the generated CSV.
+
 Optional flags:
 
 - `--config <path>`: use a custom YAML config.

@@ -201,3 +201,52 @@ class AuditLogger:
             "duration_seconds": round(duration_seconds, 2),
             "timestamp": datetime.now(timezone.utc).isoformat(),
         })
+
+    def log_student_moved(
+        self,
+        student_id: str,
+        from_path: str,
+        to_path: str,
+        source: str = "cli",
+    ) -> None:
+        """Log student section transfer event."""
+        self._write_entry({
+            "event": "student_moved",
+            "student_id_hash": self._hash_id(student_id),
+            "from_section": from_path,
+            "to_section": to_path,
+            "source": source,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+
+    def log_student_deactivated(
+        self,
+        student_id: str,
+        method: str,
+        source: str = "cli",
+        reason: str = "",
+    ) -> None:
+        """Log student deactivation event (soft/hard)."""
+        self._write_entry({
+            "event": "student_deactivated",
+            "student_id_hash": self._hash_id(student_id),
+            "method": method,
+            "source": source,
+            "reason": reason,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+
+    def log_student_reactivated(
+        self,
+        student_id: str,
+        source: str = "cli",
+        embeddings_reactivated: int = 0,
+    ) -> None:
+        """Log student reactivation event."""
+        self._write_entry({
+            "event": "student_reactivated",
+            "student_id_hash": self._hash_id(student_id),
+            "source": source,
+            "embeddings_reactivated": int(embeddings_reactivated),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
