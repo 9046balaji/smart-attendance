@@ -102,7 +102,7 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
 
     Yields:
         Dict with keys:
-        student_id, name, roll_number, branch, department,
+        student_id, name, roll_number, branch,
         year, section, dob, photo_path.
 
     Raises:
@@ -196,11 +196,11 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
                     "name": row.get("name", "").strip(),
                     "roll_number": row.get("roll_number", "").strip(),
                     "branch": branch,
-                    "department": branch,
                     "year": year,
                     "section": section,
                     "dob": row.get("dob", "").strip(),
                     "photo_path": photo_path,
+                    "target_path": row.get("target_path", "").strip(),
                 }
     except csv.Error as e:
         raise ValueError(f"Failed to parse CSV {csv_path}: {e}") from e

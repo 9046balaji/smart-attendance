@@ -11,7 +11,7 @@ USAGE:
 
     # Enroll a student hierarchy
     student = db.upsert_student_hierarchy(
-        year=2026, department="CSE", branch="CSE", section="A",
+        year=2026, branch="CSE", section="A",
         student_data={"student_id": "CS2026001", "name": "Arun Kumar", ...}
     )
 
@@ -122,7 +122,6 @@ class DatabaseManager:
     def upsert_student_hierarchy(
         self,
         year: int,
-        department: str,
         branch: str,
         section: str,
         student_data: dict,
@@ -135,7 +134,6 @@ class DatabaseManager:
 
         Args:
             year:         Academic year (e.g. 2026).
-            department:   Department code (e.g. "CSE").
             branch:       Branch code (e.g. "CSE" or "AIML").
             section:      Section letter (e.g. "A").
             student_data: Dict with keys: student_id (required), name,
@@ -152,7 +150,7 @@ class DatabaseManager:
         with self._lock:
             with Session(self._engine) as session:
                 section_node = self._get_or_create_section(
-                    session, year, department, branch, section
+                    session, year, branch, section
                 )
 
                 # Upsert student
@@ -281,7 +279,7 @@ class DatabaseManager:
         Used by EdgeCompiler to build FAISS bundles.
 
         Args:
-            section_path: Hierarchy path string, e.g. "2026/CSE/CSE/A".
+            section_path: Hierarchy path string, e.g. "2026/CSE/A".
 
         Returns:
             List of (Student, [embedding_arrays]) tuples. The Student object
@@ -348,9 +346,8 @@ class DatabaseManager:
         """Return all active students under a hierarchy path (prefix match).
 
         Supports partial paths:
-          - "2026/CSE/CSE/A"  → one section
-          - "2026/CSE/CSE"    → all sections in branch
-          - "2026/CSE"        → all sections in department
+                    - "2026/CSE/A"  → one section
+                    - "2026/CSE"    → all sections in branch
           - "2026"            → all students in year cohort
           - "ALL"             → entire university
 
@@ -478,12 +475,12 @@ class DatabaseManager:
 
         Args:
             student_id: Institution student ID.
-            target_path: Section path in form YEAR/DEPT/BRANCH/SECTION.
+            target_path: Section path in form YEAR/BRANCH/SECTION.
 
         Returns:
             Tuple of (old_section_path, new_section_path).
         """
-        year, dept, branch, section = self._parse_section_path(target_path)
+        year, branch, section = self._parse_section_path(target_path)
 
         with self._lock:
             with Session(self._engine) as session:
@@ -498,7 +495,7 @@ class DatabaseManager:
                     old_node = session.execute(old_node_stmt).scalar_one_or_none()
                     old_path = old_node.full_path if old_node is not None else None
 
-                section_node = self._get_or_create_section(session, year, dept, branch, section)
+                section_node = self._get_or_create_section(session, year, branch, section)
                 student.section_id = section_node.id
                 student.is_active = True
                 session.commit()
@@ -654,13 +651,12 @@ class DatabaseManager:
         self,
         session: "Session",
         year: int,
-        dept: str,
         branch: str,
         section: str,
     ) -> "OrganizationNode":
         """Get or create the section OrganizationNode (and its ancestors).
 
-        Path format: "2026/CSE/CSE/A" (year/department/branch/section).
+        Path format: "2026/CSE/A" (year/branch/section).
         Creates only the section node directly (ancestors created similarly
         if this is called for each new section — no recursive parent creation
         needed since full_path uniqueness is sufficient for EdgeCompiler).
@@ -668,14 +664,13 @@ class DatabaseManager:
         Args:
             session: Active SQLAlchemy session (caller manages transaction).
             year:    Academic year integer.
-            dept:    Department code string.
             branch:  Branch code string.
             section: Section letter string.
 
         Returns:
             OrganizationNode for the section (may be newly created or existing).
         """
-        path = f"{year}/{dept}/{branch}/{section}"
+        path = f"{year}/{str(branch).strip().upper()}/{str(section).strip().upper()}"
         stmt = select(OrganizationNode).where(OrganizationNode.full_path == path)
         node = session.execute(stmt).scalar_one_or_none()
 
@@ -695,13 +690,13 @@ class DatabaseManager:
         return node
 
     @staticmethod
-    def _parse_section_path(path: str) -> tuple[int, str, str, str]:
-        """Parse a section path like YEAR/DEPT/BRANCH/SECTION."""
+    def _parse_section_path(path: str) -> tuple[int, str, str]:
+        """Parse a section path like YEAR/BRANCH/SECTION."""
         normalized = path.strip().strip("/")
         parts = [p.strip() for p in normalized.split("/") if p.strip()]
-        if len(parts) != 4:
+        if len(parts) != 3:
             raise ValueError(
-                "target_path must be YEAR/DEPARTMENT/BRANCH/SECTION, "
+                "target_path must be YEAR/BRANCH/SECTION, "
                 f"got '{path}'"
             )
 
@@ -710,4 +705,4 @@ class DatabaseManager:
         except ValueError as e:
             raise ValueError(f"Invalid year in target_path '{path}'") from e
 
-        return year, parts[1], parts[2], parts[3]
+        return year, parts[1].upper(), parts[2].upper()

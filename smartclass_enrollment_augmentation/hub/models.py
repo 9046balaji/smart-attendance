@@ -60,7 +60,6 @@ class Base(DeclarativeBase):
 class NodeType(enum.Enum):
     university = "university"
     year       = "year"
-    department = "department"
     branch     = "branch"
     section    = "section"
 
@@ -70,9 +69,9 @@ class NodeType(enum.Enum):
 # ──────────────────────────────────────────────────────────────────────────────
 
 class OrganizationNode(Base):
-    """Hierarchical node: university → year → department → branch → section.
+    """Hierarchical node: university → year → branch → section.
 
-    full_path is a slash-joined string, e.g. "2026/CSE/CSE/A".
+    full_path is a slash-joined string, e.g. "2026/CSE/A".
     This allows O(1) lookup by path (indexed) without tree traversals.
 
     Self-referencing: each node has an optional parent_id pointing to another

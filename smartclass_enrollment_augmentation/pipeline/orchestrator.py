@@ -581,11 +581,9 @@ class EnrollmentOrchestrator:
         if self._db is not None:
             try:
                 # Upsert student hierarchy and record (if year/section info present)
-                _dept = student.get("department", branch)  # fallback to branch code
                 if year and branch and section:
                     self._db.upsert_student_hierarchy(
                         year=int(year),
-                        department=_dept,
                         branch=branch,
                         section=section,
                         student_data={
