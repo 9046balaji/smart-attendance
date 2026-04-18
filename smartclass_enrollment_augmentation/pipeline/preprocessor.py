@@ -127,7 +127,7 @@ class FacePreprocessor:
                 detector_model_path,
                 providers=provider_chain,
             )
-            ctx_id = 0 if use_gpu else -1
+            ctx_id = 0 if "CUDAExecutionProvider" in provider_chain else -1
             # input_size=(640, 640) is required for SCRFD models —
             # without it, detect() asserts on input_size being None.
             self._detector.prepare(ctx_id=ctx_id, input_size=(640, 640))

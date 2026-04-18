@@ -434,6 +434,13 @@ class EnrollmentOrchestrator:
         img    = safe_imread(photo_path)
         result = self.preprocessor.preprocess(img)
         aligned_face = result.aligned_face        # 112×112 BGR, RAM only
+        quality_flagged = result.quality.status == "FLAG"
+        if quality_flagged:
+            logger.debug(
+                "Source for %s flagged (%s) — using conservative Tier-2 settings",
+                student_id,
+                result.quality.reason,
+            )
 
         # Get source embedding for identity checks
         source_embedding = self.validator.get_embedding(aligned_face)
@@ -448,7 +455,12 @@ class EnrollmentOrchestrator:
         # Tier-2: ~15 pose/geometry variants (if enabled)
         if self.tier2 is not None:
             try:
-                all_candidates.extend(self.tier2.augment(aligned_face))
+                all_candidates.extend(
+                    self.tier2.augment(
+                        aligned_face,
+                        quality_flagged=quality_flagged,
+                    )
+                )
             except Exception as e:
                 logger.warning(
                     "Tier-2 failed for %s: %s — continuing with Tier-1 only",

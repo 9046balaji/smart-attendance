@@ -31,7 +31,7 @@ tier1:
 tier2:
   # Yaw angles (degrees) for MediaPipe warp
   yaw_soft_deg: 20.0
-  yaw_hard_deg: 35.0
+  yaw_hard_deg: 28.0
   pitch_deg: 15.0
   roll_deg: 10.0
   # Illumination gradient range
