@@ -238,6 +238,16 @@ Direct edge compiler multi-target mode:
 python edge/edge_compiler.py --targets 2026/CSE/CSE/A,2026/CSE/CSE/B --output ./bundles/
 ```
 
+Control vector aggregation during compile (recommended for large deployments):
+
+```bash
+# Default (scale-friendly): one centroid per session per student
+python edge/edge_compiler.py --target ALL --aggregation session-centroid --output ./bundles/university/
+
+# Backward-compatible mode: include every active embedding row
+python edge/edge_compiler.py --target ALL --aggregation all --output ./bundles/university_full/
+```
+
 ### 9. Batch Add / Move / Delete / Reactivate / Update in One Run
 
 Run many operations from a single changes CSV:

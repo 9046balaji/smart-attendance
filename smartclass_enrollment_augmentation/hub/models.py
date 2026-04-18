@@ -27,6 +27,7 @@ from sqlalchemy import (
     Enum as SAEnum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -80,6 +81,11 @@ class OrganizationNode(Base):
     __tablename__ = "organization_node"
     __table_args__ = (
         UniqueConstraint("full_path", name="uq_org_node_path"),
+        Index(
+            "ix_org_path_prefix",
+            "full_path",
+            postgresql_ops={"full_path": "text_pattern_ops"},
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -194,6 +200,10 @@ class FaceEmbedding(Base):
       different model versions in the same FAISS index.
     """
     __tablename__ = "face_embedding"
+    __table_args__ = (
+        Index("ix_fe_student_active", "student_id", "is_active"),
+        Index("ix_fe_session_lookup", "student_id", "session_version", "is_active"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4

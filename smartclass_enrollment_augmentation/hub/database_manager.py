@@ -110,6 +110,11 @@ class DatabaseManager:
         Base.metadata.create_all(self._engine)
         logger.info("Hub database ready: %s", url[:40] + ("..." if len(url) > 40 else ""))
 
+    def close(self) -> None:
+        """Dispose SQLAlchemy engine and release pooled connections."""
+        self._engine.dispose()
+        logger.info("Hub database connection pool closed")
+
     # ──────────────────────────────────────────────────────────────────────────
     # HIERARCHY + STUDENT UPSERT
     # ──────────────────────────────────────────────────────────────────────────
@@ -386,6 +391,70 @@ class DatabaseManager:
             for s in students:
                 session.expunge(s)
                 result.append(s)
+            return result
+
+    def get_active_embedding_rows_for_target(
+        self,
+        section_path: str,
+    ) -> dict[str, list[dict]]:
+        """Return active embedding rows for all active students under a target path.
+
+        This is a scale-focused helper for edge compilation that avoids N+1
+        student-by-student queries by using one joined query.
+
+        Returns:
+            Dict keyed by student_id; each value is a list of dictionaries with:
+            - vector: np.ndarray of shape (512,)
+            - session_version: int
+            - timestamp: ISO string
+        """
+        with Session(self._engine) as session:
+            if section_path.upper() == "ALL":
+                node_ids_stmt = select(OrganizationNode.id)
+            else:
+                section_path = section_path.strip().strip("/")
+                node_ids_stmt = select(OrganizationNode.id).where(
+                    or_(
+                        OrganizationNode.full_path == section_path,
+                        OrganizationNode.full_path.like(f"{section_path}/%"),
+                    )
+                )
+
+            node_ids = [row[0] for row in session.execute(node_ids_stmt).all()]
+            if not node_ids:
+                return {}
+
+            stmt = (
+                select(FaceEmbedding)
+                .join(Student, Student.student_id == FaceEmbedding.student_id)
+                .where(
+                    and_(
+                        Student.section_id.in_(node_ids),
+                        Student.is_active == True,  # noqa: E712
+                        FaceEmbedding.is_active == True,  # noqa: E712
+                    )
+                )
+                .order_by(FaceEmbedding.student_id, FaceEmbedding.session_version)
+            )
+            rows = session.execute(stmt).scalars().all()
+
+            result: dict[str, list[dict]] = {}
+            for row in rows:
+                sid = row.student_id
+                if sid not in result:
+                    result[sid] = []
+
+                timestamp = ""
+                if row.session_timestamp is not None:
+                    timestamp = row.session_timestamp.isoformat()
+
+                result[sid].append(
+                    {
+                        "vector": np.array(row.vector, dtype=np.float32),
+                        "session_version": int(row.session_version or 1),
+                        "timestamp": timestamp,
+                    }
+                )
             return result
 
     def get_student_section_path(self, student_id: str) -> Optional[str]:

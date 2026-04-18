@@ -64,6 +64,11 @@ _DEFAULTS: dict[str, Any] = {
         "retry_count": 2,
         "retry_delay_s": 3.0,
     },
+    "cvlface": {
+        "enabled": False,
+        "model_cache_dir": "./models/cvlface/",
+        "threshold": 0.25,
+    },
     "output": {
         "bundle_dir": "./faiss_bundle/",
     },

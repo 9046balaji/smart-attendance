@@ -33,6 +33,7 @@ import hashlib
 import json
 import logging
 import os
+from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any
 
@@ -51,6 +52,7 @@ def compile_edge_bundle(
     output_dir: str,
     db: Any,                      # hub.database_manager.DatabaseManager
     include_inactive: bool = False,
+    aggregation_mode: str = "session-centroid",
 ) -> str:
     """Compile a FAISS edge bundle from the Hub database.
 
@@ -82,6 +84,8 @@ def compile_edge_bundle(
         output_dir:       Directory to write bundle files into.
         db:               DatabaseManager instance (already connected).
         include_inactive: If True, include inactive embeddings too (default False).
+        aggregation_mode: "all" to add every active embedding row, or
+                          "session-centroid" to add one centroid per session.
 
     Returns:
         Absolute path to output_dir.
@@ -89,6 +93,7 @@ def compile_edge_bundle(
     os.makedirs(output_dir, exist_ok=True)
 
     logger.info("Compiling edge bundle for target: %s → %s", target_path, output_dir)
+    logger.info("Embedding aggregation mode: %s", aggregation_mode)
 
     # ── 1. Resolve target to student list ────────────────────────────────────
     if target_path.upper() == "ALL":
@@ -102,6 +107,7 @@ def compile_edge_bundle(
         )
 
     logger.info("Found %d active students for '%s'", len(students), target_path)
+    all_embedding_rows = db.get_active_embedding_rows_for_target(target_path)
 
     # ── 2. Build FAISS index and student_map ─────────────────────────────────
     index = faiss.IndexFlatIP(512)
@@ -110,9 +116,9 @@ def compile_edge_bundle(
     enrolled_count = 0
 
     for student in students:
-        emb_arrays = db.get_active_embeddings(student.student_id)
+        emb_rows = all_embedding_rows.get(student.student_id, [])
 
-        if not emb_arrays:
+        if not emb_rows:
             logger.warning(
                 "Student %s has no active embeddings — skipping", student.student_id
             )
@@ -121,8 +127,44 @@ def compile_edge_bundle(
         embedding_indices: list[int] = []
         sessions: list[dict] = []
 
-        for emb_vec in emb_arrays:
-            arr = np.asarray(emb_vec, dtype=np.float32)
+        rows_to_index: list[dict] = []
+        if aggregation_mode == "all":
+            rows_to_index = emb_rows
+        elif aggregation_mode == "session-centroid":
+            by_session: dict[int, list[np.ndarray]] = defaultdict(list)
+            session_timestamps: dict[int, str] = {}
+            for row in emb_rows:
+                session_version = int(row.get("session_version", 1))
+                vec = np.asarray(row.get("vector"), dtype=np.float32)
+                if vec.shape != (512,):
+                    logger.warning(
+                        "Bad embedding shape %s for %s — skipping",
+                        vec.shape, student.student_id,
+                    )
+                    continue
+                by_session[session_version].append(vec)
+                ts = (row.get("timestamp") or "").strip()
+                if ts:
+                    session_timestamps[session_version] = ts
+
+            for session_version in sorted(by_session.keys()):
+                centroid = _compute_session_centroid(by_session[session_version])
+                rows_to_index.append(
+                    {
+                        "vector": centroid,
+                        "session_version": session_version,
+                        "timestamp": session_timestamps.get(session_version, ""),
+                        "source_count": len(by_session[session_version]),
+                    }
+                )
+        else:
+            raise ValueError(
+                f"Unsupported aggregation_mode '{aggregation_mode}'. "
+                "Use 'all' or 'session-centroid'."
+            )
+
+        for row in rows_to_index:
+            arr = _l2_normalize(np.asarray(row.get("vector"), dtype=np.float32))
             if arr.shape != (512,):
                 logger.warning(
                     "Bad embedding shape %s for %s — skipping",
@@ -130,16 +172,13 @@ def compile_edge_bundle(
                 )
                 continue
 
-            # Ensure L2-normalised before adding to IndexFlatIP
-            norm = float(np.linalg.norm(arr))
-            if norm > 1e-10:
-                arr = arr / norm
-
             index.add(arr.reshape(1, -1))
             embedding_indices.append(faiss_pos)
             sessions.append({
+                "version": int(row.get("session_version", 1)),
                 "faiss_index": faiss_pos,
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": row.get("timestamp") or datetime.now(timezone.utc).isoformat(),
+                "source_count": int(row.get("source_count", 1)),
             })
             faiss_pos += 1
 
@@ -168,6 +207,7 @@ def compile_edge_bundle(
         "embedding_dim":   512,
         "compiled_at":     datetime.now(timezone.utc).isoformat(),
         "target_path":     target_path,
+        "aggregation_mode": aggregation_mode,
         "total_students":  enrolled_count,
         "total_vectors":   faiss_pos,
         "students":        student_records,
@@ -190,6 +230,7 @@ def compile_edge_bundle(
         "schema_version": 2,
         "compiled_at": student_map["compiled_at"],
         "target_path": target_path,
+        "aggregation_mode": aggregation_mode,
         "total_students": enrolled_count,
         "total_vectors": faiss_pos,
         "files": {
@@ -214,6 +255,7 @@ def compile_edge_bundles(
     targets: list[str],
     output_root: str,
     db: Any,
+    aggregation_mode: str = "session-centroid",
 ) -> dict[str, str]:
     """Compile multiple target bundles in one invocation.
 
@@ -228,7 +270,12 @@ def compile_edge_bundles(
             continue
         dirname = target_norm.replace("/", "__")
         out_dir = os.path.join(output_root, dirname)
-        results[target_norm] = compile_edge_bundle(target_norm, out_dir, db)
+        results[target_norm] = compile_edge_bundle(
+            target_norm,
+            out_dir,
+            db,
+            aggregation_mode=aggregation_mode,
+        )
     return results
 
 
@@ -282,6 +329,21 @@ def _sha256(path: str) -> str:
     return h.hexdigest()
 
 
+def _l2_normalize(arr: np.ndarray) -> np.ndarray:
+    """L2-normalize a 512-d vector if non-zero norm."""
+    norm = float(np.linalg.norm(arr))
+    if norm > 1e-10:
+        return arr / norm
+    return arr
+
+
+def _compute_session_centroid(embeddings: list[np.ndarray]) -> np.ndarray:
+    """Compute one normalized centroid vector from many embeddings."""
+    matrix = np.vstack([np.asarray(e, dtype=np.float32) for e in embeddings])
+    centroid = matrix.mean(axis=0).astype(np.float32)
+    return _l2_normalize(centroid)
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # CLI
 # ──────────────────────────────────────────────────────────────────────────────
@@ -319,6 +381,15 @@ Examples:
         help="PostgreSQL URL (default: DATABASE_URL env var)",
     )
     parser.add_argument(
+        "--aggregation",
+        choices=["all", "session-centroid"],
+        default="session-centroid",
+        help=(
+            "Embedding aggregation mode: 'all' keeps every active embedding; "
+            "'session-centroid' stores one centroid per session"
+        ),
+    )
+    parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         default="INFO",
@@ -347,11 +418,21 @@ Examples:
             targets = [t.strip() for t in args.targets.split(",") if t.strip()]
             if not targets:
                 parser.error("--targets did not include any valid paths")
-            out_map = compile_edge_bundles(targets, args.output, db)
+            out_map = compile_edge_bundles(
+                targets,
+                args.output,
+                db,
+                aggregation_mode=args.aggregation,
+            )
             for target, out in out_map.items():
                 print(f"[OK] Edge bundle compiled [{target}] → {out}")
         else:
-            out = compile_edge_bundle(args.target, args.output, db)
+            out = compile_edge_bundle(
+                args.target,
+                args.output,
+                db,
+                aggregation_mode=args.aggregation,
+            )
             print(f"[OK] Edge bundle compiled → {out}")
     except Exception as e:
         print(f"[ERROR] Compilation failed: {e}")
