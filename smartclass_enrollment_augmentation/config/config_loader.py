@@ -166,6 +166,30 @@ def _validate_config(config: dict) -> None:
         )
 
 
+def _resolve_project_root(config_path: str) -> str:
+    """Resolve project root with environment and Colab-aware fallbacks.
+
+    Priority:
+    1. EAP_PROJECT_ROOT (explicit override)
+    2. Parent of config directory
+    3. Colab common path fallback if present
+    """
+    env_root = os.environ.get("EAP_PROJECT_ROOT", "").strip()
+    if env_root:
+        return os.path.abspath(env_root)
+
+    inferred_root = os.path.dirname(os.path.dirname(config_path))
+    if os.path.isdir(inferred_root):
+        return inferred_root
+
+    # Colab fallback for cases where config is copied/executed from another path.
+    colab_default = "/content/smart_attendance/smartclass_enrollment_augmentation"
+    if os.path.isdir(colab_default):
+        return colab_default
+
+    return inferred_root
+
+
 def load_config(config_path: str) -> dict:
     """Load and validate EAP configuration from a YAML file.
 
@@ -200,7 +224,7 @@ def load_config(config_path: str) -> dict:
     # Resolve relative paths against project root (parent of config directory)
     # This is because eap_config.yaml lives in eap/config/ but paths like
     # "models/scrfd_2.5g_bnkps.onnx" are relative to the eap/ root.
-    project_root = os.path.dirname(os.path.dirname(config_path))
+    project_root = _resolve_project_root(config_path)
     for key in ("detector", "recognizer"):
         model_path = config["models"][key]
         if not os.path.isabs(model_path):
