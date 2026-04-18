@@ -29,13 +29,10 @@ flowchart TD
     D -. optional .-> H[Tier 3 Generative Augmentations<br/>requires --tier3 + NVIDIA API key]
 
     D --> I[Background Compositor Variants]
-    E --> J[Face Swapper Variants]
-
     F --> K[Candidate Variant Pool]
     G --> K
     H --> K
     I --> K
-    J --> K
 
     E --> L[Identity Validator]
     K --> L
@@ -57,7 +54,6 @@ flowchart TD
 - `pipeline/tier2_pose.py`: pose and occlusion synthesis.
 - `pipeline/tier3_generative.py`: optional FLUX-based generative variants.
 - `pipeline/background_compositor.py`: inserts aligned faces into classroom backgrounds.
-- `pipeline/face_swapper.py`: seat-aware swaps into real classroom references.
 - `pipeline/identity_validator.py`: cosine similarity filtering to preserve identity.
 - `pipeline/embedding_aggregator.py`: robust enrollment embedding and FAISS build.
 - `pipeline/checkpoint_manager.py`: resume-safe batching.
@@ -102,7 +98,6 @@ Expected core files after setup:
 
 - `models/scrfd_2.5g_bnkps.onnx`
 - `models/w600k_mbf.onnx`
-- `models/inswapper_128.onnx`
 - `models/face_landmarker.task`
 
 Optional secondary validator cache:

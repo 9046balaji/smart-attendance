@@ -36,7 +36,6 @@ from pipeline.tier2_pose import Tier2PoseSynthesizer, Tier2Config
 from pipeline.identity_validator import IdentityValidator
 from pipeline.embedding_aggregator import EmbeddingAggregator
 from pipeline.checkpoint_manager import CheckpointManager
-from pipeline.face_swapper import FaceSwapper
 from hub.cvlface_validator import CVLFaceValidator
 
 from utils.io_helpers import safe_imread, compute_image_hash, load_student_csv
@@ -181,23 +180,6 @@ class EnrollmentOrchestrator:
             })
             self.tier2 = Tier2PoseSynthesizer(
                 config=tier2_cfg, random_seed=self._seed
-            )
-
-        # Initialize Face Swapper
-        self.swapper = FaceSwapper(
-            refs_dir        = os.path.join(self._project_root, "assets", "classroom_refs"),
-            detector_path   = config["models"]["detector"],
-            recognizer_path = config["models"]["recognizer"],
-            swapper_path    = os.path.join(self._project_root, "models", "inswapper_128.onnx"),
-            use_gpu         = pipeline_cfg.get("use_gpu", False),
-            max_variants    = 15,
-        )
-        if self.swapper.is_available():
-            logger.info("FaceSwapper ready — students will be placed into real classroom seats")
-        else:
-            logger.info(
-                "FaceSwapper not available. "
-                "Run: python download_inswapper.py  and add classroom JPEGs to assets/classroom_refs/"
             )
 
         # Initialize Background Compositor
@@ -485,21 +467,6 @@ class EnrollmentOrchestrator:
             except Exception as e:
                 logger.warning(
                     "BackgroundCompositor failed for %s: %s — continuing without background variants",
-                    student_id, e,
-                )
-
-        # Face swapper — student placed into real seated positions in classroom photos
-        if hasattr(self, 'swapper') and self.swapper is not None and self.swapper.is_available():
-            try:
-                swap_variants = self.swapper.augment(aligned_face, source_embedding)
-                all_candidates.extend(swap_variants)
-                logger.debug(
-                    "FaceSwapper: %d seated variants for student %s",
-                    len(swap_variants), student_id,
-                )
-            except Exception as e:
-                logger.warning(
-                    "FaceSwapper failed for %s: %s — continuing without swap variants",
                     student_id, e,
                 )
 

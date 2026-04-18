@@ -47,10 +47,6 @@ tests = [
         "python -c \"import os; assert os.path.isfile('models/w600k_mbf.onnx'), 'MISSING'; print('OK')\"",
     ),
     (
-        "inswapper model exists",
-        "python -c \"import os; assert os.path.isfile('models/inswapper_128.onnx'), 'MISSING (run download_models.py)'; print('OK')\"",
-    ),
-    (
         "face_landmarker model exists",
         "python -c \"import os; assert os.path.isfile('models/face_landmarker.task'), 'MISSING (run download_models.py)'; print('OK')\"",
     ),
@@ -92,14 +88,6 @@ tests = [
         "import os, glob; "
         "refs = glob.glob('assets/classroom_refs/*.jpg') + glob.glob('assets/classroom_refs/*.jpeg') + glob.glob('assets/classroom_refs/*.png'); "
         "print(f'{len(refs)} classroom ref(s) found')\"",
-    ),
-    (
-        "buffalo_m model dir present",
-        "python -c \""
-        "import os; "
-        "p = 'models/buffalo_m'; "
-        "ok = os.path.isdir(p); "
-        "print('buffalo_m found' if ok else 'buffalo_m MISSING (needed for face swapper)')\"",
     ),
     (
         "Model path verifier",

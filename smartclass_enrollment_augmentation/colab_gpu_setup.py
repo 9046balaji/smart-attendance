@@ -61,9 +61,7 @@ def _check_model_files(models_dir: str) -> Dict[str, bool]:
     required = {
         "SCRFD detector": os.path.join(models_dir, "scrfd_2.5g_bnkps.onnx"),
         "MobileFaceNet recognizer": os.path.join(models_dir, "w600k_mbf.onnx"),
-        "inswapper": os.path.join(models_dir, "inswapper_128.onnx"),
         "MediaPipe landmarker": os.path.join(models_dir, "face_landmarker.task"),
-        "buffalo_m pack": os.path.join(models_dir, "buffalo_m"),
     }
     return {name: os.path.exists(path) for name, path in required.items()}
 

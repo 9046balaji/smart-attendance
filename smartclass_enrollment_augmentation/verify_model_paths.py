@@ -43,9 +43,7 @@ def main() -> None:
     checks.append(_check_path("detector", cfg["models"]["detector"]))
     checks.append(_check_path("recognizer", cfg["models"]["recognizer"]))
 
-    # Runtime dependencies used by FaceSwapper and Tier-2.
-    checks.append(_check_path("inswapper", os.path.join(project_root, "models", "inswapper_128.onnx")))
-    checks.append(_check_path("buffalo_m pack", os.path.join(project_root, "models", "buffalo_m"), expect_dir=True))
+    # Runtime dependencies used by Tier-2 and core preprocessing.
     checks.append(_check_path("face_landmarker", os.path.join(project_root, "models", "face_landmarker.task")))
 
     # Optional CVLFace locations.
