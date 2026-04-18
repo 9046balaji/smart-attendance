@@ -6,8 +6,8 @@ Compiles FAISS bundles from the Hub (PostgreSQL) database for classroom
 deployment. Supports flexible target paths.
 
 Usage:
-    python compile_edge.py --target 2026/CSE/CSE/A --output ./bundles/room_101/
-    python compile_edge.py --target 2026/CSE/CSE   --output ./bundles/cse_dept/
+    python compile_edge.py --target 2026/CSE/A --output ./bundles/room_101/
+    python compile_edge.py --target 2026/CSE   --output ./bundles/cse_branch/
     python compile_edge.py --target ALL             --output ./bundles/university/
 
 Environment:
@@ -34,15 +34,15 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python compile_edge.py --target 2026/CSE/CSE/A --output ./bundles/room_101/
-  python compile_edge.py --target 2026/CSE/CSE   --output ./bundles/cse_dept/
+    python compile_edge.py --target 2026/CSE/A --output ./bundles/room_101/
+    python compile_edge.py --target 2026/CSE   --output ./bundles/cse_branch/
   python compile_edge.py --target ALL             --output ./bundles/university/
         """,
     )
     parser.add_argument(
         "--target",
         required=True,
-        help="Hierarchy path (e.g. '2026/CSE/CSE/A') or 'ALL'",
+        help="Hierarchy path (e.g. '2026/CSE/A') or 'ALL'",
     )
     parser.add_argument(
         "--output",

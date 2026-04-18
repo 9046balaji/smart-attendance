@@ -4,9 +4,8 @@ SmartClass EAP — Edge Compiler
 Compiles FAISS bundles from the Hub (PostgreSQL) database for classroom deployment.
 
 Supports flexible target paths:
-  "2026/CSE/CSE/A"  → one section
-  "2026/CSE/CSE"    → entire branch
-  "2026/CSE"        → entire department
+    "2026/CSE/A"  → one section
+    "2026/CSE"    → entire branch
   "2026"            → entire year cohort
   "ALL"             → university-wide bundle
 
@@ -15,7 +14,7 @@ Schema v2 student_map.json supports multiple FAISS positions per student
 edge nodes via the legacy embedding_idx field.
 
 Usage (CLI):
-    python edge/edge_compiler.py --target 2026/CSE/CSE/A --output ./bundles/room_101/
+    python edge/edge_compiler.py --target 2026/CSE/A --output ./bundles/room_101/
     python edge_compiler.py --target ALL --output ./bundles/university/
 
 Usage (Python):
@@ -23,7 +22,7 @@ Usage (Python):
     from hub.database_manager import DatabaseManager
 
     db = DatabaseManager()
-    out_path = compile_edge_bundle("2026/CSE/CSE/A", "./room_101_bundle/", db)
+    out_path = compile_edge_bundle("2026/CSE/A", "./room_101_bundle/", db)
 """
 
 from __future__ import annotations
@@ -66,7 +65,7 @@ def compile_edge_bundle(
         "schema_version": 2,
         "embedding_dim": 512,
         "compiled_at": "ISO8601",
-        "target_path": "2026/CSE/CSE/A",
+        "target_path": "2026/CSE/A",
         "students": [
           {
             "id": "CS2026001",
@@ -355,15 +354,15 @@ def _cli() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python edge/edge_compiler.py --target 2026/CSE/CSE/A --output ./bundles/room_101/
-  python edge/edge_compiler.py --target 2026/CSE/CSE   --output ./bundles/cse_dept/
+    python edge/edge_compiler.py --target 2026/CSE/A --output ./bundles/room_101/
+    python edge/edge_compiler.py --target 2026/CSE   --output ./bundles/cse_branch/
   python edge/edge_compiler.py --target ALL             --output ./bundles/university/
         """,
     )
     parser.add_argument(
         "--target",
         required=False,
-        help="Single hierarchy path (e.g. '2026/CSE/CSE/A') or 'ALL'",
+        help="Single hierarchy path (e.g. '2026/CSE/A') or 'ALL'",
     )
     parser.add_argument(
         "--targets",

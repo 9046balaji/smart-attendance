@@ -203,7 +203,7 @@ python enroll.py --input students.csv --output ./faiss_bundle/ --mode incrementa
 Move student to another section path:
 
 ```bash
-python enroll.py --mode move_student --student-id CS2026001 --move-to 2026/CSE/CSE/B
+python enroll.py --mode move_student --student-id CS2026001 --move-to 2026/CSE/B
 ```
 
 Soft delete (deactivate student and embeddings):
@@ -229,13 +229,13 @@ python enroll.py --mode reactivate_student --student-id CS2026001 --reactivate-e
 Single command multi-target edge compilation:
 
 ```bash
-python enroll.py --input students.csv --output ./faiss_bundle/ --compile-edge --target 2026/CSE/CSE/A,2026/CSE/CSE/B --edge-output ./bundles/
+python enroll.py --input students.csv --output ./faiss_bundle/ --compile-edge --target 2026/CSE/A,2026/CSE/B --edge-output ./bundles/
 ```
 
 Direct edge compiler multi-target mode:
 
 ```bash
-python edge/edge_compiler.py --targets 2026/CSE/CSE/A,2026/CSE/CSE/B --output ./bundles/
+python edge/edge_compiler.py --targets 2026/CSE/A,2026/CSE/B --output ./bundles/
 ```
 
 Control vector aggregation during compile (recommended for large deployments):
@@ -265,10 +265,10 @@ python enroll.py --mode bulk_actions --changes-csv ./changes.csv --output ./fais
 `changes.csv` format (operation values: `enroll`, `update`, `move`, `delete`, `reactivate`):
 
 ```csv
-operation,student_id,name,roll_number,branch,department,year,section,dob,photo_path,target_path,hard_delete,keep_embeddings_active,reactivate_embeddings,session_version
-enroll,CS2026001,Arun Kumar,CS2026001,CSE,CSE,2026,A,2007-06-01,photos/2026/CS2026001.jpg,,,,,
-update,CS2026002,Anu Priya,CS2026002,CSE,CSE,2026,A,2007-08-12,photos/updates/CS2026002_new.jpg,,,,,2
-move,CS2026003,,,,,,,,,2026/CSE/CSE/B,,,,
+operation,student_id,name,roll_number,branch,year,section,dob,photo_path,target_path,hard_delete,keep_embeddings_active,reactivate_embeddings,session_version
+enroll,CS2026001,Arun Kumar,CS2026001,CSE,2026,A,2007-06-01,photos/2026/CS2026001.jpg,,,,,
+update,CS2026002,Anu Priya,CS2026002,CSE,2026,A,2007-08-12,photos/updates/CS2026002_new.jpg,,,,,2
+move,CS2026003,,,,,,,,2026/CSE/B,,,,
 delete,CS2026004,,,,,,,,,,false,false,,
 reactivate,CS2026004,,,,,,,,,,,,true,
 ```
@@ -276,27 +276,22 @@ reactivate,CS2026004,,,,,,,,,,,,true,
 Notes:
 
 - `enroll` and `update` rows require: `student_id`, `branch` (or `department`), `year`, `section`, `photo_path`.
-- `move` rows require: `student_id`, `target_path` (`YEAR/DEPT/BRANCH/SECTION`).
+- `move` rows require: `student_id`, `target_path` (`YEAR/BRANCH/SECTION`).
 - `delete` rows require: `student_id`; optional `hard_delete=true`.
 - `reactivate` rows require: `student_id`; optional `reactivate_embeddings=true`.
 - Relative `photo_path` values are resolved relative to `changes.csv` location.
 - When `--compile-edge` is set without `--target`, only impacted targets are compiled once at the end.
 
-### 10. Portable Manifest Builder (No Hardcoded Paths)
+### 10. Data-Driven Manifest Builder
 
 Generate a students CSV manifest from section spreadsheets and photo folders:
 
 ```bash
 python build_manifests.py \
-  --year 3 \
-  --branch AIML \
-  --department CSE \
-  --pair "photos/3AIML A Sec.xlsx::photos/sec-a::A" \
-  --pair "photos/3AIML B Sec.xlsx::photos/sec-b::B" \
-  --output photos/all_students.csv
+  --data-files "data/collage data/B. Tech.. Details - 2025-29.csv" \
+  --photo-dir "photos" \
+  --output all_students.csv
 ```
-
-Use `--relative-photo-paths` if you need portable paths in the generated CSV.
 
 Optional flags:
 

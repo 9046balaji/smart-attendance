@@ -6,7 +6,7 @@ Wraps Colab runtime checks and launches enroll.py with GPU-oriented defaults.
 Examples:
     python run_colab.py --input students.csv
     python run_colab.py --input students.csv --fast
-    python run_colab.py --input students.csv --mode incremental --target 2026/CSE/CSE/A --compile-edge
+    python run_colab.py --input students.csv --mode incremental --target 2026/CSE/A --compile-edge
     python run_colab.py --input students.csv --dry-run
 """
 

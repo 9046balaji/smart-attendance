@@ -18,7 +18,7 @@ Usage:
 
     # After enrollment, compile an edge bundle for a specific section
     python enroll.py --input students.csv --output ./faiss_bundle/ \\
-                     --compile-edge --target 2026/CSE/CSE/A \\
+                     --compile-edge --target 2026/CSE/A \\
                      --edge-output ./bundles/room_101/
 
     # Resume from checkpoint after interruption
@@ -200,7 +200,7 @@ Examples:
         default=None,
         metavar="PATH",
         help=(
-            "Hierarchy path for edge bundle compilation, e.g. '2026/CSE/CSE/A'. "
+            "Hierarchy path for edge bundle compilation, e.g. '2026/CSE/A'. "
             "Accepts comma-separated targets for one-run multi-compile. "
             "Also used to filter logging output to a specific section. "
             "Required with --compile-edge for enrollment modes; lifecycle modes "
@@ -218,7 +218,7 @@ Examples:
         "--move-to",
         default=None,
         metavar="PATH",
-        help="Target section path for --mode move_student (e.g. 2026/CSE/CSE/B)",
+        help="Target section path for --mode move_student (e.g. 2026/CSE/B)",
     )
     parser.add_argument(
         "--hard-delete",
@@ -308,7 +308,7 @@ Examples:
         "reactivate_student",
         "bulk_actions",
     ):
-        parser.error("--compile-edge requires --target (e.g. '2026/CSE/CSE/A')")
+        parser.error("--compile-edge requires --target (e.g. '2026/CSE/A')")
 
     # Load configuration
     try:
@@ -416,22 +416,24 @@ Examples:
             return default
 
         def _build_target_path(student_data: dict) -> str:
+            explicit_path = str(student_data.get("target_path") or "").strip()
+            if explicit_path:
+                return explicit_path.strip("/")
             year = str(student_data["year"]).strip()
             branch = str(student_data["branch"]).strip()
-            department = str(student_data.get("department") or branch).strip()
             section = str(student_data["section"]).strip()
-            return f"{year}/{department}/{branch}/{section}"
+            return f"{year}/{branch}/{section}"
 
         def _build_student_from_change_row(row: dict, row_number: int) -> dict:
             student_id = (row.get("student_id") or "").strip()
             name = (row.get("name") or "").strip()
             roll_number = (row.get("roll_number") or student_id).strip()
             branch = (row.get("branch") or row.get("department") or "").strip()
-            department = (row.get("department") or branch).strip()
             year_raw = (row.get("year") or "").strip()
             section = (row.get("section") or "").strip()
             photo_path = (row.get("photo_path") or "").strip()
             dob = (row.get("dob") or "").strip()
+            target_path = (row.get("target_path") or "").strip()
 
             missing = []
             if not student_id:
@@ -467,11 +469,11 @@ Examples:
                 "name": name,
                 "roll_number": roll_number,
                 "branch": branch,
-                "department": department,
                 "year": year,
                 "section": section,
                 "dob": dob,
                 "photo_path": photo_path,
+                "target_path": target_path,
             }
 
         if args.mode == "bulk_actions":
@@ -629,11 +631,11 @@ Examples:
                     "name",
                     "roll_number",
                     "branch",
-                    "department",
                     "year",
                     "section",
                     "dob",
                     "photo_path",
+                    "target_path",
                 ]
                 with tempfile.NamedTemporaryFile(
                     mode="w",
