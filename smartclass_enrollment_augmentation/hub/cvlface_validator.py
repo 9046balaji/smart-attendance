@@ -28,6 +28,10 @@ USAGE:
 from __future__ import annotations
 
 import logging
+import os
+import sys
+import importlib.util
+from contextlib import contextmanager
 from typing import Optional
 
 import numpy as np
@@ -75,7 +79,7 @@ class CVLFaceValidator:
     """
 
     # HuggingFace model ID for CVLFace ViT-Base
-    _MODEL_ID = "hf-vision/cvlface_adaface_vit_base_kprpe_webface12m_ls"
+    _MODEL_ID = "minchul/cvlface_adaface_vit_base_kprpe_webface12m"
 
     def __init__(
         self,
@@ -214,16 +218,65 @@ class CVLFaceValidator:
         except ImportError:
             raise ImportError("transformers not installed. Install: pip install transformers timm")
 
-        logger.info("Loading CVLFace model from %s (first run may download ~340 MB)", cache_dir)
+        hf_cache_dir = self._resolve_hf_cache_dir(cache_dir)
+        model_source, is_local = self._resolve_model_source(cache_dir)
+        support_dir = self._resolve_legacy_support_dir()
 
-        model = AutoModel.from_pretrained(
-            self._MODEL_ID,
-            cache_dir=cache_dir,
-            trust_remote_code=True,   # CVLFace uses custom modeling code
-        )
-        model.eval()
-        model.to(self._device)
-        self._model = model
+        # Prefer direct local wrapper loading when bundled assets are present.
+        if is_local:
+            logger.info("Loading CVLFace model via direct local wrapper: %s", model_source)
+            model = self._load_local_wrapper_model(model_source)
+            model.eval()
+            model.to(self._device)
+            self._model = model
+        else:
+            if support_dir:
+                try:
+                    logger.info(
+                        "Loading CVLFace model via bundled local wrapper fallback: %s",
+                        support_dir,
+                    )
+                    model = self._load_local_wrapper_model(support_dir)
+                    model.eval()
+                    model.to(self._device)
+                    self._model = model
+                    is_local = True
+                    model_source = support_dir
+                except Exception:
+                    self._model = None
+        if self._model is None:
+            if is_local:
+                logger.info("Loading CVLFace model from local folder: %s", model_source)
+                try:
+                    model = self._load_local_model(model_source, AutoModel)
+                except Exception as e:
+                    logger.warning(
+                        "Local CVLFace load failed (%s). Falling back to HuggingFace id '%s'.",
+                        e,
+                        self._MODEL_ID,
+                    )
+                    is_local = False
+                    model_source = self._MODEL_ID
+                    model = AutoModel.from_pretrained(
+                        self._MODEL_ID,
+                        cache_dir=hf_cache_dir,
+                        trust_remote_code=True,
+                    )
+            else:
+                logger.info(
+                    "Loading CVLFace model from HuggingFace id '%s' with cache_dir=%s",
+                    self._MODEL_ID,
+                    hf_cache_dir,
+                )
+                with self._legacy_wrapper_context(support_dir):
+                    model = AutoModel.from_pretrained(
+                        self._MODEL_ID,
+                        cache_dir=hf_cache_dir,
+                        trust_remote_code=True,   # CVLFace uses custom modeling code
+                    )
+            model.eval()
+            model.to(self._device)
+            self._model = model
 
         # Standard 112×112 normalization for ArcFace-aligned crops
         try:
@@ -238,14 +291,168 @@ class CVLFaceValidator:
             ])
         except ImportError:
             # Fallback: try AutoFeatureExtractor
-            self._transform = AutoFeatureExtractor.from_pretrained(
-                self._MODEL_ID,
-                cache_dir=cache_dir,
-                trust_remote_code=True,
-            )
+            if is_local:
+                try:
+                    self._transform = self._load_local_model(model_source, AutoFeatureExtractor)
+                except Exception:
+                    with self._legacy_wrapper_context(support_dir):
+                        self._transform = AutoFeatureExtractor.from_pretrained(
+                            self._MODEL_ID,
+                            cache_dir=hf_cache_dir,
+                            trust_remote_code=True,
+                        )
+            else:
+                with self._legacy_wrapper_context(support_dir):
+                    self._transform = AutoFeatureExtractor.from_pretrained(
+                        self._MODEL_ID,
+                        cache_dir=hf_cache_dir,
+                        trust_remote_code=True,
+                    )
 
         self._available = True
         logger.info("CVLFace ViT-Base loaded (device=%s, threshold=%.2f)", self._device, self._threshold)
+
+    @staticmethod
+    def _load_local_model(model_dir: str, loader_cls: object) -> object:
+        """Load a trust_remote_code model from a local folder with path quirks.
+
+        Some third-party wrappers use absolute imports like `from models import ...`
+        and relative file opens like `open('pretrained_model/model.yaml')`.
+        We temporarily add `model_dir` to sys.path and switch cwd so those legacy
+        assumptions resolve correctly.
+        """
+        model_dir = os.path.abspath(model_dir)
+        prev_cwd = os.getcwd()
+        inserted = False
+        try:
+            if model_dir not in sys.path:
+                sys.path.insert(0, model_dir)
+                inserted = True
+            os.chdir(model_dir)
+            return loader_cls.from_pretrained(
+                model_dir,
+                trust_remote_code=True,
+                local_files_only=True,
+            )
+        finally:
+            os.chdir(prev_cwd)
+            if inserted:
+                try:
+                    sys.path.remove(model_dir)
+                except ValueError:
+                    pass
+
+    @staticmethod
+    def _load_local_wrapper_model(model_dir: str) -> object:
+        """Load CVLFace directly from local wrapper module and bundled weights."""
+        model_dir = os.path.abspath(model_dir)
+        wrapper_path = os.path.join(model_dir, "wrapper.py")
+        if not os.path.isfile(wrapper_path):
+            raise FileNotFoundError(f"wrapper.py not found in {model_dir}")
+
+        with CVLFaceValidator._legacy_wrapper_context(model_dir):
+            spec = importlib.util.spec_from_file_location("cvlface_local_wrapper", wrapper_path)
+            if spec is None or spec.loader is None:
+                raise RuntimeError(f"Could not create import spec for {wrapper_path}")
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[spec.name] = module
+            spec.loader.exec_module(module)
+
+            cfg = module.ModelConfig()
+            model = module.CVLFaceRecognitionModel(cfg)
+            return model
+
+    @staticmethod
+    def _resolve_model_source(cache_dir: str) -> tuple[str, bool]:
+        """Resolve model source with local-first preference.
+
+        Returns:
+            (source, is_local)
+            - source is either a local folder path or HF model id.
+            - is_local indicates whether source is a local folder.
+        """
+        def _is_model_dir(path: str) -> bool:
+            return (
+                os.path.isdir(path)
+                and os.path.isfile(os.path.join(path, "config.json"))
+                and (
+                    os.path.isfile(os.path.join(path, "model.safetensors"))
+                    or os.path.isfile(os.path.join(path, "model.pt"))
+                )
+            )
+
+        # 1) Configured directory itself may point directly to the model folder.
+        if _is_model_dir(cache_dir):
+            return cache_dir, True
+
+        # 2) Configured cache directory may contain the model folder.
+        nested = os.path.join(cache_dir, "cvlface_adaface_vit_base_kprpe_webface12m")
+        if _is_model_dir(nested):
+            return nested, True
+
+        # 3) Fallback to remote model id using cache_dir.
+        return CVLFaceValidator._MODEL_ID, False
+
+    @staticmethod
+    def _resolve_hf_cache_dir(cache_dir: str) -> str:
+        """Resolve a Windows-safe cache dir for HuggingFace downloads.
+
+        Long nested project paths can exceed Win32 path limits when HF creates
+        snapshot directories. Prefer a short cache root on Windows.
+        """
+        cache_dir_abs = os.path.abspath(cache_dir)
+        if os.name != "nt":
+            os.makedirs(cache_dir_abs, exist_ok=True)
+            return cache_dir_abs
+
+        # Allow explicit override.
+        env_cache = os.environ.get("CVLFACE_HF_CACHE", "").strip()
+        if env_cache:
+            os.makedirs(env_cache, exist_ok=True)
+            return env_cache
+
+        # Use a short default cache path on Windows.
+        short_cache = r"C:\hf_cache\cvlface"
+        os.makedirs(short_cache, exist_ok=True)
+        return short_cache
+
+    @staticmethod
+    def _resolve_legacy_support_dir() -> Optional[str]:
+        """Locate optional local CVLFace support files for wrapper compatibility."""
+        project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        candidate = os.path.join(project_root, "models", "cvlface_adaface_vit_base_kprpe_webface12m")
+        if (
+            os.path.isdir(candidate)
+            and os.path.isdir(os.path.join(candidate, "models"))
+            and os.path.isdir(os.path.join(candidate, "pretrained_model"))
+        ):
+            return candidate
+        return None
+
+    @staticmethod
+    @contextmanager
+    def _legacy_wrapper_context(support_dir: Optional[str]):
+        """Temporarily set cwd/sys.path so CVLFace wrapper legacy imports resolve."""
+        if not support_dir:
+            yield
+            return
+
+        support_dir = os.path.abspath(support_dir)
+        prev_cwd = os.getcwd()
+        inserted = False
+        try:
+            if support_dir not in sys.path:
+                sys.path.insert(0, support_dir)
+                inserted = True
+            os.chdir(support_dir)
+            yield
+        finally:
+            os.chdir(prev_cwd)
+            if inserted:
+                try:
+                    sys.path.remove(support_dir)
+                except ValueError:
+                    pass
 
     @staticmethod
     def _resolve_device(device: str) -> str:
