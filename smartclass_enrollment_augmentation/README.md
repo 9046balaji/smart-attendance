@@ -95,6 +95,7 @@ Download required models:
 
 ```bash
 python download_models.py
+python verify_model_paths.py
 ```
 
 Expected core files after setup:
@@ -103,6 +104,43 @@ Expected core files after setup:
 - `models/w600k_mbf.onnx`
 - `models/inswapper_128.onnx`
 - `models/face_landmarker.task`
+
+Optional secondary validator cache:
+
+- `models/cvlface/` (downloaded on first CVLFace use)
+
+## Colab GPU Quick Setup
+
+For Google Colab runtimes, run:
+
+```bash
+python colab_gpu_setup.py
+```
+
+To automatically update `pipeline.use_gpu` in config based on runtime detection:
+
+```bash
+python colab_gpu_setup.py --write-config
+```
+
+If ONNX CUDA provider is missing in Colab, switch runtime deps:
+
+```bash
+pip uninstall -y onnxruntime
+pip install onnxruntime-gpu==1.17.1
+```
+
+One-command Colab enrollment wrapper:
+
+```bash
+python run_colab.py --input students.csv
+```
+
+Speed-first mode (disables Tier-2 and Tier-3 unless explicitly enabled):
+
+```bash
+python run_colab.py --input students.csv --fast
+```
 
 ## Input CSV Format
 
