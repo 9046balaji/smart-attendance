@@ -177,11 +177,16 @@ class Tier2PoseSynthesizer:
                 self.cfg.glasses_library,
             )
 
-    def augment(self, face: np.ndarray) -> list[tuple[str, np.ndarray]]:
+    def augment(
+        self,
+        face: np.ndarray,
+        quality_flagged: bool = False,
+    ) -> list[tuple[str, np.ndarray]]:
         """Generate all Tier-2 augmented variants.
 
         Args:
             face: Aligned 112×112 BGR uint8 face crop.
+            quality_flagged: If True, skip aggressive pose variants.
 
         Returns:
             List of (variant_name, augmented_image) tuples.
@@ -200,7 +205,12 @@ class Tier2PoseSynthesizer:
 
         # --- Pose variants via MediaPipe homography warp ---
         if self._face_landmarker is not None or self._face_mesh is not None:
-            variants.extend(self._mediapipe_pose_variants(face))
+            variants.extend(
+                self._mediapipe_pose_variants(
+                    face,
+                    skip_hard=quality_flagged,
+                )
+            )
 
         # --- Roll variants (simple affine rotation) ---
         variants.extend(self._roll_variants(face))
@@ -226,7 +236,9 @@ class Tier2PoseSynthesizer:
     # =========================================================================
 
     def _mediapipe_pose_variants(
-        self, face: np.ndarray
+        self,
+        face: np.ndarray,
+        skip_hard: bool = False,
     ) -> list[tuple[str, np.ndarray]]:
         """Generate yaw-varied faces using MediaPipe Face Mesh landmarks.
 
@@ -285,9 +297,12 @@ class Tier2PoseSynthesizer:
         yaw_configs = [
             ("yaw_left_soft", -self.cfg.yaw_soft_deg),
             ("yaw_right_soft", self.cfg.yaw_soft_deg),
-            ("yaw_left_hard", -self.cfg.yaw_hard_deg),
-            ("yaw_right_hard", self.cfg.yaw_hard_deg),
         ]
+        if not skip_hard:
+            yaw_configs.extend([
+                ("yaw_left_hard", -self.cfg.yaw_hard_deg),
+                ("yaw_right_hard", self.cfg.yaw_hard_deg),
+            ])
 
         for name, yaw_deg in yaw_configs:
             # Convert angle to horizontal pixel shift
@@ -302,6 +317,29 @@ class Tier2PoseSynthesizer:
             dst_pts[:, 0] += shift * np.float32([-1.0, -0.5, 0.5, 0.0])
 
             # Compute perspective transform
+            homography, _ = cv2.findHomography(src_pts, dst_pts)
+            if homography is None:
+                continue
+
+            warped = cv2.warpPerspective(
+                face,
+                homography,
+                (w, h),
+                borderMode=cv2.BORDER_REPLICATE,
+            )
+            variants.append((name, warped))
+
+        # Pitch variants: subtle perspective shift in vertical direction.
+        pitch_configs = [
+            ("pitch_up", -self.cfg.pitch_deg),
+            ("pitch_down", self.cfg.pitch_deg),
+        ]
+        for name, pitch_deg in pitch_configs:
+            vshift = np.sin(np.radians(pitch_deg)) * h * 0.12
+            dst_pts = src_pts.copy()
+            # Nose/chin move more than eye corners for plausible tilt effect.
+            dst_pts[:, 1] += vshift * np.float32([-0.9, -0.4, -0.4, 0.9])
+
             homography, _ = cv2.findHomography(src_pts, dst_pts)
             if homography is None:
                 continue

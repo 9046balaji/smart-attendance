@@ -1,6 +1,5 @@
 import os
 import urllib.request
-import zipfile
 
 MODELS_DIR = "models"
 
@@ -21,29 +20,7 @@ def download_file(url: str, dest: str) -> None:
         print(f"\n[ERROR] Failed to download {dest}: {e}")
 
 def get_models():
-    # 1. Inswapper
-    download_file(
-        "https://huggingface.co/deepinsight/inswapper/resolve/main/inswapper_128.onnx",
-        os.path.join(MODELS_DIR, "inswapper_128.onnx")
-    )
-    
-    # 2. Buffalo M
-    buffalo_zip = os.path.join(MODELS_DIR, "buffalo_m.zip")
-    buffalo_target = os.path.join(MODELS_DIR, "buffalo_m")
-    if not os.path.isdir(buffalo_target):
-        download_file(
-            "https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_m.zip",
-            buffalo_zip
-        )
-        if os.path.isfile(buffalo_zip):
-            print(f"Extracting {buffalo_zip} to {buffalo_target}...")
-            with zipfile.ZipFile(buffalo_zip, 'r') as zip_ref:
-                zip_ref.extractall(buffalo_target)
-            os.remove(buffalo_zip)
-    else:
-        print(f"[SKIP] Already exists: {buffalo_target}")
-
-    # 3. MediaPipe FaceLandmarker
+    # MediaPipe FaceLandmarker (used by Tier-2 pose synthesis)
     download_file(
         "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
         os.path.join(MODELS_DIR, "face_landmarker.task")

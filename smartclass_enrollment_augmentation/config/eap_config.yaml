@@ -31,7 +31,7 @@ tier1:
 tier2:
   # Yaw angles (degrees) for MediaPipe warp
   yaw_soft_deg: 20.0
-  yaw_hard_deg: 35.0
+  yaw_hard_deg: 28.0
   pitch_deg: 15.0
   roll_deg: 10.0
   # Illumination gradient range
@@ -80,6 +80,11 @@ output:
 logging:
   log_level: "INFO"
   audit_log_path: "./faiss_bundle/audit_log.jsonl"
+
+# CVLFace secondary validator configuration
+cvlface:
+  model_cache_dir: "./models/cvlface_adaface_vit_base_kprpe_webface12m/"
+  threshold: 0.25
 
 # Background compositor (Vignan classroom reference compositing)
 # No GPU required — uses your actual classroom photos

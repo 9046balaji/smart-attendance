@@ -51,10 +51,18 @@ class IdentityValidator:
         """
         self.threshold = threshold
 
-        # Select providers based on GPU availability
+        # Select providers with robust fallback.
+        # In Colab and mixed CUDA setups this avoids hard failure when CUDA EP
+        # exists but cannot initialize for the current runtime.
+        available_providers = set(ort.get_available_providers())
         providers = ["CPUExecutionProvider"]
-        if use_gpu:
-            providers.insert(0, "CUDAExecutionProvider")
+        if use_gpu and "CUDAExecutionProvider" in available_providers:
+            providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+        elif use_gpu:
+            logger.warning(
+                "GPU requested but CUDAExecutionProvider is unavailable. "
+                "Falling back to CPUExecutionProvider."
+            )
 
         try:
             self.session = ort.InferenceSession(
@@ -65,6 +73,10 @@ class IdentityValidator:
             raise RuntimeError(
                 f"Failed to load recognizer model from {recognizer_model_path}: {e}"
             ) from e
+
+        if hasattr(self.session, "get_providers"):
+            active_providers = self.session.get_providers()
+            logger.info("IdentityValidator providers: %s", active_providers)
 
         # Cache input/output metadata for validation
         self._input_name = self.session.get_inputs()[0].name

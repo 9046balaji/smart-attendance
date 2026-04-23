@@ -23,6 +23,7 @@ import logging
 import os
 import re
 import time
+from datetime import datetime, timezone
 from typing import Optional
 
 import cv2
@@ -35,11 +36,19 @@ from pipeline.tier2_pose import Tier2PoseSynthesizer, Tier2Config
 from pipeline.identity_validator import IdentityValidator
 from pipeline.embedding_aggregator import EmbeddingAggregator
 from pipeline.checkpoint_manager import CheckpointManager
-from pipeline.face_swapper import FaceSwapper
+from hub.cvlface_validator import CVLFaceValidator
 
 from utils.io_helpers import safe_imread, compute_image_hash, load_student_csv
 from utils.audit_logger import AuditLogger
 from utils.report_generator import generate_enrollment_report
+
+# Optional Hub DB — imported lazily to avoid hard dependency
+try:
+    from hub.database_manager import DatabaseManager as _DatabaseManager
+    _DB_AVAILABLE = True
+except ImportError:
+    _DatabaseManager = None  # type: ignore[assignment,misc]
+    _DB_AVAILABLE = False
 
 
 logger = logging.getLogger(__name__)
@@ -82,11 +91,15 @@ class EnrollmentOrchestrator:
     and graceful error handling per-student.
     """
 
-    def __init__(self, config: dict) -> None:
+    def __init__(self, config: dict, db_url: Optional[str] = None) -> None:
         """Initialize all pipeline components from configuration.
 
         Args:
-            config: Validated configuration dictionary (from config_loader).
+            config:  Validated configuration dictionary (from config_loader).
+            db_url:  Optional PostgreSQL URL for Hub dual-write. If None,
+                     falls back to config["database"]["url"] then DATABASE_URL
+                     env var. Leave None (and keep DATABASE_URL unset) to
+                     disable Hub dual-write and use flat FAISS-only mode.
 
         Raises:
             RuntimeError: If critical pipeline components fail to initialize.
@@ -94,6 +107,31 @@ class EnrollmentOrchestrator:
         self.cfg = config
         pipeline_cfg = config["pipeline"]
         self._project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+        # Temporal session tracking for Hub dual-write
+        self._session_version: int = 1
+
+        # Initialize optional Hub database manager
+        self._db: Optional["_DatabaseManager"] = None  # type: ignore[name-defined]
+        _resolved_url = (
+            db_url
+            or config.get("database", {}).get("url")
+            or os.environ.get("DATABASE_URL")
+        )
+        if _resolved_url and _DB_AVAILABLE:
+            try:
+                self._db = _DatabaseManager(_resolved_url)  # type: ignore[misc]
+                logger.info("Hub database connected — dual-write enabled")
+            except Exception as e:
+                logger.warning(
+                    "Hub database connection failed (%s) — running flat FAISS-only mode", e
+                )
+                self._db = None
+        elif _resolved_url and not _DB_AVAILABLE:
+            logger.warning(
+                "DATABASE_URL is set but hub.database_manager is unavailable. "
+                "Install: pip install sqlalchemy pgvector 'psycopg[binary]'"
+            )
 
         # Seed global numpy RNG for reproducibility (hard constraint)
         self._seed = pipeline_cfg["random_seed"]
@@ -114,6 +152,18 @@ class EnrollmentOrchestrator:
             use_gpu=use_gpu,
         )
 
+        # Initialize CVLFace secondary validator (optional)
+        cvlface_config = config.get("cvlface", {})
+        self.cvlface_validator = CVLFaceValidator(
+            model_cache_dir=cvlface_config.get("model_cache_dir", "./models/cvlface/"),
+            threshold=cvlface_config.get("threshold", 0.25),
+            device="cuda" if use_gpu else "cpu",
+        )
+        if self.cvlface_validator.is_available():
+            logger.info("CVLFace secondary validator enabled")
+        else:
+            logger.info("CVLFace secondary validator disabled (not available)")
+
         # Initialize Tier-1 augmentor
         tier1_cfg = Tier1Config(**{
             k: v for k, v in config.get("tier1", {}).items()
@@ -130,23 +180,6 @@ class EnrollmentOrchestrator:
             })
             self.tier2 = Tier2PoseSynthesizer(
                 config=tier2_cfg, random_seed=self._seed
-            )
-
-        # Initialize Face Swapper
-        self.swapper = FaceSwapper(
-            refs_dir        = os.path.join(self._project_root, "assets", "classroom_refs"),
-            detector_path   = config["models"]["detector"],
-            recognizer_path = config["models"]["recognizer"],
-            swapper_path    = os.path.join(self._project_root, "models", "inswapper_128.onnx"),
-            use_gpu         = pipeline_cfg.get("use_gpu", False),
-            max_variants    = 15,
-        )
-        if self.swapper.is_available():
-            logger.info("FaceSwapper ready — students will be placed into real classroom seats")
-        else:
-            logger.info(
-                "FaceSwapper not available. "
-                "Run: python download_inswapper.py  and add classroom JPEGs to assets/classroom_refs/"
             )
 
         # Initialize Background Compositor
@@ -401,6 +434,13 @@ class EnrollmentOrchestrator:
         img    = safe_imread(photo_path)
         result = self.preprocessor.preprocess(img)
         aligned_face = result.aligned_face        # 112×112 BGR, RAM only
+        quality_flagged = result.quality.status == "FLAG"
+        if quality_flagged:
+            logger.debug(
+                "Source for %s flagged (%s) — using conservative Tier-2 settings",
+                student_id,
+                result.quality.reason,
+            )
 
         # Get source embedding for identity checks
         source_embedding = self.validator.get_embedding(aligned_face)
@@ -415,7 +455,12 @@ class EnrollmentOrchestrator:
         # Tier-2: ~15 pose/geometry variants (if enabled)
         if self.tier2 is not None:
             try:
-                all_candidates.extend(self.tier2.augment(aligned_face))
+                all_candidates.extend(
+                    self.tier2.augment(
+                        aligned_face,
+                        quality_flagged=quality_flagged,
+                    )
+                )
             except Exception as e:
                 logger.warning(
                     "Tier-2 failed for %s: %s — continuing with Tier-1 only",
@@ -437,21 +482,6 @@ class EnrollmentOrchestrator:
                     student_id, e,
                 )
 
-        # Face swapper — student placed into real seated positions in classroom photos
-        if hasattr(self, 'swapper') and self.swapper is not None and self.swapper.is_available():
-            try:
-                swap_variants = self.swapper.augment(aligned_face, source_embedding)
-                all_candidates.extend(swap_variants)
-                logger.debug(
-                    "FaceSwapper: %d seated variants for student %s",
-                    len(swap_variants), student_id,
-                )
-            except Exception as e:
-                logger.warning(
-                    "FaceSwapper failed for %s: %s — continuing without swap variants",
-                    student_id, e,
-                )
-
         # Tier-3: ~20 generative variants (if enabled and available)
         if self.tier3 is not None:
             try:
@@ -464,10 +494,31 @@ class EnrollmentOrchestrator:
                     student_id, e,
                 )
 
-        # --- Stage 3: Validate identity ---
+        # --- Stage 3: Validate identity (primary MobileFaceNet) ---
         accepted, rejected = self.validator.batch_validate(
             source_embedding, all_candidates
         )
+
+        # --- Stage 3b: Secondary validation (CVLFace) if available ---
+        if self.cvlface_validator.is_available():
+            # Get CVLFace embedding of source for secondary validation
+            # Need to use the original aligned face, not the MobileFaceNet embedding
+            source_embedding_cvl = self.cvlface_validator.get_embedding(aligned_face)
+            if source_embedding_cvl is not None:
+                # Apply secondary validation only on primary-accepted candidates
+                # Format: list of (name, image, primary_similarity)
+                accepted_with_sim = list(accepted)
+                still_accepted, additionally_rejected = self.cvlface_validator.batch_validate_secondary(
+                    source_embedding_cvl, accepted_with_sim
+                )
+                # Move additionally rejected to rejected list
+                rejected.extend(additionally_rejected)
+                # Keep (name, image, similarity) tuple shape intact for downstream logic
+                accepted = still_accepted
+                logger.debug(
+                    "CVLFace secondary validation: %d additionally rejected", 
+                    len(additionally_rejected)
+                )
 
         num_accepted = len(accepted)
         num_rejected = len(rejected)
@@ -507,7 +558,7 @@ class EnrollmentOrchestrator:
                 embeddings.append(self.validator.get_embedding(img_variant))
             augmentation_used = True
 
-        # --- Stage 6: Add to FAISS ---
+        # --- Stage 6: Add to FAISS (flat bundle) ---
         quality_score = result.quality.confidence
         self.aggregator.add_student(
             student_id=student_id,
@@ -521,6 +572,47 @@ class EnrollmentOrchestrator:
             embeddings=embeddings,
             source_quality_score=quality_score,
         )
+
+        # --- Stage 7 (optional): Dual-write to Hub database ---
+        # This persists ALL individual variant embeddings to PostgreSQL+pgvector
+        # so the EdgeCompiler can produce section-specific FAISS bundles later.
+        # The EmbeddingAggregator centroid-merges them into one vector; the Hub
+        # keeps every variant separately for temporal versioning.
+        if self._db is not None:
+            try:
+                # Upsert student hierarchy and record (if year/section info present)
+                if year and branch and section:
+                    self._db.upsert_student_hierarchy(
+                        year=int(year),
+                        branch=branch,
+                        section=section,
+                        student_data={
+                            "student_id": student_id,
+                            "name": name,
+                            "roll_number": roll_number,
+                            "dob": dob,
+                        },
+                    )
+
+                count = self._db.add_face_embeddings(
+                    student_id=student_id,
+                    embeddings=embeddings,
+                    session_timestamp=datetime.now(timezone.utc),
+                    quality_score=float(quality_score),
+                    variant_count=len(all_candidates),
+                    source_img_hash=image_hash,
+                    session_version=self._session_version,
+                )
+                logger.debug(
+                    "Hub dual-write: stored %d embeddings for %s (session_v%d)",
+                    count, student_id, self._session_version,
+                )
+            except Exception as e:
+                # Hub write failure is non-fatal — FAISS bundle is still valid
+                logger.warning(
+                    "Hub dual-write failed for %s: %s — FAISS bundle unaffected",
+                    student_id, e,
+                )
 
         # Compute mean similarity for audit log
         similarities = [sim for _, _, sim in accepted]
@@ -537,8 +629,138 @@ class EnrollmentOrchestrator:
         self.stats["enrolled"] += 1
 
     # =========================================================================
+    # PUBLIC — INCREMENTAL ENROLLMENT
+    # =========================================================================
+
+    def enroll_batch_incremental(
+        self,
+        csv_path: str,
+        output_dir: str,
+        save_variants_dir: Optional[str] = None,
+        session_version: int = 1,
+    ) -> str:
+        """Process only students NOT already in the Hub database.
+
+        Reads the CSV manifest and skips students whose student_id already
+        exists in the Hub database (regardless of session). Only newly added
+        students (no Hub record) are enrolled.
+
+        Use this for adding mid-year transfers or newly admitted students to
+        an existing section without re-processing everyone.
+
+        Requires Hub database (DATABASE_URL or db_url in config). If the Hub
+        is not connected, this method falls back to full `enroll_batch()` with
+        a warning.
+
+        Args:
+            csv_path:          Path to students.csv manifest.
+            output_dir:        Directory to write the FAISS bundle.
+            save_variants_dir: Optional directory for per-student variant images.
+            session_version:   Temporal session number for this enrollment run.
+
+        Returns:
+            Absolute path to output_dir.
+        """
+        self._session_version = session_version
+
+        if self._db is None:
+            logger.warning(
+                "Hub database not connected — incremental mode unavailable. "
+                "Falling back to full batch enrollment."
+            )
+            return self.enroll_batch(
+                csv_path, output_dir, save_variants_dir=save_variants_dir
+            )
+
+        students = list(load_student_csv(csv_path))
+        total = len(students)
+
+        # Filter: only enroll students with no Hub record
+        new_students = [
+            s for s in students
+            if self._db.get_student(s["student_id"]) is None
+        ]
+        skipped = total - len(new_students)
+        logger.info(
+            "Incremental enrollment: %d total, %d already enrolled (skipping), "
+            "%d new students to process",
+            total, skipped, len(new_students),
+        )
+
+        if not new_students:
+            logger.info("All students already enrolled — nothing to do")
+            return os.path.abspath(output_dir)
+
+        # Write a temporary CSV for just the new students so enroll_batch()
+        # can be reused (it reads from a CSV path, not a list)
+        import csv as _csv
+        import tempfile as _tempfile
+
+        with _tempfile.NamedTemporaryFile(
+            mode="w", suffix=".csv", delete=False,
+            encoding="utf-8", newline="",
+        ) as tmp:
+            tmp_path = tmp.name
+            if new_students:
+                writer = _csv.DictWriter(tmp, fieldnames=new_students[0].keys())
+                writer.writeheader()
+                writer.writerows(new_students)
+
+        try:
+            result = self.enroll_batch(
+                csv_path=tmp_path,
+                output_dir=output_dir,
+                save_variants_dir=save_variants_dir,
+            )
+        finally:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+        return result
+
+    # =========================================================================
     # PRIVATE — VARIANT SAVING
     # =========================================================================
+
+    def update_student(
+        self,
+        student_data: dict,
+        output_dir: str,
+        session_version: int = 2,
+        save_variants_dir: Optional[str] = None,
+    ) -> None:
+        """Re-enroll a single student with a new photo (temporal face update).
+
+        Processes one student through the full pipeline and stores the new
+        embeddings in the Hub with the given session_version. Old session
+        embeddings remain active (supporting identity drift across both
+        the old and new appearance).
+
+        Args:
+            student_data:    Dict with student_id, photo_path, name, etc.
+            output_dir:      Directory to write updated FAISS bundle.
+            session_version: Session number for the new enrollment (default 2).
+            save_variants_dir: Optional directory for variant images.
+        """
+        self._session_version = session_version
+        min_variants = self.cfg["pipeline"]["min_valid_variants"]
+        try:
+            self._enroll_single_student(
+                student_data, min_variants,
+                save_variants_dir=save_variants_dir,
+            )
+            logger.info(
+                "Student %s updated (session_v%d)",
+                student_data["student_id"], session_version,
+            )
+        except Exception as e:
+            logger.error(
+                "Failed to update student %s: %s",
+                student_data["student_id"], e, exc_info=True,
+            )
+            raise
 
     def _save_student_variants(
         self,

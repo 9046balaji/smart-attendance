@@ -29,13 +29,10 @@ flowchart TD
     D -. optional .-> H[Tier 3 Generative Augmentations<br/>requires --tier3 + NVIDIA API key]
 
     D --> I[Background Compositor Variants]
-    E --> J[Face Swapper Variants]
-
     F --> K[Candidate Variant Pool]
     G --> K
     H --> K
     I --> K
-    J --> K
 
     E --> L[Identity Validator]
     K --> L
@@ -57,7 +54,6 @@ flowchart TD
 - `pipeline/tier2_pose.py`: pose and occlusion synthesis.
 - `pipeline/tier3_generative.py`: optional FLUX-based generative variants.
 - `pipeline/background_compositor.py`: inserts aligned faces into classroom backgrounds.
-- `pipeline/face_swapper.py`: seat-aware swaps into real classroom references.
 - `pipeline/identity_validator.py`: cosine similarity filtering to preserve identity.
 - `pipeline/embedding_aggregator.py`: robust enrollment embedding and FAISS build.
 - `pipeline/checkpoint_manager.py`: resume-safe batching.
@@ -95,14 +91,51 @@ Download required models:
 
 ```bash
 python download_models.py
+python verify_model_paths.py
 ```
 
 Expected core files after setup:
 
 - `models/scrfd_2.5g_bnkps.onnx`
 - `models/w600k_mbf.onnx`
-- `models/inswapper_128.onnx`
 - `models/face_landmarker.task`
+
+Optional secondary validator cache:
+
+- `models/cvlface/` (downloaded on first CVLFace use)
+
+## Colab GPU Quick Setup
+
+For Google Colab runtimes, run:
+
+```bash
+python colab_gpu_setup.py
+```
+
+To automatically update `pipeline.use_gpu` in config based on runtime detection:
+
+```bash
+python colab_gpu_setup.py --write-config
+```
+
+If ONNX CUDA provider is missing in Colab, switch runtime deps:
+
+```bash
+pip uninstall -y onnxruntime
+pip install onnxruntime-gpu==1.17.1
+```
+
+One-command Colab enrollment wrapper:
+
+```bash
+python run_colab.py --input students.csv
+```
+
+Speed-first mode (disables Tier-2 and Tier-3 unless explicitly enabled):
+
+```bash
+python run_colab.py --input students.csv --fast
+```
 
 ## Input CSV Format
 
@@ -155,6 +188,109 @@ python enroll.py --input students.csv --output ./faiss_bundle/ --resume
 
 ```bash
 python enroll.py --input students.csv --output ./faiss_bundle/ --save-variants ./variants_output/
+```
+
+### 6. Incremental New-Student Enrollment (Hub DB)
+
+Enroll only students not already present in Hub:
+
+```bash
+python enroll.py --input students.csv --output ./faiss_bundle/ --mode incremental
+```
+
+### 7. Move / Delete / Reactivate a Student (No Full Rebuild)
+
+Move student to another section path:
+
+```bash
+python enroll.py --mode move_student --student-id CS2026001 --move-to 2026/CSE/B
+```
+
+Soft delete (deactivate student and embeddings):
+
+```bash
+python enroll.py --mode delete_student --student-id CS2026001
+```
+
+Hard delete (permanent):
+
+```bash
+python enroll.py --mode delete_student --student-id CS2026001 --hard-delete
+```
+
+Reactivate student (optionally embeddings too):
+
+```bash
+python enroll.py --mode reactivate_student --student-id CS2026001 --reactivate-embeddings
+```
+
+### 8. Compile Multiple Targets in One Run
+
+Single command multi-target edge compilation:
+
+```bash
+python enroll.py --input students.csv --output ./faiss_bundle/ --compile-edge --target 2026/CSE/A,2026/CSE/B --edge-output ./bundles/
+```
+
+Direct edge compiler multi-target mode:
+
+```bash
+python edge/edge_compiler.py --targets 2026/CSE/A,2026/CSE/B --output ./bundles/
+```
+
+Control vector aggregation during compile (recommended for large deployments):
+
+```bash
+# Default (scale-friendly): one centroid per session per student
+python edge/edge_compiler.py --target ALL --aggregation session-centroid --output ./bundles/university/
+
+# Backward-compatible mode: include every active embedding row
+python edge/edge_compiler.py --target ALL --aggregation all --output ./bundles/university_full/
+```
+
+### 9. Batch Add / Move / Delete / Reactivate / Update in One Run
+
+Run many operations from a single changes CSV:
+
+```bash
+python enroll.py --mode bulk_actions --changes-csv ./changes.csv --output ./faiss_bundle/ --compile-edge --edge-output ./bundles/
+```
+
+If you want to continue processing even when some rows fail:
+
+```bash
+python enroll.py --mode bulk_actions --changes-csv ./changes.csv --output ./faiss_bundle/ --compile-edge --continue-on-error
+```
+
+`changes.csv` format (operation values: `enroll`, `update`, `move`, `delete`, `reactivate`):
+
+```csv
+operation,student_id,name,roll_number,branch,year,section,dob,photo_path,target_path,hard_delete,keep_embeddings_active,reactivate_embeddings,session_version
+enroll,CS2026001,Arun Kumar,CS2026001,CSE,2026,A,2007-06-01,photos/2026/CS2026001.jpg,,,,,
+update,CS2026002,Anu Priya,CS2026002,CSE,2026,A,2007-08-12,photos/updates/CS2026002_new.jpg,,,,,2
+move,CS2026003,,,,,,,,2026/CSE/B,,,,
+delete,CS2026004,,,,,,,,,,false,false,,
+reactivate,CS2026004,,,,,,,,,,,,true,
+```
+
+Notes:
+
+- `enroll` and `update` rows require: `student_id`, `branch` (or `department`), `year`, `section`, `photo_path`.
+- `move` rows require: `student_id`, `target_path` (`YEAR/BRANCH/SECTION`).
+- `delete` rows require: `student_id`; optional `hard_delete=true`.
+- `reactivate` rows require: `student_id`; optional `reactivate_embeddings=true`.
+- Relative `photo_path` values are resolved relative to `changes.csv` location.
+- When `--compile-edge` is set without `--target`, only impacted targets are compiled once at the end.
+
+### 10. Data-Driven Manifest Builder
+
+Generate a students CSV manifest from section spreadsheets and photo folders:
+
+```bash
+python build_manifests.py \
+  --data-files "data/collage data/B. Tech.. Details - 2025-29.csv" \
+  --photo-dir "photos" \
+  --output all_students.csv
 ```
 
 Optional flags:
