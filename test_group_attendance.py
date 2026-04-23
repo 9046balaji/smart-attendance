@@ -1,0 +1,441 @@
+#!/usr/bin/env python
+"""
+test_group_attendance.py — Standalone Group Photo Attendance Test
+SmartClass Attendance v2.0
+
+Tests the full recognition pipeline on static group photos:
+  SCRFD detection → 5-point alignment → MobileFaceNet embedding → FAISS search
+
+Usage:
+    python test_group_attendance.py
+"""
+
+import sys
+import os
+import csv
+import scipy.optimize
+from pathlib import Path
+import json
+import time
+import glob
+import logging
+from pathlib import Path
+from collections import defaultdict
+
+import cv2
+import numpy as np
+
+# Ensure src is on path
+SRC_DIR = os.path.join(os.path.dirname(__file__), "src")
+sys.path.insert(0, SRC_DIR)
+
+from detector import SCRFDDetector, DetectedFace
+from face_align import align_face
+from face_enhance import enhance_face
+from recognizer import MobileFaceNetRecognizer
+from faiss_search import FAISSIndex
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    datefmt="%H:%M:%S",
+)
+logger = logging.getLogger("test_group_attendance")
+
+# ── Configuration ─────────────────────────────────────────────────────────────
+BASE_DIR = Path(__file__).parent
+CONFIG = {
+    "detector_model": str(BASE_DIR / "models" / "buffalo_sc" / "det_500m.onnx"),
+    "recognizer_model": str(BASE_DIR / "models" / "buffalo_sc" / "w600k_mbf.onnx"),
+    "faiss_index": str(BASE_DIR / "data" / "faiss_index.bin"),
+    "student_map": str(BASE_DIR / "data" / "student_map.json"),
+    "photos_dir": str(BASE_DIR / "photos testing"),
+    "output_dir": str(BASE_DIR / "test_output"),
+    "conf_threshold": 0.45,
+    "nms_threshold": 0.4,
+    "cosine_threshold": 0.20,  # Hyper-aggressive threshold assuming Hungarian Matrix locks out identical greedy matches
+    "multi_scale": True,
+    "scales": [0.5, 1.0, 1.5, 2.0],  # Increased scale to 2x
+    "tile_size": 640,
+    "tile_overlap": 0.2,
+    "upscale_factor": 2.0  # Upscale initial image before processing to improve alignment warp detail
+}
+
+# ── Colors for annotation ────────────────────────────────────────────────────
+GREEN  = (0, 200, 0)
+YELLOW = (0, 220, 255)
+RED    = (0, 0, 255)
+WHITE  = (255, 255, 255)
+
+
+def load_pipeline():
+    """Initialize all pipeline components."""
+    logger.info("Loading SCRFD detector...")
+    sess_opts = {
+        "intra_op_num_threads": 4,
+        "inter_op_num_threads": 1,
+        "graph_optimization_level": "ORT_ENABLE_ALL",
+        "enable_mem_pattern": True,
+        "enable_cpu_mem_arena": True,
+        "providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+    }
+
+    detector = SCRFDDetector(CONFIG["detector_model"], sess_opts)
+    logger.info("✓ Detector loaded")
+
+    logger.info("Loading MobileFaceNet recognizer...")
+    recognizer = MobileFaceNetRecognizer(CONFIG["recognizer_model"], sess_opts)
+    logger.info("✓ Recognizer loaded")
+
+    logger.info("Loading FAISS index...")
+    faiss_index = FAISSIndex(
+        CONFIG["faiss_index"],
+        CONFIG["student_map"],
+        cosine_threshold=CONFIG["cosine_threshold"],
+    )
+    logger.info("✓ FAISS loaded: %d enrolled vectors", faiss_index.total_enrolled)
+
+    return detector, recognizer, faiss_index
+
+
+def detect_faces(detector, image):
+    """Run face detection (multi-scale if configured)."""
+    if CONFIG["multi_scale"]:
+        faces = detector.detect_multiscale(
+            image,
+            conf_threshold=CONFIG["conf_threshold"],
+            nms_threshold=CONFIG["nms_threshold"],
+            scales=CONFIG["scales"],
+            tile_size=CONFIG["tile_size"],
+            tile_overlap=CONFIG["tile_overlap"],
+        )
+    else:
+        faces = detector.detect(
+            image,
+            conf_threshold=CONFIG["conf_threshold"],
+            nms_threshold=CONFIG["nms_threshold"],
+        )
+    return faces
+
+
+def process_photo(detector, recognizer, faiss_index, image_path):
+    """Process a single group photo through the full pipeline."""
+    image = cv2.imread(image_path)
+    if image is None:
+        logger.error("Could not load image: %s", image_path)
+        return None
+
+    h, w = image.shape[:2]
+    fname = os.path.basename(image_path)
+    logger.info("─" * 60)
+    logger.info("Processing: %s (%dx%d)", fname, w, h)
+
+    # Upscale entire image to feed more pixels into the affine warp
+    scale_f = CONFIG.get("upscale_factor", 2.0)
+    if scale_f != 1.0:
+        logger.info("  [UPSIZE] Upscaling image %.1fx for better crop resolution...", scale_f)
+        proc_image = cv2.resize(image, (int(w * scale_f), int(h * scale_f)), interpolation=cv2.INTER_LANCZOS4)
+    else:
+        proc_image = image
+
+    # Step 1: Detection
+    t0 = time.time()
+    faces = detect_faces(detector, proc_image)
+    det_ms = (time.time() - t0) * 1000
+    logger.info("  [DETECT] Found %d faces in %.1f ms", len(faces), det_ms)
+
+    if not faces:
+        return {
+            "file": fname,
+            "dimensions": f"{w}x{h}",
+            "faces_detected": 0,
+            "faces_recognized": 0,
+            "students": [],
+            "detection_ms": det_ms,
+            "recognition_ms": 0,
+        }
+
+    # Step 2: Alignment + Enhancement + TTA Embedding Extraction
+    t1 = time.time()
+    embeddings_list = []
+    valid_face_indices = []
+    
+    # AI Super-Resolution Backend Initialization
+    use_sr = False
+    try:
+        sr = cv2.dnn_superres.DnnSuperResImpl_create()
+        sr.readModel("models/FSRCNN_x3.pb")
+        sr.setModel("fsrcnn", 3)
+        use_sr = True
+        logger.info("  [AI-ENHANCE] FSRCNN Deep Super-Resolution initialized.")
+    except Exception as e:
+        logger.warning("  [AI-ENHANCE] FSRCNN failed to load, falling back to Lanczos: %s", e)
+    
+    for i, face in enumerate(faces):
+        try:
+            # 1. Align from UPSCALED image
+            aligned = align_face(proc_image, face)
+            
+            # 1.5 AI FSRCNN Sub-Pixel Restoration
+            if use_sr:
+                try:
+                    aligned = sr.upsample(aligned)
+                    aligned = cv2.resize(aligned, (112, 112), interpolation=cv2.INTER_LANCZOS4)
+                except Exception as sr_e:
+                    logger.debug("   FSRCNN skipped for crop: %s", sr_e)
+            
+            # 2. Adaptive face enhancement (Retinex/CLAHE/Laplacian)
+            enhanced = enhance_face(aligned)
+            
+            # 3. Test-Time Augmentation (Original + Flipped)
+            flipped = enhanced[:, ::-1, :].copy()
+            
+            emb1 = recognizer.get_embedding(enhanced)
+            emb2 = recognizer.get_embedding(flipped)
+            
+            # Average and re-normalize
+            emb_avg = (emb1 + emb2) / 2.0
+            emb_norm = np.linalg.norm(emb_avg)
+            emb_final = emb_avg / max(float(emb_norm), 1e-6)
+            
+            embeddings_list.append(emb_final.astype(np.float32))
+            valid_face_indices.append(i)
+        except Exception as e:
+            logger.warning("  Alignment/Embedding failed for face %d: %s", i, e)
+
+    if not embeddings_list:
+        return {
+            "file": fname,
+            "dimensions": f"{w}x{h}",
+            "faces_detected": len(faces),
+            "faces_recognized": 0,
+            "students": [],
+            "detection_ms": det_ms,
+            "recognition_ms": 0,
+        }
+
+    # Stack custom TTA embeddings
+    embeddings = np.vstack(embeddings_list)
+    embed_ms = (time.time() - t1) * 1000
+
+    # Step 4: Global Bipartite Mapping (Hungarian Algorithm)
+    t2 = time.time()
+    recognized_students = []
+    seen_ids = set()
+    annotated = image.copy()
+
+    total_enrolled = faiss_index.total_enrolled
+    if total_enrolled > 0:
+        # Extract entire FAISS universe
+        enrolled_embeddings = np.zeros((total_enrolled, 512), dtype=np.float32)
+        for i in range(total_enrolled):
+            enrolled_embeddings[i] = faiss_index.index.reconstruct(i)
+            
+        # Compute Cosine Similarity Matrix (N_faces x N_enrolled)
+        sim_matrix = embeddings @ enrolled_embeddings.T
+        
+        # Scipy Hungarian Algorithm optimizes minimum cost (Cost = 1.0 - Similarity)
+        cost_matrix = 1.0 - sim_matrix
+        face_inds, student_inds = scipy.optimize.linear_sum_assignment(cost_matrix)
+        
+        # Determine dynamically unmapped faces
+        assigned_faces = set(face_inds)
+        
+        # Process mathematically perfect non-overlapping assignment mapping
+        for r in range(len(face_inds)):
+            face_idx = face_inds[r]
+            stud_idx = student_inds[r]
+            sim = float(sim_matrix[face_idx, stud_idx])
+            
+            orig_idx = valid_face_indices[face_idx]
+            bbox = faces[orig_idx].bbox.astype(int)
+            
+            sid = faiss_index.student_ids[stud_idx] if stud_idx < len(faiss_index.student_ids) else "UNKNOWN"
+            name = faiss_index.get_student_name(sid) or sid
+            
+            if sim >= CONFIG["cosine_threshold"]:
+                logger.info("      Face %d (bbox %s) GLOBAL MATCH: %s (sim: %.3f)", orig_idx, list(bbox), name, sim)
+                color = GREEN
+                label = f"{name} ({sim:.2f})"
+                
+                if sid not in seen_ids:
+                    seen_ids.add(sid)
+                    recognized_students.append({
+                        "student_id": sid,
+                        "name": name,
+                        "similarity": round(sim, 4),
+                        "confidence": round((sim + 1.0) / 2.0, 4)
+                    })
+            else:
+                logger.info("      Face %d (bbox %s) match rejected: %s (sim: %.3f)", orig_idx, list(bbox), name, sim)
+                color = RED
+                label = "Unknown"
+                
+            # Draw bbox
+            bbox_orig = bbox.copy()
+            if scale_f != 1.0:
+                bbox_orig = (bbox / scale_f).astype(int)
+            
+            cv2.rectangle(annotated, (bbox_orig[0], bbox_orig[1]), (bbox_orig[2], bbox_orig[3]), color, 2)
+            (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+            cv2.rectangle(annotated, (bbox_orig[0], bbox_orig[1] - th - 8), (bbox_orig[0] + tw + 4, bbox_orig[1]), color, -1)
+            cv2.putText(annotated, label, (bbox_orig[0] + 2, bbox_orig[1] - 4),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
+                        
+        # Process leftover unassigned faces
+        unassigned_faces = set(range(len(embeddings))) - assigned_faces
+        for face_idx in unassigned_faces:
+            orig_idx = valid_face_indices[face_idx]
+            bbox = faces[orig_idx].bbox.astype(int)
+            logger.info("      Face %d (bbox %s) has NO candidates matrix mapping", orig_idx, list(bbox))
+            bbox_orig = bbox.copy()
+            if scale_f != 1.0:
+                bbox_orig = (bbox / scale_f).astype(int)
+            cv2.rectangle(annotated, (bbox_orig[0], bbox_orig[1]), (bbox_orig[2], bbox_orig[3]), RED, 2)
+            label = "Unknown"
+            (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+            cv2.rectangle(annotated, (bbox_orig[0], bbox_orig[1] - th - 8), (bbox_orig[0] + tw + 4, bbox_orig[1]), RED, -1)
+            cv2.putText(annotated, label, (bbox_orig[0] + 2, bbox_orig[1] - 4),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
+
+    search_ms = (time.time() - t2) * 1000
+    total_recog_ms = embed_ms + search_ms
+    logger.info("  [EMBED]  %d embeddings in %.1f ms", len(embeddings), embed_ms)
+    logger.info("  [SEARCH] Global Bipartite matrix optimized in %.1f ms", search_ms)
+
+    # Save annotated image
+    os.makedirs(CONFIG["output_dir"], exist_ok=True)
+    out_path = os.path.join(CONFIG["output_dir"], f"annotated_{fname}")
+    cv2.imwrite(out_path, annotated)
+    logger.info("  [SAVE]   Annotated → %s", out_path)
+
+    # Log recognized students
+    logger.info("  [RESULT] %d unique students matched:", len(recognized_students))
+    for s in recognized_students:
+        marker = "✓" if s["similarity"] >= 0.65 else "~"
+        logger.info("    %s %-25s (ID: %s, sim: %.4f)", marker, s["name"], s["student_id"], s["similarity"])
+
+    return {
+        "file": fname,
+        "dimensions": f"{w}x{h}",
+        "faces_detected": len(faces),
+        "faces_aligned": len(embeddings_list),
+        "faces_recognized": len(recognized_students),
+        "students": recognized_students,
+        "detection_ms": round(det_ms, 1),
+        "recognition_ms": round(total_recog_ms, 1),
+        "annotated_path": out_path,
+    }
+
+
+def main():
+    # Load pipeline
+    detector, recognizer, faiss_index = load_pipeline()
+
+    # Find test photos
+    photo_dir = CONFIG["photos_dir"]
+    photos = sorted(glob.glob(os.path.join(photo_dir, "*.jpeg")) +
+                    glob.glob(os.path.join(photo_dir, "*.jpg")) +
+                    glob.glob(os.path.join(photo_dir, "*.png")))
+
+    if not photos:
+        logger.error("No photos found in %s", photo_dir)
+        return
+
+    logger.info("=" * 60)
+    logger.info("SmartClass Group Photo Attendance Test")
+    logger.info("=" * 60)
+    logger.info("Photos found:    %d", len(photos))
+    logger.info("FAISS enrolled:  %d vectors", faiss_index.total_enrolled)
+    logger.info("Cosine threshold: %.2f", CONFIG["cosine_threshold"])
+    logger.info("Multi-scale:     %s", CONFIG["multi_scale"])
+    logger.info("")
+
+    # Process each photo
+    all_results = []
+    all_students = {}
+
+    for photo_path in photos:
+        result = process_photo(detector, recognizer, faiss_index, photo_path)
+        if result:
+            all_results.append(result)
+            for s in result.get("students", []):
+                sid = s["student_id"]
+                if sid not in all_students or s["similarity"] > all_students[sid]["best_similarity"]:
+                    all_students[sid] = {
+                        "name": s["name"],
+                        "student_id": sid,
+                        "best_similarity": s["similarity"],
+                        "seen_in": [],
+                    }
+                all_students[sid]["seen_in"].append(result["file"])
+
+    # ── Summary Report ────────────────────────────────────────────────────────
+    logger.info("")
+    logger.info("=" * 60)
+    logger.info("ATTENDANCE SUMMARY REPORT")
+    logger.info("=" * 60)
+
+    total_faces = sum(r["faces_detected"] for r in all_results)
+    total_recognized = len(all_students)
+    high_conf = sum(1 for s in all_students.values() if s["best_similarity"] >= CONFIG["cosine_threshold"])
+    low_conf = total_recognized - high_conf
+
+    logger.info("Total photos processed:        %d", len(all_results))
+    logger.info("Total faces detected:          %d", total_faces)
+    logger.info("Unique students recognized:    %d", total_recognized)
+    logger.info("  Matched (>= threshold):      %d", high_conf)
+    logger.info("  Matched (< threshold):       %d", low_conf)
+    logger.info("")
+
+    # Per-photo table
+    logger.info("Per-Photo Breakdown:")
+    logger.info("%-45s %6s %6s %8s", "Photo", "Faces", "Match", "Time(ms)")
+    logger.info("-" * 70)
+    for r in all_results:
+        logger.info("%-45s %6d %6d %8.0f",
+                     r["file"][:45], r["faces_detected"],
+                     r["faces_recognized"],
+                     r["detection_ms"] + r["recognition_ms"])
+
+    # Attendance roster
+    logger.info("")
+    logger.info("ATTENDANCE ROSTER (sorted by name):")
+    logger.info("-" * 70)
+    for sid in sorted(all_students, key=lambda x: all_students[x]["name"]):
+        s = all_students[sid]
+        status = "PRESENT ✓" if s["best_similarity"] >= CONFIG["cosine_threshold"] else "REVIEW ~"
+        logger.info("  %-25s %-12s sim=%.3f  %s  (in %d photos)",
+                     s["name"], s["student_id"],
+                     s["best_similarity"], status, len(s["seen_in"]))
+
+    # Save JSON report
+    report = {
+        "test_timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "config": {
+            "cosine_threshold": CONFIG["cosine_threshold"],
+            "multi_scale": CONFIG["multi_scale"],
+            "total_enrolled": faiss_index.total_enrolled,
+        },
+        "summary": {
+            "photos_processed": len(all_results),
+            "total_faces_detected": total_faces,
+            "unique_students_recognized": total_recognized,
+            "high_confidence": high_conf,
+            "low_confidence": low_conf,
+        },
+        "per_photo": all_results,
+        "attendance_roster": list(all_students.values()),
+    }
+
+    os.makedirs(CONFIG["output_dir"], exist_ok=True)
+    report_path = os.path.join(CONFIG["output_dir"], "attendance_report.json")
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2, ensure_ascii=False)
+    logger.info("")
+    logger.info("Full report saved → %s", report_path)
+    logger.info("Annotated images  → %s/", CONFIG["output_dir"])
+
+
+if __name__ == "__main__":
+    main()

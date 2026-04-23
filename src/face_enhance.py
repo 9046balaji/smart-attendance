@@ -125,6 +125,12 @@ def enhance_face(crop: np.ndarray) -> np.ndarray:
     if crop is None or crop.size == 0:
         return crop
 
+    if crop.dtype in [np.float32, np.float64]:
+        if crop.max() <= 1.0:
+            crop = (crop * 255).clip(0, 255).astype(np.uint8)
+        else:
+            crop = crop.clip(0, 255).astype(np.uint8)
+
     # Analyze crop
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     mean_val = float(gray.mean())

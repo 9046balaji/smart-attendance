@@ -571,3 +571,13 @@ class FAISSIndex:
     def total_enrolled(self) -> int:
         with self._lock:
             return self._index.ntotal if self._index else 0
+
+    @property
+    def index(self) -> Optional[faiss.Index]:
+        with self._lock:
+            return self._index
+
+    @property
+    def student_ids(self) -> list[str]:
+        with self._lock:
+            return list(self._student_ids)
