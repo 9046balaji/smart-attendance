@@ -1,0 +1,662 @@
+import { useState, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import PageHeader from '@/components/ui/PageHeader';
+import GlassCard from '@/components/ui/GlassCard';
+import MetricCard from '@/components/ui/MetricCard';
+import FilterBar from '@/components/ui/FilterBar';
+import Badge from '@/components/ui/Badge';
+import { useStudents, useStudentStats } from '@/hooks/useStudents';
+import { 
+  Users, FileText, Download, Printer, BarChart3, 
+  GraduationCap, UserCheck, AlertTriangle, Award,
+  ChevronRight, FileSpreadsheet, Eye, Filter
+} from 'lucide-react';
+import { format } from 'date-fns';
+
+type ReportType = 'enrollment' | 'branch' | 'year' | 'section' | 'summary' | 'attendance';
+
+interface ReportConfig {
+  id: ReportType;
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  color: string;
+}
+
+const REPORT_TYPES: ReportConfig[] = [
+  {
+    id: 'enrollment',
+    title: 'Enrollment Report',
+    description: 'Complete student enrollment status with biometric details',
+    icon: <UserCheck className="w-6 h-6" />,
+    color: 'blue',
+  },
+  {
+    id: 'branch',
+    title: 'Branch-wise Report',
+    description: 'Detailed breakdown by department/branch',
+    icon: <GraduationCap className="w-6 h-6" />,
+    color: 'green',
+  },
+  {
+    id: 'year',
+    title: 'Year-wise Report',
+    description: 'Student distribution across academic years',
+    icon: <BarChart3 className="w-6 h-6" />,
+    color: 'violet',
+  },
+  {
+    id: 'section',
+    title: 'Section-wise Report',
+    description: 'Section distribution and capacity analysis',
+    icon: <Users className="w-6 h-6" />,
+    color: 'orange',
+  },
+  {
+    id: 'summary',
+    title: 'Summary Report',
+    description: 'Comprehensive overview with all key metrics',
+    icon: <FileText className="w-6 h-6" />,
+    color: 'cyan',
+  },
+  {
+    id: 'attendance',
+    title: 'Attendance Report',
+    description: 'Student attendance patterns and statistics',
+    icon: <AlertTriangle className="w-6 h-6" />,
+    color: 'red',
+  },
+];
+
+const colorClasses: Record<string, { bg: string; text: string; border: string; light: string }> = {
+  blue: { bg: 'bg-blue-500', text: 'text-blue-600', border: 'border-blue-200', light: 'bg-blue-50' },
+  green: { bg: 'bg-green-500', text: 'text-green-600', border: 'border-green-200', light: 'bg-green-50' },
+  violet: { bg: 'bg-violet-500', text: 'text-violet-600', border: 'border-violet-200', light: 'bg-violet-50' },
+  orange: { bg: 'bg-orange-500', text: 'text-orange-600', border: 'border-orange-200', light: 'bg-orange-50' },
+  cyan: { bg: 'bg-cyan-500', text: 'text-cyan-600', border: 'border-cyan-200', light: 'bg-cyan-50' },
+  red: { bg: 'bg-red-500', text: 'text-red-600', border: 'border-red-200', light: 'bg-red-50' },
+};
+
+export default function StudentReports() {
+  const [selectedReport, setSelectedReport] = useState<ReportType | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [filters, setFilters] = useState({
+    department: '',
+    year: 0,
+    section: '',
+    search: '',
+    page: 1,
+    per_page: 1000,
+  });
+
+  const { data: studentsData, isLoading } = useStudents(filters);
+  const { data: stats } = useStudentStats();
+
+  const students = studentsData?.items || [];
+
+  // Calculate report data
+  const reportData = useMemo(() => {
+    const totalStudents = students.length;
+    const enrolledCount = students.filter(s => s.face_enrolled).length;
+    const notEnrolledCount = totalStudents - enrolledCount;
+    const enrollmentRate = totalStudents > 0 ? ((enrolledCount / totalStudents) * 100).toFixed(1) : '0.0';
+
+    // Branch breakdown
+    const branchMap = new Map<string, number>();
+    students.forEach(s => {
+      branchMap.set(s.department, (branchMap.get(s.department) || 0) + 1);
+    });
+
+    // Year breakdown
+    const yearMap = new Map<number, number>();
+    students.forEach(s => {
+      yearMap.set(s.year, (yearMap.get(s.year) || 0) + 1);
+    });
+
+    // Section breakdown
+    const sectionMap = new Map<string, number>();
+    students.forEach(s => {
+      sectionMap.set(s.section, (sectionMap.get(s.section) || 0) + 1);
+    });
+
+    return {
+      totalStudents,
+      enrolledCount,
+      notEnrolledCount,
+      enrollmentRate,
+      branches: Array.from(branchMap.entries()).map(([name, count]) => ({ name, count, percent: ((count / totalStudents) * 100).toFixed(1) })),
+      years: Array.from(yearMap.entries()).map(([year, count]) => ({ year, count, percent: ((count / totalStudents) * 100).toFixed(1) })),
+      sections: Array.from(sectionMap.entries()).map(([name, count]) => ({ name, count, percent: ((count / totalStudents) * 100).toFixed(1) })),
+    };
+  }, [students]);
+
+  const branches = useMemo(() => 
+    Array.from(new Set(students.map(s => s.department))).sort(),
+    [students]
+  );
+
+  const years = useMemo(() => 
+    Array.from(new Set(students.map(s => s.year))).sort(),
+    [students]
+  );
+
+  const sections = useMemo(() => 
+    Array.from(new Set(students.map(s => s.section))).sort(),
+    [students]
+  );
+
+  // Generate and download CSV
+  const handleExportCSV = () => {
+    const headers = ['Student ID', 'Name', 'Roll Number', 'Branch', 'Year', 'Section', 'DOB', 'Face Enrolled'];
+    const rows = students.map(s => [
+      s.student_id,
+      s.name,
+      s.roll_number,
+      s.department,
+      s.year,
+      s.section,
+      s.dob ? format(new Date(s.dob), 'yyyy-MM-dd') : '',
+      s.face_enrolled ? 'Yes' : 'No',
+    ]);
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `student-report-${selectedReport || 'enrollment'}-${format(new Date(), 'yyyy-MM-dd')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Print report
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const selectedReportConfig = REPORT_TYPES.find(r => r.id === selectedReport);
+  const colors = selectedReportConfig ? colorClasses[selectedReportConfig.color] : colorClasses.blue;
+
+  return (
+    <div className="min-h-screen bg-white text-black">
+      <div className="container mx-auto px-6 py-8">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
+          <PageHeader
+            title="Student Reports Dashboard"
+            subtitle="Generate and export comprehensive student reports"
+            actions={
+              <div className="flex gap-2">
+                <button 
+                  onClick={handleExportCSV}
+                  disabled={!selectedReport}
+                  className={`px-4 py-2 text-sm rounded-lg flex items-center gap-2 transition-all ${
+                    selectedReport 
+                      ? 'bg-green-500 text-white hover:bg-green-600' 
+                      : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  Export CSV
+                </button>
+                <button 
+                  onClick={handlePrint}
+                  disabled={!selectedReport}
+                  className={`px-4 py-2 text-sm rounded-lg flex items-center gap-2 transition-all ${
+                    selectedReport 
+                      ? 'bg-blue-500 text-white hover:bg-blue-600' 
+                      : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <Printer className="w-4 h-4" />
+                  Print Report
+                </button>
+              </div>
+            }
+          />
+
+          {/* Filters */}
+          <FilterBar onReset={() => setFilters({ department: '', year: 0, section: '', search: '', page: 1, per_page: 1000 })}>
+            <select 
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              value={filters.department}
+              onChange={(e) => setFilters({ ...filters, department: e.target.value })}
+            >
+              <option value="">All Branches</option>
+              {branches.map(b => <option key={b} value={b}>{b}</option>)}
+            </select>
+            <select 
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              value={filters.year}
+              onChange={(e) => setFilters({ ...filters, year: parseInt(e.target.value) })}
+            >
+              <option value="0">All Years</option>
+              {years.map(y => <option key={y} value={y}>Year {y}</option>)}
+            </select>
+            <select 
+              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              value={filters.section}
+              onChange={(e) => setFilters({ ...filters, section: e.target.value })}
+            >
+              <option value="">All Sections</option>
+              {sections.map(s => <option key={s} value={s}>Section {s}</option>)}
+            </select>
+          </FilterBar>
+
+          {/* Quick Stats */}
+          <section className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <MetricCard
+              title="Total Students"
+              value={reportData.totalStudents}
+              icon={<Users className="w-5 h-5" />}
+              glow="cyan"
+            />
+            <MetricCard
+              title="Face Enrolled"
+              value={reportData.enrolledCount}
+              icon={<UserCheck className="w-5 h-5" />}
+              glow="green"
+            />
+            <MetricCard
+              title="Pending"
+              value={reportData.notEnrolledCount}
+              icon={<AlertTriangle className="w-5 h-5" />}
+              glow="red"
+            />
+            <MetricCard
+              title="Enrollment Rate"
+              value={reportData.enrollmentRate}
+              unit="%"
+              icon={<Award className="w-5 h-5" />}
+              glow="violet"
+            />
+          </section>
+
+          {/* Report Type Selection */}
+          <section>
+            <h2 className="text-xl font-bold text-black mb-4 flex items-center gap-2">
+              <FileText className="w-5 h-5" />
+              Select Report Type
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {REPORT_TYPES.map((report, index) => {
+                const isSelected = selectedReport === report.id;
+                const reportColors = colorClasses[report.color];
+                
+                return (
+                  <motion.div
+                    key={report.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.05 }}
+                    onClick={() => setSelectedReport(report.id)}
+                    className={`
+                      relative p-6 rounded-xl border-2 cursor-pointer transition-all
+                      ${isSelected 
+                        ? `${reportColors.border} ${reportColors.light}` 
+                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                      }
+                    `}
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className={`p-3 rounded-xl ${reportColors.light} ${reportColors.text}`}>
+                        {report.icon}
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-bold text-black mb-1">{report.title}</h3>
+                        <p className="text-sm text-slate-600">{report.description}</p>
+                      </div>
+                      {isSelected && (
+                        <div className={`absolute top-4 right-4 w-6 h-6 ${reportColors.bg} rounded-full flex items-center justify-center`}>
+                          <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          </svg>
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-4 flex items-center justify-between">
+                      <button 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedReport(report.id);
+                          setShowPreview(true);
+                        }}
+                        className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                      >
+                        <Eye className="w-4 h-4" />
+                        Preview
+                      </button>
+                      <button 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedReport(report.id);
+                        }}
+                        className={`text-sm ${reportColors.text} flex items-center gap-1`}
+                      >
+                        Select
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Report Preview */}
+          <AnimatePresence>
+            {showPreview && selectedReport && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+              >
+                <GlassCard className="overflow-hidden">
+                  <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200">
+                    <div>
+                      <h3 className="text-xl font-bold text-black">
+                        {selectedReportConfig?.title} Preview
+                      </h3>
+                      <p className="text-sm text-slate-600">
+                        Generated on {format(new Date(), 'MMMM dd, yyyy')}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={handleExportCSV}
+                        className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 flex items-center gap-2"
+                      >
+                        <Download className="w-4 h-4" />
+                        Export CSV
+                      </button>
+                      <button 
+                        onClick={handlePrint}
+                        className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 flex items-center gap-2"
+                      >
+                        <Printer className="w-4 h-4" />
+                        Print
+                      </button>
+                      <button 
+                        onClick={() => setShowPreview(false)}
+                        className="px-4 py-2 bg-slate-200 text-black rounded-lg hover:bg-slate-300"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Report Content Based on Type */}
+                  <div className="space-y-6">
+                    {/* Enrollment Report */}
+                    {selectedReport === 'enrollment' && (
+                      <>
+                        <div className="grid grid-cols-3 gap-4">
+                          <div className="bg-blue-50 rounded-lg p-4 text-center">
+                            <p className="text-3xl font-bold text-blue-600">{reportData.totalStudents}</p>
+                            <p className="text-sm text-slate-600">Total Students</p>
+                          </div>
+                          <div className="bg-green-50 rounded-lg p-4 text-center">
+                            <p className="text-3xl font-bold text-green-600">{reportData.enrolledCount}</p>
+                            <p className="text-sm text-slate-600">Enrolled</p>
+                          </div>
+                          <div className="bg-red-50 rounded-lg p-4 text-center">
+                            <p className="text-3xl font-bold text-red-600">{reportData.notEnrolledCount}</p>
+                            <p className="text-sm text-slate-600">Not Enrolled</p>
+                          </div>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead className="bg-slate-100">
+                              <tr>
+                                <th className="px-4 py-2 text-left">Student ID</th>
+                                <th className="px-4 py-2 text-left">Name</th>
+                                <th className="px-4 py-2 text-left">Roll No</th>
+                                <th className="px-4 py-2 text-left">Branch</th>
+                                <th className="px-4 py-2 text-center">Year</th>
+                                <th className="px-4 py-2 text-center">Section</th>
+                                <th className="px-4 py-2 text-center">Enrolled</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {students.slice(0, 10).map((s, i) => (
+                                <tr key={s.student_id} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                                  <td className="px-4 py-2">{s.student_id}</td>
+                                  <td className="px-4 py-2">{s.name}</td>
+                                  <td className="px-4 py-2">{s.roll_number}</td>
+                                  <td className="px-4 py-2">{s.department}</td>
+                                  <td className="px-4 py-2 text-center">{s.year}</td>
+                                  <td className="px-4 py-2 text-center">{s.section}</td>
+                                  <td className="px-4 py-2 text-center">
+                                    <span className={`px-2 py-1 rounded text-xs ${s.face_enrolled ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                      {s.face_enrolled ? 'Yes' : 'No'}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        {students.length > 10 && (
+                          <p className="text-center text-sm text-slate-500">
+                            Showing 10 of {students.length} students. Export CSV for complete data.
+                          </p>
+                        )}
+                      </>
+                    )}
+
+                    {/* Branch-wise Report */}
+                    {selectedReport === 'branch' && (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="bg-slate-100">
+                            <tr>
+                              <th className="px-4 py-2 text-left">Branch</th>
+                              <th className="px-4 py-2 text-right">Count</th>
+                              <th className="px-4 py-2 text-right">Percentage</th>
+                              <th className="px-4 py-2 text-left">Progress</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {reportData.branches.map((b, i) => (
+                              <tr key={b.name} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                                <td className="px-4 py-2 font-medium">{b.name}</td>
+                                <td className="px-4 py-2 text-right">{b.count}</td>
+                                <td className="px-4 py-2 text-right">{b.percent}%</td>
+                                <td className="px-4 py-2">
+                                  <div className="w-full bg-slate-200 rounded-full h-2">
+                                    <div 
+                                      className="bg-blue-500 h-2 rounded-full" 
+                                      style={{ width: `${b.percent}%` }}
+                                    />
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {/* Year-wise Report */}
+                    {selectedReport === 'year' && (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="bg-slate-100">
+                            <tr>
+                              <th className="px-4 py-2 text-left">Year</th>
+                              <th className="px-4 py-2 text-right">Count</th>
+                              <th className="px-4 py-2 text-right">Percentage</th>
+                              <th className="px-4 py-2 text-left">Progress</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {reportData.years.map((y, i) => (
+                              <tr key={y.year} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                                <td className="px-4 py-2 font-medium">Year {y.year}</td>
+                                <td className="px-4 py-2 text-right">{y.count}</td>
+                                <td className="px-4 py-2 text-right">{y.percent}%</td>
+                                <td className="px-4 py-2">
+                                  <div className="w-full bg-slate-200 rounded-full h-2">
+                                    <div 
+                                      className="bg-violet-500 h-2 rounded-full" 
+                                      style={{ width: `${y.percent}%` }}
+                                    />
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {/* Section-wise Report */}
+                    {selectedReport === 'section' && (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="bg-slate-100">
+                            <tr>
+                              <th className="px-4 py-2 text-left">Section</th>
+                              <th className="px-4 py-2 text-right">Count</th>
+                              <th className="px-4 py-2 text-right">Percentage</th>
+                              <th className="px-4 py-2 text-left">Progress</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {reportData.sections.map((s, i) => (
+                              <tr key={s.name} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                                <td className="px-4 py-2 font-medium">Section {s.name}</td>
+                                <td className="px-4 py-2 text-right">{s.count}</td>
+                                <td className="px-4 py-2 text-right">{s.percent}%</td>
+                                <td className="px-4 py-2">
+                                  <div className="w-full bg-slate-200 rounded-full h-2">
+                                    <div 
+                                      className="bg-orange-500 h-2 rounded-full" 
+                                      style={{ width: `${s.percent}%` }}
+                                    />
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {/* Summary Report */}
+                    {selectedReport === 'summary' && (
+                      <div className="space-y-6">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                          <div className="bg-blue-50 rounded-lg p-4 text-center">
+                            <p className="text-2xl font-bold text-blue-600">{reportData.totalStudents}</p>
+                            <p className="text-xs text-slate-600">Total Students</p>
+                          </div>
+                          <div className="bg-green-50 rounded-lg p-4 text-center">
+                            <p className="text-2xl font-bold text-green-600">{reportData.branches.length}</p>
+                            <p className="text-xs text-slate-600">Branches</p>
+                          </div>
+                          <div className="bg-violet-50 rounded-lg p-4 text-center">
+                            <p className="text-2xl font-bold text-violet-600">{reportData.years.length}</p>
+                            <p className="text-xs text-slate-600">Years</p>
+                          </div>
+                          <div className="bg-orange-50 rounded-lg p-4 text-center">
+                            <p className="text-2xl font-bold text-orange-600">{reportData.sections.length}</p>
+                            <p className="text-xs text-slate-600">Sections</p>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div>
+                            <h4 className="font-bold text-black mb-3">Top Branches</h4>
+                            {reportData.branches.slice(0, 5).map((b, i) => (
+                              <div key={b.name} className="flex justify-between items-center py-2 border-b border-slate-100">
+                                <span className="text-sm">{b.name}</span>
+                                <span className="text-sm font-medium">{b.count} ({b.percent}%)</span>
+                              </div>
+                            ))}
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-black mb-3">Year Distribution</h4>
+                            {reportData.years.map((y, i) => (
+                              <div key={y.year} className="flex justify-between items-center py-2 border-b border-slate-100">
+                                <span className="text-sm">Year {y.year}</span>
+                                <span className="text-sm font-medium">{y.count} ({y.percent}%)</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Attendance Report */}
+                    {selectedReport === 'attendance' && (
+                      <div className="text-center py-12">
+                        <AlertTriangle className="w-16 h-16 text-orange-500 mx-auto mb-4" />
+                        <h3 className="text-xl font-bold text-black mb-2">Attendance Report</h3>
+                        <p className="text-slate-600 mb-4">
+                          This report requires attendance data from the backend API.
+                        </p>
+                        <p className="text-sm text-slate-500">
+                          Connect to the backend to view attendance analytics.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </GlassCard>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Selected Report Action Bar */}
+          {selectedReport && !showPreview && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black text-white px-6 py-3 rounded-xl shadow-2xl flex items-center gap-4"
+            >
+              <span className="text-sm">
+                <span className="font-bold">{selectedReportConfig?.title}</span> selected
+              </span>
+              <div className="flex gap-2">
+                <button 
+                  onClick={() => setShowPreview(true)}
+                  className="px-4 py-2 bg-blue-500 rounded-lg hover:bg-blue-600 flex items-center gap-2"
+                >
+                  <Eye className="w-4 h-4" />
+                  Preview
+                </button>
+                <button 
+                  onClick={handleExportCSV}
+                  className="px-4 py-2 bg-green-500 rounded-lg hover:bg-green-600 flex items-center gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  Export CSV
+                </button>
+                <button 
+                  onClick={handlePrint}
+                  className="px-4 py-2 bg-slate-600 rounded-lg hover:bg-slate-500 flex items-center gap-2"
+                >
+                  <Printer className="w-4 h-4" />
+                  Print
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </motion.div>
+      </div>
+
+      {/* Print Styles */}
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          .glass, .glass * { visibility: visible; }
+          .glass { position: absolute; left: 0; top: 0; width: 100%; }
+          button, .fixed { display: none !important; }
+        }
+      `}</style>
+    </div>
+  );
+}
