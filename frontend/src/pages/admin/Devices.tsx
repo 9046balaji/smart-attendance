@@ -29,7 +29,7 @@ export default function Devices() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0f1e] text-slate-200 p-8 pb-20 font-sans">
+    <div className="min-h-screen bg-white text-black p-8 pb-20 font-sans">
       <div className="max-w-7xl mx-auto space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>

@@ -534,9 +534,9 @@ export default function Students() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0a0f1e] text-white p-6">
+    <div className="min-h-screen bg-white text-black p-6">
       <div className="mb-8">
-        <h1 className="text-3xl font-semibold font-sora mb-6">Student Management</h1>
+        <h1 className="text-3xl font-semibold font-sora mb-6 text-black">Student Management</h1>
         <div className="flex gap-2 border-b border-white/10">
           {tabs.map((tab) => (
             <button

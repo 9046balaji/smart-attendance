@@ -9,7 +9,7 @@ export default function Unauthorized() {
   const { user } = useAuthStore()
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden" style={{ background: '#0a0f1e' }}>
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden" style={{ background: '#ffffff' }}>
       {/* Animated background orbs */}
       <div className="absolute inset-0 overflow-hidden">
         <motion.div
