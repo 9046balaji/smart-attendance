@@ -53,7 +53,7 @@ CONFIG = {
     "output_dir": str(BASE_DIR / "test_output"),
     "conf_threshold": 0.45,
     "nms_threshold": 0.4,
-    "cosine_threshold": 0.20,  # Hyper-aggressive threshold assuming Hungarian Matrix locks out identical greedy matches
+    "cosine_threshold": 0.22,  # Optimized threshold for V4 sequential enhancement (142+ students)
     "multi_scale": True,
     "scales": [0.5, 1.0, 1.5, 2.0],  # Increased scale to 2x
     "tile_size": 640,

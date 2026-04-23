@@ -116,47 +116,73 @@ def apply_retinex_to_face(crop: np.ndarray) -> np.ndarray:
         
     return blended
 
+def gray_world_white_balance(img: np.ndarray) -> np.ndarray:
+    """Simplest white balance algorithm to normalize lighting temperature."""
+    img_float = img.astype(np.float32)
+    avg_r = np.mean(img_float[:, :, 2])
+    avg_g = np.mean(img_float[:, :, 1])
+    avg_b = np.mean(img_float[:, :, 0])
+    avg_gray = (avg_r + avg_g + avg_b) / 3.0
+    
+    img_float[:, :, 0] *= (avg_gray / (avg_b + 1e-6))
+    img_float[:, :, 1] *= (avg_gray / (avg_g + 1e-6))
+    img_float[:, :, 2] *= (avg_gray / (avg_r + 1e-6))
+    
+    return np.clip(img_float, 0, 255).astype(np.uint8)
+
+def unsharp_mask(img: np.ndarray, sigma: float=1.0, strength: float=0.8) -> np.ndarray:
+    """Identity-preserving sharpening using Unsharp Masking technique."""
+    blurred = cv2.GaussianBlur(img, (0, 0), sigma)
+    sharpened = cv2.addWeighted(img, 1.0 + strength, blurred, -strength, 0)
+    return sharpened
+
 def enhance_face(crop: np.ndarray) -> np.ndarray:
     """
-    Dynamic Enhancement Pipeline (V3).
-    Routes faces through specialized enhancement blocks based on 
-    image quality, brightness, and contrast.
+    Advanced Sequential Face Restoration Pipeline (V4 - Surveillance Grade).
+    
+    Applies a fixed chain of restoration steps to ensure consistent feature recovery:
+    1. White Balance -> 2. Multi-Scale Retinex -> 3. Adaptive CLAHE -> 4. Smart Denoising -> 5. USM
     """
     if crop is None or crop.size == 0:
         return crop
 
+    # Ensure uint8
     if crop.dtype in [np.float32, np.float64]:
         if crop.max() <= 1.0:
             crop = (crop * 255).clip(0, 255).astype(np.uint8)
         else:
             crop = crop.clip(0, 255).astype(np.uint8)
 
-    # Analyze crop
-    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    mean_val = float(gray.mean())
-    std_val = float(gray.std())
-    h, w = crop.shape[:2]
+    # 1. Normalize Color Temperature (White Balance)
+    res = gray_world_white_balance(crop)
     
-    # 1. Dark or deeply shadowed -> Multi-Scale Retinex with Color Restoration
-    if mean_val < 65:
-        return apply_retinex_to_face(crop)
-        
-    # 2. Low Contrast (washed out from ambient glare or distance) -> CLAHE
-    if std_val < 40:
-        lab = cv2.cvtColor(crop, cv2.COLOR_BGR2LAB)
-        l, a, b = cv2.split(lab)
-        clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(4, 4))
-        l = clahe.apply(l)
-        return cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR)
-        
-    # 3. Small Face (< 60px context) -> Apply Identity-Preserving Sharpening
-    if max(w, h) < 60:
-        # Note: In offline/high-end edge, this routes to Real-ESRGAN.
-        # Fallback to Laplacian sharpening for real-time inference constraints.
-        kernel = np.array([[0, -0.5, 0], 
-                           [-0.5, 3, -0.5], 
-                           [0, -0.5, 0]])
-        return cv2.filter2D(crop, -1, kernel)
-        
-    # 4. Optimal Face Quality -> Keep original to avoid hallucinating noise
-    return crop.copy()
+    # 2. Shadow Recovery (Multi-Scale Retinex)
+    # We apply MSR softly (blended) to avoid over-brightening already bright faces
+    msr_img = apply_retinex_to_face(res)
+    gray = cv2.cvtColor(res, cv2.COLOR_BGR2GRAY)
+    brightness = float(gray.mean())
+    
+    # Blend MSR based on brightness (more MSR for darker faces)
+    alpha = max(0.15, min(0.7, (130 - brightness) / 100.0))
+    res = cv2.addWeighted(msr_img, alpha, res, 1.0 - alpha, 0)
+    
+    # 3. Local Detail Contrast (Adaptive CLAHE in LAB)
+    lab = cv2.cvtColor(res, cv2.COLOR_BGR2LAB)
+    l, a, b = cv2.split(lab)
+    # Balanced CLAHE: 1.2 limit to prevent grain explosion
+    clahe = cv2.createCLAHE(clipLimit=1.2, tileGridSize=(4, 4))
+    l = clahe.apply(l)
+    res = cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR)
+    
+    # 4. Smart Denoising (Only for extremely low-res crops)
+    h, w = res.shape[:2]
+    if max(h, w) < 40: # Only very small faces
+        # Very subtle denoising
+        res = cv2.GaussianBlur(res, (3, 3), 0.3)
+    
+    # 5. Identity-Preserving Sharpening (Unsharp Mask)
+    # Refined strengths for MobileFaceNet sensitivity
+    strength = 0.4 if max(h, w) > 80 else 0.9
+    res = unsharp_mask(res, sigma=1.0, strength=strength)
+    
+    return np.clip(res, 0, 255).astype(np.uint8)
