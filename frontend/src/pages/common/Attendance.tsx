@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+
 import { format } from 'date-fns';
 import {
   Calendar,
   CheckSquare,
   ClipboardCheck,
-  GraduationCap,
-  Layers,
   Search,
   SendHorizontal,
   Users,
@@ -64,7 +63,6 @@ function getYearLabel(batchYearStr: string): string {
   const batchYear = parseInt(batchYearStr, 10);
   if (isNaN(batchYear)) return batchYearStr;
   const currentDate = new Date();
-  // Assume generic Indian engineering academic year turnover in July (month index 6)
   const currentAcademicYear = currentDate.getMonth() < 6 ? currentDate.getFullYear() - 1 : currentDate.getFullYear();
   const yearNumber = currentAcademicYear - batchYear + 1;
   
@@ -254,74 +252,78 @@ export default function Attendance(): JSX.Element {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0f1e] p-6 pb-20 text-slate-200 md:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-black p-5 pb-16 md:p-8 font-sans">
+      <div className="mx-auto max-w-7xl space-y-5">
+        <div className="group rounded-2xl border border-slate-200 bg-white p-5 backdrop-blur-2xl shadow-lg ring-1 ring-blue-500/10 relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-r from-blue-500/5 to-transparent blur-xl opacity-75 group-hover:opacity-100 transition-opacity duration-700" />
+          <div className="relative flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-bold text-white">Section Attendance</h1>
-              <p className="mt-2 flex items-center text-sm text-slate-400">
-                <Calendar className="mr-2 h-4 w-4" />
-                Staff marking flow: Year / Department / Branch / Section / Submit
+              <h1 className="text-2xl font-bold font-sora bg-gradient-to-r from-black via-blue-600 to-slate-700 bg-clip-text text-transparent drop-shadow-sm mb-1">Section Attendance</h1>
+              <p className="flex items-center text-sm text-slate-700">
+                <Calendar className="mr-2 h-4 w-4 text-blue-500" />
+                Staff marking flow: Year → Department → Branch → Section → Submit
               </p>
             </div>
-            <div className="rounded-xl border border-cyan/30 bg-cyan/10 px-4 py-3 text-sm text-cyan">
-              Date: {format(new Date(selectedDate), 'dd MMM yyyy')}
+            <div className="rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-blue-100/50 px-4 py-2.5 text-sm font-semibold text-blue-700 shadow-md ring-1 ring-blue-500/10 backdrop-blur-xl">
+              📅 Date: <span className="font-mono ml-1">{format(new Date(selectedDate), 'dd MMM yyyy')}</span>
             </div>
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-          <aside className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl">
+        <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
+          <aside className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 backdrop-blur-2xl shadow-lg ring-1 ring-slate-200 transition-all duration-500 group">
             <div>
-              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Attendance Date</label>
+              <label className="mb-2 block text-[10px] uppercase tracking-wider font-semibold text-slate-700">📅 Attendance Date</label>
+
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(event) => setSelectedDate(event.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-black outline-none ring-blue-500/30 focus:ring-2 focus:ring-blue-400/50 focus:shadow-lg focus:shadow-blue-500/20 transition-all duration-300 hover:border-blue-400 hover:bg-blue-50 placeholder:text-slate-400"
               />
             </div>
-
             <div>
-              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Year</label>
+              <label className="mb-2 block text-[10px] uppercase tracking-wider font-semibold text-slate-700">📚 Year</label>
+
               <select
                 value={selectedYear}
                 onChange={(event) => setSelectedYear(event.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-black outline-none ring-blue-500/30 focus:ring-2 focus:ring-blue-400/50 focus:shadow-lg focus:shadow-blue-500/20 transition-all duration-300 hover:border-blue-400 hover:bg-blue-50"
               >
                 {years.map((year) => (
-                  <option key={year} value={year}>
-                    {getYearLabel(year)}
+                  <option key={year} value={year} className="bg-white text-black">
+                    {getYearLabel(year)} ({year})
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Department</label>
+              <label className="mb-2 block text-[10px] uppercase tracking-wider font-semibold text-slate-700">🏛️ Department</label>
+
               <select
                 value={selectedDepartment}
                 onChange={(event) => setSelectedDepartment(event.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-black outline-none ring-blue-500/30 focus:ring-2 focus:ring-blue-400/50 focus:shadow-lg focus:shadow-blue-500/20 transition-all duration-300 hover:border-blue-400 hover:bg-blue-50"
               >
-                {departments.map((department) => (
-                  <option key={department} value={department}>
-                    {department}
+                {departments.map((dept) => (
+                  <option key={dept} value={dept} className="bg-white text-black">
+                    {dept}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Branch</label>
+              <label className="mb-2 block text-[10px] uppercase tracking-wider font-semibold text-slate-700">🌿 Branch</label>
+
               <select
                 value={selectedBranch}
                 onChange={(event) => setSelectedBranch(event.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-black outline-none ring-blue-500/30 focus:ring-2 focus:ring-blue-400/50 focus:shadow-lg focus:shadow-blue-500/20 transition-all duration-300 hover:border-blue-400 hover:bg-blue-50"
               >
                 {branches.map((branch) => (
-                  <option key={branch} value={branch}>
+                  <option key={branch} value={branch} className="bg-white text-black">
                     {branch}
                   </option>
                 ))}
@@ -329,14 +331,15 @@ export default function Attendance(): JSX.Element {
             </div>
 
             <div>
-              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Section</label>
+              <label className="mb-2 block text-[10px] uppercase tracking-wider font-semibold text-slate-700">📂 Section</label>
+
               <select
                 value={selectedSection}
                 onChange={(event) => setSelectedSection(event.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-black outline-none ring-blue-500/30 focus:ring-2 focus:ring-blue-400/50 focus:shadow-lg focus:shadow-blue-500/20 transition-all duration-300 hover:border-blue-400 hover:bg-blue-50"
               >
                 {sections.map((section) => (
-                  <option key={section} value={section}>
+                  <option key={section} value={section} className="bg-white text-black">
                     {section}
                   </option>
                 ))}
@@ -344,148 +347,140 @@ export default function Attendance(): JSX.Element {
             </div>
 
             <div>
-              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Session</label>
-              <select
-                value={selectedSessionId}
-                onChange={(event) => setSelectedSessionId(event.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
-              >
-                <option value="">Select session for submit</option>
-                {sessions.map((session) => (
-                  <option key={session.id} value={session.id}>
-                    {session.subject_name || session.subject_code} | {session.section} | {session.session_type}
-                  </option>
-                ))}
-              </select>
-              {sessionsLoading && <p className="mt-2 text-xs text-slate-500">Loading sessions...</p>}
-            </div>
+              <label className="mb-2 block text-[10px] uppercase tracking-wider font-semibold text-slate-700">🔑 Manual Session ID</label>
 
-            <div>
-              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Manual Session ID</label>
+
               <input
                 value={manualSessionId}
                 onChange={(event) => setManualSessionId(event.target.value)}
                 placeholder="Paste UUID if session is missing"
-                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 placeholder:text-slate-500 focus:ring"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-black outline-none ring-blue-500/30 focus:ring-2 focus:ring-blue-400/50 focus:shadow-lg focus:shadow-blue-500/20 transition-all duration-300 hover:border-blue-400 hover:bg-blue-50 placeholder:text-slate-400"
               />
             </div>
           </aside>
 
-          <section className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl">
-            <div className="grid gap-3 md:grid-cols-4">
-              <div className="rounded-xl border border-white/10 bg-[#0a0f1e]/60 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-400">Selected</p>
-                <p className="mt-1 text-sm text-white">
+          <main className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 backdrop-blur-2xl shadow-lg ring-1 ring-slate-200 transition-all duration-500">
+            <div className="grid gap-4 md:grid-cols-4 bg-slate-50 p-4 rounded-xl border border-slate-200 ring-1 ring-slate-100 shadow-lg">
+              <div className="group rounded-xl border border-slate-200 bg-white p-4 text-center transition-all duration-500 hover:scale-105 hover:shadow-lg hover:shadow-blue-500/20">
+                <p className="text-[10px] uppercase tracking-wider text-slate-700 mb-2 font-semibold">🎯 Selected</p>
+                <p className="text-sm font-bold bg-gradient-to-r from-black to-blue-600 bg-clip-text text-transparent drop-shadow-sm">
                   {getYearLabel(selectedYear)} / {selectedDepartment || '-'} / {selectedBranch || '-'} / {selectedSection || '-'}
                 </p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#0a0f1e]/60 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-400">Total</p>
-                <p className="mt-1 flex items-center gap-2 text-xl font-semibold text-white">
-                  <Users className="h-4 w-4 text-cyan" />
+              <div className="group rounded-xl border border-slate-200 bg-white p-4 text-center transition-all duration-500 hover:scale-105 hover:shadow-lg hover:shadow-cyan-500/20">
+                <p className="text-[10px] uppercase tracking-wider text-slate-700 mb-2 font-semibold">👥 Total</p>
+                <p className="text-2xl font-bold text-black flex items-center justify-center gap-2">
+                  <Users className="h-6 w-6 text-blue-500 drop-shadow-sm" />
                   {students.length}
                 </p>
               </div>
-              <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3">
-                <p className="text-xs uppercase tracking-wide text-emerald-200">Present</p>
-                <p className="mt-1 flex items-center gap-2 text-xl font-semibold text-emerald-200">
-                  <CheckSquare className="h-4 w-4" />
+              <div className="group rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100/50 p-4 text-center transition-all duration-500 hover:scale-105 hover:shadow-lg hover:shadow-emerald-500/30 ring-1 ring-emerald-200">
+                <p className="text-[10px] uppercase tracking-wider text-emerald-800 mb-2 font-semibold">✅ Present</p>
+                <p className="text-2xl font-bold text-emerald-800 flex items-center justify-center gap-2">
+                  <CheckSquare className="h-6 w-6 drop-shadow-sm" />
                   {presentIds.length}
                 </p>
               </div>
-              <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3">
-                <p className="text-xs uppercase tracking-wide text-rose-200">Absent</p>
-                <p className="mt-1 flex items-center gap-2 text-xl font-semibold text-rose-200">
-                  <ClipboardCheck className="h-4 w-4" />
+              <div className="group rounded-xl border border-rose-200 bg-gradient-to-br from-rose-50 to-rose-100/50 p-4 text-center transition-all duration-500 hover:scale-105 hover:shadow-lg hover:shadow-rose-500/30 ring-1 ring-rose-200">
+                <p className="text-[10px] uppercase tracking-wider text-rose-800 mb-2 font-semibold">❌ Absent</p>
+                <p className="text-2xl font-bold text-rose-800 flex items-center justify-center gap-2">
+                  <ClipboardCheck className="h-6 w-6 drop-shadow-sm" />
                   {absentCount}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="relative block w-full max-w-md">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <div className="grid gap-4 lg:grid-cols-3 bg-slate-50 backdrop-blur-xl p-4 rounded-xl border border-slate-200 ring-1 ring-slate-100 shadow-lg">
+              <div className="relative col-span-2 lg:col-span-2">
+                <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search by name, roll no, or student ID"
-                  className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/60 py-2 pl-9 pr-3 text-sm text-white outline-none ring-cyan/50 placeholder:text-slate-500 focus:ring"
+                  placeholder="🔍 Search by name, roll no, or student ID..."
+                  className="w-full rounded-xl border border-slate-300 bg-white pl-12 pr-4 py-3 text-base font-semibold text-black outline-none ring-blue-500/30 focus:ring-2 focus:ring-blue-400/50 focus:shadow-lg focus:shadow-blue-500/20 transition-all duration-300 hover:border-blue-400 hover:bg-blue-50 placeholder:text-slate-400"
                 />
-              </label>
-
-              <div className="flex gap-2">
+              </div>
+              <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={() => markAll(true)}
-                  className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                  className="flex-1 group rounded-xl border border-emerald-300 bg-gradient-to-r from-emerald-50 to-emerald-100 px-5 py-3 text-sm font-bold text-emerald-700 shadow-md ring-1 ring-emerald-200 hover:shadow-emerald-500/30 hover:scale-105 hover:from-emerald-100 hover:to-emerald-200 focus:ring-emerald-400/50 transition-all duration-300 active:scale-95 relative overflow-hidden"
                 >
-                  Mark All Present
+                  ✅ Mark All Present
                 </button>
                 <button
                   type="button"
                   onClick={() => markAll(false)}
-                  className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+                  className="flex-1 group rounded-xl border border-rose-300 bg-gradient-to-r from-rose-50 to-rose-100 px-5 py-3 text-sm font-bold text-rose-700 shadow-md ring-1 ring-rose-200 hover:shadow-rose-500/30 hover:scale-105 hover:from-rose-100 hover:to-rose-200 focus:ring-rose-400/50 transition-all duration-300 active:scale-95 relative overflow-hidden"
                 >
-                  Mark All Absent
+                  ❌ Mark All Absent
                 </button>
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0a0f1e]/70 p-4">
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-                {filteredStudents.map((student: EnrollmentStudent) => {
-                  const isPresent = selection[student.student_id] ?? true;
-                  const isAbsent = !isPresent;
-                  return (
-                    <div 
-                      key={student.student_id} 
-                      className={`flex items-center gap-2 p-3 rounded-xl border transition-colors cursor-pointer min-w-0 ${
-                        isPresent 
-                          ? 'border-emerald-400/30 bg-emerald-500/10' 
-                          : 'border-rose-400/30 bg-rose-500/10'
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 rounded-xl border border-slate-200 bg-white p-4 backdrop-blur-xl shadow-lg ring-1 ring-slate-100 overflow-x-auto max-h-[500px]">
+              {filteredStudents.map((student: EnrollmentStudent) => {
+                const isPresent = selection[student.student_id] ?? true;
+                const isAbsent = !isPresent;
+                return (
+                  <div 
+                    key={student.student_id} 
+                    className={`group flex items-center gap-3 p-3 rounded-xl border-2 transition-all duration-300 cursor-pointer hover:scale-105 active:scale-100 shadow-md min-w-0 relative overflow-hidden ${
+                      isPresent 
+                        ? 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-emerald-100 shadow-emerald-500/20 ring-1 ring-emerald-200 hover:shadow-emerald-500/30 hover:border-emerald-400' 
+                        : 'border-rose-300 bg-gradient-to-br from-rose-50 to-rose-100 shadow-rose-500/20 ring-1 ring-rose-200 hover:shadow-rose-500/30 hover:border-rose-400'
+                    }`}
+                    onClick={() => toggleStudent(student.student_id)}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isAbsent}
+                      onChange={() => toggleStudent(student.student_id)}
+                      onClick={(e) => e.stopPropagation()}
+                      className={`h-5 w-5 flex-shrink-0 rounded-lg transition-all duration-300 border-2 shadow-sm transform hover:scale-110 focus:scale-110 focus:ring-2 focus:ring-blue-500/40 ${
+                        isAbsent 
+                          ? 'accent-rose-500 border-rose-400 shadow-rose-500/30 bg-rose-500 hover:shadow-rose-500/40' 
+                          : 'accent-emerald-500 border-emerald-400 shadow-emerald-500/30 bg-emerald-500 hover:shadow-emerald-500/40'
                       }`}
-                      onClick={() => toggleStudent(student.student_id)}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isAbsent}
-                        onChange={() => toggleStudent(student.student_id)}
-                        onClick={(e) => e.stopPropagation()}
-                        className={`h-4 w-4 flex-shrink-0 ${
-                          isAbsent ? 'accent-rose-500' : 'accent-emerald-500'
-                        }`}
-                        aria-label={`Mark ${student.name} as absent`}
-                      />
-                      <span className="font-mono text-sm font-semibold text-white break-all leading-tight" title={student.roll_number}>
+                      aria-label={`Mark ${student.name} as absent`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <span className="font-mono text-[10px] font-bold text-black break-all leading-tight block group-hover:text-slate-800 drop-shadow-sm transition-colors duration-300" title={student.roll_number}>
                         {student.roll_number}
                       </span>
-                    </div>
-                  );
-                })}
-              </div>
 
+
+                    </div>
+                    <div className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${
+                      isPresent ? 'bg-emerald-500 shadow-emerald-500/30' : 'bg-rose-500 shadow-rose-500/30'
+                    }`} />
+                  </div>
+                );
+              })}
               {filteredStudents.length === 0 && (
-                <div className="py-12 text-center text-sm text-slate-500">
-                  No students found for the current filter.
+                <div className="col-span-full py-12 text-center text-lg font-semibold text-black">
+                  No students found for current filter. Try adjusting selection above.
                 </div>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
-              <p className="text-sm text-slate-400">
-                Submitting session: <span className="font-mono text-slate-200">{effectiveSessionId || 'not selected'}</span>
-              </p>
-              <button
-                type="button"
-                onClick={submitAttendance}
-                disabled={isSubmitting || !effectiveSessionId || students.length === 0}
-                className="inline-flex items-center gap-2 rounded-xl border border-cyan/40 bg-cyan/15 px-4 py-2 text-sm font-semibold text-cyan transition hover:bg-cyan/25 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <SendHorizontal className="h-4 w-4" />
-                {isSubmitting ? 'Submitting...' : 'Submit Attendance'}
-              </button>
+            <div className="pt-4 border-t border-slate-200">
+              <div className="flex items-center justify-between gap-4">
+                <p className="text-base text-black font-mono">
+                  Session: <span className="font-bold text-blue-600 text-lg">{effectiveSessionId || 'Select session'}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={submitAttendance}
+                  disabled={isSubmitting || !effectiveSessionId || students.length === 0}
+                  className="group relative inline-flex items-center gap-2 rounded-xl border-2 border-blue-300 bg-gradient-to-r from-blue-50 to-blue-100 px-8 py-3 text-base font-bold text-blue-700 shadow-lg ring-1 ring-blue-200 hover:shadow-blue-500/30 hover:scale-[1.03] hover:from-blue-100 hover:to-blue-200 focus:ring-blue-400/50 transition-all duration-300 active:scale-[1.01] disabled:opacity-60 disabled:cursor-not-allowed overflow-hidden"
+                >
+                  <SendHorizontal className="h-5 w-5 group-hover:rotate-12 transition-transform duration-300" />
+                  {isSubmitting ? '⏳ Submitting...' : '🚀 Submit Attendance'}
+                </button>
+              </div>
             </div>
-          </section>
+          </main>
         </div>
       </div>
     </div>
