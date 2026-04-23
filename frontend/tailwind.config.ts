@@ -8,16 +8,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        navy: '#0a0f1e',
-        slate: '#0d1530',
+        navy: '#ffffff',
+        slate: '#f8fafc',
         cyan: '#00d4ff',
         violet: '#7c3aed',
         'vignan-blue': '#003087',
         success: '#10b981',
         warning: '#f59e0b',
         danger: '#ef4444',
-        muted: '#94a3b8',
-        primary: '#f1f5f9',
+        muted: '#475569',
+        primary: '#000000',
       },
       fontFamily: {
         sora: ['Sora', 'sans-serif'],
@@ -53,16 +53,18 @@ export default {
     function({ addUtilities }: { addUtilities: (utilities: Record<string, Record<string, string>>, variants?: string[]) => void }) {
       const newUtilities = {
         '.glass': {
-          background: 'rgba(255,255,255,0.04)',
+          background: 'rgba(255,255,255,0.95)',
           'backdrop-filter': 'blur(20px)',
-          border: '1px solid rgba(255,255,255,0.08)',
+          border: '1px solid rgba(0,0,0,0.1)',
           'border-radius': '16px',
+          'box-shadow': '0 4px 6px rgba(0,0,0,0.05)',
         },
         '.glass-hover': {
           transition: 'all 0.2s',
         },
         '.glass-hover:hover': {
-          background: 'rgba(255,255,255,0.07)',
+          background: 'rgba(248,250,252,1)',
+          'box-shadow': '0 6px 12px rgba(0,0,0,0.08)',
         },
         '.glow-cyan': {
           'box-shadow': '0 0 20px rgba(0,212,255,0.3)',
@@ -82,7 +84,7 @@ export default {
           '-webkit-text-fill-color': 'transparent',
         },
         '.bg-mesh': {
-          background: 'radial-gradient(ellipse at 20% 50%, rgba(0,212,255,0.08) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, rgba(124,58,237,0.08) 0%, transparent 50%), #0a0f1e',
+          background: 'radial-gradient(ellipse at 20% 50%, rgba(0,212,255,0.05) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, rgba(124,58,237,0.05) 0%, transparent 50%), #ffffff',
         },
       }
       addUtilities(newUtilities, ['responsive'])

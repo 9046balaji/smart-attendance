@@ -27,12 +27,22 @@ export default defineConfig({
   },
   build: {
     sourcemap: true,
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'react-router-dom'],
-          charts: ['recharts'],
-          motion: ['framer-motion'],
+        manualChunks: (id) => {
+          if (id.includes('node_modules')) {
+            // Split large vendor libraries
+            if (id.includes('recharts')) return 'charts';
+            if (id.includes('framer-motion')) return 'motion';
+            if (id.includes('react-router')) return 'router';
+            if (id.includes('react-dom')) return 'react-dom';
+            if (id.includes('react')) return 'react';
+            if (id.includes('lucide-react')) return 'icons';
+            if (id.includes('@tanstack')) return 'query';
+            // Group remaining vendor code
+            return 'vendor';
+          }
         },
       },
     },
