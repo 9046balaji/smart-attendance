@@ -10,6 +10,7 @@ data-elastic-search
 qdrant-vector-database
 architectures
 *.csv
+!frontend/enrollment_*.csv
 data.csv
 .vscode
 docs
