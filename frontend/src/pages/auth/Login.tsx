@@ -161,7 +161,7 @@ export default function Login() {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-[#0a0f1e] text-slate-200 font-sans flex items-center justify-center">
+    <div className="relative min-h-screen w-full overflow-hidden bg-white text-black font-sans flex items-center justify-center">
       {/* Animated Gradient Mesh */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <motion.div 
@@ -242,7 +242,7 @@ export default function Login() {
                     type="text" 
                     autoComplete="username"
                     placeholder="Username" 
-                    className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#00d4ff] focus:ring-1 focus:ring-[#00d4ff] transition-all"
+                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
                   />
                 </div>
                 {!isDevBypassEnabled() && staffForm.formState.errors.username && <p className="text-red-400 text-xs mt-1">{staffForm.formState.errors.username.message}</p>}
@@ -259,9 +259,9 @@ export default function Login() {
                     type={showPassword ? "text" : "password"} 
                     autoComplete="current-password"
                     placeholder="Password" 
-                    className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-10 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#00d4ff] focus:ring-1 focus:ring-[#00d4ff] transition-all"
+                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-10 text-black placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
                   />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition-colors">
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-black transition-colors">
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
@@ -316,7 +316,7 @@ export default function Login() {
                     type="text" 
                     autoComplete="username"
                     placeholder="241FA18002" 
-                    className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 uppercase placeholder:text-slate-500 focus:outline-none focus:border-[#7c3aed] focus:ring-1 focus:ring-[#7c3aed] transition-all"
+                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black uppercase placeholder:text-slate-400 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-all"
                   />
                 </div>
                 {!isDevBypassEnabled() && studentForm.formState.errors.rollNumber && <p className="text-red-400 text-xs mt-1">{studentForm.formState.errors.rollNumber.message}</p>}

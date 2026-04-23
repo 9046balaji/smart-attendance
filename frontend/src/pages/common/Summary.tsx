@@ -68,7 +68,7 @@ export const Summary = () => {
       </div>
       
       <div className="glass p-6 group">
-        <h3 className="text-lg font-sora font-semibold text-white mb-4 flex items-center gap-2">
+        <h3 className="text-lg font-sora font-semibold text-black mb-4 flex items-center gap-2">
            <AlertTriangle className="text-warning h-5 w-5" />
            Upcoming Review Alert
         </h3>
