@@ -37,12 +37,7 @@ const MeshBackground = () => (
   <div 
     className="fixed inset-0 z-0 pointer-events-none"
     style={{
-      background: `
-        radial-gradient(ellipse at 20% 50%, rgba(0, 212, 255, 0.08) 0%, transparent 50%),
-        radial-gradient(ellipse at 80% 20%, rgba(124, 58, 237, 0.08) 0%, transparent 50%),
-        radial-gradient(ellipse at 40% 80%, rgba(0, 48, 135, 0.05) 0%, transparent 50%),
-        #0a0f1e
-      `,
+      background: '#ffffff',
     }}
   />
 )
@@ -91,12 +86,12 @@ export const AppLayout = (): JSX.Element => {
   }, [setSidebarCollapsed])
   
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative min-h-screen overflow-hidden bg-white">
       {/* Background */}
       <MeshBackground />
       
       {/* Main Layout Container */}
-      <div className="relative z-10 flex h-screen overflow-hidden">
+      <div className="relative z-10 flex h-screen overflow-hidden bg-white">
         {/* Sidebar - Fixed on desktop, overlay on mobile */}
         <Sidebar />
         
@@ -135,7 +130,7 @@ export const AppLayout = (): JSX.Element => {
             <div 
               className="sticky bottom-0 left-0 right-0 h-8 pointer-events-none"
               style={{
-                background: 'linear-gradient(to top, rgba(10, 15, 30, 0.5), transparent)',
+                background: 'linear-gradient(to top, rgba(255, 255, 255, 0.5), transparent)',
               }}
             />
           </div>
@@ -155,18 +150,18 @@ export const AppLayout = (): JSX.Element => {
         }
         
         ::-webkit-scrollbar-thumb {
-          background: rgba(255, 255, 255, 0.1);
+          background: rgba(0, 0, 0, 0.2);
           border-radius: 3px;
         }
         
         ::-webkit-scrollbar-thumb:hover {
-          background: rgba(255, 255, 255, 0.2);
+          background: rgba(0, 0, 0, 0.3);
         }
         
         /* Firefox scrollbar */
         * {
           scrollbar-width: thin;
-          scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+          scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
         }
       `}</style>
     </div>

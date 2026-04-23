@@ -56,6 +56,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'leave-od', label: 'Leave & OD', icon: FileQuestion, path: '/leave-od' },
   { id: 'notifications', label: 'Notifications', icon: Bell, path: '/notifications' },
   { id: 'analytics', label: 'Analytics', icon: BarChart3, path: '/analytics' },
+  { id: 'student-analytics', label: 'Student Analytics', icon: GraduationCap, path: '/student-analytics' },
+  { id: 'student-reports', label: 'Student Reports', icon: FileText, path: '/student-reports' },
   { id: 'student/portal', label: 'Student Portal', icon: GraduationCap, path: '/student/portal' },
   { id: 'mooc', label: 'MOOC Tracking', icon: BookOpen, path: '/mooc' },
   
@@ -81,10 +83,10 @@ const Tooltip = ({ children, content }: { children: React.ReactNode; content: st
             initial={{ opacity: 0, x: -8 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -8 }}
-            className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-800 border border-white/10 rounded-lg text-sm whitespace-nowrap z-50 shadow-xl"
+            className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm whitespace-nowrap z-50 shadow-xl text-black"
           >
             {content}
-            <div className="absolute left-0 top-1/2 -translate-x-1 -translate-y-1/2 w-2 h-2 bg-slate-800 border-l border-t border-white/10 rotate-45" />
+            <div className="absolute left-0 top-1/2 -translate-x-1 -translate-y-1/2 w-2 h-2 bg-white border-l border-t border-slate-200 rotate-45" />
           </motion.div>
         )}
       </AnimatePresence>
@@ -120,11 +122,11 @@ const UserAvatar = ({ name, collapsed }: { name?: string; collapsed: boolean }) 
 // Role badge component
 const RoleBadge = ({ role }: { role: Role }) => {
   const colors: Record<Role, string> = {
-    superadmin: 'bg-red-500/20 text-red-400 border-red-500/30',
-    admin: 'bg-orange-500/20 text-orange-400 border-orange-500/30',
-    faculty: 'bg-cyan/20 text-cyan border-cyan/30',
-    viewer: 'bg-gray-500/20 text-gray-400 border-gray-500/30',
-    student: 'bg-green-500/20 text-green-400 border-green-500/30',
+    superadmin: 'bg-red-100 text-red-700 border-red-200',
+    admin: 'bg-orange-100 text-orange-700 border-orange-200',
+    faculty: 'bg-blue-100 text-blue-700 border-blue-200',
+    viewer: 'bg-gray-100 text-gray-700 border-gray-200',
+    student: 'bg-green-100 text-green-700 border-green-200',
   }
   
   return (
@@ -197,17 +199,13 @@ export const Sidebar = (): JSX.Element => {
             exit={{ x: '-100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
             data-testid="sidebar"
-            className="fixed left-0 top-0 h-full w-[280px] z-50 lg:hidden"
-            style={{
-              background: '#0d1530',
-              borderRight: '1px solid rgba(255,255,255,0.08)',
-            }}
+            className="fixed left-0 top-0 h-full w-[280px] z-50 lg:hidden bg-white border-r border-slate-200 shadow-2xl"
           >
             {/* Logo */}
-            <div className="p-6 border-b border-white/10">
+            <div className="p-6 border-b border-slate-200">
               <div className="flex items-center gap-3">
                 <div 
-                  className="w-10 h-10 rounded-xl flex items-center justify-center"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg"
                   style={{
                     background: 'linear-gradient(135deg, #00d4ff 0%, #7c3aed 100%)',
                   }}
@@ -216,26 +214,26 @@ export const Sidebar = (): JSX.Element => {
                 </div>
                 <div>
                   <h1 className="font-sora font-bold text-lg leading-tight">
-                    <span className="text-white">VIGNAN</span>
+                    <span className="text-black">VIGNAN</span>
                     <span className="text-gradient ml-1">SMARTCLASS</span>
                   </h1>
-                  <p className="text-xs text-muted mt-0.5">VFSTR — Guntur, AP</p>
+                  <p className="text-xs text-slate-600 mt-0.5">VFSTR — Guntur, AP</p>
                 </div>
               </div>
             </div>
             
             {/* Navigation */}
-            <nav className="flex-1 overflow-y-auto p-4 space-y-1">
+            <nav className="flex-1 overflow-y-auto p-4 space-y-2">
               {mainItems.map((item) => (
                 <NavLink
                   key={item.id}
                   to={item.path}
                   onClick={() => setIsMobileOpen(false)}
                   className={({ isActive }) => cn(
-                    'flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200',
+                    'flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 shadow-sm',
                     isActive
-                      ? 'bg-cyan/10 text-cyan border-l-2 border-cyan'
-                      : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                      ? 'bg-gradient-to-r from-blue-50 to-violet-50 text-blue-700 border border-blue-200 shadow-md'
+                      : 'text-slate-700 hover:bg-slate-50 hover:shadow-md border border-transparent hover:border-slate-200'
                   )}
                 >
                   <item.icon className="w-5 h-5 shrink-0" />
@@ -245,8 +243,8 @@ export const Sidebar = (): JSX.Element => {
               
               {adminItems.length > 0 && (
                 <>
-                  <div className="pt-4 mt-4 border-t border-white/10">
-                    <p className="px-4 text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+                  <div className="pt-4 mt-4 border-t border-slate-200">
+                    <p className="px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
                       Administration
                     </p>
                   </div>
@@ -256,10 +254,10 @@ export const Sidebar = (): JSX.Element => {
                       to={item.path}
                       onClick={() => setIsMobileOpen(false)}
                       className={({ isActive }) => cn(
-                        'flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200',
+                        'flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 shadow-sm',
                         isActive
-                          ? 'bg-cyan/10 text-cyan border-l-2 border-cyan'
-                          : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                          ? 'bg-gradient-to-r from-blue-50 to-violet-50 text-blue-700 border border-blue-200 shadow-md'
+                          : 'text-slate-700 hover:bg-slate-50 hover:shadow-md border border-transparent hover:border-slate-200'
                       )}
                     >
                       <item.icon className="w-5 h-5 shrink-0" />
@@ -269,25 +267,6 @@ export const Sidebar = (): JSX.Element => {
                 </>
               )}
             </nav>
-            
-            {/* User section */}
-            <div className="p-4 border-t border-white/10">
-              <div className="flex items-center gap-3 mb-4">
-                <UserAvatar name={user.displayName} collapsed={false} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-white truncate">{user.displayName}</p>
-                  <RoleBadge role={user.role} />
-                </div>
-              </div>
-              <button
-                onClick={handleLogout}
-                data-testid="sidebar-logout-button"
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-red-400 hover:bg-red-500/10 transition-colors"
-              >
-                <LogOut className="w-4 h-4" />
-                Logout
-              </button>
-            </div>
           </motion.aside>
         </>
       )}
@@ -301,20 +280,15 @@ export const Sidebar = (): JSX.Element => {
       animate={{ width: sidebarCollapsed ? 80 : 256 }}
       transition={{ type: 'spring', damping: 25, stiffness: 200 }}
       data-testid="sidebar"
-      className="hidden lg:flex flex-col h-screen shrink-0 z-30"
-      style={{
-        background: 'rgba(13, 21, 48, 0.95)',
-        backdropFilter: 'blur(20px)',
-        borderRight: '1px solid rgba(255,255,255,0.08)',
-      }}
+      className="hidden lg:flex flex-col h-screen shrink-0 z-30 bg-white border-r border-slate-200 shadow-xl"
     >
       {/* Logo Section */}
       <div className={cn(
-        "flex items-center border-b border-white/10 transition-all duration-300",
+        "flex items-center border-b border-slate-200 transition-all duration-300 bg-gradient-to-r from-slate-50 to-white",
         sidebarCollapsed ? "p-4 justify-center h-20" : "p-6 gap-3 h-20"
       )}>
         <div 
-          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-lg"
           style={{
             background: 'linear-gradient(135deg, #00d4ff 0%, #7c3aed 100%)',
           }}
@@ -330,17 +304,17 @@ export const Sidebar = (): JSX.Element => {
               className="overflow-hidden"
             >
               <h1 className="font-sora font-bold text-lg leading-tight whitespace-nowrap">
-                <span className="text-white">VIGNAN</span>
+                <span className="text-black">VIGNAN</span>
                 <span className="text-gradient ml-1">SMARTCLASS</span>
               </h1>
-              <p className="text-xs text-muted mt-0.5 whitespace-nowrap">VFSTR — Guntur, AP</p>
+              <p className="text-xs text-slate-600 mt-0.5 whitespace-nowrap">VFSTR — Guntur, AP</p>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
       
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+      <nav className="flex-1 overflow-y-auto p-3 space-y-2">
         {mainItems.map((item) => {
           const isActive = location.pathname === item.path
           const NavWrapper = sidebarCollapsed ? Tooltip : 'div'
@@ -350,11 +324,11 @@ export const Sidebar = (): JSX.Element => {
               <NavLink
                 to={item.path}
                 className={cn(
-                  'flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group',
+                  'flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group shadow-sm',
                   sidebarCollapsed && 'justify-center',
                   isActive
-                    ? 'bg-cyan/10 text-cyan border-l-2 border-cyan'
-                    : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                    ? 'bg-gradient-to-r from-blue-50 to-violet-50 text-blue-700 border border-blue-200 shadow-md'
+                    : 'text-slate-700 hover:bg-slate-50 hover:shadow-md border border-transparent hover:border-slate-200'
                 )}
               >
                 <item.icon className={cn(
@@ -386,15 +360,15 @@ export const Sidebar = (): JSX.Element => {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="pt-4 mt-4 border-t border-white/10"
+                  className="pt-4 mt-4 border-t border-slate-200"
                 >
-                  <p className="px-3 text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+                  <p className="px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
                     Administration
                   </p>
                 </motion.div>
               )}
             </AnimatePresence>
-            {sidebarCollapsed && <div className="pt-4 mt-4 border-t border-white/10 mx-3" />}
+            {sidebarCollapsed && <div className="pt-4 mt-4 border-t border-slate-200 mx-3" />}
             {adminItems.map((item) => {
               const isActive = location.pathname === item.path
               const NavWrapper = sidebarCollapsed ? Tooltip : 'div'
@@ -404,11 +378,11 @@ export const Sidebar = (): JSX.Element => {
                   <NavLink
                     to={item.path}
                     className={cn(
-                      'flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group',
+                      'flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group shadow-sm',
                       sidebarCollapsed && 'justify-center',
                       isActive
-                        ? 'bg-cyan/10 text-cyan border-l-2 border-cyan'
-                        : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'
+                        ? 'bg-gradient-to-r from-blue-50 to-violet-50 text-blue-700 border border-blue-200 shadow-md'
+                        : 'text-slate-700 hover:bg-slate-50 hover:shadow-md border border-transparent hover:border-slate-200'
                     )}
                   >
                     <item.icon className={cn(
@@ -436,11 +410,11 @@ export const Sidebar = (): JSX.Element => {
       </nav>
       
       {/* Collapse Toggle */}
-      <div className="p-3 border-t border-white/10">
+      <div className="p-3 border-t border-slate-200">
         <button
           onClick={toggleSidebar}
           className={cn(
-            "w-full flex items-center gap-2 px-3 py-2 rounded-xl text-gray-400 hover:bg-white/5 hover:text-gray-200 transition-all duration-200",
+            "w-full flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-50 hover:text-black transition-all duration-200 border border-transparent hover:border-slate-200 shadow-sm hover:shadow-md",
             sidebarCollapsed && "justify-center"
           )}
         >
@@ -454,47 +428,6 @@ export const Sidebar = (): JSX.Element => {
           )}
         </button>
       </div>
-      
-      {/* User Section */}
-      <div className={cn(
-        "border-t border-white/10 transition-all duration-300",
-        sidebarCollapsed ? "p-3" : "p-4"
-      )}>
-        {sidebarCollapsed ? (
-          <div className="flex flex-col items-center gap-3">
-            <Tooltip content={user.displayName}>
-              <UserAvatar name={user.displayName} collapsed={true} />
-            </Tooltip>
-            <Tooltip content="Logout">
-              <button
-                onClick={handleLogout}
-                data-testid="sidebar-logout-button"
-                className="p-2 rounded-xl text-red-400 hover:bg-red-500/10 transition-colors"
-              >
-                <LogOut className="w-5 h-5" />
-              </button>
-            </Tooltip>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <UserAvatar name={user.displayName} collapsed={false} />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-white truncate">{user.displayName}</p>
-                <RoleBadge role={user.role} />
-              </div>
-            </div>
-            <button
-              onClick={handleLogout}
-              data-testid="sidebar-logout-button"
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-red-400 hover:bg-red-500/10 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-              Logout
-            </button>
-          </div>
-        )}
-      </div>
     </motion.aside>
   )
   
@@ -506,7 +439,7 @@ export const Sidebar = (): JSX.Element => {
       {isMobile && (
         <button
           onClick={() => setIsMobileOpen(true)}
-          className="fixed top-4 left-4 z-50 lg:hidden p-2 rounded-xl bg-slate-800/80 border border-white/10 text-white"
+          className="fixed top-4 left-4 z-50 lg:hidden p-2 rounded-xl bg-white border border-slate-200 text-black shadow-lg"
         >
           <Menu className="w-6 h-6" />
         </button>
