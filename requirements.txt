@@ -19,11 +19,11 @@ faiss-cpu>=1.7.4              # On RPi5 install from: pip install faiss-cpu
 # ── Messaging & offline queue ─────────────────────────────────────────────
 redis>=5.0.0                  # redis-py with async support
 # Note: hiredis is optional but speeds up parsing: pip install hiredis
-
+omegaconf 
 # ── Config & utilities ────────────────────────────────────────────────────
 pyyaml>=6.0.1
 cryptography>=42.0.0
-
+ninja
 # ── Monitoring ─────────────────────────────────────────────────────────────
 prometheus-client>=0.20.0
 psutil>=5.9.0
