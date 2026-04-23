@@ -2,10 +2,13 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
-import { Upload, Settings, Clock, RefreshCw } from 'lucide-react';
+import { Upload, Settings, Clock, RefreshCw, BookOpen, Dice5 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTimetable } from '@/hooks/useTimetable';
 import { useHolidays } from '@/hooks/useHolidays';
+import { TimetableUploadModal } from '@/components/timetable/TimetableUploadModal';
+import { useQueryClient } from '@tanstack/react-query';
+import { sampleACSETimetable } from '@/data/sampleTimetableData';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 const HOURS = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'] as const;
@@ -21,12 +24,89 @@ function getMonday(date: Date): Date {
 
 export const Timetable = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [branch, setBranch] = useState('AI');
   const [year, setYear] = useState('1');
   const [section, setSection] = useState('A');
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [showSampleData, setShowSampleData] = useState(true);
+  const [showRandomData, setShowRandomData] = useState(false);
+  const [randomTimetable, setRandomTimetable] = useState<any[]>([]);
   
   const { data: scheduleData, isLoading, isFetching } = useTimetable(branch, year, section);
   const { holidays, isExamPeriod, getHolidaysOnDate } = useHolidays();
+  
+  // Generate random timetable
+  const generateRandomTimetable = () => {
+    const subjects = ['Mathematics', 'Computer Programming', 'Physics', 'Data Structures', 'English', 
+                      'Database Systems', 'Statistics', 'Algorithms', 'Operating Systems', 'Web Development',
+                      'Software Engineering', 'Chemistry', 'Electronics', 'Mechanics', 'Economics'];
+    const subjectCodes = ['MAT101', 'CS101', 'PHY101', 'CS102', 'ENG101', 'CS103', 'MAT102', 'CS104', 
+                          'CS105', 'CS106', 'CS107', 'CHEM101', 'EC101', 'ME101', 'ECO101'];
+    const rooms = ['R101', 'R102', 'R103', 'R104', 'R105', 'R106', 'LAB1', 'LAB2', 'LAB3', 'LAB4'];
+    const faculties = ['Dr. Smith', 'Mr. Johnson', 'Dr. Williams', 'Ms. Davis', 'Mrs. Brown', 
+                       'Mr. Wilson', 'Dr. Taylor', 'Mr. Anderson', 'Dr. Martinez', 'Ms. Garcia', 'Mr. Lee'];
+    
+    const slots: any[] = [];
+    const periodMap = new Map<string, number>();
+    
+    // Generate 10-15 random slots
+    const numSlots = Math.floor(Math.random() * 6) + 10;
+    
+    for (let i = 0; i < numSlots; i++) {
+      const day = Math.floor(Math.random() * 5) + 1; // Mon-Fri
+      const period = Math.floor(Math.random() * 6) + 1;
+      const periodKey = `${day}-${period}`;
+      
+      // Avoid duplicate periods
+      if (periodMap.has(periodKey)) continue;
+      periodMap.set(periodKey, period);
+      
+      const isLab = Math.random() > 0.6;
+      const subjectIdx = Math.floor(Math.random() * subjects.length);
+      const startHour = 9 + Math.floor(Math.random() * 7); // 9:00 to 15:00
+      const startMinutes = [0, 30][Math.floor(Math.random() * 2)] as 0 | 30;
+      const duration = isLab ? 90 : 50;
+      const endMinutes = startMinutes + duration;
+      const endHour = startHour + Math.floor(endMinutes / 60);
+      const finalStartMinutes = startMinutes % 60;
+      const finalEndMinutes = endMinutes % 60;
+      
+      slots.push({
+        id: `random-${i}`,
+        department: branch,
+        year: parseInt(year),
+        section: section,
+        day_of_week: day,
+        period: period,
+        start_time: `${String(startHour).padStart(2, '0')}:${String(finalStartMinutes).padStart(2, '0')}:00`,
+        end_time: `${String(endHour).padStart(2, '0')}:${String(finalEndMinutes).padStart(2, '0')}:00`,
+        subject_code: subjectCodes[subjectIdx],
+        subject_name: subjects[subjectIdx],
+        room_id: rooms[Math.floor(Math.random() * rooms.length)],
+        faculty_name: faculties[Math.floor(Math.random() * faculties.length)],
+        is_lab: isLab
+      });
+    }
+    
+    setRandomTimetable(slots);
+    setShowRandomData(true);
+  };
+  
+  // Use random data if enabled, then sample data, otherwise use API data
+  const timetableSlots = useMemo(() => {
+    if (showRandomData) {
+      return randomTimetable;
+    }
+    if (showSampleData) {
+      return sampleACSETimetable.filter(slot => 
+        slot.department === branch && 
+        slot.year === parseInt(year) && 
+        slot.section === section
+      );
+    }
+    return scheduleData ?? [];
+  }, [scheduleData, branch, year, section, showSampleData, showRandomData, randomTimetable]);
 
   const branches = ['CS', 'AI', 'CY', 'DS', 'CB', 'IT', 'BM', 'EE', 'EC', 'ME', 'CH', 'CE', 'RA', 'TT', 'BT', 'BI', 'FT', 'AG'];
 
@@ -50,8 +130,6 @@ export const Timetable = () => {
       ? `Holiday: ${todayHolidays[0].name}`
       : '';
 
-  const timetableSlots = useMemo(() => scheduleData ?? [], [scheduleData]);
-
   const slotMap = useMemo(() => {
     const map = new Map<string, { name: string; type: 'L' | 'P' | 'T' }>();
     for (const slot of timetableSlots) {
@@ -68,6 +146,11 @@ export const Timetable = () => {
     return map;
   }, [timetableSlots]);
 
+  const handleUploadSuccess = () => {
+    // Invalidate and refetch timetable data
+    queryClient.invalidateQueries({ queryKey: ['timetable'] });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader 
@@ -83,9 +166,21 @@ export const Timetable = () => {
             >
               Create Session
             </Button>
-            <Button variant="secondary"><Upload className="mr-2 h-4 w-4"/> Import Timetable</Button>
+            <Button 
+              variant="secondary"
+              onClick={() => setIsUploadModalOpen(true)}
+            >
+              <Upload className="mr-2 h-4 w-4"/> Import Timetable
+            </Button>
           </div>
         }
+      />
+
+      {/* Upload Modal */}
+      <TimetableUploadModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        onSuccess={handleUploadSuccess}
       />
 
       <div className="glass p-5 flex flex-wrap gap-4 items-end">
@@ -114,6 +209,16 @@ export const Timetable = () => {
         </div>
         <div className="flex-1" />
         {isFetching && <RefreshCw className="animate-spin text-cyan w-5 h-5 mr-4" />}
+        <Button variant="secondary" onClick={() => setShowSampleData(!showSampleData)} title="Toggle sample ACSE timetable data">
+          <BookOpen className={`mr-2 h-4 w-4 ${showSampleData ? 'text-cyan' : ''}`} />
+          {showSampleData ? 'Show Live Data' : 'Show ACSE Sample'}
+        </Button>
+        <Button variant="secondary" onClick={generateRandomTimetable} title="Generate random timetable for selected branch/year/section">
+          <Dice5 className="mr-2 h-4 w-4" /> Random Timetable
+        </Button>
+        <Button variant="secondary" onClick={() => setShowRandomData(false)} title="Clear random timetable" disabled={!showRandomData}>
+          <RefreshCw className="mr-2 h-4 w-4" /> Clear Random
+        </Button>
         <Button variant="secondary"><Settings className="mr-2 h-4 w-4" /> Config</Button>
       </div>
 
@@ -175,7 +280,7 @@ export const Timetable = () => {
                              cell.type === 'P' ? 'bg-violet/10 border border-violet/20' : 
                              'bg-success/10 border border-success/20'}
                         `}>
-                           <div className="text-xs font-semibold text-white mb-1">{cell.name}</div>
+                           <div className="text-xs font-semibold text-black mb-1">{cell.name}</div>
                            <div className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-bold
                                ${cell.type === 'L' ? 'bg-cyan/20 text-cyan' : 
                                  cell.type === 'P' ? 'bg-violet/20 text-violet' : 
@@ -202,7 +307,13 @@ export const Timetable = () => {
           <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-violet/30 border border-violet/40" />Practical slot</span>
           <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-success/30 border border-success/40" />Tutorial slot</span>
         </div>
-        <p className="text-[11px] text-slate-500 mt-2">Loaded {holidays.length} holiday records from API.</p>
+        <p className="text-[11px] text-slate-500 mt-2">
+          {showRandomData 
+            ? `Showing randomly generated timetable (${timetableSlots.length} slots). Click "Clear Random" to return to other data sources.` 
+            : showSampleData 
+              ? `Showing ACSE Sample Timetable (${timetableSlots.length} slots loaded). Toggle to show live data from API.` 
+              : `Loaded ${holidays.length} holiday records from API.`}
+        </p>
       </div>
     </div>
   )

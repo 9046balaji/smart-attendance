@@ -42,6 +42,7 @@ export const ENDPOINTS = {
   TIMETABLE: {
     BASE: '/api/v1/timetable',
     IMPORT: '/api/v1/timetable/import',
+    UPLOAD: '/api/v1/timetable/upload',
     SYNC: '/api/v1/timetable/sync-sessions',
     TODAY: '/api/v1/timetable/today',
   },
