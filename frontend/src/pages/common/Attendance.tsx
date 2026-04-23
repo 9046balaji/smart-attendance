@@ -1,257 +1,492 @@
-import { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Search, Filter, Download, UserCheck, UserX, Clock, Calendar } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { useAttendanceEvents, useExportReport, type AttendanceFilters } from '@/hooks/useAttendance';
-import { LTPBreakdown, type LTPSubjectBreakdown } from '@/components/charts/LTPBreakdown';
+import {
+  Calendar,
+  CheckSquare,
+  ClipboardCheck,
+  GraduationCap,
+  Layers,
+  Search,
+  SendHorizontal,
+  Users,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import { api } from '@/api/client';
+import { ENDPOINTS } from '@/api/endpoints';
+import { loadHierarchy, type EnrollmentStudent } from '@/dataLoader';
+import { useSessions } from '@/hooks/useSessions';
+import { VFSTR_BRANCHES } from '@/utils/constants';
 
-export default function Attendance() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [filters, setFilters] = useState<AttendanceFilters>({ page: 1, per_page: 25 });
-  const { data, isLoading } = useAttendanceEvents(filters);
-  const exportReport = useExportReport();
+type AttendanceSelection = Record<string, boolean>;
 
-  const aggregateFilters = useMemo<AttendanceFilters>(
-    () => ({
-      date: filters.date,
-      department: filters.department,
-      year: filters.year,
-      section: filters.section,
-      search: filters.search,
-      page: 1,
-      per_page: 1,
-    }),
-    [filters.date, filters.department, filters.year, filters.section, filters.search],
+function normalizeForLookup(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function inferDepartment(branch: string): string {
+  const normalized = normalizeForLookup(branch);
+
+  for (const item of VFSTR_BRANCHES) {
+    if (
+      normalizeForLookup(item.code) === normalized ||
+      normalizeForLookup(item.name) === normalized
+    ) {
+      return item.school;
+    }
+  }
+
+  if (normalized.includes('BIO')) {
+    return 'BIOTECH';
+  }
+  if (normalized.includes('CHEM')) {
+    return 'CHEM';
+  }
+  if (normalized.includes('CIVIL')) {
+    return 'CIVIL';
+  }
+  if (normalized.includes('MECH') || normalized === 'RA') {
+    return 'MECH';
+  }
+  if (normalized.includes('ECE')) {
+    return 'ECE';
+  }
+  if (normalized.includes('EEE') || normalized === 'EE') {
+    return 'EEE';
+  }
+  if (normalized.includes('CSE') || normalized.includes('CS') || normalized.includes('IT')) {
+    return 'CSE';
+  }
+
+  return branch.toUpperCase();
+}
+
+function getYearLabel(batchYearStr: string): string {
+  const batchYear = parseInt(batchYearStr, 10);
+  if (isNaN(batchYear)) return batchYearStr;
+  const currentDate = new Date();
+  // Assume generic Indian engineering academic year turnover in July (month index 6)
+  const currentAcademicYear = currentDate.getMonth() < 6 ? currentDate.getFullYear() - 1 : currentDate.getFullYear();
+  const yearNumber = currentAcademicYear - batchYear + 1;
+  
+  if (yearNumber === 1) return '1st Year';
+  if (yearNumber === 2) return '2nd Year';
+  if (yearNumber === 3) return '3rd Year';
+  if (yearNumber === 4) return '4th Year';
+  
+  return `${yearNumber}th Year (${batchYearStr})`;
+}
+
+export default function Attendance(): JSX.Element {
+  const [selectedDate, setSelectedDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [selectedYear, setSelectedYear] = useState('2025');
+  const [selectedDepartment, setSelectedDepartment] = useState('');
+  const [selectedBranch, setSelectedBranch] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
+  const [selectedSessionId, setSelectedSessionId] = useState('');
+  const [manualSessionId, setManualSessionId] = useState('');
+  const [search, setSearch] = useState('');
+  const [selection, setSelection] = useState<AttendanceSelection>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { hierarchy } = useMemo(() => loadHierarchy(), []);
+
+  const years = useMemo(
+    () => Object.keys(hierarchy).sort((a, b) => Number(b) - Number(a)),
+    [hierarchy],
   );
 
-  const { data: presentTotals } = useAttendanceEvents({ ...aggregateFilters, status: 'present' });
-  const { data: absentTotals } = useAttendanceEvents({ ...aggregateFilters, status: 'absent' });
-  const { data: lateTotals } = useAttendanceEvents({ ...aggregateFilters, status: 'late' });
+  useEffect(() => {
+    if (years.length > 0 && !years.includes(selectedYear)) {
+      setSelectedYear(years[0]);
+    }
+  }, [selectedYear, years]);
 
-  const rows = data?.items ?? [];
+  const currentYearData = useMemo(() => hierarchy[selectedYear] ?? {}, [hierarchy, selectedYear]);
 
-  const filteredData = rows.filter((student) => {
-    const name = (student.student_name || '').toLowerCase();
-    const sid = student.student_id.toLowerCase();
-    const matchesSearch = name.includes(searchQuery.toLowerCase()) || sid.includes(searchQuery.toLowerCase());
-    const normalized = student.status === 'present' ? 'Present' : student.status === 'absent' ? 'Absent' : 'Late';
-    const matchesStatus = statusFilter === 'All' || normalized === statusFilter;
-    return matchesSearch && matchesStatus;
+  const departments = useMemo(() => {
+    const set = new Set<string>();
+    Object.keys(currentYearData).forEach((branch) => {
+      set.add(inferDepartment(branch));
+    });
+    return Array.from(set).sort();
+  }, [currentYearData]);
+
+  useEffect(() => {
+    if (!selectedDepartment || !departments.includes(selectedDepartment)) {
+      setSelectedDepartment(departments[0] ?? '');
+      setSelectedBranch('');
+      setSelectedSection('');
+    }
+  }, [departments, selectedDepartment]);
+
+  const branches = useMemo(
+    () =>
+      Object.keys(currentYearData)
+        .filter((branch) => inferDepartment(branch) === selectedDepartment)
+        .sort(),
+    [currentYearData, selectedDepartment],
+  );
+
+  useEffect(() => {
+    if (!selectedBranch || !branches.includes(selectedBranch)) {
+      setSelectedBranch(branches[0] ?? '');
+      setSelectedSection('');
+    }
+  }, [branches, selectedBranch]);
+
+  const sections = useMemo(() => {
+    if (!selectedBranch) {
+      return [];
+    }
+    return Object.keys(currentYearData[selectedBranch] ?? {}).sort();
+  }, [currentYearData, selectedBranch]);
+
+  useEffect(() => {
+    if (!selectedSection || !sections.includes(selectedSection)) {
+      setSelectedSection(sections[0] ?? '');
+    }
+  }, [sections, selectedSection]);
+
+  const students = useMemo(() => {
+    if (!selectedBranch || !selectedSection) {
+      return [];
+    }
+    return currentYearData[selectedBranch]?.[selectedSection] ?? [];
+  }, [currentYearData, selectedBranch, selectedSection]);
+
+  useEffect(() => {
+    setSelection((prev) => {
+      const next: AttendanceSelection = {};
+      students.forEach((student) => {
+        next[student.student_id] = prev[student.student_id] ?? true;
+      });
+      return next;
+    });
+  }, [students]);
+
+  const filteredStudents = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    if (!needle) {
+      return students;
+    }
+    return students.filter((student) => {
+      return (
+        student.name.toLowerCase().includes(needle) ||
+        student.student_id.toLowerCase().includes(needle) ||
+        student.roll_number.toLowerCase().includes(needle)
+      );
+    });
+  }, [search, students]);
+
+  const presentIds = useMemo(
+    () => students.filter((student) => selection[student.student_id]).map((student) => student.student_id),
+    [selection, students],
+  );
+
+  const absentCount = Math.max(0, students.length - presentIds.length);
+
+  const { data: sessions = [], isLoading: sessionsLoading } = useSessions({
+    date: selectedDate,
+    year: Number(selectedYear),
+    section: selectedSection || undefined,
+    department: selectedBranch || undefined,
   });
 
-  const presentCount = presentTotals?.total ?? rows.filter((s) => s.status === 'present').length;
-  const absentCount = absentTotals?.total ?? rows.filter((s) => s.status === 'absent').length;
-  const lateCount = lateTotals?.total ?? rows.filter((s) => s.status === 'late').length;
+  const effectiveSessionId = manualSessionId.trim() || selectedSessionId;
 
-  const ltpSubjects = useMemo<LTPSubjectBreakdown[]>(() => {
-    // TODO(api): Replace this placeholder once /attendance/events (or summary endpoint used by this page)
-    // returns per-subject lecture/tutorial/practical counts for R22-compliant split visibility.
-    return [
-      {
-        subject: 'R22 L/T/P split - pending API field',
-        pendingApiField: true,
-        lecture: { attended: 0, total: 0, percentage: 0, pendingApiField: true },
-        tutorial: { attended: 0, total: 0, percentage: 0, pendingApiField: true },
-        practical: { attended: 0, total: 0, percentage: 0, pendingApiField: true },
-      },
-    ];
-  }, []);
+  useEffect(() => {
+    if (selectedSessionId && !sessions.some((session) => session.id === selectedSessionId)) {
+      setSelectedSessionId('');
+    }
+  }, [selectedSessionId, sessions]);
+
+  const markAll = (present: boolean): void => {
+    setSelection((prev) => {
+      const next = { ...prev };
+      students.forEach((student) => {
+        next[student.student_id] = present;
+      });
+      return next;
+    });
+  };
+
+  const toggleStudent = (studentId: string): void => {
+    setSelection((prev) => ({ ...prev, [studentId]: !prev[studentId] }));
+  };
+
+  const submitAttendance = async (): Promise<void> => {
+    if (!effectiveSessionId) {
+      toast.error('Select a session or enter a session ID first.');
+      return;
+    }
+    if (students.length === 0) {
+      toast.error('No students available for the selected section.');
+      return;
+    }
+    if (presentIds.length === 0) {
+      toast.error('At least one student must be marked present.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      const response = await api.post(ENDPOINTS.ATTENDANCE.MARK_BULK, {
+        session_id: effectiveSessionId,
+        present_student_ids: presentIds,
+        marked_via: 'bulk',
+      });
+
+      const payload = response.data as { marked?: number; updated?: number; errors?: unknown[] };
+      const marked = payload.marked ?? 0;
+      const updated = payload.updated ?? 0;
+      const errors = payload.errors?.length ?? 0;
+
+      toast.success(
+        `Attendance submitted. Marked: ${marked}, Updated: ${updated}${
+          errors > 0 ? `, Errors: ${errors}` : ''
+        }`,
+      );
+    } catch {
+      toast.error('Unable to submit attendance. Verify session ID and try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-[#0a0f1e] text-slate-200 p-8 pb-20 font-sans">
-      <div className="max-w-7xl mx-auto space-y-8">
-        
-        {/* Header Area */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h1 className="text-3xl font-bold font-sora text-white">Live Attendance</h1>
-            <p className="text-slate-400 mt-1 flex items-center">
-              <Calendar className="w-4 h-4 mr-2" /> {format(new Date(), 'EEEE, MMMM do, yyyy')}
-            </p>
-          </div>
-          <div className="flex gap-3 w-full md:w-auto">
-             <button
-               onClick={() =>
-                 exportReport(filters as Record<string, unknown>, 'attendance_report.xlsx', {
-                   page: 'attendance',
-                   format: 'xlsx',
-                 })
-               }
-               className="flex items-center px-4 py-2 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors text-sm"
-             >
-               <Download className="w-4 h-4 mr-2" /> Export CSV
-             </button>
-             <button className="flex items-center px-4 py-2 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors text-sm">
-               <Filter className="w-4 h-4 mr-2" /> Filters
-             </button>
-          </div>
-        </div>
-
-        {/* Stats Row */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 backdrop-blur-xl">
-             <p className="text-slate-400 text-sm font-medium">Total Students</p>
-             <p className="text-3xl font-sora font-bold text-white mt-2">{data?.total ?? rows.length}</p>
-          </div>
-          <div className="bg-[#10b981]/10 border border-[#10b981]/20 rounded-2xl p-5 backdrop-blur-xl">
-             <p className="text-[#10b981] flex items-center text-sm font-medium"><UserCheck className="w-4 h-4 mr-2" /> Present</p>
-             <p className="text-3xl font-sora font-bold text-white mt-2">{presentCount}</p>
-          </div>
-          <div className="bg-[#ef4444]/10 border border-[#ef4444]/20 rounded-2xl p-5 backdrop-blur-xl">
-             <p className="text-[#ef4444] flex items-center text-sm font-medium"><UserX className="w-4 h-4 mr-2" /> Absent</p>
-             <p className="text-3xl font-sora font-bold text-white mt-2">{absentCount}</p>
-          </div>
-          <div className="bg-[#f59e0b]/10 border border-[#f59e0b]/20 rounded-2xl p-5 backdrop-blur-xl">
-             <p className="text-[#f59e0b] flex items-center text-sm font-medium"><Clock className="w-4 h-4 mr-2" /> Late</p>
-             <p className="text-3xl font-sora font-bold text-white mt-2">{lateCount}</p>
-          </div>
-        </div>
-
-        {/* Filters and Search */}
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-xl">
-          <div className="mb-6">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-lg font-semibold text-white">R22 L/T/P Breakdown</h2>
-              <span className="text-xs px-2 py-1 rounded border border-amber-300/40 bg-amber-500/10 text-amber-200">
-                pending API field
-              </span>
+    <div className="min-h-screen bg-[#0a0f1e] p-6 pb-20 text-slate-200 md:p-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-white">Section Attendance</h1>
+              <p className="mt-2 flex items-center text-sm text-slate-400">
+                <Calendar className="mr-2 h-4 w-4" />
+                Staff marking flow: Year / Department / Branch / Section / Submit
+              </p>
             </div>
-            <LTPBreakdown
-              subjects={ltpSubjects}
-              emptyMessage="L/T/P split unavailable for current dataset."
-              compact
-            />
+            <div className="rounded-xl border border-cyan/30 bg-cyan/10 px-4 py-3 text-sm text-cyan">
+              Date: {format(new Date(selectedDate), 'dd MMM yyyy')}
+            </div>
           </div>
+        </div>
 
-          <div className="flex flex-col md:flex-row gap-4 justify-between items-center mb-6">
-            <div className="relative w-full md:w-96">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-              <input 
-                id="attendance-search"
-                name="attendance_search"
-                type="text" 
-                autoComplete="off"
-                placeholder="Search by name or ID..." 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-xl py-2 pl-10 pr-4 text-slate-200 focus:outline-none focus:border-[#00d4ff] focus:ring-1 focus:ring-[#00d4ff]"
+        <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+          <aside className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl">
+            <div>
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Attendance Date</label>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(event) => setSelectedDate(event.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
               />
             </div>
-            
-            <div className="flex items-center space-x-2 w-full md:w-auto">
-              {['All', 'Present', 'Absent', 'Late'].map((status) => (
-                <button
-                  key={status}
-                  onClick={() => {
-                    setStatusFilter(status)
-                    setFilters((prev) => ({ ...prev, status: status === 'All' ? undefined : status.toLowerCase(), page: 1 }))
-                  }}
-                  className={`px-4 py-2 rounded-xl text-sm transition-colors ${
-                    statusFilter === status 
-                    ? 'bg-[#00d4ff] text-[#0a0f1e] font-bold' 
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10'
-                  }`}
-                >
-                  {status}
-                </button>
-              ))}
-            </div>
-          </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead>
-                <tr className="border-b border-white/10 text-slate-400">
-                  <th className="pb-3 px-4 font-medium">Student Info</th>
-                  <th className="pb-3 px-4 font-medium">Status</th>
-                  <th className="pb-3 px-4 font-medium">Time IN</th>
-                  <th className="pb-3 px-4 font-medium">Match Confidence</th>
-                  <th className="pb-3 px-4 font-medium">Method</th>
-                </tr>
-              </thead>
-              <tbody className="text-slate-300 space-y-2">
-                {filteredData.map((student, idx) => (
-                  <motion.tr 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: idx * 0.05 }}
-                    key={student.id} 
-                    className="border-b border-white/5 hover:bg-white/5 transition-colors group"
-                  >
-                    <td className="py-4 px-4">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#00d4ff] to-[#7c3aed] flex items-center justify-center text-white font-bold text-xs">
-                          {(student.student_name || 'NA').split(' ').map(n => n[0]).join('')}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-slate-200">{student.student_name || 'Unknown'}</p>
-                          <p className="text-xs text-slate-500">{student.student_id}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 px-4">
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold border ${
-                        student.status === 'present' ? 'bg-[#10b981]/10 text-[#10b981] border-[#10b981]/20' :
-                        student.status === 'absent' ? 'bg-[#ef4444]/10 text-[#ef4444] border-[#ef4444]/20' :
-                        'bg-[#f59e0b]/10 text-[#f59e0b] border-[#f59e0b]/20'
-                      }`}>
-                        {student.status === 'present' ? 'Present' : student.status === 'absent' ? 'Absent' : 'Late'}
-                      </span>
-                    </td>
-                    <td className="py-4 px-4 font-mono text-slate-400">{format(new Date(student.timestamp), 'hh:mm a')}</td>
-                    <td className="py-4 px-4">
-                      {student.confidence ? (
-                        <div className="flex items-center space-x-2">
-                          <div className="w-16 h-2 bg-white/10 rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-[#00d4ff]" 
-                              style={{ width: `${Math.min(100, Math.round(student.confidence * 100))}%` }}
-                            />
-                          </div>
-                          <span className="text-xs text-slate-400">{(student.confidence * 100).toFixed(1)}%</span>
-                        </div>
-                      ) : '-'}
-                    </td>
-                    <td className="py-4 px-4 text-slate-400">{student.source}</td>
-                  </motion.tr>
+            <div>
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Year</label>
+              <select
+                value={selectedYear}
+                onChange={(event) => setSelectedYear(event.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
+              >
+                {years.map((year) => (
+                  <option key={year} value={year}>
+                    {getYearLabel(year)}
+                  </option>
                 ))}
-                
-                {!isLoading && filteredData.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-500">
-                      No records found matching your filters.
-                    </td>
-                  </tr>
-                )}
-                {isLoading && (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-500">Loading attendance records...</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex justify-end mt-4 gap-2">
-            <button
-              disabled={(data?.page ?? 1) <= 1}
-              onClick={() => setFilters((prev) => ({ ...prev, page: (prev.page ?? 1) - 1 }))}
-              className="px-3 py-1 rounded bg-white/5 border border-white/10 disabled:opacity-50"
-            >
-              Previous
-            </button>
-            <span className="px-3 py-1 text-sm text-slate-400">Page {data?.page ?? 1} / {data?.total_pages ?? 1}</span>
-            <button
-              disabled={(data?.page ?? 1) >= (data?.total_pages ?? 1)}
-              onClick={() => setFilters((prev) => ({ ...prev, page: (prev.page ?? 1) + 1 }))}
-              className="px-3 py-1 rounded bg-white/5 border border-white/10 disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        </div>
+              </select>
+            </div>
 
+            <div>
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Department</label>
+              <select
+                value={selectedDepartment}
+                onChange={(event) => setSelectedDepartment(event.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
+              >
+                {departments.map((department) => (
+                  <option key={department} value={department}>
+                    {department}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Branch</label>
+              <select
+                value={selectedBranch}
+                onChange={(event) => setSelectedBranch(event.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
+              >
+                {branches.map((branch) => (
+                  <option key={branch} value={branch}>
+                    {branch}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Section</label>
+              <select
+                value={selectedSection}
+                onChange={(event) => setSelectedSection(event.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
+              >
+                {sections.map((section) => (
+                  <option key={section} value={section}>
+                    {section}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Session</label>
+              <select
+                value={selectedSessionId}
+                onChange={(event) => setSelectedSessionId(event.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 focus:ring"
+              >
+                <option value="">Select session for submit</option>
+                {sessions.map((session) => (
+                  <option key={session.id} value={session.id}>
+                    {session.subject_name || session.subject_code} | {session.section} | {session.session_type}
+                  </option>
+                ))}
+              </select>
+              {sessionsLoading && <p className="mt-2 text-xs text-slate-500">Loading sessions...</p>}
+            </div>
+
+            <div>
+              <label className="mb-2 block text-xs uppercase tracking-wide text-slate-400">Manual Session ID</label>
+              <input
+                value={manualSessionId}
+                onChange={(event) => setManualSessionId(event.target.value)}
+                placeholder="Paste UUID if session is missing"
+                className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/70 px-3 py-2 text-sm text-white outline-none ring-cyan/50 placeholder:text-slate-500 focus:ring"
+              />
+            </div>
+          </aside>
+
+          <section className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl">
+            <div className="grid gap-3 md:grid-cols-4">
+              <div className="rounded-xl border border-white/10 bg-[#0a0f1e]/60 p-3">
+                <p className="text-xs uppercase tracking-wide text-slate-400">Selected</p>
+                <p className="mt-1 text-sm text-white">
+                  {getYearLabel(selectedYear)} / {selectedDepartment || '-'} / {selectedBranch || '-'} / {selectedSection || '-'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-[#0a0f1e]/60 p-3">
+                <p className="text-xs uppercase tracking-wide text-slate-400">Total</p>
+                <p className="mt-1 flex items-center gap-2 text-xl font-semibold text-white">
+                  <Users className="h-4 w-4 text-cyan" />
+                  {students.length}
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3">
+                <p className="text-xs uppercase tracking-wide text-emerald-200">Present</p>
+                <p className="mt-1 flex items-center gap-2 text-xl font-semibold text-emerald-200">
+                  <CheckSquare className="h-4 w-4" />
+                  {presentIds.length}
+                </p>
+              </div>
+              <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3">
+                <p className="text-xs uppercase tracking-wide text-rose-200">Absent</p>
+                <p className="mt-1 flex items-center gap-2 text-xl font-semibold text-rose-200">
+                  <ClipboardCheck className="h-4 w-4" />
+                  {absentCount}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="relative block w-full max-w-md">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search by name, roll no, or student ID"
+                  className="w-full rounded-xl border border-white/10 bg-[#0a0f1e]/60 py-2 pl-9 pr-3 text-sm text-white outline-none ring-cyan/50 placeholder:text-slate-500 focus:ring"
+                />
+              </label>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => markAll(true)}
+                  className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                >
+                  Mark All Present
+                </button>
+                <button
+                  type="button"
+                  onClick={() => markAll(false)}
+                  className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+                >
+                  Mark All Absent
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0a0f1e]/70 p-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+                {filteredStudents.map((student: EnrollmentStudent) => {
+                  const isPresent = selection[student.student_id] ?? true;
+                  const isAbsent = !isPresent;
+                  return (
+                    <div 
+                      key={student.student_id} 
+                      className={`flex items-center gap-2 p-3 rounded-xl border transition-colors cursor-pointer min-w-0 ${
+                        isPresent 
+                          ? 'border-emerald-400/30 bg-emerald-500/10' 
+                          : 'border-rose-400/30 bg-rose-500/10'
+                      }`}
+                      onClick={() => toggleStudent(student.student_id)}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isAbsent}
+                        onChange={() => toggleStudent(student.student_id)}
+                        onClick={(e) => e.stopPropagation()}
+                        className={`h-4 w-4 flex-shrink-0 ${
+                          isAbsent ? 'accent-rose-500' : 'accent-emerald-500'
+                        }`}
+                        aria-label={`Mark ${student.name} as absent`}
+                      />
+                      <span className="font-mono text-sm font-semibold text-white break-all leading-tight" title={student.roll_number}>
+                        {student.roll_number}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {filteredStudents.length === 0 && (
+                <div className="py-12 text-center text-sm text-slate-500">
+                  No students found for the current filter.
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+              <p className="text-sm text-slate-400">
+                Submitting session: <span className="font-mono text-slate-200">{effectiveSessionId || 'not selected'}</span>
+              </p>
+              <button
+                type="button"
+                onClick={submitAttendance}
+                disabled={isSubmitting || !effectiveSessionId || students.length === 0}
+                className="inline-flex items-center gap-2 rounded-xl border border-cyan/40 bg-cyan/15 px-4 py-2 text-sm font-semibold text-cyan transition hover:bg-cyan/25 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <SendHorizontal className="h-4 w-4" />
+                {isSubmitting ? 'Submitting...' : 'Submit Attendance'}
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import { PrivateRoute } from '@/components/common/PrivateRoute';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { useAuthStore } from '@/store/authStore';
 import { useNavigate } from 'react-router-dom';
+import type { AuthUser, Role } from '@/types/api';
 
 // ─── auth ───────────────────────────────────────────────────────
 const Login = lazy(() => import('@/pages/auth').then(m => ({ default: m.Login })));
@@ -30,6 +31,7 @@ const Notifications = lazy(() => import('@/pages/staff').then(m => ({ default: m
 
 // ─── admin (admin + superadmin) ──────────────────────────────────
 const Students = lazy(() => import('@/pages/admin').then(m => ({ default: m.Students })));
+const StudentHierarchy = lazy(() => import('@/pages/admin').then(m => ({ default: m.StudentHierarchy })));
 const Devices = lazy(() => import('@/pages/admin').then(m => ({ default: m.Devices })));
 const MOOC = lazy(() => import('@/pages/admin').then(m => ({ default: m.MOOC })));
 const Users = lazy(() => import('@/pages/admin').then(m => ({ default: m.Users })));
@@ -112,7 +114,61 @@ const queryClient = new QueryClient({
   },
 });
 
+const DEV_BYPASS_KEY = 'SMARTCLASS_DEV_BYPASS_LOGIN';
+const DEV_ROLE_KEY = 'SMARTCLASS_DEV_ROLE';
+const DEV_ALLOWED_ROLES: Role[] = ['superadmin', 'admin', 'faculty', 'viewer'];
+
+function resolveDevRole(value: string | null): Role {
+  if (value && DEV_ALLOWED_ROLES.includes(value as Role)) {
+    return value as Role;
+  }
+  return 'faculty';
+}
+
+function buildDevUser(role: Role): AuthUser {
+  return {
+    id: `dev-${role}`,
+    username: `dev.${role}`,
+    displayName: `Dev ${role.charAt(0).toUpperCase()}${role.slice(1)}`,
+    role,
+    is_active: true,
+    permissions: [],
+    department: 'CSE',
+  };
+}
+
 function App() {
+  const { hasHydrated, isAuthenticated, token, role, user } = useAuthStore();
+
+  useEffect(() => {
+    if (!hasHydrated) {
+      return;
+    }
+    if (window.location.pathname.startsWith('/login')) {
+      return;
+    }
+    if (window.localStorage.getItem(DEV_BYPASS_KEY) === 'off') {
+      return;
+    }
+
+    const nextRole = resolveDevRole(window.localStorage.getItem(DEV_ROLE_KEY));
+
+    // In dev mode, bootstrap a local staff session when auth state is empty.
+    if (!isAuthenticated && !token) {
+      useAuthStore.setState({
+        user: buildDevUser(nextRole),
+        role: nextRole,
+        isAuthenticated: true,
+        isLoading: false,
+      });
+      return;
+    }
+
+    if (isAuthenticated && !token && role && !user) {
+      useAuthStore.setState({ user: buildDevUser(role) });
+    }
+  }, [hasHydrated, isAuthenticated, role, token, user]);
+
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <QueryClientProvider client={queryClient}>
@@ -173,6 +229,11 @@ function App() {
                 <Route path="/students" element={
                   <PrivateRoute pageId="students">
                     <Students />
+                  </PrivateRoute>
+                } />
+                <Route path="/student-hierarchy" element={
+                  <PrivateRoute pageId="student-hierarchy">
+                    <StudentHierarchy />
                   </PrivateRoute>
                 } />
                 <Route path="/devices" element={

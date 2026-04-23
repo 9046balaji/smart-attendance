@@ -47,8 +47,8 @@ export const ROLES = {
 
 // ROLE_PAGES is the single source of truth for both sidebar visibility and route access. Do not add routes to App.tsx without a corresponding entry here.
 export const ROLE_PAGES: Record<Role, string[]> = {
-  superadmin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'mooc', 'users', 'audit'],
-  admin: ['overview', 'attendance', 'sessions', 'override', 'students', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'mooc', 'users'],
+  superadmin: ['overview', 'attendance', 'sessions', 'override', 'students', 'student-hierarchy', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'mooc', 'users', 'audit'],
+  admin: ['overview', 'attendance', 'sessions', 'override', 'students', 'student-hierarchy', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'mooc', 'users'],
   faculty: ['overview', 'attendance', 'sessions', 'override', 'timetable', 'summary', 'compliance', 'leave-od', 'notifications'],
   viewer: ['overview', 'attendance', 'summary', 'analytics'],
   student: ['student/portal'],

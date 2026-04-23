@@ -46,6 +46,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'sessions', label: 'Sessions', icon: MonitorPlay, path: '/sessions' },
   { id: 'override', label: 'Override', icon: CheckSquare, path: '/override' },
   { id: 'students', label: 'Students', icon: Users, path: '/students' },
+  { id: 'student-hierarchy', label: 'Student Hierarchy', icon: GraduationCap, path: '/student-hierarchy' },
   { id: 'timetable', label: 'Timetable', icon: Calendar, path: '/timetable' },
   { id: 'summary', label: 'Summary', icon: FileText, path: '/summary' },
   { id: 'devices', label: 'Devices', icon: Camera, path: '/devices' },
