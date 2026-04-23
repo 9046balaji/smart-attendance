@@ -20,6 +20,8 @@ const Attendance = lazy(() => import('@/pages/common').then(m => ({ default: m.A
 const Timetable = lazy(() => import('@/pages/common').then(m => ({ default: m.Timetable })));
 const Summary = lazy(() => import('@/pages/common').then(m => ({ default: m.Summary })));
 const Analytics = lazy(() => import('@/pages/common').then(m => ({ default: m.Analytics })));
+const StudentAnalytics = lazy(() => import('@/pages/common/StudentAnalytics'));
+const StudentReports = lazy(() => import('@/pages/common/StudentReports'));
 const NotFound = lazy(() => import('@/pages/common').then(m => ({ default: m.NotFound })));
 
 // ─── staff (faculty + admin + superadmin) ────────────────────────
@@ -207,6 +209,8 @@ function App() {
                 <Route path="/timetable" element={<Timetable />} />
                 <Route path="/summary" element={<Summary />} />
                 <Route path="/analytics" element={<Analytics />} />
+                <Route path="/student-analytics" element={<StudentAnalytics />} />
+                <Route path="/student-reports" element={<StudentReports />} />
                 
                 {/* Faculty + admin + superadmin */}
                 <Route path="/sessions" element={
