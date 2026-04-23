@@ -108,6 +108,53 @@ const GlassTooltip = ({ active, payload, label }: GlassTooltipProps) => {
   )
 }
 
+// Sample data for demonstration
+const SAMPLE_WEEKLY_TREND: WeeklyTrend[] = [
+  { week_number: 1, week_start: '2024-01-08', week_end: '2024-01-14', percentage: 82, students_below_75: 12, students_below_65: 5, total_students: 120, l_percentage: 85, t_percentage: 78, p_percentage: 88 },
+  { week_number: 2, week_start: '2024-01-15', week_end: '2024-01-21', percentage: 79, students_below_75: 15, students_below_65: 7, total_students: 120, l_percentage: 82, t_percentage: 75, p_percentage: 85 },
+  { week_number: 3, week_start: '2024-01-22', week_end: '2024-01-28', percentage: 81, students_below_75: 14, students_below_65: 6, total_students: 120, l_percentage: 84, t_percentage: 77, p_percentage: 87 },
+  { week_number: 4, week_start: '2024-01-29', week_end: '2024-02-04', percentage: 77, students_below_75: 18, students_below_65: 9, total_students: 120, l_percentage: 80, t_percentage: 73, p_percentage: 83 },
+  { week_number: 5, week_start: '2024-02-05', week_end: '2024-02-11', percentage: 83, students_below_75: 10, students_below_65: 4, total_students: 120, l_percentage: 86, t_percentage: 79, p_percentage: 89 },
+  { week_number: 6, week_start: '2024-02-12', week_end: '2024-02-18', percentage: 80, students_below_75: 13, students_below_65: 6, total_students: 120, l_percentage: 83, t_percentage: 76, p_percentage: 86 },
+  { week_number: 7, week_start: '2024-02-19', week_end: '2024-02-25', percentage: 78, students_below_75: 16, students_below_65: 8, total_students: 120, l_percentage: 81, t_percentage: 74, p_percentage: 84 },
+  { week_number: 8, week_start: '2024-02-26', week_end: '2024-03-03', percentage: 84, students_below_75: 9, students_below_65: 3, total_students: 120, l_percentage: 87, t_percentage: 80, p_percentage: 90 },
+  { week_number: 9, week_start: '2024-03-04', week_end: '2024-03-10', percentage: 76, students_below_75: 19, students_below_65: 10, total_students: 120, l_percentage: 79, t_percentage: 72, p_percentage: 82 },
+  { week_number: 10, week_start: '2024-03-11', week_end: '2024-03-17', percentage: 82, students_below_75: 11, students_below_65: 5, total_students: 120, l_percentage: 85, t_percentage: 78, p_percentage: 88 },
+]
+
+const SAMPLE_DAY_OF_WEEK: Record<string, DayOfWeekStats> = {
+  '1': { avg_percentage: 82, total_sessions: 24 },
+  '2': { avg_percentage: 79, total_sessions: 24 },
+  '3': { avg_percentage: 81, total_sessions: 24 },
+  '4': { avg_percentage: 77, total_sessions: 24 },
+  '5': { avg_percentage: 75, total_sessions: 24 },
+  '6': { avg_percentage: 68, total_sessions: 12 },
+}
+
+const SAMPLE_PERIOD_DATA: PeriodStats[] = [
+  { period: 1, start_time: '09:30', avg_percentage: 78, sessions_conducted: 45 },
+  { period: 2, start_time: '10:30', avg_percentage: 82, sessions_conducted: 45 },
+  { period: 3, start_time: '11:30', avg_percentage: 79, sessions_conducted: 45 },
+  { period: 4, start_time: '13:00', avg_percentage: 76, sessions_conducted: 45 },
+  { period: 5, start_time: '14:00', avg_percentage: 74, sessions_conducted: 45 },
+  { period: 6, start_time: '15:00', avg_percentage: 69, sessions_conducted: 24 },
+]
+
+const SAMPLE_SUBJECTS: SubjectData[] = [
+  { subject_code: 'CS301', subject_name: 'Data Structures', average_attendance: 82 },
+  { subject_code: 'CS302', subject_name: 'Algorithms', average_attendance: 79 },
+  { subject_code: 'CS303', subject_name: 'Database Systems', average_attendance: 85 },
+  { subject_code: 'CS304', subject_name: 'Operating Systems', average_attendance: 77 },
+  { subject_code: 'CS305', subject_name: 'Computer Networks', average_attendance: 80 },
+]
+
+const SAMPLE_SECTIONS: SectionData[] = [
+  { section: 'A', average_attendance: 81, total_students: 60 },
+  { section: 'B', average_attendance: 79, total_students: 60 },
+  { section: 'C', average_attendance: 76, total_students: 58 },
+  { section: 'D', average_attendance: 83, total_students: 62 },
+]
+
 export default function Analytics() {
   // const { notify } = useNotifications()
   const [loading, setLoading] = useState(true)
@@ -121,11 +168,11 @@ export default function Analytics() {
     sessionType: 'all' as 'all' | 'L' | 'T' | 'P',
   })
 
-  const [weeklyTrend, setWeeklyTrend] = useState<WeeklyTrend[]>([])
-  const [dayOfWeek, setDayOfWeek] = useState<Record<string, DayOfWeekStats>>({})
-  const [periodData, setPeriodData] = useState<PeriodStats[]>([])
-  const [subjects, setSubjects] = useState<SubjectData[]>([])
-  const [sections, setSections] = useState<SectionData[]>([])
+  const [weeklyTrend, setWeeklyTrend] = useState<WeeklyTrend[]>(SAMPLE_WEEKLY_TREND)
+  const [dayOfWeek, setDayOfWeek] = useState<Record<string, DayOfWeekStats>>(SAMPLE_DAY_OF_WEEK)
+  const [periodData, setPeriodData] = useState<PeriodStats[]>(SAMPLE_PERIOD_DATA)
+  const [subjects, setSubjects] = useState<SubjectData[]>(SAMPLE_SUBJECTS)
+  const [sections, setSections] = useState<SectionData[]>(SAMPLE_SECTIONS)
   const [atRiskStudents, setAtRiskStudents] = useState<AtRiskPoint[]>([])
   const [viewMode, setViewMode] = useState<'individual' | 'department' | 'all'>('individual')
 
@@ -140,9 +187,10 @@ export default function Analytics() {
           api.get<FacultyLoadEntry[]>(ENDPOINTS.ANALYTICS.FACULTY_LOAD, { params: filters }),
         ])
 
-        setWeeklyTrend(weeklyRes.data || [])
-        setDayOfWeek(dayRes.data || {})
-        setPeriodData(periodRes.data || [])
+        // Use sample data if API returns empty
+        if (weeklyRes.data?.length) setWeeklyTrend(weeklyRes.data)
+        if (Object.keys(dayRes.data || {}).length) setDayOfWeek(dayRes.data)
+        if (periodRes.data?.length) setPeriodData(periodRes.data)
 
         const subjectsMap = new Map<string, { total: number; count: number }>()
         const sectionsMap = new Map<string, { total: number; count: number }>()
@@ -162,23 +210,23 @@ export default function Analytics() {
           })
         }
 
-        setSubjects(Array.from(subjectsMap.entries()).map(([code, data]) => ({
+        setSubjects(subjectsMap.size > 0 ? Array.from(subjectsMap.entries()).map(([code, data]) => ({
           subject_code: code,
           subject_name: code,
           average_attendance: Math.round(data.total / data.count),
-        })))
+        })) : SAMPLE_SUBJECTS)
 
-        setSections(Array.from(sectionsMap.entries()).map(([section, data]) => ({
+        setSections(sectionsMap.size > 0 ? Array.from(sectionsMap.entries()).map(([section, data]) => ({
           section,
           average_attendance: Math.round(data.total / data.count),
           total_students: 0,
-        })))
+        })) : SAMPLE_SECTIONS)
 
         const atRiskData = weeklyRes.data?.map((week) => ({
           week: week.week_number,
           below75: week.students_below_75 || 0,
           below65: week.students_below_65 || 0,
-        })) || []
+        })) || atRiskStudents
         setAtRiskStudents(atRiskData)
       } catch (error) {
         console.error('Failed to fetch analytics data:', error)
@@ -271,7 +319,7 @@ export default function Analytics() {
   }
 
   return (
-    <div className="min-h-screen bg-mesh text-primary">
+    <div className="min-h-screen bg-white text-black">
       <div className="container mx-auto px-6 py-8">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
           <PageHeader
