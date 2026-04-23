@@ -90,17 +90,17 @@ mobile_bridge:
 
 # ─── FAISS Index (Edge Storage) ───────────────────────────────────────────────
 faiss:
-  # Use encrypted paths in hardened mode; FAISS loader supports plaintext fallback.
-  index_path: data/faiss_index.enc
-  student_map_path: data/student_map.enc
-  section_index_path: data/sections/AIML_Y3_D.faiss
-  section_student_map_path: data/sections/AIML_Y3_D_map.json
+  # Plaintext paths for hackathon / local testing; switch to .enc for production.
+  index_path: data/faiss_index.bin
+  student_map_path: data/student_map.json
+  # section_index_path: data/sections/AIML_Y3_D.faiss      # enable after running generate_section_indices.py
+  # section_student_map_path: data/sections/AIML_Y3_D_map.json
   index_type: "Flat"             # IVFFlat for >10k; Flat is fine for 15k (per Roadmap)
 
 # ─── Secure FAISS Sync (optional, for ENG-401) ─────────────────────────────
 faiss_sync:
   sync_enabled: false
-  encryption_enabled: true
+  encryption_enabled: false
   sync_url: "https://192.168.30.10:8000/api/v1/system/faiss/index.enc"
   student_map_url: "https://192.168.30.10:8000/api/v1/system/faiss/student_map.enc"
   key_url: "https://192.168.30.10:8000/api/v1/system/faiss/key"
@@ -158,5 +158,6 @@ logging:
 ensemble:
   enabled: true
   adaface_dir: "models/.cvlface_cache/minchul/cvlface_adaface_vit_base_kprpe_webface12m"
-  variants_dir: "smartclass_enrollment_augmentation/variants_output_local"
+  variants_dir: "smartclass_enrollment_augmentation/output/variants_all_students"
+  student_csv: "smartclass_enrollment_augmentation/data/all_students.csv"
   attendance_cooldown_sec: 30

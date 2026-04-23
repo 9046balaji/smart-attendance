@@ -30,6 +30,8 @@ smartclass_enrollment_augmentation/test_photos/
 smartclass_enrollment_augmentation/assets/classroom_refs/
 smartclass_enrollment_augmentation/models
 smartclass_enrollment_augmentation/edge_bundles
+smartclass_enrollment_augmentation/output
+smartclass_enrollment_augmentation/handoff
 # Local one-off helper scripts (not part of production pipeline)
 smartclass_enrollment_augmentation/check_faces.py
 fixes_needed.md
