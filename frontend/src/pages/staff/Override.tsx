@@ -99,10 +99,10 @@ export default function Override() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0f1e] text-slate-200 p-8 pb-20 font-sans" data-testid="override-page">
+    <div className="min-h-screen bg-white text-black p-8 pb-20 font-sans" data-testid="override-page">
       <div className="max-w-5xl mx-auto space-y-8">
         <div>
-          <h1 className="text-3xl font-bold font-sora text-white mb-2">Manual Attendance Override</h1>
+          <h1 className="text-3xl font-bold font-sora text-black mb-2">Manual Attendance Override</h1>
           <p className="text-[#f59e0b] bg-[#f59e0b]/10 inline-flex px-3 py-1 rounded-full text-sm border border-[#f59e0b]/20">
             <AlertCircle className="w-4 h-4 mr-2" /> HOD/Admin authorized overrides only
           </p>
@@ -231,7 +231,7 @@ export default function Override() {
                     <th className="pb-2">Time</th>
                   </tr>
                 </thead>
-                <tbody className="text-slate-200">
+                <tbody className="text-black">
                   {historyRows.map((row) => (
                     <tr key={row.id} className="border-b border-white/5">
                       <td className="py-3">{row.student_name ?? row.student_id}</td>
@@ -254,11 +254,11 @@ export default function Override() {
 
       {showConfirm && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111827] p-6">
-            <h2 className="text-lg font-semibold text-white">Confirm Override</h2>
-            <p className="text-sm text-slate-400 mt-2">
-              Apply override for <span className="text-white">{selectedStudent?.name ?? selectedStudent?.id ?? 'student'}</span> in{' '}
-              <span className="text-white">{selectedSession?.subject_name ?? selectedSession?.subject_code ?? selectedSession?.id ?? 'session'}</span>?
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="text-lg font-semibold text-black">Confirm Override</h2>
+            <p className="text-sm text-slate-600 mt-2">
+              Apply override for <span className="text-black font-semibold">{selectedStudent?.name ?? selectedStudent?.id ?? 'student'}</span> in{' '}
+              <span className="text-black font-semibold">{selectedSession?.subject_name ?? selectedSession?.subject_code ?? selectedSession?.id ?? 'session'}</span>?
             </p>
             <div className="mt-6 flex justify-end gap-3">
               <button

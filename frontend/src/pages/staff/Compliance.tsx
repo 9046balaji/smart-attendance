@@ -85,8 +85,8 @@ export default function Compliance() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold font-sora text-white">R22 Compliance Engine</h1>
-          <p className="text-slate-400 mt-1">Live compliance data from API (no static mock sets).</p>
+          <h1 className="text-3xl font-bold font-sora text-black">R22 Compliance Engine</h1>
+          <p className="text-slate-600 mt-1">Live compliance data from API (no static mock sets).</p>
         </div>
       </div>
 
@@ -162,8 +162,8 @@ export default function Compliance() {
         </select>
       </div>
 
-      <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-        <h2 className="text-lg font-semibold text-white mb-4">Review Cycles</h2>
+      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <h2 className="text-lg font-semibold text-black mb-4">Review Cycles</h2>
         {reviewCyclesQuery.isLoading && (
           <div className="space-y-3">
             {[1, 2, 3].map((idx) => (
@@ -178,10 +178,10 @@ export default function Compliance() {
         {!!reviewCyclesQuery.data?.length && (
           <div className="space-y-3">
             {reviewCyclesQuery.data.map((cycle) => (
-              <div key={cycle.id} className="flex items-center justify-between rounded-lg border border-white/10 bg-black/20 p-3">
+              <div key={cycle.id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3">
                 <div>
-                  <p className="font-medium text-white">Week {cycle.week_number}</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="font-medium text-black">Week {cycle.week_number}</p>
+                  <p className="text-xs text-slate-600">
                     {cycle.start_date} to {cycle.end_date}
                   </p>
                 </div>
@@ -206,8 +206,8 @@ export default function Compliance() {
         )}
       </div>
 
-      <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-        <h2 className="text-lg font-semibold text-white mb-4">Defaulter List</h2>
+      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <h2 className="text-lg font-semibold text-black mb-4">Defaulter List</h2>
         {defaultersQuery.isLoading && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
@@ -259,11 +259,11 @@ export default function Compliance() {
                 {defaulters.map((row) => (
                   <tr key={`${row.student_id}-${row.subject_code}-${row.session_type}`} className="border-b border-white/5">
                     <td className="py-2">
-                      <div className="font-medium text-white">{row.student_name}</div>
+                      <div className="font-medium text-black">{row.student_name}</div>
                       <div className="text-xs text-slate-500">{row.student_id}</div>
                     </td>
                     <td className="py-2">
-                      <div className="text-white">{row.subject_name}</div>
+                      <div className="text-black">{row.subject_name}</div>
                       <div className="text-xs text-slate-500">{row.subject_code} ({row.session_type})</div>
                     </td>
                     <td className="py-2">{row.percentage}% ({row.attended}/{row.total})</td>

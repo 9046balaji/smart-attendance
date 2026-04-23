@@ -195,22 +195,22 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
                 </span>
               )}
             </div>
-            <h2 className="text-xl font-bold text-white truncate">{session.displayTitle}</h2>
-            <p className="text-sm text-slate-400 mt-0.5">
+            <h2 className="text-xl font-bold text-black truncate">{session.displayTitle}</h2>
+            <p className="text-sm text-slate-600 mt-0.5">
               {session.displayRoom} · {session.department} Y{session.year} {session.section} · {session.startLabel}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => void refetchEvents()}
-              className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+              className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-black transition-colors"
               title="Refresh now"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+              className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-black transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -218,11 +218,11 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
         </div>
 
         {/* Stats bar */}
-        <div className="grid grid-cols-4 divide-x divide-white/10 border-b border-white/10 shrink-0">
+        <div className="grid grid-cols-4 divide-x divide-slate-200 border-b border-slate-200 shrink-0">
           {[
-            { label: 'Enrolled', value: totalCount, color: 'text-white' },
-            { label: 'Present', value: presentCount, color: 'text-emerald-400' },
-            { label: 'Absent', value: absentCount, color: 'text-red-400' },
+            { label: 'Enrolled', value: totalCount, color: 'text-black' },
+            { label: 'Present', value: presentCount, color: 'text-emerald-600' },
+            { label: 'Absent', value: absentCount, color: 'text-red-600' },
             { label: 'Rate', value: `${percentage}%`, color: percentage >= 75 ? 'text-emerald-400' : percentage >= 65 ? 'text-amber-400' : 'text-red-400' },
           ].map((stat) => (
             <div key={stat.label} className="px-4 py-3 text-center">
@@ -459,7 +459,7 @@ export default function Sessions() {
 
   return (
     <div
-      className="min-h-screen bg-[#0a0f1e] text-slate-200 p-8 pb-20 font-sans"
+      className="min-h-screen bg-white text-black p-8 pb-20 font-sans"
       data-testid="sessions-page"
     >
       <div className="max-w-7xl mx-auto space-y-8">
@@ -467,8 +467,8 @@ export default function Sessions() {
         {/* Page header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold font-sora text-white">Session Management</h1>
-            <p className="text-slate-400 mt-1">
+            <h1 className="text-3xl font-bold font-sora text-black">Session Management</h1>
+            <p className="text-slate-600 mt-1">
               Start and end live sessions · click a card to see live attendance roster.
             </p>
           </div>
@@ -541,8 +541,8 @@ export default function Sessions() {
               data-testid={`sessions-filter-${f}`}
               className={`px-3 py-2 text-sm rounded-lg capitalize ${
                 filter === f
-                  ? 'bg-white/15 text-white'
-                  : 'bg-white/5 text-slate-400 hover:bg-white/10'
+                  ? 'bg-slate-200 text-black font-semibold'
+                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
               }`}
             >
               {f}
@@ -595,7 +595,7 @@ export default function Sessions() {
                 <div className="flex items-center justify-between">
                   <div className="min-w-0">
                     <p className="text-xs text-slate-500 truncate">{session.id}</p>
-                    <h3 className="text-lg font-semibold text-white truncate">
+                    <h3 className="text-lg font-semibold text-black truncate">
                       {session.displayTitle}
                     </h3>
                     <p className="text-xs text-slate-400 mt-0.5">
