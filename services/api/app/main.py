@@ -46,6 +46,8 @@ from .routers.filters import router as filters_router
 from .routers.frontend_integration import router as frontend_integration_router
 from .routers.legacy_summary import router as legacy_summary_router
 from .routers.system_ops import router as system_ops_router
+from .routers.section_enrollment_routes import router as section_enrollment_router
+from .routers.section_attendance_routes import router as section_attendance_router
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +116,10 @@ app.include_router(student_portal_router)
 app.include_router(audit_router)
 app.include_router(webhook_router)
 app.include_router(sessions_router)
+
+# ── Section-scoped routes ────────────────────────────────────────────────────
+app.include_router(section_enrollment_router)
+app.include_router(section_attendance_router)
 
 # ── Rate limiter (slowapi) ───────────────────────────────────────────────────
 app.state.limiter = limiter
