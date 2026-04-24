@@ -30,6 +30,7 @@ export const ENDPOINTS = {
     CREATE: '/api/v1/sessions',
     END: (id: string) => `/api/v1/sessions/${id}/end`,
     ATTENDANCE: (id: string) => `/api/v1/sessions/${id}/attendance`,
+    ACTIVE_FOR_SECTION: (sectionId: string) => `/api/v1/sections/${sectionId}/sessions/active`,
   },
   STUDENTS: {
     BASE: '/api/v1/students',
@@ -89,6 +90,18 @@ export const ENDPOINTS = {
   MOOC: {
     LIST: '/api/v1/mooc',
     IMPORT: '/api/v1/mooc/import',
+  },
+  SECTION_ENROLLMENT: {
+    LIST: (sectionId: string) => `/api/v1/sections/${sectionId}/students`,
+    ENROLL: (sectionId: string, studentId: string) => `/api/v1/sections/${sectionId}/students/${studentId}/enroll-face`,
+  },
+  SECTION_ATTENDANCE: {
+    MARK: (sectionId: string, studentId?: string) => studentId 
+      ? `/api/v1/sections/${sectionId}/attendance/mark` 
+      : `/api/v1/sections/${sectionId}/attendance/mark`,
+    VERIFY: (sectionId: string) => `/api/v1/sections/${sectionId}/attendance/verify`,
+    RECOGNIZE: (sectionId: string) => `/api/v1/sections/${sectionId}/attendance/recognize`,
+    TODAY: (sectionId: string) => `/api/v1/sections/${sectionId}/attendance/today`,
   },
   FILTERS: {
     DEPARTMENTS: '/api/v1/filters/departments',

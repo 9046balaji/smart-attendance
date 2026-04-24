@@ -5,7 +5,7 @@ import { getApiBaseUrl } from '@/api/baseUrl';
 const BYPASS_LOGIN_KEY = 'SMARTCLASS_DEV_BYPASS_LOGIN';
 
 function isBypassModeEnabled(): boolean {
-  return window.localStorage.getItem(BYPASS_LOGIN_KEY) !== 'off';
+  return window.localStorage.getItem(BYPASS_LOGIN_KEY) === 'on';
 }
 
 // Single source of truth for raw JWT storage.

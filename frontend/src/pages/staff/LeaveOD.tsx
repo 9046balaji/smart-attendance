@@ -83,7 +83,7 @@ function mapCondonationSteps(request: CondonationRequest): ApprovalTimelineStep[
     }))
   }
 
-  const submittedAt = request.applied_on ?? request.created_at ?? request.requested_at ?? null
+  const submittedAt = request.applied_on ?? request.created_at ?? null
   const finalState: ApprovalTimelineStep['state'] =
     request.hod_decision === 'rejected' || request.status === 'rejected'
       ? 'rejected'
@@ -97,7 +97,7 @@ function mapCondonationSteps(request: CondonationRequest): ApprovalTimelineStep[
       title: 'Submitted',
       roleLabel: 'Student Initiator',
       state: 'complete',
-      actor: request.requested_by ?? request.student_id,
+      actor: request.student_id,
       timestamp: submittedAt,
     },
     {
@@ -175,45 +175,54 @@ export default function LeaveOD() {
           </div>
           <DataTable
             loading={odQuery.isLoading}
-            data={odItems}
-            onRowClick={(row) => setSelection({ kind: 'od', request: row as ODRequest })}
+            data={odItems as unknown as Array<Record<string, unknown>>}
+            onRowClick={(row) => setSelection({ kind: 'od', request: row as unknown as ODRequest })}
             columns={[
               {
                 key: 'student_name',
                 header: 'Student',
-                render: (row: ODRequest) => row.student_name ?? row.student_id,
+                render: (row) => {
+                  const odRow = row as unknown as ODRequest;
+                  return odRow.student_name ?? odRow.student_id;
+                },
               },
               { key: 'event_name', header: 'Event' },
               {
                 key: 'status',
                 header: 'Status',
-                render: (row: ODRequest) => <Badge variant={row.status} label={row.status.replace('_', ' ')} />,
+                render: (row) => {
+                  const odRow = row as unknown as ODRequest;
+                  return <Badge variant={odRow.status} label={odRow.status.replace('_', ' ')} />;
+                },
               },
               {
                 key: 'actions',
                 header: 'Actions',
-                render: (row: ODRequest) => (
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      isLoading={reviewOD.isPending}
-                      disabled={row.status !== 'pending'}
-                      onClick={() => reviewOD.mutate({ id: Number(row.id), status: 'approved' })}
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      isLoading={reviewOD.isPending}
-                      disabled={row.status !== 'pending'}
-                      onClick={() => reviewOD.mutate({ id: Number(row.id), status: 'rejected' })}
-                    >
-                      Reject
-                    </Button>
-                  </div>
-                ),
+                render: (row) => {
+                  const odRow = row as unknown as ODRequest;
+                  return (
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        isLoading={reviewOD.isPending}
+                        disabled={odRow.status !== 'pending'}
+                        onClick={() => reviewOD.mutate({ id: Number(odRow.id), status: 'approved' })}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        isLoading={reviewOD.isPending}
+                        disabled={odRow.status !== 'pending'}
+                        onClick={() => reviewOD.mutate({ id: Number(odRow.id), status: 'rejected' })}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  );
+                },
               },
             ]}
             pagination={{
@@ -240,48 +249,55 @@ export default function LeaveOD() {
           </div>
           <DataTable
             loading={condonationQuery.isLoading}
-            data={condonationItems}
-            onRowClick={(row) => setSelection({ kind: 'condonation', request: row as CondonationRequest })}
+            data={condonationItems as unknown as Array<Record<string, unknown>>}
+            onRowClick={(row) => setSelection({ kind: 'condonation', request: row as unknown as CondonationRequest })}
             columns={[
               {
                 key: 'student_name',
                 header: 'Student',
-                render: (row: CondonationRequest) => row.student_name ?? row.student_id,
+                render: (row) => {
+                  const condRow = row as unknown as CondonationRequest;
+                  return condRow.student_name ?? condRow.student_id;
+                },
               },
               { key: 'subject_name', header: 'Subject' },
               {
                 key: 'status',
                 header: 'Status',
-                render: (row: CondonationRequest) => {
-                  const statusLabel = row.hod_decision ?? row.status ?? 'pending'
-                  return <Badge variant={statusLabel} label={statusLabel} />
+                render: (row) => {
+                  const condRow = row as unknown as CondonationRequest;
+                  const statusLabel = condRow.hod_decision ?? condRow.status ?? 'pending';
+                  return <Badge variant={statusLabel} label={statusLabel} />;
                 },
               },
               {
                 key: 'actions',
                 header: 'Actions',
-                render: (row: CondonationRequest) => (
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      isLoading={reviewCondonation.isPending}
-                      disabled={(row.hod_decision ?? row.status) !== 'pending'}
-                      onClick={() => reviewCondonation.mutate({ id: Number(row.id), status: 'approved' })}
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      isLoading={reviewCondonation.isPending}
-                      disabled={(row.hod_decision ?? row.status) !== 'pending'}
-                      onClick={() => reviewCondonation.mutate({ id: Number(row.id), status: 'rejected' })}
-                    >
-                      Reject
-                    </Button>
-                  </div>
-                ),
+                render: (row) => {
+                  const condRow = row as unknown as CondonationRequest;
+                  return (
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        isLoading={reviewCondonation.isPending}
+                        disabled={(condRow.hod_decision ?? condRow.status) !== 'pending'}
+                        onClick={() => reviewCondonation.mutate({ id: Number(condRow.id), status: 'approved' })}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        isLoading={reviewCondonation.isPending}
+                        disabled={(condRow.hod_decision ?? condRow.status) !== 'pending'}
+                        onClick={() => reviewCondonation.mutate({ id: Number(condRow.id), status: 'rejected' })}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  );
+                },
               },
             ]}
           />

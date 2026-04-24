@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ENDPOINTS } from '@/api/endpoints';
 import { api } from '@/api/client';
@@ -13,97 +13,28 @@ import {
 } from '@/api/adapters';
 import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
-import DataTable from '@/components/ui/DataTable';
-import Badge from '@/components/ui/Badge';
-import MetricCard from '@/components/ui/MetricCard';
-import { AttendanceDonut } from '@/components/charts/AttendanceDonut';
-import { LTPBreakdown, type LTPSubjectBreakdown } from '@/components/charts/LTPBreakdown';
-import { RadialGauge } from '@/components/charts/RadialGauge';
-import { SubjectBar } from '@/components/charts/SubjectBar';
-import { AlertTriangle, CheckCircle2, ClipboardList, NotebookPen } from 'lucide-react';
+import { useStudentAcademicAnalytics } from '@/hooks/useStudentAcademicAnalytics';
+import type { StudentAcademicRecord } from '@/types/studentAcademic';
 import type { StudentPortalAttendanceRow } from '@/types/api';
-import { Button } from '@/components/ui/Button';
-
-type AttendanceTableRow = StudentPortalAttendanceRow & Record<string, unknown>;
-type SubjectBarRow = {
-  subject_name: string;
-  percentage: number;
-  session_type: 'L' | 'T' | 'P';
-};
-
-type PortalSection = 'overview' | 'attendance' | 'academics' | 'certificates';
-
-type DailyAttendanceRow = {
-  date: string;
-  subject: string;
-  session_type: string;
-  status: string;
-} & Record<string, unknown>;
-
-type LastYearSubject = {
-  code: string;
-  title: string;
-  credits: number;
-  grade: string;
-};
-
-type UploadedCertificate = {
-  id: string;
-  name: string;
-  type: string;
-  sizeKb: number;
-  uploadedAt: string;
-};
-
-const SECTION_LABELS: Record<PortalSection, string> = {
-  overview: 'Overview',
-  attendance: 'Attendance Details',
-  academics: 'Academics & CGPA',
-  certificates: 'Certificates',
-};
-
-const GRADE_POINTS: Record<string, number> = {
-  O: 10,
-  'A+': 9,
-  A: 8,
-  'B+': 7,
-  B: 6,
-  C: 5,
-  P: 4,
-  F: 0,
-};
-
-const asObject = (raw: unknown): Record<string, unknown> | null =>
-  raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
-
-const pickString = (obj: Record<string, unknown>, keys: string[], fallback = ''): string => {
-  for (const key of keys) {
-    const value = obj[key];
-    if (typeof value === 'string' && value.trim()) return value;
-  }
-  return fallback;
-};
-
-const normalizeDailyAttendance = (raw: unknown): DailyAttendanceRow[] => {
-  if (!Array.isArray(raw)) return [];
-
-  return raw
-    .map((entry) => {
-      const obj = asObject(entry);
-      if (!obj) return null;
-
-      const dateRaw = pickString(obj, ['date', 'session_date', 'created_at', 'timestamp'], '');
-      const date = dateRaw ? new Date(dateRaw).toISOString().slice(0, 10) : '';
-
-      return {
-        date: date || '-',
-        subject: pickString(obj, ['subject_name', 'subject_code', 'subject'], 'General'),
-        session_type: pickString(obj, ['session_type'], 'L'),
-        status: pickString(obj, ['status'], 'present').toLowerCase(),
-      };
-    })
-    .filter((row): row is DailyAttendanceRow => row !== null);
-};
+import type { LTPSubjectBreakdown } from '@/components/charts/LTPBreakdown';
+import {
+  OverviewSection,
+  AttendanceSection,
+  PerformanceSection,
+  AcademicsSection,
+  ODRequestsSection,
+  CertificatesSection,
+} from './components';
+import type {
+  AttendanceTableRow,
+  SubjectBarRow,
+  DailyAttendanceRow,
+  LastYearSubject,
+  UploadedCertificate,
+  PortalSection,
+} from './types';
+import { SECTION_LABELS } from './types';
+import { normalizeDailyAttendance } from './utils';
 
 export default function StudentPortal() {
   const [activeSection, setActiveSection] = useState<PortalSection>('overview');
@@ -112,17 +43,11 @@ export default function StudentPortal() {
   const [isDesktopLayout, setIsDesktopLayout] = useState<boolean>(
     typeof window !== 'undefined' ? window.innerWidth >= 1280 : true,
   );
-  const [selectedDailyDate, setSelectedDailyDate] = useState<string>('');
   const [cgpa, setCgpa] = useState<number>(0);
   const [lastYearSubjects, setLastYearSubjects] = useState<LastYearSubject[]>([]);
   const [certificates, setCertificates] = useState<UploadedCertificate[]>([]);
-  const [newSubject, setNewSubject] = useState<LastYearSubject>({
-    code: '',
-    title: '',
-    credits: 3,
-    grade: 'A',
-  });
 
+  // API Queries
   const meQuery = useQuery<StudentProfile>({
     queryKey: ['student', 'me'],
     queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.ME)).data,
@@ -163,6 +88,22 @@ export default function StudentPortal() {
     refetchOnWindowFocus: false,
   });
 
+  // Fetch academic analytics data
+  const academicDataQuery = useStudentAcademicAnalytics();
+
+  // Find current student's academic data
+  const myAcademicData = useMemo<StudentAcademicRecord | null>(() => {
+    if (!meQuery.data?.roll_number || !academicDataQuery.data?.students) return null;
+
+    const rollNumber = meQuery.data.roll_number.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return (
+      academicDataQuery.data.students.find(
+        (s) => s.rollNumber.toUpperCase().replace(/[^A-Z0-9]/g, '') === rollNumber,
+      ) || null
+    );
+  }, [meQuery.data?.roll_number, academicDataQuery.data?.students]);
+
+  // Load saved data from localStorage
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 1280) {
       setIsMenuOpen(false);
@@ -186,7 +127,7 @@ export default function StudentPortal() {
         const parsed = JSON.parse(savedSubjects) as LastYearSubject[];
         if (Array.isArray(parsed)) setLastYearSubjects(parsed);
       } catch {
-        // Keep defaults if parse fails.
+        // Keep defaults if parse fails
       }
     }
 
@@ -195,11 +136,12 @@ export default function StudentPortal() {
         const parsed = JSON.parse(savedCertificates) as UploadedCertificate[];
         if (Array.isArray(parsed)) setCertificates(parsed);
       } catch {
-        // Keep defaults if parse fails.
+        // Keep defaults if parse fails
       }
     }
   }, []);
 
+  // Handle responsive layout
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -222,6 +164,7 @@ export default function StudentPortal() {
     };
   }, []);
 
+  // Save to localStorage
   useEffect(() => {
     localStorage.setItem('student-portal-cgpa', String(cgpa));
   }, [cgpa]);
@@ -238,9 +181,8 @@ export default function StudentPortal() {
     localStorage.setItem('student-portal-theme', isLightMode ? 'light' : 'dark');
   }, [isLightMode]);
 
-  const cardToneClass = isLightMode
-    ? '!bg-white/95 !border-slate-200/80 !shadow-sm'
-    : '';
+  // Styling classes
+  const cardToneClass = isLightMode ? '!bg-white/95 !border-slate-200/80 !shadow-sm' : '';
 
   const inputClass = isLightMode
     ? 'bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500'
@@ -269,35 +211,7 @@ export default function StudentPortal() {
     }
   };
 
-  const renderSectionMenu = () => (
-    <GlassCard className={`p-3 ${isDesktopLayout ? 'sticky top-20' : ''} ${cardToneClass}`}>
-      <div className="flex items-center justify-between px-1 pb-2">
-        <p className="px-1 text-xs uppercase tracking-wide text-muted">Sections</p>
-        <button
-          type="button"
-          onClick={() => setIsMenuOpen(false)}
-          className={isLightMode
-            ? 'rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100'
-            : 'rounded-md border border-white/15 px-2 py-1 text-xs text-primary hover:bg-white/10'}
-        >
-          Close
-        </button>
-      </div>
-      <nav className="space-y-2">
-        {(Object.keys(SECTION_LABELS) as PortalSection[]).map((section) => (
-          <button
-            key={section}
-            type="button"
-            onClick={() => handleSectionSelect(section)}
-            className={sectionButtonClass(activeSection === section)}
-          >
-            {SECTION_LABELS[section]}
-          </button>
-        ))}
-      </nav>
-    </GlassCard>
-  );
-
+  // Computed values
   const overall = useMemo(() => {
     if (eligibilityQuery.data?.overall_percentage !== undefined) {
       return Math.round(eligibilityQuery.data.overall_percentage);
@@ -331,7 +245,6 @@ export default function StudentPortal() {
       .map((row) => ({
         subject_name: row.subject_name,
         percentage: row.percentage,
-        // Backend currently returns subject summary rows; default to lecture type.
         session_type: 'L' as const,
       }))
       .sort((a, b) => a.percentage - b.percentage);
@@ -341,8 +254,6 @@ export default function StudentPortal() {
     const rows = attendanceQuery.data ?? [];
     if (!rows.length) return [];
 
-    // TODO(api): Replace this fallback mapping when student attendance response includes
-    // dedicated L/T/P fields such as lecture_count/tutorial_count/practical_count.
     return rows.map((row) => {
       const hasLtpFields =
         row.lecture_count !== undefined &&
@@ -416,430 +327,144 @@ export default function StudentPortal() {
     };
   }, [sessionStats]);
 
-  const visibleDailyRows = useMemo(() => {
-    const rows = dailyReportQuery.data ?? [];
-    if (!selectedDailyDate) return rows;
-    return rows.filter((row) => row.date === selectedDailyDate);
-  }, [dailyReportQuery.data, selectedDailyDate]);
-
-  const calculatedSgpa = useMemo(() => {
-    if (!lastYearSubjects.length) return 0;
-    const totalCredits = lastYearSubjects.reduce((sum, item) => sum + item.credits, 0);
-    if (!totalCredits) return 0;
-    const weightedPoints = lastYearSubjects.reduce((sum, item) => {
-      const gradePoint = GRADE_POINTS[item.grade.toUpperCase()] ?? 0;
-      return sum + gradePoint * item.credits;
-    }, 0);
-    return Number((weightedPoints / totalCredits).toFixed(2));
-  }, [lastYearSubjects]);
-
-  const handleAddSubject = () => {
-    if (!newSubject.code.trim() || !newSubject.title.trim()) return;
-    setLastYearSubjects((prev) => [
-      ...prev,
-      {
-        code: newSubject.code.trim().toUpperCase(),
-        title: newSubject.title.trim(),
-        credits: Math.max(1, newSubject.credits),
-        grade: newSubject.grade.toUpperCase(),
-      },
-    ]);
-    setNewSubject({ code: '', title: '', credits: 3, grade: 'A' });
-  };
-
-  const handleRemoveSubject = (code: string) => {
-    setLastYearSubjects((prev) => prev.filter((row) => row.code !== code));
-  };
-
-  const handleCertificateUpload = (event: ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files?.length) return;
-
-    const next = Array.from(files).map<UploadedCertificate>((file) => ({
-      id: `${file.name}-${file.lastModified}`,
-      name: file.name,
-      type: file.type || 'application/octet-stream',
-      sizeKb: Math.round(file.size / 1024),
-      uploadedAt: new Date().toISOString(),
-    }));
-
-    setCertificates((prev) => {
-      const existing = new Set(prev.map((row) => row.id));
-      return [...prev, ...next.filter((row) => !existing.has(row.id))];
-    });
-
-    event.currentTarget.value = '';
-  };
-
-  const handleRemoveCertificate = (id: string) => {
-    setCertificates((prev) => prev.filter((row) => row.id !== id));
-  };
-
-  const renderSection = () => {
-    if (activeSection === 'attendance') {
-      return (
-        <div className="space-y-4">
-          <GlassCard className={`p-4 ${cardToneClass}`}>
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-              <div>
-                <h3 className="font-sora font-semibold text-primary">Daily Attendance Log</h3>
-                <p className="text-xs text-muted mt-1">Filter by date to review session-level attendance entries.</p>
-              </div>
-              <input
-                type="date"
-                value={selectedDailyDate}
-                onChange={(event) => setSelectedDailyDate(event.target.value)}
-                className={inputClass}
-              />
-            </div>
-          </GlassCard>
-
-          <DataTable<DailyAttendanceRow>
-            loading={dailyReportQuery.isLoading}
-            data={visibleDailyRows}
-            theme={isLightMode ? 'light' : 'dark'}
-            columns={[
-              { key: 'date', header: 'Date', sortable: true },
-              { key: 'subject', header: 'Subject', sortable: true },
-              { key: 'session_type', header: 'Type' },
-              {
-                key: 'status',
-                header: 'Status',
-                render: (row: DailyAttendanceRow) => <Badge variant={row.status} label={row.status} />,
-              },
-            ]}
-            emptyMessage="Daily attendance rows are not available yet for this student."
-          />
-
-          <GlassCard className={`p-4 ${cardToneClass}`}>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-sora font-semibold text-primary">Subject Performance</h3>
-              <span className="text-xs text-muted">Reference line at 75%</span>
-            </div>
-            <SubjectBar data={subjectBarData} loading={attendanceQuery.isLoading} />
-          </GlassCard>
-
-          <GlassCard className={`p-0 overflow-hidden ${cardToneClass}`}>
-            <div className="p-4 border-b border-white/10">
-              <h3 className="font-sora font-semibold text-primary">Subject-wise Attendance</h3>
-            </div>
-            <DataTable<AttendanceTableRow>
-              loading={attendanceQuery.isLoading}
-              data={(attendanceQuery.data ?? []) as AttendanceTableRow[]}
-              theme={isLightMode ? 'light' : 'dark'}
-              columns={[
-                { key: 'subject_name', header: 'Subject' },
-                {
-                  key: 'attended',
-                  header: 'Sessions',
-                  render: (row: AttendanceTableRow) => `${row.attended}/${row.total}`,
-                },
-                {
-                  key: 'percentage',
-                  header: 'Attendance %',
-                  render: (row: AttendanceTableRow) => `${row.percentage}%`,
-                },
-                {
-                  key: 'eligibility',
-                  header: 'Status',
-                  render: (row: AttendanceTableRow) => <Badge variant={row.eligibility ?? 'pending'} />,
-                },
-              ]}
-              emptyMessage="No attendance data available"
-            />
-          </GlassCard>
-
-          <GlassCard className={`p-4 ${cardToneClass}`}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-sora font-semibold text-primary">R22 L/T/P Breakdown</h3>
-              <span className="text-xs px-2 py-1 rounded border border-amber-300/40 bg-amber-500/10 text-amber-200">
-                pending API field
-              </span>
-            </div>
-            <LTPBreakdown
-              subjects={ltpSubjects}
-              loading={attendanceQuery.isLoading}
-              emptyMessage="No attendance rows available to map into L/T/P split yet."
-              compact
-            />
-          </GlassCard>
-        </div>
-      );
-    }
-
-    if (activeSection === 'academics') {
-      return (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <GlassCard className={`p-4 ${cardToneClass}`}>
-              <p className="text-sm text-muted">Current CGPA</p>
-              <input
-                type="number"
-                min={0}
-                max={10}
-                step={0.01}
-                value={cgpa}
-                onChange={(event) => setCgpa(Number(event.target.value) || 0)}
-                className={`mt-2 w-full ${inputClass}`}
-              />
-            </GlassCard>
-            <GlassCard className={`p-4 ${cardToneClass}`}>
-              <p className="text-sm text-muted">Last Year SGPA (Calculated)</p>
-              <p className="mt-3 text-2xl font-sora font-semibold text-primary">{calculatedSgpa}</p>
-            </GlassCard>
-            <GlassCard className={`p-4 ${cardToneClass}`}>
-              <p className="text-sm text-muted">Subjects Added</p>
-              <p className="mt-3 text-2xl font-sora font-semibold text-primary">{lastYearSubjects.length}</p>
-            </GlassCard>
-          </div>
-
-          <GlassCard className={`p-4 ${cardToneClass}`}>
-            <h3 className="font-sora font-semibold text-primary mb-3">Add Last Year Subject Details</h3>
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-              <input
-                type="text"
-                placeholder="Code"
-                value={newSubject.code}
-                onChange={(event) => setNewSubject((prev) => ({ ...prev, code: event.target.value }))}
-                className={inputClass}
-              />
-              <input
-                type="text"
-                placeholder="Subject title"
-                value={newSubject.title}
-                onChange={(event) => setNewSubject((prev) => ({ ...prev, title: event.target.value }))}
-                className={`${inputClass} md:col-span-2`}
-              />
-              <input
-                type="number"
-                min={1}
-                max={10}
-                value={newSubject.credits}
-                onChange={(event) => setNewSubject((prev) => ({ ...prev, credits: Number(event.target.value) || 1 }))}
-                className={inputClass}
-              />
-              <select
-                value={newSubject.grade}
-                onChange={(event) => setNewSubject((prev) => ({ ...prev, grade: event.target.value }))}
-                className={inputClass}
-              >
-                {Object.keys(GRADE_POINTS).map((grade) => (
-                  <option key={grade} value={grade}>
-                    {grade}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="mt-3">
-              <Button type="button" onClick={handleAddSubject}>Add Subject</Button>
-            </div>
-          </GlassCard>
-
-          <DataTable<LastYearSubject & Record<string, unknown>>
-            data={lastYearSubjects as Array<LastYearSubject & Record<string, unknown>>}
-            theme={isLightMode ? 'light' : 'dark'}
-            columns={[
-              { key: 'code', header: 'Code' },
-              { key: 'title', header: 'Subject' },
-              { key: 'credits', header: 'Credits' },
-              { key: 'grade', header: 'Grade' },
-              {
-                key: 'action',
-                header: 'Action',
-                render: (row: LastYearSubject) => (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveSubject(row.code)}
-                    className={removeActionClass}
-                  >
-                    Remove
-                  </button>
-                ),
-              },
-            ]}
-            emptyMessage="No last year subjects added yet."
-          />
-        </div>
-      );
-    }
-
-    if (activeSection === 'certificates') {
-      return (
-        <div className="space-y-4">
-          <GlassCard className={`p-4 ${cardToneClass}`}>
-            <h3 className="font-sora font-semibold text-primary mb-2">Upload Certificates</h3>
-            <p className="text-xs text-muted mb-3">Upload participation, internship, or course certificates (PDF/JPG/PNG).</p>
-            <input
-              type="file"
-              multiple
-              accept=".pdf,.jpg,.jpeg,.png"
-              onChange={handleCertificateUpload}
-              className="block w-full text-sm text-muted file:mr-4 file:rounded-lg file:border-0 file:bg-cyan/20 file:px-4 file:py-2 file:text-cyan"
-            />
-          </GlassCard>
-
-          <DataTable<UploadedCertificate & Record<string, unknown>>
-            data={certificates as Array<UploadedCertificate & Record<string, unknown>>}
-            theme={isLightMode ? 'light' : 'dark'}
-            columns={[
-              { key: 'name', header: 'File Name' },
-              {
-                key: 'type',
-                header: 'Type',
-                render: (row: UploadedCertificate) => row.type.split('/').pop()?.toUpperCase() ?? 'FILE',
-              },
-              { key: 'sizeKb', header: 'Size (KB)' },
-              {
-                key: 'uploadedAt',
-                header: 'Uploaded At',
-                render: (row: UploadedCertificate) => new Date(row.uploadedAt).toLocaleString(),
-              },
-              {
-                key: 'action',
-                header: 'Action',
-                render: (row: UploadedCertificate) => (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveCertificate(row.id)}
-                    className={removeActionClass}
-                  >
-                    Remove
-                  </button>
-                ),
-              },
-            ]}
-            emptyMessage="No certificates uploaded yet."
-          />
-        </div>
-      );
-    }
-
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-          <MetricCard
-            title="Total Sessions"
-            value={sessionStats.totalSessions}
-            icon={<ClipboardList className="w-full h-full" />}
-            glow="cyan"
-            loading={attendanceQuery.isLoading}
-            subtitle="All registered classes"
-          />
-          <MetricCard
-            title="Sessions Attended"
-            value={sessionStats.attendedSessions}
-            icon={<CheckCircle2 className="w-full h-full" />}
-            glow="green"
-            loading={attendanceQuery.isLoading}
-            subtitle="Present / OD present"
-          />
-          <MetricCard
-            title="Sessions Missed"
-            value={sessionStats.missedSessions}
-            icon={<AlertTriangle className="w-full h-full" />}
-            glow="red"
-            loading={attendanceQuery.isLoading}
-            subtitle="Requires attention"
-          />
-          <MetricCard
-            title="At-Risk Subjects"
-            value={sessionStats.atRiskSubjects}
-            icon={<NotebookPen className="w-full h-full" />}
-            glow="violet"
-            loading={attendanceQuery.isLoading}
-            subtitle="Below 75% threshold"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <GlassCard className={`p-4 ${cardToneClass}`}>
-            <p className="text-sm text-muted">Student</p>
-            <p className="text-lg font-sora font-semibold text-primary">{meQuery.data?.name ?? '-'}</p>
-            <p className="text-xs text-muted mt-1">{meQuery.data?.roll_number ?? ''}</p>
-          </GlassCard>
-          <GlassCard className={`p-4 ${cardToneClass}`}>
-            <p className="text-sm text-muted">Program</p>
-            <p className="text-lg font-sora font-semibold text-primary">
-              {meQuery.data?.department ?? '-'} {meQuery.data?.year ? `• Y${meQuery.data.year}` : ''}
-            </p>
-            <p className="text-xs text-muted mt-1">Section {meQuery.data?.section ?? '-'}</p>
-          </GlassCard>
-          <GlassCard className={`p-4 ${cardToneClass}`}>
-            <p className="text-sm text-muted">Overall Attendance</p>
-            <p className="text-lg font-sora font-semibold text-primary">{overall}%</p>
-            <p className="text-xs text-muted mt-1">Across all subjects</p>
-          </GlassCard>
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-          <GlassCard className={`p-4 xl:col-span-1 ${cardToneClass}`}>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-sora font-semibold text-primary">Eligibility</h3>
-              <Badge
-                variant={eligibilityQuery.data?.overall_status ?? 'pending'}
-                label={eligibilityQuery.data?.overall_status ?? 'pending'}
-              />
-            </div>
-            <div className="flex items-center justify-center py-2">
-              <RadialGauge value={overall} label="Overall" size={190} />
-            </div>
-            <p className="text-xs text-muted mt-3">
-              R22 threshold guide: Eligible at 75%+, Conditional at 65-74%, Barred below 65%.
-            </p>
-          </GlassCard>
-
-          <GlassCard className={`p-4 xl:col-span-2 ${cardToneClass}`}>
-            <h3 className="font-sora font-semibold text-primary mb-3">Attendance Split</h3>
-            <AttendanceDonut
-              present={attendanceBreakdown.present}
-              absent={attendanceBreakdown.absent}
-              size="md"
-              loading={attendanceQuery.isLoading}
-            />
-          </GlassCard>
-        </div>
-
-        <GlassCard className={`p-4 ${cardToneClass}`}>
-          <h3 className="font-sora font-semibold text-primary mb-3">OD Request Snapshot</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="rounded-xl border border-amber-300/30 bg-amber-500/10 p-3">
-              <p className="text-xs text-muted">Pending</p>
-              <p className="text-xl font-sora font-semibold text-amber-300">{odSummary.pending}</p>
-            </div>
-            <div className="rounded-xl border border-emerald-300/30 bg-emerald-500/10 p-3">
-              <p className="text-xs text-muted">Approved</p>
-              <p className="text-xl font-sora font-semibold text-emerald-300">{odSummary.approved}</p>
-            </div>
-            <div className="rounded-xl border border-rose-300/30 bg-rose-500/10 p-3">
-              <p className="text-xs text-muted">Rejected</p>
-              <p className="text-xl font-sora font-semibold text-rose-300">{odSummary.rejected}</p>
-            </div>
-          </div>
-        </GlassCard>
+  // Render section menu
+  const renderSectionMenu = () => (
+    <GlassCard className={`p-3 ${isDesktopLayout ? 'sticky top-20' : ''} ${cardToneClass}`}>
+      <div className="flex items-center justify-between px-1 pb-2">
+        <p className="px-1 text-xs uppercase tracking-wide text-muted">Sections</p>
+        <button
+          type="button"
+          onClick={() => setIsMenuOpen(false)}
+          className={
+            isLightMode
+              ? 'rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100'
+              : 'rounded-md border border-white/15 px-2 py-1 text-xs text-primary hover:bg-white/10'
+          }
+        >
+          Close
+        </button>
       </div>
-    );
+      <nav className="space-y-2">
+        {(Object.keys(SECTION_LABELS) as PortalSection[]).map((section) => (
+          <button
+            key={section}
+            type="button"
+            onClick={() => handleSectionSelect(section)}
+            className={sectionButtonClass(activeSection === section)}
+          >
+            {SECTION_LABELS[section]}
+          </button>
+        ))}
+      </nav>
+    </GlassCard>
+  );
+
+  // Render active section
+  const renderSection = () => {
+    switch (activeSection) {
+      case 'overview':
+        return (
+          <OverviewSection
+            meData={meQuery.data}
+            eligibilityData={eligibilityQuery.data}
+            overall={overall}
+            sessionStats={sessionStats}
+            odSummary={odSummary}
+            attendanceBreakdown={attendanceBreakdown}
+            isLoading={attendanceQuery.isLoading}
+            cardToneClass={cardToneClass}
+          />
+        );
+
+      case 'attendance':
+        return (
+          <AttendanceSection
+            attendanceData={(attendanceQuery.data ?? []) as AttendanceTableRow[]}
+            dailyReportData={dailyReportQuery.data ?? []}
+            subjectBarData={subjectBarData}
+            ltpSubjects={ltpSubjects}
+            isLoading={attendanceQuery.isLoading}
+            isDailyLoading={dailyReportQuery.isLoading}
+            cardToneClass={cardToneClass}
+            inputClass={inputClass}
+          />
+        );
+
+      case 'performance':
+        return (
+          <PerformanceSection
+            academicData={myAcademicData}
+            isLoading={academicDataQuery.isLoading}
+            cardToneClass={cardToneClass}
+          />
+        );
+
+      case 'academics':
+        return (
+          <AcademicsSection
+            cgpa={cgpa}
+            setCgpa={setCgpa}
+            lastYearSubjects={lastYearSubjects}
+            setLastYearSubjects={setLastYearSubjects}
+            cardToneClass={cardToneClass}
+            inputClass={inputClass}
+            removeActionClass={removeActionClass}
+          />
+        );
+
+      case 'od-requests':
+        return (
+          <ODRequestsSection
+            odRequests={odQuery.data ?? []}
+            isLoading={odQuery.isLoading}
+            cardToneClass={cardToneClass}
+            inputClass={inputClass}
+          />
+        );
+
+      case 'certificates':
+        return (
+          <CertificatesSection
+            certificates={certificates}
+            setCertificates={setCertificates}
+            cardToneClass={cardToneClass}
+            removeActionClass={removeActionClass}
+          />
+        );
+
+      default:
+        return null;
+    }
   };
 
   return (
-    <div className={`space-y-6 rounded-2xl p-3 md:p-4 ${isLightMode ? 'student-portal-light bg-gradient-to-b from-slate-100 to-slate-50' : ''}`}>
+    <div
+      className={`space-y-6 rounded-2xl p-3 md:p-4 ${
+        isLightMode ? 'student-portal-light bg-gradient-to-b from-slate-100 to-slate-50' : ''
+      }`}
+    >
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <PageHeader title="Student Portal" subtitle="Attendance, eligibility, and OD request tracking" />
+        <PageHeader title="Student Portal" subtitle="Attendance, eligibility, and academic performance tracking" />
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setIsMenuOpen((prev) => !prev)}
-            className={isLightMode
-              ? 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100'
-              : 'rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-primary hover:bg-white/10'}
+            className={
+              isLightMode
+                ? 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100'
+                : 'rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-primary hover:bg-white/10'
+            }
           >
             {isMenuOpen ? 'Close Menu' : 'Open Menu'}
           </button>
           <button
             type="button"
             onClick={() => setIsLightMode((prev) => !prev)}
-            className={isLightMode
-              ? 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100'
-              : 'rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-primary hover:bg-white/10'}
+            className={
+              isLightMode
+                ? 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100'
+                : 'rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-primary hover:bg-white/10'
+            }
           >
             {isLightMode ? 'Dark Mode' : 'Light Mode'}
           </button>
@@ -849,12 +474,16 @@ export default function StudentPortal() {
       {!isDesktopLayout && (
         <>
           <div
-            className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-200 ${isMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+            className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-200 ${
+              isMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+            }`}
             onClick={() => setIsMenuOpen(false)}
             aria-hidden="true"
           />
           <aside
-            className={`fixed left-3 top-3 bottom-3 z-50 w-[min(21rem,calc(100vw-1.5rem))] transition-transform duration-250 ease-out ${isMenuOpen ? 'translate-x-0' : '-translate-x-[110%]'}`}
+            className={`fixed left-3 top-3 bottom-3 z-50 w-[min(21rem,calc(100vw-1.5rem))] transition-transform duration-250 ease-out ${
+              isMenuOpen ? 'translate-x-0' : '-translate-x-[110%]'
+            }`}
           >
             {renderSectionMenu()}
           </aside>
@@ -862,11 +491,7 @@ export default function StudentPortal() {
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        {isDesktopLayout && isMenuOpen && (
-          <aside className="xl:col-span-3">
-            {renderSectionMenu()}
-          </aside>
-        )}
+        {isDesktopLayout && isMenuOpen && <aside className="xl:col-span-3">{renderSectionMenu()}</aside>}
 
         <section className={`min-w-0 ${isDesktopLayout && isMenuOpen ? 'xl:col-span-9' : 'xl:col-span-12'}`}>
           {renderSection()}

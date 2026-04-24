@@ -7,7 +7,7 @@ import { useAuthStore } from '@/store/authStore';
 import type { AuthUser } from '@/types/api';
 import { track } from '@/utils/telemetry';
 
-function isDevBypassEnabled(): boolean { return true; }
+function isDevBypassEnabled(): boolean { return false; }
 
 function buildDevStaffUser(username: string): AuthUser {
   return {
@@ -71,11 +71,13 @@ export default function Login() {
   };
   
   const staffForm = useForm<StaffFormValues>({
-    defaultValues: { username: '', password: '', remember: false }
+    defaultValues: { username: '', password: '', remember: false },
+    mode: 'onSubmit',
   });
 
   const studentForm = useForm<StudentFormValues>({
-    defaultValues: { rollNumber: '', dob: '' }
+    defaultValues: { rollNumber: '', dob: '' },
+    mode: 'onSubmit',
   });
 
   const onStaffSubmit = async (data: StaffFormValues) => {
@@ -141,24 +143,13 @@ export default function Login() {
     }
   };
 
-  const handleStaffFormSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-    event.preventDefault();
-    const values = staffForm.getValues();
-    void onStaffSubmit({
-      username: values.username ?? '',
-      password: values.password ?? '',
-      remember: values.remember,
-    });
-  };
+  const handleStaffFormSubmit = staffForm.handleSubmit((data) => {
+    void onStaffSubmit(data);
+  });
 
-  const handleStudentFormSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
-    event.preventDefault();
-    const values = studentForm.getValues();
-    void onStudentSubmit({
-      rollNumber: values.rollNumber ?? '241FA00000',
-      dob: values.dob ?? '2000-01-01',
-    });
-  };
+  const handleStudentFormSubmit = studentForm.handleSubmit((data) => {
+    void onStudentSubmit(data);
+  });
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-white text-black font-sans flex items-center justify-center">
@@ -235,7 +226,7 @@ export default function Login() {
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
-                    {...staffForm.register('username')}
+                    {...staffForm.register('username', { required: 'Username is required' })}
                     id="staff-username"
                     name="username"
                     data-testid="staff-username-input"
@@ -245,14 +236,14 @@ export default function Login() {
                     className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
                   />
                 </div>
-                {!isDevBypassEnabled() && staffForm.formState.errors.username && <p className="text-red-400 text-xs mt-1">{staffForm.formState.errors.username.message}</p>}
+                {staffForm.formState.errors.username && <p className="text-red-400 text-xs mt-1">{staffForm.formState.errors.username.message}</p>}
               </div>
 
               <div>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
-                    {...staffForm.register('password')}
+                    {...staffForm.register('password', { required: 'Password is required', minLength: { value: 4, message: 'Password too short' } })}
                     id="staff-password"
                     name="password"
                     data-testid="staff-password-input"
@@ -265,7 +256,7 @@ export default function Login() {
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
-                {!isDevBypassEnabled() && staffForm.formState.errors.password && <p className="text-red-400 text-xs mt-1">{staffForm.formState.errors.password.message}</p>}
+                {staffForm.formState.errors.password && <p className="text-red-400 text-xs mt-1">{staffForm.formState.errors.password.message}</p>}
               </div>
 
               <div className="flex items-center justify-between">
@@ -309,7 +300,7 @@ export default function Login() {
                 <div className="relative">
                   <Fingerprint className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
-                    {...studentForm.register('rollNumber')}
+                    {...studentForm.register('rollNumber', { required: 'Roll number is required', pattern: { value: /^[A-Z0-9]{6,15}$/i, message: 'Enter a valid roll number (e.g. 241FA18002)' } })}
                     id="student-roll-number"
                     name="rollNumber"
                     data-testid="student-roll-input"
@@ -319,23 +310,23 @@ export default function Login() {
                     className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black uppercase placeholder:text-slate-400 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-all"
                   />
                 </div>
-                {!isDevBypassEnabled() && studentForm.formState.errors.rollNumber && <p className="text-red-400 text-xs mt-1">{studentForm.formState.errors.rollNumber.message}</p>}
+                {studentForm.formState.errors.rollNumber && <p className="text-red-400 text-xs mt-1">{studentForm.formState.errors.rollNumber.message}</p>}
               </div>
 
               <div>
                 <div className="relative">
                   <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                   <input 
-                    {...studentForm.register('dob')}
+                    {...studentForm.register('dob', { required: 'Date of birth is required' })}
                     id="student-dob"
                     name="dob"
                     data-testid="student-dob-input"
                     type="date" 
                     autoComplete="bday"
-                    className="w-full bg-[#0a0f1e]/50 border border-white/10 rounded-lg py-3 pl-10 pr-4 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#7c3aed] focus:ring-1 focus:ring-[#7c3aed] transition-all"
+                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black placeholder:text-slate-400 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-all"
                   />
                 </div>
-                {!isDevBypassEnabled() && studentForm.formState.errors.dob && <p className="text-red-400 text-xs mt-1">{studentForm.formState.errors.dob.message}</p>}
+                {studentForm.formState.errors.dob && <p className="text-red-400 text-xs mt-1">{studentForm.formState.errors.dob.message}</p>}
               </div>
 
               <p className="text-xs text-center text-slate-500">Use your Roll Number + Date of Birth to access your attendance portal.</p>

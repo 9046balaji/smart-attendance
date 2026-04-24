@@ -1,17 +1,29 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
-import { Upload, Settings, Clock, RefreshCw, BookOpen, Dice5 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Upload, Settings, Clock, RefreshCw, BookOpen } from 'lucide-react';
 import { useTimetable } from '@/hooks/useTimetable';
+import type { TimetableBreakApi } from '@/hooks/useTimetable';
 import { useHolidays } from '@/hooks/useHolidays';
+import { useStudentAcademicAnalytics } from '@/hooks/useStudentAcademicAnalytics';
 import { TimetableUploadModal } from '@/components/timetable/TimetableUploadModal';
-import { useQueryClient } from '@tanstack/react-query';
-import { sampleACSETimetable } from '@/data/sampleTimetableData';
+import GlassCard from '@/components/ui/GlassCard';
+import MetricCard from '@/components/ui/MetricCard';
+import { AlertTriangle, ChartBar, Users } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { loadBundledTimetableDataset } from '@/data/timetableWorkbookLoader';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-const HOURS = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'] as const;
 
 function getMonday(date: Date): Date {
   const day = date.getDay();
@@ -25,90 +37,58 @@ function getMonday(date: Date): Date {
 export const Timetable = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [branch, setBranch] = useState('AI');
-  const [year, setYear] = useState('1');
+  const [department, setDepartment] = useState('AIML');
+  const [year, setYear] = useState('3');
   const [section, setSection] = useState('A');
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [showSampleData, setShowSampleData] = useState(true);
-  const [showRandomData, setShowRandomData] = useState(false);
-  const [randomTimetable, setRandomTimetable] = useState<any[]>([]);
-  
-  const { data: scheduleData, isLoading, isFetching } = useTimetable(branch, year, section);
+  const { data: scheduleData, isLoading, isFetching } = useTimetable(department, year, section);
   const { holidays, isExamPeriod, getHolidaysOnDate } = useHolidays();
-  
-  // Generate random timetable
-  const generateRandomTimetable = () => {
-    const subjects = ['Mathematics', 'Computer Programming', 'Physics', 'Data Structures', 'English', 
-                      'Database Systems', 'Statistics', 'Algorithms', 'Operating Systems', 'Web Development',
-                      'Software Engineering', 'Chemistry', 'Electronics', 'Mechanics', 'Economics'];
-    const subjectCodes = ['MAT101', 'CS101', 'PHY101', 'CS102', 'ENG101', 'CS103', 'MAT102', 'CS104', 
-                          'CS105', 'CS106', 'CS107', 'CHEM101', 'EC101', 'ME101', 'ECO101'];
-    const rooms = ['R101', 'R102', 'R103', 'R104', 'R105', 'R106', 'LAB1', 'LAB2', 'LAB3', 'LAB4'];
-    const faculties = ['Dr. Smith', 'Mr. Johnson', 'Dr. Williams', 'Ms. Davis', 'Mrs. Brown', 
-                       'Mr. Wilson', 'Dr. Taylor', 'Mr. Anderson', 'Dr. Martinez', 'Ms. Garcia', 'Mr. Lee'];
-    
-    const slots: any[] = [];
-    const periodMap = new Map<string, number>();
-    
-    // Generate 10-15 random slots
-    const numSlots = Math.floor(Math.random() * 6) + 10;
-    
-    for (let i = 0; i < numSlots; i++) {
-      const day = Math.floor(Math.random() * 5) + 1; // Mon-Fri
-      const period = Math.floor(Math.random() * 6) + 1;
-      const periodKey = `${day}-${period}`;
-      
-      // Avoid duplicate periods
-      if (periodMap.has(periodKey)) continue;
-      periodMap.set(periodKey, period);
-      
-      const isLab = Math.random() > 0.6;
-      const subjectIdx = Math.floor(Math.random() * subjects.length);
-      const startHour = 9 + Math.floor(Math.random() * 7); // 9:00 to 15:00
-      const startMinutes = [0, 30][Math.floor(Math.random() * 2)] as 0 | 30;
-      const duration = isLab ? 90 : 50;
-      const endMinutes = startMinutes + duration;
-      const endHour = startHour + Math.floor(endMinutes / 60);
-      const finalStartMinutes = startMinutes % 60;
-      const finalEndMinutes = endMinutes % 60;
-      
-      slots.push({
-        id: `random-${i}`,
-        department: branch,
-        year: parseInt(year),
-        section: section,
-        day_of_week: day,
-        period: period,
-        start_time: `${String(startHour).padStart(2, '0')}:${String(finalStartMinutes).padStart(2, '0')}:00`,
-        end_time: `${String(endHour).padStart(2, '0')}:${String(finalEndMinutes).padStart(2, '0')}:00`,
-        subject_code: subjectCodes[subjectIdx],
-        subject_name: subjects[subjectIdx],
-        room_id: rooms[Math.floor(Math.random() * rooms.length)],
-        faculty_name: faculties[Math.floor(Math.random() * faculties.length)],
-        is_lab: isLab
-      });
-    }
-    
-    setRandomTimetable(slots);
-    setShowRandomData(true);
-  };
-  
-  // Use random data if enabled, then sample data, otherwise use API data
-  const timetableSlots = useMemo(() => {
-    if (showRandomData) {
-      return randomTimetable;
-    }
-    if (showSampleData) {
-      return sampleACSETimetable.filter(slot => 
-        slot.department === branch && 
-        slot.year === parseInt(year) && 
-        slot.section === section
-      );
-    }
-    return scheduleData ?? [];
-  }, [scheduleData, branch, year, section, showSampleData, showRandomData, randomTimetable]);
+  const academicQuery = useStudentAcademicAnalytics();
+  const bundledTimetableQuery = useQuery({
+    queryKey: ['bundled-timetable-workbook'],
+    queryFn: loadBundledTimetableDataset,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
 
-  const branches = ['CS', 'AI', 'CY', 'DS', 'CB', 'IT', 'BM', 'EE', 'EC', 'ME', 'CH', 'CE', 'RA', 'TT', 'BT', 'BI', 'FT', 'AG'];
+  const fallbackSlots = useMemo(() => {
+    return (bundledTimetableQuery.data?.slots ?? []).filter((slot) => (
+      slot.department === department &&
+      String(slot.year) === year &&
+      slot.section === section
+    ));
+  }, [bundledTimetableQuery.data?.slots, department, year, section]);
+
+  const timetableSlots = useMemo(() => {
+    if ((scheduleData ?? []).length > 0) {
+      return scheduleData ?? [];
+    }
+    return fallbackSlots;
+  }, [scheduleData, fallbackSlots]);
+
+  const departmentOptions = useMemo(() => {
+    const options = new Set<string>([
+      ...(bundledTimetableQuery.data?.meta.departments ?? []),
+      ...(academicQuery.data?.meta.departments ?? []),
+    ]);
+    return Array.from(options).sort();
+  }, [bundledTimetableQuery.data?.meta.departments, academicQuery.data?.meta.departments]);
+
+  const yearOptions = useMemo(() => {
+    const options = new Set<number>([
+      ...(bundledTimetableQuery.data?.meta.years ?? []),
+      ...(academicQuery.data?.meta.years ?? []),
+    ]);
+    return Array.from(options).sort((left, right) => left - right);
+  }, [bundledTimetableQuery.data?.meta.years, academicQuery.data?.meta.years]);
+
+  const sectionOptions = useMemo(() => {
+    const options = new Set<string>([
+      ...(bundledTimetableQuery.data?.meta.sections ?? []),
+      ...(academicQuery.data?.meta.sections ?? []),
+    ]);
+    return Array.from(options).sort();
+  }, [bundledTimetableQuery.data?.meta.sections, academicQuery.data?.meta.sections]);
 
   const weekStart = useMemo(() => getMonday(new Date()), []);
   const weekDates = useMemo(
@@ -130,32 +110,174 @@ export const Timetable = () => {
       ? `Holiday: ${todayHolidays[0].name}`
       : '';
 
-  const slotMap = useMemo(() => {
-    const map = new Map<string, { name: string; type: 'L' | 'P' | 'T' }>();
+  // ---- Build period columns from slots ----
+  const periodColumns = useMemo(() => {
+    const periodMap = new Map<string, { period: number; start: string; end: string }>();
     for (const slot of timetableSlots) {
-      const dayIdx = slot.day_of_week - 1;
-      if (dayIdx < 0 || dayIdx >= DAY_CODES.length) continue;
-      const dayCode = DAY_CODES[dayIdx];
-      const hour = slot.start_time.slice(0, 5);
+      if (!slot.period) {
+        continue;
+      }
+      const key = `${slot.period}-${slot.start_time}-${slot.end_time}`;
+      if (!periodMap.has(key)) {
+        periodMap.set(key, {
+          period: slot.period,
+          start: slot.start_time.slice(0, 5),
+          end: slot.end_time.slice(0, 5),
+        });
+      }
+    }
+    return Array.from(periodMap.values()).sort((left, right) => left.period - right.period || left.start.localeCompare(right.start));
+  }, [timetableSlots]);
+
+  // ---- Break/lunch columns from bundled workbook ----
+  const breakColumns: TimetableBreakApi[] = useMemo(() => {
+    return bundledTimetableQuery.data?.breaks ?? [];
+  }, [bundledTimetableQuery.data?.breaks]);
+
+  // ---- Unified grid columns: [dayLabel] + interleaved period + break columns, sorted ----
+  type GridCol =
+    | { kind: 'period'; period: number; start: string; end: string }
+    | { kind: 'break' | 'lunch'; sortOrder: number; start: string; end: string };
+
+  const gridColumns = useMemo((): GridCol[] => {
+    const cols: GridCol[] = periodColumns.map((p) => ({
+      kind: 'period',
+      period: p.period,
+      start: p.start,
+      end: p.end,
+    }));
+    // Insert break/lunch columns — each has a sortOrder between two period numbers.
+    // We convert sortOrder to a fractional period index for interleaving.
+    for (const br of breakColumns) {
+      cols.push({ kind: br.kind, sortOrder: br.sortOrder, start: br.start_time.slice(0, 5), end: br.end_time.slice(0, 5) });
+    }
+    // Sort: period cols by period number, break cols by their fractional sortOrder
+    cols.sort((a, b) => {
+      const aVal = a.kind === 'period' ? a.period * 10 : a.sortOrder;
+      const bVal = b.kind === 'period' ? b.period * 10 : b.sortOrder;
+      return aVal - bVal;
+    });
+    return cols;
+  }, [periodColumns, breakColumns]);
+
+  const gridTemplateColumns = useMemo(() => {
+    const colWidths = gridColumns.map((col) =>
+      col.kind === 'period' ? 'minmax(130px, 1fr)' : '52px'
+    );
+    return `160px ${colWidths.join(' ')}`;
+  }, [gridColumns]);
+
+  const slotMap = useMemo(() => {
+    const map = new Map<string, {
+      name: string;
+      subjectCode: string;
+      facultyName: string | null;
+      roomId: string;
+      type: 'L' | 'P' | 'T';
+      span: number;
+    }>();
+    for (const slot of timetableSlots) {
+      const period = slot.period;
+      if (!period) continue;
       const type: 'L' | 'P' | 'T' = slot.is_lab ? 'P' : 'L';
-      map.set(`${dayCode}-${hour}`, {
+      map.set(`${slot.day_of_week}-${period}`, {
         name: slot.subject_name ?? slot.subject_code,
+        subjectCode: slot.subject_code,
+        facultyName: slot.faculty_name ?? null,
+        roomId: slot.room_id,
         type,
+        span: slot.span ?? 1,
       });
     }
     return map;
   }, [timetableSlots]);
+
+  const sectionAcademicRows = useMemo(() => {
+    return (academicQuery.data?.students ?? []).filter((student) => (
+      student.department === department &&
+      String(student.year ?? '') === year &&
+      student.section.toUpperCase() === section.toUpperCase()
+    ));
+  }, [academicQuery.data?.students, department, year, section]);
+
+  const sectionMetrics = useMemo(() => {
+    if (!sectionAcademicRows.length) {
+      return {
+        students: 0,
+        avgAttendance: 0,
+        avgMarks: 0,
+        riskyCount: 0,
+      };
+    }
+
+    const attendance = sectionAcademicRows
+      .map((student) => student.overallAttendance)
+      .filter((value): value is number => value !== null);
+    const marks = sectionAcademicRows
+      .map((student) => student.averageMarks)
+      .filter((value): value is number => value !== null);
+
+    const riskyCount = sectionAcademicRows.filter((student) => {
+      const a = student.overallAttendance ?? 100;
+      const m = student.averageMarks ?? 100;
+      return a < 75 || m < 70;
+    }).length;
+
+    const avgAttendance = attendance.length
+      ? attendance.reduce((sum, value) => sum + value, 0) / attendance.length
+      : 0;
+    const avgMarks = marks.length
+      ? marks.reduce((sum, value) => sum + value, 0) / marks.length
+      : 0;
+
+    return {
+      students: sectionAcademicRows.length,
+      avgAttendance: Number(avgAttendance.toFixed(2)),
+      avgMarks: Number(avgMarks.toFixed(2)),
+      riskyCount,
+    };
+  }, [sectionAcademicRows]);
+
+  const lowAttendanceRows = useMemo(() => {
+    return sectionAcademicRows
+      .filter((student) => (student.overallAttendance ?? 100) < 75)
+      .map((student) => ({
+        rollNumber: student.rollNumber,
+        studentName: student.studentName,
+        attendance: Number((student.overallAttendance ?? 0).toFixed(2)),
+      }))
+      .sort((a, b) => a.attendance - b.attendance)
+      .slice(0, 10);
+  }, [sectionAcademicRows]);
+
+  const lowMarksRows = useMemo(() => {
+    return sectionAcademicRows
+      .filter((student) => (student.averageMarks ?? 100) < 70)
+      .map((student) => ({
+        rollNumber: student.rollNumber,
+        studentName: student.studentName,
+        marks: Number((student.averageMarks ?? 0).toFixed(2)),
+      }))
+      .sort((a, b) => a.marks - b.marks)
+      .slice(0, 10);
+  }, [sectionAcademicRows]);
 
   const handleUploadSuccess = () => {
     // Invalidate and refetch timetable data
     queryClient.invalidateQueries({ queryKey: ['timetable'] });
   };
 
+  const timetableSourceLabel = (scheduleData ?? []).length > 0
+    ? 'Live timetable API data'
+    : bundledTimetableQuery.data
+      ? 'Uploaded timetable workbook fallback'
+      : 'No timetable data available yet';
+
   return (
     <div className="space-y-6">
       <PageHeader 
         title="Timetable Management" 
-        subtitle="View and manage class schedules for all branches"
+        subtitle="Staff timetable with live data first and uploaded workbook fallback"
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -185,40 +307,28 @@ export const Timetable = () => {
 
       <div className="glass p-5 flex flex-wrap gap-4 items-end">
         <div>
-          <label className="block text-xs font-medium text-muted uppercase mb-1">Branch</label>
-          <select value={branch} onChange={e => setBranch(e.target.value)} className="bg-slate border border-white/10 rounded-md px-3 py-2 text-primary focus:outline-none focus:border-cyan outline-none text-sm min-w-[120px]">
-            {branches.map(b => <option key={b} value={b}>{b}</option>)}
+          <label className="block text-xs font-medium text-muted uppercase mb-1">Department</label>
+          <select value={department} onChange={e => setDepartment(e.target.value)} className="bg-slate border border-white/10 rounded-md px-3 py-2 text-primary focus:outline-none focus:border-cyan outline-none text-sm min-w-[140px]">
+            {departmentOptions.map(item => <option key={item} value={item}>{item}</option>)}
           </select>
         </div>
         <div>
           <label className="block text-xs font-medium text-muted uppercase mb-1">Year</label>
           <select value={year} onChange={e => setYear(e.target.value)} className="bg-slate border border-white/10 rounded-md px-3 py-2 text-primary focus:outline-none focus:border-cyan outline-none text-sm">
-            <option value="1">1st Year</option>
-            <option value="2">2nd Year</option>
-            <option value="3">3rd Year</option>
-            <option value="4">4th Year</option>
+            {yearOptions.map(item => <option key={item} value={String(item)}>Year {item}</option>)}
           </select>
         </div>
         <div>
           <label className="block text-xs font-medium text-muted uppercase mb-1">Section</label>
           <select value={section} onChange={e => setSection(e.target.value)} className="bg-slate border border-white/10 rounded-md px-3 py-2 text-primary focus:outline-none focus:border-cyan outline-none text-sm">
-            <option value="A">Section A</option>
-            <option value="B">Section B</option>
-            <option value="C">Section C</option>
+            {sectionOptions.map(item => <option key={item} value={item}>Section {item}</option>)}
           </select>
         </div>
         <div className="flex-1" />
         {isFetching && <RefreshCw className="animate-spin text-cyan w-5 h-5 mr-4" />}
-        <Button variant="secondary" onClick={() => setShowSampleData(!showSampleData)} title="Toggle sample ACSE timetable data">
-          <BookOpen className={`mr-2 h-4 w-4 ${showSampleData ? 'text-cyan' : ''}`} />
-          {showSampleData ? 'Show Live Data' : 'Show ACSE Sample'}
-        </Button>
-        <Button variant="secondary" onClick={generateRandomTimetable} title="Generate random timetable for selected branch/year/section">
-          <Dice5 className="mr-2 h-4 w-4" /> Random Timetable
-        </Button>
-        <Button variant="secondary" onClick={() => setShowRandomData(false)} title="Clear random timetable" disabled={!showRandomData}>
-          <RefreshCw className="mr-2 h-4 w-4" /> Clear Random
-        </Button>
+        <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-300">
+          Source: {timetableSourceLabel}
+        </div>
         <Button variant="secondary"><Settings className="mr-2 h-4 w-4" /> Config</Button>
       </div>
 
@@ -229,11 +339,36 @@ export const Timetable = () => {
           </div>
         ) : null}
         
-        <div className="min-w-[800px]">
-          <div className="grid grid-cols-9 border-b border-white/10 text-muted uppercase tracking-wider text-xs font-medium bg-white/5">
+        <div className="min-w-[900px]">
+          {/* Header row */}
+          <div className="grid border-b border-white/10 text-muted uppercase tracking-wider text-xs font-medium bg-white/5" style={{ gridTemplateColumns }}>
             <div className="p-4 text-center border-r border-white/10">Day / Time</div>
-            {HOURS.map((h) => <div key={h} className="p-4 text-center border-r border-white/10 last:border-0"><Clock className="inline-block w-3 h-3 mr-1"/>{h}</div>)}
+            {gridColumns.map((col, idx) => {
+              if (col.kind === 'break') {
+                return (
+                  <div key={`break-${idx}`} className="flex flex-col items-center justify-center border-r border-white/10 bg-amber-900/20 px-1 py-2 gap-0.5">
+                    <span className="text-[9px] font-bold text-amber-400 rotate-90 whitespace-nowrap tracking-widest">BREAK</span>
+                  </div>
+                );
+              }
+              if (col.kind === 'lunch') {
+                return (
+                  <div key={`lunch-${idx}`} className="flex flex-col items-center justify-center border-r border-white/10 bg-green-900/20 px-1 py-2 gap-0.5">
+                    <span className="text-[9px] font-bold text-green-400 rotate-90 whitespace-nowrap tracking-widest">LUNCH</span>
+                  </div>
+                );
+              }
+              // Normal period column
+              return (
+                <div key={`p${col.kind === 'period' ? col.period : idx}-${col.start}`} className="p-4 text-center border-r border-white/10 last:border-0">
+                  <p className="font-semibold text-slate-200">P{col.kind === 'period' ? col.period : ''}</p>
+                  <p className="mt-1 inline-flex items-center text-[11px] text-slate-400"><Clock className="mr-1 h-3 w-3" />{col.start} - {col.end}</p>
+                </div>
+              );
+            })}
           </div>
+
+          {/* Day rows */}
           {DAY_CODES.map((day, dayIdx) => {
             const dayDate = weekDates[dayIdx];
             const dayHolidays = getHolidaysOnDate(dayDate);
@@ -246,53 +381,111 @@ export const Timetable = () => {
                 ? `Holiday: ${dayHolidays[0].name}`
                 : null;
 
+            // Build an ordered list of cells to render for this day row.
+            // Some period cells may be "consumed" by a preceding lab span (skip them).
+            const skippedPeriods = new Set<number>();
+
             return (
-            <div key={day} className="grid grid-cols-9 border-b border-white/10 last:border-0">
+            <div key={day} className="grid border-b border-white/10 last:border-0" style={{ gridTemplateColumns }}>
+              {/* Day label */}
               <div className="p-4 font-sora font-semibold flex items-center justify-center border-r border-white/10 bg-white/[0.02]">
                 <div className="text-center">
                   <p>{day}</p>
                   <p className="text-[10px] text-slate-500 mt-0.5">{dayLabel}</p>
                 </div>
               </div>
-              {HOURS.map((h, hourIdx) => {
-                const cell = slotMap.get(`${day}-${h}`);
+
+              {gridColumns.map((col, colIdx) => {
+                // Break / lunch divider columns
+                if (col.kind === 'break' || col.kind === 'lunch') {
+                  const isBreak = col.kind === 'break';
+                  return (
+                    <div
+                      key={`${day}-${col.kind}-${colIdx}`}
+                      className={`border-r border-white/10 flex flex-col items-center justify-center min-h-[80px] ${isBreak ? 'bg-amber-900/10' : 'bg-green-900/10'}`}
+                    >
+                      <span className={`text-[8px] font-bold rotate-90 whitespace-nowrap tracking-widest ${isBreak ? 'text-amber-500' : 'text-green-500'}`}>
+                        {isBreak ? 'BREAK' : 'LUNCH'}
+                      </span>
+                      <span className={`text-[7px] mt-1 rotate-90 whitespace-nowrap ${isBreak ? 'text-amber-600' : 'text-green-600'}`}>
+                        {col.start}–{col.end}
+                      </span>
+                    </div>
+                  );
+                }
+
+                // Period column — may be skipped if consumed by a lab span
+                if (col.kind !== 'period') return null;
+                if (skippedPeriods.has(col.period)) {
+                  return null;
+                }
+
+                const cell = slotMap.get(`${dayIdx + 1}-${col.period}`);
+                const span = cell?.span ?? 1;
+
+                // If this cell spans 2 periods, mark the next period(s) as consumed.
+                // We need to also account for any break column between the two periods.
+                if (span > 1) {
+                  // Find the next `span-1` period columns after this one and mark them skipped
+                  let spansLeft = span - 1;
+                  for (let nextIdx = colIdx + 1; nextIdx < gridColumns.length && spansLeft > 0; nextIdx += 1) {
+                    const nextCol = gridColumns[nextIdx];
+                    if (nextCol.kind === 'period') {
+                      skippedPeriods.add(nextCol.period);
+                      spansLeft -= 1;
+                    }
+                  }
+                }
+
                 return (
                   <div
-                    key={h}
+                    key={`${day}-p${col.period}`}
                     className={`p-2 border-r border-white/10 last:border-0 min-h-[80px] ${dayIsBlocked ? 'bg-slate-900/60' : ''}`}
+                    style={span > 1 ? { gridColumn: `span ${span}` } : undefined}
                     title={dayIsBlocked && holidayLabel ? `${holidayLabel} - session creation disabled` : undefined}
                   >
-                     <AnimatePresence>
-                     {dayIsBlocked ? (
-                        <motion.div initial={{opacity:0, scale:0.95}} animate={{opacity:1, scale:1}} exit={{opacity:0, scale:0.95}} className="h-full rounded-lg p-2 border border-slate-600/60 bg-slate-800/50 text-slate-300">
-                          {hourIdx === 0 && holidayLabel ? (
-                            <>
-                              <div className="text-xs font-semibold mb-1">{holidayLabel}</div>
-                              <div className="text-[10px] text-slate-400">Regular timetable slots are suspended.</div>
-                            </>
-                          ) : (
-                            <div className="text-[10px] text-slate-400">No sessions</div>
-                          )}
-                        </motion.div>
-                     ) : cell ? (
-                        <motion.div initial={{opacity:0, scale:0.95}} animate={{opacity:1, scale:1}} exit={{opacity:0, scale:0.95}} className={`h-full rounded-lg p-2 
-                           ${cell.type === 'L' ? 'bg-cyan/10 border border-cyan/20' : 
-                             cell.type === 'P' ? 'bg-violet/10 border border-violet/20' : 
-                             'bg-success/10 border border-success/20'}
+                    {dayIsBlocked ? (
+                      <div className="h-full rounded-lg p-2 border border-slate-600/60 bg-slate-800/50 text-slate-300">
+                        {colIdx === 0 && holidayLabel ? (
+                          <>
+                            <div className="text-xs font-semibold mb-1">{holidayLabel}</div>
+                            <div className="text-[10px] text-slate-400">Regular timetable slots are suspended.</div>
+                          </>
+                        ) : (
+                          <div className="text-[10px] text-slate-400">No sessions</div>
+                        )}
+                      </div>
+                    ) : cell ? (
+                      <div className={`h-full rounded-lg p-2 flex flex-col gap-1
+                         ${cell.type === 'L' ? 'bg-cyan/10 border border-cyan/20' :
+                           cell.type === 'P' ? 'bg-violet/10 border border-violet/20' :
+                           'bg-success/10 border border-success/20'}
+                      `}>
+                        {/* Subject code */}
+                        <div className="text-xs font-bold text-slate-100 leading-tight">{cell.subjectCode}</div>
+                        {/* Room badge */}
+                        {cell.roomId && cell.roomId !== 'TBD' && (
+                          <div className="inline-flex items-center gap-0.5 text-[10px]">
+                            <span className="font-mono bg-white/10 text-slate-300 rounded px-1 py-0.5 leading-none">{cell.roomId}</span>
+                          </div>
+                        )}
+                        {/* Faculty */}
+                        {cell.facultyName && (
+                          <div className="text-[9px] text-slate-400 leading-tight truncate" title={cell.facultyName}>{cell.facultyName}</div>
+                        )}
+                        {/* Type badge */}
+                        <div className={`mt-auto inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-semibold self-start
+                            ${cell.type === 'L' ? 'bg-cyan/20 text-cyan' :
+                              cell.type === 'P' ? 'bg-violet/20 text-violet' :
+                              'bg-success/20 text-success'}
                         `}>
-                           <div className="text-xs font-semibold text-black mb-1">{cell.name}</div>
-                           <div className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-bold
-                               ${cell.type === 'L' ? 'bg-cyan/20 text-cyan' : 
-                                 cell.type === 'P' ? 'bg-violet/20 text-violet' : 
-                                 'bg-success/20 text-success'}
-                           `}>
-                             {cell.type === 'L' ? 'Lecture' : cell.type === 'P' ? 'Practical' : 'Tutorial'}
-                           </div>
-                        </motion.div>
-                     ) : null}
-                     </AnimatePresence>
+                          {cell.type === 'L' ? 'Lecture' : cell.type === 'P' ? 'Practical' : 'Tutorial'}
+                          {span > 1 && <span className="ml-1 opacity-70">×{span}p</span>}
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
-                )
+                );
               })}
             </div>
           )})}
@@ -304,17 +497,93 @@ export const Timetable = () => {
         <div className="flex flex-wrap gap-3">
           <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-slate-700 border border-slate-500" />Holiday / Exam freeze cell</span>
           <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-cyan/30 border border-cyan/40" />Lecture slot</span>
-          <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-violet/30 border border-violet/40" />Practical slot</span>
+          <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-violet/30 border border-violet/40" />Practical / Lab (spans 2 periods)</span>
           <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-success/30 border border-success/40" />Tutorial slot</span>
+          <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-amber-900/40 border border-amber-600/40" />Break</span>
+          <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-green-900/40 border border-green-600/40" />Lunch break</span>
         </div>
         <p className="text-[11px] text-slate-500 mt-2">
-          {showRandomData 
-            ? `Showing randomly generated timetable (${timetableSlots.length} slots). Click "Clear Random" to return to other data sources.` 
-            : showSampleData 
-              ? `Showing ACSE Sample Timetable (${timetableSlots.length} slots loaded). Toggle to show live data from API.` 
-              : `Loaded ${holidays.length} holiday records from API.`}
+          {`${timetableSourceLabel}. Loaded ${timetableSlots.length} slots for ${department} Year ${year} Section ${section}. ${holidays.length} holiday records are active.`}
         </p>
       </div>
+
+      <GlassCard className="space-y-5">
+        <div>
+          <h3 className="font-sora text-base font-semibold text-black">Staff Section Academic Snapshot</h3>
+          <p className="text-xs text-slate-600 mt-1">
+            {department} Year {year} Section {section} combined attendance + marks from uploaded workbooks.
+          </p>
+        </div>
+
+        {academicQuery.isLoading ? (
+          <p className="text-sm text-slate-500">Loading academic workbook data...</p>
+        ) : null}
+
+        {academicQuery.error ? (
+          <p className="text-sm text-red-600">Unable to load academic workbook data for staff snapshot.</p>
+        ) : null}
+
+        {!academicQuery.isLoading && !academicQuery.error ? (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+              <MetricCard title="Section Students" value={sectionMetrics.students} icon={<Users className="w-5 h-5" />} glow="cyan" />
+              <MetricCard title="Avg Attendance" value={sectionMetrics.avgAttendance} unit="%" icon={<ChartBar className="w-5 h-5" />} glow="green" />
+              <MetricCard title="Avg Marks" value={sectionMetrics.avgMarks} unit="/100" icon={<BookOpen className="w-5 h-5" />} glow="violet" />
+              <MetricCard title="At Risk" value={sectionMetrics.riskyCount} icon={<AlertTriangle className="w-5 h-5" />} glow="red" />
+            </div>
+
+            {sectionMetrics.students === 0 ? (
+              <p className="text-sm text-slate-600 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                No workbook rows found for {department} Year {year} Section {section}. Change the filters or verify the uploaded files.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <div>
+                  <p className="text-sm font-semibold text-black mb-2">Lowest Attendance (Below 75%)</p>
+                  {lowAttendanceRows.length === 0 ? (
+                    <p className="text-xs text-slate-600 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                      No students below 75% attendance in this section.
+                    </p>
+                  ) : (
+                    <div className="h-[260px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={lowAttendanceRows} margin={{ top: 8, right: 8, left: 0, bottom: 68 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                          <XAxis dataKey="rollNumber" angle={-25} textAnchor="end" interval={0} height={76} tick={{ fontSize: 10 }} />
+                          <YAxis domain={[0, 100]} />
+                          <RechartsTooltip />
+                          <Bar dataKey="attendance" fill="#0891b2" radius={[6, 6, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold text-black mb-2">Lowest Marks (Below 70)</p>
+                  {lowMarksRows.length === 0 ? (
+                    <p className="text-xs text-slate-600 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                      No students below 70 marks in this section.
+                    </p>
+                  ) : (
+                    <div className="h-[260px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={lowMarksRows} margin={{ top: 8, right: 8, left: 0, bottom: 68 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                          <XAxis dataKey="rollNumber" angle={-25} textAnchor="end" interval={0} height={76} tick={{ fontSize: 10 }} />
+                          <YAxis domain={[0, 100]} />
+                          <RechartsTooltip />
+                          <Bar dataKey="marks" fill="#16a34a" radius={[6, 6, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        ) : null}
+      </GlassCard>
     </div>
   )
 }

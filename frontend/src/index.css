@@ -11,7 +11,7 @@
 
 body {
   font-family: 'DM Sans', sans-serif;
-  background: #ffffff !important;
+  background: #ffffff;
   color: #000000;
   margin: 0;
   padding: 0;
@@ -19,86 +19,30 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Force all backgrounds to be white or light */
+/* Force default backgrounds to be light but allow overrides */
 #root,
 .min-h-screen,
 main,
 section,
 article {
-  background: #ffffff !important;
+  background: #ffffff;
 }
 
-/* Override dark backgrounds */
-.bg-slate-900,
-.bg-slate-800,
-.bg-slate-700,
-.bg-gray-900,
-.bg-gray-800,
-.bg-gray-700 {
-  background: #ffffff !important;
-}
-
-/* Override Tailwind arbitrary values for dark backgrounds */
-[class*="bg-[#0a0f1e]"],
-[class*="bg-[#0a0e1a]"],
-[class*="bg-[#111827]"],
-[class*="bg-[#1e1b2f]"],
-[class*="bg-[#0d1530]"] {
-  background: #ffffff !important;
-}
-
-/* Override dark background utilities */
-[class*="bg-slate-9"],
-[class*="bg-slate-8"],
-[class*="bg-gray-9"],
-[class*="bg-gray-8"],
-[class*="bg-black"] {
-  background: #ffffff !important;
-}
-
-/* Override gradient backgrounds with dark colors */
-.bg-gradient-to-br,
-.bg-gradient-to-r,
-.bg-gradient-to-l,
-.bg-gradient-to-t,
-.bg-gradient-to-b {
-  background: linear-gradient(to bottom right, #ffffff, #f8fafc) !important;
-}
-
-/* Cards and containers should be white or very light */
-.bg-white\/5,
-.bg-white\/10,
-.bg-black\/20,
-.bg-black\/40,
-.bg-black\/60 {
-  background: #ffffff !important;
-}
-
-/* Ensure mesh backgrounds are white */
+/* Ensure mesh backgrounds are light */
 .bg-mesh {
-  background: #ffffff !important;
+  background: #ffffff;
 }
 
-/* Force all text to be black by default */
-* {
-  color: inherit;
+/* Force all text to be black by default but allow specificity */
+body {
+  color: #1e293b;
 }
 
-/* Override any light text colors to black */
-.text-slate-200,
-.text-slate-300,
-.text-slate-400,
-.text-slate-500,
-.text-gray-200,
-.text-gray-300,
-.text-gray-400,
-.text-gray-500 {
-  color: #1e293b !important;
-}
-
-/* Keep muted text slightly gray but still readable */
-.text-muted {
-  color: #475569 !important;
+/* Ensure secondary text is visible */
+label,
+.text-xs,
+.text-sm {
+  color: #475569;
 }
 
 /* Ensure labels and secondary text are visible */
