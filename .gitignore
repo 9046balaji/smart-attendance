@@ -218,6 +218,29 @@ dmypy.json
 *.msp
 *.txz
 FACE_RECOGNITION_IMPROVEMENT_PLAN.md
+
+# Excel / spreadsheet data files (raw data, not source code)
+*.xlsx
+*.xls
+!frontend/enrollment_*.csv
+
+# Frontend generated / runtime artefacts
+frontend/attandance/
+frontend/playwright-results.json
+
+# One-off helper / import scripts at repo root
+import_students.py
+inspect_timetable.py
+seed_staff.py
+
+# Logs directory
+logs/
+
+# Monitoring runtime data
+monitoring/
+
+# Test output artefacts
+test_output/
 HACKATHON_PROJECT_REPORT.md
 # Backup
 *.bak
