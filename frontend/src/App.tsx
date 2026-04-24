@@ -30,6 +30,7 @@ const Override = lazy(() => import('@/pages/staff').then(m => ({ default: m.Over
 const LeaveOD = lazy(() => import('@/pages/staff').then(m => ({ default: m.LeaveOD })));
 const Compliance = lazy(() => import('@/pages/staff').then(m => ({ default: m.Compliance })));
 const Notifications = lazy(() => import('@/pages/staff').then(m => ({ default: m.Notifications })));
+const SectionAttendanceScannerPage = lazy(() => import('@/pages/staff/SectionAttendanceScannerPage'));
 
 // ─── admin (admin + superadmin) ──────────────────────────────────
 const Students = lazy(() => import('@/pages/admin').then(m => ({ default: m.Students })));
@@ -149,7 +150,7 @@ function App() {
     if (window.location.pathname.startsWith('/login')) {
       return;
     }
-    if (window.localStorage.getItem(DEV_BYPASS_KEY) === 'off') {
+    if (window.localStorage.getItem(DEV_BYPASS_KEY) !== 'on') {
       return;
     }
 
@@ -226,6 +227,11 @@ function App() {
                 <Route path="/leave-od" element={
                   <PrivateRoute pageId="leave-od">
                     <LeaveOD />
+                  </PrivateRoute>
+                } />
+                <Route path="/section-attendance" element={
+                  <PrivateRoute pageId="section-attendance">
+                    <SectionAttendanceScannerPage />
                   </PrivateRoute>
                 } />
                 
