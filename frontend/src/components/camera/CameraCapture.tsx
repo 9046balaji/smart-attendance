@@ -7,20 +7,33 @@ interface CameraCaptureProps {
   sectionId?: string;
   studentId?: string;
   label?: string;
+  isProcessing?: boolean;
+  result?: {
+    status: 'marked' | 'success' | 'error' | 'wrong_section' | 'low_confidence' | 'not_recognized';
+    message: string;
+    studentName?: string;
+    markedCount?: number;
+    scanCount?: number;
+    results?: Array<{
+      status: string;
+      studentName?: string;
+      message?: string;
+    }>;
+  } | null;
 }
 
 export default function CameraCapture({
   onCapture,
   onCancel,
   sectionId,
-  studentId,
-  label = "Capture Your Face",
+  label = "Capture Attendance",
+  isProcessing = false,
+  result = null,
 }: CameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isCapturing, setIsCapturing] = useState(false);
   const [permissionGranted, setPermissionGranted] = useState(false);
 
   useEffect(() => {
@@ -31,8 +44,8 @@ export default function CameraCapture({
         const mediaStream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: 'user',
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
           },
         });
 
@@ -65,9 +78,7 @@ export default function CameraCapture({
   }, []);
 
   const captureImage = useCallback(() => {
-    if (!videoRef.current || !canvasRef.current) return;
-
-    setIsCapturing(true);
+    if (!videoRef.current || !canvasRef.current || isProcessing) return;
 
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -76,37 +87,27 @@ export default function CameraCapture({
     if (context) {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
-
-      // Draw video frame to canvas
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-      // Convert to data URL
       const imageData = canvas.toDataURL('image/jpeg', 0.8);
-
-      // Stop camera
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-      }
-
       onCapture(imageData);
     }
-
-    setIsCapturing(false);
-  }, [onCapture, stream]);
+  }, [onCapture, isProcessing]);
 
   if (error) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-        <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-          <div className="flex items-center gap-3 text-rose-600">
-            <AlertCircle className="h-8 w-8" />
-            <h3 className="text-xl font-bold">Camera Error</h3>
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/90 backdrop-blur-md">
+        <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-2xl">
+          <div className="flex items-center gap-4 text-rose-600">
+            <div className="rounded-full bg-rose-100 p-3">
+              <AlertCircle className="h-8 w-8" />
+            </div>
+            <h3 className="text-2xl font-bold">Camera Error</h3>
           </div>
-          <p className="mt-2 text-slate-600">{error}</p>
+          <p className="mt-4 text-slate-600 leading-relaxed">{error}</p>
           <button
             type="button"
             onClick={onCancel}
-            className="mt-4 w-full rounded-xl bg-rose-600 py-3 font-semibold text-white hover:bg-rose-700"
+            className="mt-8 w-full rounded-2xl bg-slate-900 py-4 font-bold text-white transition-all hover:bg-slate-800 active:scale-[0.98]"
           >
             Close
           </button>
@@ -116,99 +117,162 @@ export default function CameraCapture({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black">
-      {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-3">
-          <Camera className="h-6 w-6 text-cyan-400" />
-          <h2 className="text-xl font-bold text-white">{label}</h2>
-        </div>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-full p-2 hover:bg-white/10"
-        >
-          <X className="h-6 w-6 text-white" />
-        </button>
-      </div>
-
-      {/* Camera View */}
-      <div className="relative flex-1 flex items-center justify-center bg-black">
+    <div className="fixed inset-0 z-[100] flex flex-col bg-black overflow-hidden font-sans">
+      <div className="absolute inset-0 z-0">
         {!permissionGranted && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="text-center">
-              <Camera className="mx-auto h-16 w-16 text-slate-600" />
-              <p className="mt-4 text-slate-400">Camera not available</p>
+          <div className="flex h-full w-full flex-col items-center justify-center bg-slate-950">
+            <div className="relative">
+              <div className="absolute -inset-4 animate-pulse rounded-full bg-cyan-500/20 blur-xl" />
+              <Camera className="h-16 w-16 text-slate-700" />
             </div>
+            <p className="mt-6 text-slate-500 font-medium tracking-wide">INITIALIZING CAMERA...</p>
           </div>
         )}
-
         <video
           ref={videoRef}
           autoPlay
           playsInline
           muted
-          className="h-full max-h-[600px] w-auto rounded-lg object-cover shadow-2xl"
+          className="h-full w-full object-cover transition-opacity duration-700"
+          style={{ opacity: permissionGranted ? 1 : 0 }}
         />
-
-        {/* Overlay UI */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="relative h-64 w-48 rounded-2xl border-2 border-cyan-500/50 shadow-[0_0_0_9999px_rgba(0,0,0,0.7)]">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-cyan-600 px-3 py-1 rounded-full text-xs font-semibold text-white">
-              Frame Face Here
-            </div>
-            {/* Corner markers */}
-            <div className="absolute top-0 left-0 h-4 w-4 border-t-2 border-l-2 border-cyan-500/50 rounded-tl-lg" />
-            <div className="absolute top-0 right-0 h-4 w-4 border-t-2 border-r-2 border-cyan-500/50 rounded-tr-lg" />
-            <div className="absolute bottom-0 left-0 h-4 w-4 border-b-2 border-l-2 border-cyan-500/50 rounded-bl-lg" />
-            <div className="absolute bottom-0 right-0 h-4 w-4 border-b-2 border-r-2 border-cyan-500/50 rounded-br-lg" />
-          </div>
-        </div>
-
-        {/* Canvas (hidden) */}
-        <canvas ref={canvasRef} className="hidden" />
       </div>
 
-      {/* Controls */}
-      <div className="px-6 py-6">
-        <div className="flex items-center justify-center gap-4">
+      <div className="relative z-10 flex h-full flex-col">
+        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-b from-black/60 to-transparent">
+          <div className="flex items-center gap-4">
+            <div className="h-10 w-10 flex items-center justify-center rounded-2xl bg-white/10 backdrop-blur-md border border-white/20">
+              <Camera className="h-5 w-5 text-cyan-400" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-white leading-tight">{label}</h2>
+              <p className="text-xs text-white/60 font-medium uppercase tracking-widest">
+                {sectionId ? `Section: ${sectionId}` : 'Scanner active'}
+              </p>
+            </div>
+          </div>
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl px-6 py-3 font-semibold text-slate-300 hover:bg-white/10 hover:text-white"
+            className="group flex h-10 w-10 items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/20 transition-all hover:bg-rose-500/20 hover:border-rose-500/40"
           >
-            Cancel
-          </button>
-
-          <button
-            type="button"
-            onClick={captureImage}
-            disabled={isCapturing || !permissionGranted}
-            className="group relative flex items-center gap-2 rounded-full bg-cyan-600 px-10 py-4 font-bold text-white shadow-lg shadow-cyan-600/30 transition-all hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isCapturing ? (
-              <>
-                <Loader2 className="h-6 w-6 animate-spin" />
-                <span>Capturing...</span>
-              </>
-            ) : (
-              <>
-                <div className="h-12 w-12 rounded-full bg-white/20 transition-all group-hover:bg-white/30" />
-                <span>Capture Photo</span>
-              </>
-            )}
+            <X className="h-5 w-5 text-white transition-transform group-hover:rotate-90" />
           </button>
         </div>
 
-        {/* Info */}
-        <div className="mt-4 text-center">
-          <p className="text-sm text-slate-400">
-            {sectionId && <span>Section: <span className="text-cyan-400">{sectionId}</span> • </span>}
-            {studentId && <span>Student: <span className="text-cyan-400">{studentId}</span> • </span>}
-            <span className="text-amber-400">Ensure good lighting and clear face visibility</span>
-          </p>
+        <div className="relative flex-1 flex items-center justify-center p-4">
+          <div className="relative w-full h-full max-w-4xl max-h-[600px] group transition-all duration-700">
+            <div className={`absolute -inset-2 rounded-[3rem] blur-3xl transition-all duration-500 ${
+              isProcessing ? 'bg-cyan-500/20' :
+              result?.status === 'marked' ? 'bg-emerald-500/30' :
+              result?.status === 'error' || result?.status === 'wrong_section' ? 'bg-rose-500/30' : 'bg-white/5'
+            }`} />
+
+            <div className={`relative w-full h-full max-w-4xl max-h-[600px] rounded-[3rem] border-2 transition-all duration-500 flex flex-col items-center justify-center overflow-hidden ${
+              isProcessing ? 'border-cyan-400 animate-pulse bg-cyan-500/5' :
+              result?.status === 'marked' ? 'border-emerald-400 bg-emerald-500/10' :
+              result?.status === 'error' || result?.status === 'wrong_section' ? 'border-rose-400 bg-rose-500/10' : 'border-white/30 backdrop-blur-[2px]'
+            }`}>
+              {isProcessing ? (
+                <div className="flex flex-col items-center gap-4">
+                  <div className="h-16 w-16 relative">
+                    <div className="absolute inset-0 rounded-full border-4 border-cyan-500/20" />
+                    <div className="absolute inset-0 rounded-full border-4 border-cyan-500 border-t-transparent animate-spin" />
+                  </div>
+                  <span className="text-cyan-400 font-bold text-sm tracking-widest uppercase">Analyzing Frame...</span>
+                </div>
+              ) : result?.status === 'marked' ? (
+                <div className="flex flex-col items-center gap-6 animate-in zoom-in duration-300 w-full px-8">
+                  <div className="h-20 w-20 rounded-full bg-emerald-500 flex items-center justify-center shadow-lg shadow-emerald-500/40">
+                    <CheckCircle2 className="h-10 w-10 text-white" />
+                  </div>
+                  <div className="text-center w-full">
+                    <span className="block text-emerald-400 font-black text-xs tracking-widest uppercase mb-2">
+                      {result.markedCount && result.markedCount > 1 ? `${result.markedCount} STUDENTS MARKED` : 'VERIFIED'}
+                    </span>
+                    {result.results && result.results.length > 1 ? (
+                      <div className="max-h-48 overflow-y-auto space-y-2 px-4 scrollbar-hide">
+                        {result.results.filter((r: any) => r.status === 'marked').map((r: any, i: number) => (
+                          <div key={i} className="bg-emerald-500/20 border border-emerald-500/30 rounded-xl py-2 px-4 flex items-center justify-between animate-in slide-in-from-bottom-2" style={{ animationDelay: `${i * 100}ms` }}>
+                            <span className="text-white font-bold text-sm truncate">{r.studentName}</span>
+                            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="block text-white font-bold text-2xl">{result.studentName}</span>
+                    )}
+                  </div>
+                </div>
+              ) : result?.status === 'error' || result?.status === 'wrong_section' || result?.status === 'low_confidence' || result?.status === 'not_recognized' ? (
+                <div className="flex flex-col items-center gap-4 animate-in zoom-in duration-300">
+                  <div className="h-20 w-20 rounded-full bg-rose-500 flex items-center justify-center shadow-lg shadow-rose-500/20">
+                    <AlertCircle className="h-10 w-10 text-white" />
+                  </div>
+                  <div className="text-center px-6">
+                    <span className="block text-rose-400 font-black text-xs tracking-widest uppercase mb-1">{result.status.replace('_', ' ')}</span>
+                    <span className="block text-white/80 font-medium text-sm leading-tight max-w-xs mx-auto">{result.message}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center opacity-40">
+                  <div className="h-1 text-white/50 w-12 rounded-full mb-2 bg-white/20 animate-pulse" />
+                  <span className="text-white/50 text-[11px] font-bold tracking-[0.2em] uppercase">Full-Frame Recognition Active</span>
+                </div>
+              )}
+              <div className="absolute top-8 left-8 h-8 w-8 border-t-4 border-l-4 border-white/20 rounded-tl-xl" />
+              <div className="absolute top-8 right-8 h-8 w-8 border-t-4 border-r-4 border-white/20 rounded-tr-xl" />
+              <div className="absolute bottom-8 left-8 h-8 w-8 border-b-4 border-l-4 border-white/20 rounded-bl-xl" />
+              <div className="absolute bottom-8 right-8 h-8 w-8 border-b-4 border-r-4 border-white/20 rounded-br-xl" />
+            </div>
+          </div>
+        </div>
+
+        <div className="px-6 pb-12 pt-6 bg-gradient-to-t from-black/80 to-transparent">
+          <div className="max-w-md mx-auto flex flex-col items-center gap-6">
+            <div className="relative group">
+              {!isProcessing && !result && (
+                <>
+                  <div className="absolute inset-[-8px] rounded-full border border-cyan-500/20 animate-ping" />
+                  <div className="absolute inset-[-16px] rounded-full border border-cyan-500/10 animate-pulse" />
+                </>
+              )}
+              <button
+                type="button"
+                onClick={captureImage}
+                disabled={isProcessing || !!result || !permissionGranted}
+                className={`relative flex h-20 w-20 items-center justify-center rounded-full transition-all duration-300 ${
+                  isProcessing ? 'scale-90 bg-white/10' :
+                  result?.status === 'success' ? 'bg-emerald-500' :
+                  result?.status === 'error' || result?.status === 'wrong_section' ? 'bg-rose-500' :
+                  'bg-white hover:scale-110 active:scale-95 shadow-xl shadow-cyan-500/20'
+                }`}
+              >
+                {isProcessing ? (
+                  <Loader2 className="h-8 w-8 animate-spin text-white" />
+                ) : result?.status === 'success' ? (
+                  <CheckCircle2 className="h-10 w-10 text-white" />
+                ) : result?.status === 'error' || result?.status === 'wrong_section' ? (
+                  <AlertCircle className="h-10 w-10 text-white" />
+                ) : (
+                  <div className="h-16 w-16 rounded-full border-4 border-slate-900 border-opacity-10 flex items-center justify-center">
+                    <div className="h-12 w-12 rounded-full bg-slate-900/5 group-hover:bg-slate-900/10 transition-colors" />
+                  </div>
+                )}
+              </button>
+            </div>
+            <div className="text-center">
+              <p className="text-sm font-bold text-white/90 tracking-wide uppercase">
+                {isProcessing ? "Analyzing biometric data..." : result ? "Waiting to reset..." : "Tap to Capture Attendance"}
+              </p>
+              <p className="mt-1 text-xs text-white/40 font-medium">
+                {permissionGranted ? "Face identification system active" : "Waiting for camera module..."}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
+      <canvas ref={canvasRef} className="hidden" />
     </div>
   );
 }
