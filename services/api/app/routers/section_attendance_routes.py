@@ -5,6 +5,7 @@ Handles attendance marking with section validation to ensure
 attendance is only marked for students in the current section.
 """
 
+import math
 from datetime import date as date_type, datetime
 from typing import Optional
 from uuid import UUID
@@ -20,6 +21,80 @@ from ..section_faiss import search_in_section
 
 router = APIRouter(tags=["Section Attendance"])
 
+# ── Campus geofence ────────────────────────────────────────────────────────────
+GEOFENCE_RADIUS_METERS = 150
+
+# Authorised campus anchor points as (latitude, longitude) pairs
+CAMPUS_LOCATIONS: list[tuple[float, float]] = [
+    (16.232381113047342, 80.54866841967524),
+    (16.23326820421903,  80.54832393530162),
+    (16.230727479197988, 80.55052741129848),
+    (16.233406130074854, 80.55091310886696),
+    (16.2326263795635,   80.55036652219601),
+]
+
+_EARTH_RADIUS_M = 6_371_000.0
+_DEPARTMENT_ALIASES = {
+    "AIANDML": "AIML",
+}
+_BATCH_YEAR_TO_STUDY_YEAR = {
+    2025: 1,
+    2024: 2,
+    2023: 3,
+    2022: 4,
+}
+
+
+def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in metres between two WGS-84 coordinates."""
+    d_lat = math.radians(lat2 - lat1)
+    d_lon = math.radians(lon2 - lon1)
+    a = (
+        math.sin(d_lat / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(d_lon / 2) ** 2
+    )
+    return _EARTH_RADIUS_M * 2 * math.asin(math.sqrt(a))
+
+
+def _is_within_campus(lat: float, lon: float) -> bool:
+    """Return True when coordinates are within GEOFENCE_RADIUS_METERS of any campus anchor."""
+    return any(
+        _haversine_meters(lat, lon, a_lat, a_lon) <= GEOFENCE_RADIUS_METERS
+        for a_lat, a_lon in CAMPUS_LOCATIONS
+    )
+
+
+def _nearest_campus_meters(lat: float, lon: float) -> float:
+    """Distance in metres to the nearest campus anchor."""
+    return min(
+        _haversine_meters(lat, lon, a_lat, a_lon)
+        for a_lat, a_lon in CAMPUS_LOCATIONS
+    )
+
+
+def _canonicalize_section_id(section_id: str) -> str:
+    parts = [part.strip() for part in section_id.split("-") if part.strip()]
+    if not parts:
+        return section_id
+
+    department = _DEPARTMENT_ALIASES.get(parts[0].upper(), parts[0].upper())
+
+    if len(parts) >= 3:
+        year_token = parts[1]
+        section = "-".join(parts[2:]).upper()
+        if year_token.isdigit():
+            year_value = int(year_token)
+            year_value = _BATCH_YEAR_TO_STUDY_YEAR.get(year_value, year_value)
+            return f"{department}-{year_value}-{section}"
+        return f"{department}-{year_token.upper()}-{section}"
+
+    if len(parts) == 2:
+        return f"{department}-{parts[1].upper()}"
+
+    return department
+
 # ── Request models ────────────────────────────────────────────────────────────
 
 class SectionMarkRequest(BaseModel):
@@ -34,13 +109,15 @@ class RecognizeRequest(BaseModel):
     image: str                          # base64-encoded JPEG/PNG (may include data-URL prefix)
     session_id: Optional[str] = None   # UUID string; will look up active session if omitted
     section_id: Optional[str] = None   # optional echo of path param
+    latitude: Optional[float] = None   # device latitude for geofence validation
+    longitude: Optional[float] = None  # device longitude for geofence validation
 
 
 # ── Helper ────────────────────────────────────────────────────────────────────
 
 def _parse_section(section_id: str):
     """Return (department, year_or_None, section) from 'DEPT-YEAR-SEC' or 'DEPT-SEC'."""
-    parts = section_id.split("-")
+    parts = _canonicalize_section_id(section_id).split("-")
     if len(parts) >= 3:
         dept = parts[0]
         year = int(parts[1]) if parts[1].isdigit() else None
@@ -50,6 +127,24 @@ def _parse_section(section_id: str):
         year = None
         sec = parts[1] if len(parts) > 1 else None
     return dept, year, sec
+
+
+async def _resolve_department_id(db, department_code: str) -> Optional[int]:
+    """Return departments.id for a section code when the departments table is populated."""
+    result = await db.execute(
+        text(
+            """
+            SELECT id
+            FROM departments
+            WHERE code = :department_code OR name = :department_code
+            ORDER BY id
+            LIMIT 1
+            """
+        ),
+        {"department_code": department_code},
+    )
+    row = result.mappings().first()
+    return int(row["id"]) if row else None
 
 
 async def _resolve_session(db, section_id: str, provided_session_id: Optional[str]) -> Optional[str]:
@@ -72,21 +167,37 @@ async def _resolve_session(db, section_id: str, provided_session_id: Optional[st
         return provided_session_id
 
     dept, year, sec = _parse_section(section_id)
-    # sessions table stores department/year/section directly; avoid the join
-    # and cast year to avoid asyncpg parameter-type ambiguity on NULL checks
-    result = await db.execute(
-        text("""
-            SELECT s.id
-            FROM sessions s
-            WHERE s.department = :dept
-              AND (CAST(:year AS INTEGER) IS NULL OR s.year = CAST(:year AS INTEGER))
-              AND s.section = :sec
-              AND s.ended_at IS NULL
-            ORDER BY s.started_at DESC
-            LIMIT 1
-        """),
-        {"dept": dept, "year": year, "sec": sec},
-    )
+    department_id = await _resolve_department_id(db, dept)
+
+    if department_id is not None:
+        result = await db.execute(
+            text("""
+                SELECT s.id
+                FROM sessions s
+                WHERE s.department_id = :department_id
+                  AND (CAST(:year AS INTEGER) IS NULL OR s.year = CAST(:year AS INTEGER))
+                  AND s.section = :sec
+                  AND s.ended_at IS NULL
+                ORDER BY s.started_at DESC
+                LIMIT 1
+            """),
+            {"department_id": department_id, "year": year, "sec": sec},
+        )
+    else:
+        result = await db.execute(
+            text("""
+                SELECT s.id
+                FROM sessions s
+                WHERE s.department_id IS NULL
+                  AND (CAST(:year AS INTEGER) IS NULL OR s.year = CAST(:year AS INTEGER))
+                  AND s.section = :sec
+                  AND s.ended_at IS NULL
+                ORDER BY s.started_at DESC
+                LIMIT 1
+            """),
+            {"year": year, "sec": sec},
+        )
+
     row = result.mappings().first()
     return str(row["id"]) if row else None
 
@@ -151,7 +262,7 @@ async def mark_section_attendance(
                 marked_via, face_confidence, marked_at
             )
             VALUES (
-                :student_id, :session_id::uuid, 'present',
+                :student_id, CAST(:session_id AS uuid), 'present',
                 'manual', :confidence, NOW()
             )
             ON CONFLICT (student_id, session_id) DO UPDATE SET
@@ -239,7 +350,7 @@ async def verify_section_attendance(
         text("""
             SELECT id, status, face_confidence, marked_at, marked_via
             FROM attendance_records
-            WHERE student_id = :student_id AND session_id = :session_id::uuid
+            WHERE student_id = :student_id AND session_id = CAST(:session_id AS uuid)
         """),
         {"student_id": student_id, "session_id": session_id},
     )
@@ -270,11 +381,12 @@ async def recognize_section_attendance(
     Recognize a student's face from an image and mark attendance in the section.
 
     Flow:
-    1. Decode base64 image
-    2. Detect face & extract 512-D embedding via MobileFaceNet
-    3. Search section-specific FAISS index (students enrolled in *this* section only)
-    4. If top match confidence >= threshold AND student is a member of the section → mark present
-    5. If student belongs to a different section → return 403 (not marked)
+    1. Validate geolocation (if coordinates supplied, device must be on campus)
+    2. Decode base64 image
+    3. Detect face & extract 512-D embedding via MobileFaceNet
+    4. Search section-specific FAISS index (students enrolled in *this* section only)
+    5. If top match confidence >= threshold AND student is a member of the section → mark present
+    6. If student belongs to a different section → return 403 (not marked)
     """
     import cv2
     import numpy as np
@@ -282,8 +394,20 @@ async def recognize_section_attendance(
     from ..face_align import align_face
     from ..enrollment_sections.enrollment import _get_models
 
+    # ── Geofence check (only when coordinates are supplied) ─────────────────────────
+    if body.latitude is not None and body.longitude is not None:
+        if not _is_within_campus(body.latitude, body.longitude):
+            distance_m = _nearest_campus_meters(body.latitude, body.longitude)
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    f"Location verification failed: device is {distance_m:.0f} m from campus. "
+                    f"Must be within {GEOFENCE_RADIUS_METERS} m of an authorised campus location."
+                ),
+            )
+
     # Minimum cosine-similarity threshold (IndexFlatIP returns inner product on L2-normed vecs)
-    MIN_CONFIDENCE = 0.35
+    MIN_CONFIDENCE = 0.25
 
     # ── Decode image ──────────────────────────────────────────────────────────
     image_b64 = body.image
@@ -302,144 +426,180 @@ async def recognize_section_attendance(
 
     # ── Detect & embed ────────────────────────────────────────────────────────
     detector, recognizer = _get_models()
-    faces = detector.detect(image, conf_threshold=0.4, nms_threshold=0.4)
+    faces = detector.detect(image, conf_threshold=0.3, nms_threshold=0.3)
 
     if len(faces) == 0:
         raise HTTPException(status_code=422, detail="No face detected in the photo.")
-    if len(faces) > 1:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Multiple faces detected ({len(faces)}). Please capture one face at a time.",
-        )
-
-    best_face = faces[0]
-    aligned = align_face(image, best_face)
-    embedding = recognizer.get_embedding(aligned)
-
-    # ── Section-scoped FAISS search ───────────────────────────────────────────
-    results = search_in_section(section_id, embedding, top_k=1)
-
-    if not results:
-        return {
-            "status": "not_recognized",
-            "section_id": section_id,
-            "message": "No matching student found in this section's enrollment index.",
-        }
-
-    top_match = results[0]
-    matched_student_id = top_match["student_id"]
-    confidence = float(top_match["distance"])
-
-    if confidence < MIN_CONFIDENCE:
-        return {
-            "status": "low_confidence",
-            "section_id": section_id,
-            "confidence": confidence,
-            "message": f"Recognition confidence too low ({confidence:.2f}). Please try again.",
-        }
-
-    # ── Verify DB section membership ──────────────────────────────────────────
-    result = await db.execute(
-        text("""
-            SELECT id, name, department, year, section
-            FROM students
-            WHERE id = :id AND is_active = TRUE
-        """),
-        {"id": matched_student_id},
-    )
-    student_row = result.mappings().first()
-
-    if not student_row:
-        raise HTTPException(status_code=404, detail=f"Student '{matched_student_id}' not found.")
-
-    expected_dept, expected_year, expected_sec = _parse_section(section_id)
-    actual_dept = student_row["department"]
-    actual_year = student_row["year"]
-    actual_sec = student_row["section"]
-
-    dept_match = expected_dept == actual_dept
-    year_match = expected_year is None or expected_year == actual_year
-    sec_match = expected_sec == actual_sec
-    is_member = dept_match and year_match and sec_match
-
-    # ── Section gate: recognised but wrong section → reject ──────────────────
-    if not is_member:
-        return {
-            "status": "wrong_section",
-            "student_id": matched_student_id,
-            "student_name": student_row["name"],
-            "student_section": f"{actual_dept}-{actual_year}-{actual_sec}",
-            "requested_section": section_id,
-            "confidence": confidence,
-            "matches_section": False,
-            "message": (
-                f"Student {matched_student_id} is enrolled in "
-                f"{actual_dept}-{actual_year}-{actual_sec}, not {section_id}. "
-                "Attendance not marked."
-            ),
-        }
 
     # ── Resolve session ───────────────────────────────────────────────────────
-    session_id = await _resolve_session(db, section_id, body.session_id)
+    session_id = await _resolve_session(db, canonical_section_id, body.session_id)
     if not session_id:
         raise HTTPException(
             status_code=404,
             detail="No active session found for this section. Please start a session first.",
         )
 
-    # ── Upsert attendance record ──────────────────────────────────────────────
-    await db.execute(
-        text("""
-            INSERT INTO attendance_records (
-                student_id, session_id, status,
-                marked_via, face_confidence, marked_at
+    scan_details = []
+    marked_count = 0
+    errors = []
+
+    # ── Process each detected face ───────────────────────────────────────────
+    for i, face in enumerate(faces):
+        try:
+            aligned = align_face(image, face)
+            embedding = recognizer.get_embedding(aligned)
+
+            # ── Section-scoped FAISS search ───────────────────────────────────
+            results = search_in_section(canonical_section_id, embedding, top_k=1)
+            
+            if not results:
+                scan_details.append({
+                    "face_index": i,
+                    "status": "not_recognized",
+                    "message": "No matching student found."
+                })
+                continue
+
+            top_match = results[0]
+            matched_student_id = top_match["student_id"]
+            confidence = float(top_match["distance"])
+
+            if confidence < MIN_CONFIDENCE:
+                scan_details.append({
+                    "face_index": i,
+                    "status": "low_confidence",
+                    "confidence": confidence,
+                    "message": f"Confidence too low ({confidence:.2f})."
+                })
+                continue
+
+            # ── Verify DB section membership ──────────────────────────────────
+            res = await db.execute(
+                text("""
+                    SELECT id, name, department, year, section
+                    FROM students
+                    WHERE id = :id AND is_active = TRUE
+                """),
+                {"id": matched_student_id},
             )
-            VALUES (
-                :student_id, :session_id::uuid, 'present',
-                'face_recognition', :confidence, NOW()
+            student_row = res.mappings().first()
+
+            if not student_row:
+                scan_details.append({
+                    "face_index": i,
+                    "status": "error",
+                    "student_id": matched_student_id,
+                    "message": "Student not found in database."
+                })
+                continue
+
+            expected_dept, expected_year, expected_sec = _parse_section(canonical_section_id)
+            actual_dept = student_row["department"]
+            actual_year = student_row["year"]
+            actual_sec = student_row["section"]
+
+            dept_match = expected_dept == actual_dept
+            year_match = expected_year is None or expected_year == actual_year
+            sec_match = expected_sec == actual_sec
+            is_member = dept_match and year_match and sec_match
+
+            if not is_member:
+                scan_details.append({
+                    "face_index": i,
+                    "status": "wrong_section",
+                    "student_id": matched_student_id,
+                    "student_name": student_row["name"],
+                    "student_section": f"{actual_dept}-{actual_year}-{actual_sec}",
+                    "message": f"Belongs to {actual_dept}-{actual_year}-{actual_sec}."
+                })
+                continue
+
+            # ── Upsert attendance record ──────────────────────────────────────
+            await db.execute(
+                text("""
+                    INSERT INTO attendance_records (
+                        student_id, session_id, status,
+                        marked_via, face_confidence, marked_at
+                    )
+                    VALUES (
+                        :student_id, CAST(:session_id AS uuid), 'present',
+                        'face_recognition', :confidence, NOW()
+                    )
+                    ON CONFLICT (student_id, session_id) DO UPDATE SET
+                        status = 'present',
+                        marked_via = 'face_recognition',
+                        face_confidence = GREATEST(
+                            COALESCE(attendance_records.face_confidence, 0),
+                            COALESCE(EXCLUDED.face_confidence, 0)
+                        ),
+                        marked_at = NOW()
+                """),
+                {
+                    "student_id": matched_student_id,
+                    "session_id": session_id,
+                    "confidence": confidence,
+                },
             )
-            ON CONFLICT (student_id, session_id) DO UPDATE SET
-                status = 'present',
-                marked_via = 'face_recognition',
-                face_confidence = GREATEST(
-                    COALESCE(attendance_records.face_confidence, 0),
-                    COALESCE(EXCLUDED.face_confidence, 0)
-                ),
-                marked_at = NOW()
-        """),
-        {
-            "student_id": matched_student_id,
-            "session_id": session_id,
-            "confidence": confidence,
-        },
-    )
+            
+            scan_details.append({
+                "face_index": i,
+                "status": "marked",
+                "student_id": matched_student_id,
+                "student_name": student_row["name"],
+                "confidence": confidence
+            })
+            marked_count += 1
+
+            await write_audit_log(
+                db,
+                current_user["id"],
+                "section_attendance_recognize",
+                "attendance",
+                resource_id=matched_student_id,
+                details={
+                    "section_id": canonical_section_id,
+                    "session_id": session_id,
+                    "confidence": confidence,
+                    "face_index": i
+                },
+                request=None,
+            )
+
+        except Exception as e:
+            logger.exception("Error processing face %d", i)
+            errors.append(f"Face {i}: {str(e)}")
+
     await db.commit()
 
-    await write_audit_log(
-        db,
-        current_user["id"],
-        "section_attendance_recognize",
-        "attendance",
-        resource_id=matched_student_id,
-        details={
-            "section_id": section_id,
-            "session_id": session_id,
-            "confidence": confidence,
-        },
-        request=None,
-    )
+    # Determine overall response status
+    if marked_count > 0:
+        main_status = "marked"
+        student_name = scan_details[0].get("student_name") if marked_count == 1 else f"{marked_count} students"
+        message = f"Attendance marked for {student_name}."
+    elif any(d["status"] == "wrong_section" for d in scan_details):
+        main_status = "wrong_section"
+        message = "Recognized student(s) from other sections."
+    elif any(d["status"] == "low_confidence" for d in scan_details):
+        main_status = "low_confidence"
+        message = "Recognition confidence too low. Please try again."
+    else:
+        main_status = "not_recognized"
+        message = "No matching students found."
 
     return {
-        "status": "marked",
-        "student_id": matched_student_id,
-        "student_name": student_row["name"],
-        "student_section": f"{actual_dept}-{actual_year}-{actual_sec}",
-        "section_id": section_id,
+        "status": main_status,
+        "message": message,
+        "marked_count": marked_count,
+        "scan_count": len(faces),
+        "results": scan_details,
+        "section_id": canonical_section_id,
         "session_id": session_id,
-        "confidence": confidence,
-        "matches_section": True,
-        "message": "Attendance marked via face recognition.",
+        # Add legacy fields for backward compatibility with existing single-person UI
+        "student_id": scan_details[0].get("student_id") if len(scan_details) > 0 else None,
+        "student_name": scan_details[0].get("student_name") if len(scan_details) > 0 else None,
+        "confidence": scan_details[0].get("confidence") if len(scan_details) > 0 else None,
     }
+
 
 
 @router.get("/api/v1/sections/{section_id}/attendance/today")
@@ -504,7 +664,8 @@ async def get_active_session_for_section(
     Useful for the frontend to auto-fill the session_id without requiring
     the staff member to copy-paste a UUID from the Sessions page.
     """
-    session_id = await _resolve_session(db, section_id, None)
+    canonical_section_id = _canonicalize_section_id(section_id)
+    session_id = await _resolve_session(db, canonical_section_id, None)
     if not session_id:
         return {"session_id": None, "active": False}
 
@@ -515,7 +676,7 @@ async def get_active_session_for_section(
                 sess.started_at,
                 sess.subject
             FROM sessions sess
-            WHERE sess.id = :session_id::uuid
+            WHERE sess.id = CAST(:session_id AS uuid)
         """),
         {"session_id": session_id},
     )
@@ -528,5 +689,5 @@ async def get_active_session_for_section(
         "active": True,
         "started_at": row["started_at"].isoformat() if row["started_at"] else None,
         "subject": row["subject"],
-        "section_id": section_id,
+        "section_id": canonical_section_id,
     }
