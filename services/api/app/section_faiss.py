@@ -19,9 +19,11 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Project paths
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-DATA_DIR = PROJECT_ROOT / "data"
+# Project paths — handle both Docker (/app/app/...) and local (services/api/app/...) layouts
+_parents = Path(__file__).resolve().parents
+DATA_DIR = Path(os.environ["DATA_DIR"]) if "DATA_DIR" in os.environ else (
+    _parents[3] / "data" if len(_parents) > 3 else _parents[1] / "data"
+)
 SECTION_INDEX_DIR = DATA_DIR / "section_indices"
 
 # Thread lock for FAISS operations
@@ -137,55 +139,82 @@ def add_to_section_faiss(section_id: str, student_id: str, student_name: str, em
 def search_in_section(section_id: str, embedding: np.ndarray, top_k: int = 5) -> list[dict]:
     """
     Search for a student in a section-specific FAISS index.
-    
+
+    If no section-specific index exists yet, falls back to searching the master
+    FAISS index (``data/faiss_index.bin``) and post-filtering results to students
+    that belong to ``section_id``.  This ensures the endpoint works even before
+    per-section indices have been generated via ``build_section_index_from_master``.
+
     Args:
-        section_id: Section identifier
-        embedding: 512-dim float32 L2-normalized query vector
+        section_id: Section identifier (e.g. "AIML-3-D")
+        embedding: 512-dim float32 L2-normalised query vector
         top_k: Number of results to return
-        
+
     Returns:
-        List of {student_id, student_name, distance} dicts
+        List of {student_id, student_name, distance, rank} dicts
     """
     with _faiss_lock:
         try:
             index_path = _get_section_index_path(section_id)
             if not index_path.exists():
-                return []
-            
-            index = faiss.read_index(str(index_path))
-            smap = _load_section_student_map(section_id)
-            
-            # Search
-            vec = embedding.astype(np.float32).reshape(1, 512)
-            faiss.normalize_L2(vec)
-            distances, indices = index.search(vec, min(top_k, index.ntotal))
-            
-            results = []
-            for i in range(len(indices[0])):
-                idx = int(indices[0][i])
-                if idx < len(smap):
-                    results.append({
-                        "student_id": smap[idx]["id"],
-                        "student_name": smap[idx]["name"],
-                        "distance": float(distances[0][i]),
-                        "rank": i + 1,
-                    })
-            
-            return results
-            
+                logger.info(
+                    "Section index for '%s' not found — using master-index fallback",
+                    section_id,
+                )
+                # Release the lock before calling fallback (which re-acquires it)
+                pass
+            else:
+                index = faiss.read_index(str(index_path))
+                smap = _load_section_student_map(section_id)
+
+                vec = embedding.astype(np.float32).reshape(1, 512)
+                faiss.normalize_L2(vec)
+                distances, indices = index.search(vec, min(top_k, max(index.ntotal, 1)))
+
+                results = []
+                for i in range(len(indices[0])):
+                    idx = int(indices[0][i])
+                    if idx < len(smap):
+                        results.append({
+                            "student_id": smap[idx]["id"],
+                            "student_name": smap[idx]["name"],
+                            "distance": float(distances[0][i]),
+                            "rank": i + 1,
+                        })
+                return results
+
         except Exception as e:
             logger.error("Failed to search section FAISS for %s: %s", section_id, e)
-            return []
+
+    # Fallback: master index search with section post-filter (runs outside lock)
+    return _search_master_with_section_filter(section_id, embedding, top_k)
 
 
 def get_section_student_count(section_id: str) -> int:
-    """Get the number of students enrolled in a section."""
+    """
+    Get number of students enrolled in a section.
+    Uses section-specific map if it exists, otherwise counts from master student_map.
+    """
     with _faiss_lock:
         try:
             smap = _load_section_student_map(section_id)
-            return len(smap)
+            if smap:
+                return len(smap)
         except Exception:
-            return 0
+            pass
+
+    # Fallback: count from master map
+    dept, year, sec = _parse_section_id(section_id)
+    master_smap = _load_master_map()
+    count = 0
+    for student in master_smap:
+        s_dept = student.get("branch") or student.get("department", "")
+        s_year_raw = student.get("year")
+        s_year = int(s_year_raw) if s_year_raw is not None else None
+        s_sec = student.get("section", "")
+        if s_dept == dept and (year is None or s_year == year) and s_sec == sec:
+            count += 1
+    return count
 
 
 def get_section_student_names(section_id: str) -> list[str]:
@@ -196,6 +225,185 @@ def get_section_student_names(section_id: str) -> list[str]:
             return [s["name"] for s in smap]
         except Exception:
             return []
+
+
+# ── Master-index helpers (fallback when section-specific index missing) ───────
+
+MASTER_INDEX_PATH = DATA_DIR / "faiss_index.bin"
+MASTER_MAP_PATH = DATA_DIR / "student_map.json"
+
+
+def _parse_section_id(section_id: str) -> tuple:
+    """Parse 'AIML-3-D' → ('AIML', 3, 'D'), 'CSE-A' → ('CSE', None, 'A')."""
+    parts = section_id.split("-")
+    if len(parts) >= 3:
+        dept = parts[0]
+        year = int(parts[1]) if parts[1].isdigit() else None
+        sec = "-".join(parts[2:])
+    else:
+        dept = parts[0]
+        year = None
+        sec = parts[1] if len(parts) > 1 else None
+    return dept, year, sec
+
+
+def _load_master_map() -> list[dict]:
+    """Load master student_map.json and return as a plain list."""
+    if not MASTER_MAP_PATH.exists():
+        return []
+    with open(MASTER_MAP_PATH, encoding="utf-8") as f:
+        raw = json.load(f)
+    if isinstance(raw, list):
+        return raw
+    if isinstance(raw, dict):
+        schema = int(raw.get("schema_version", 0))
+        if schema >= 1:
+            return raw.get("students", [])
+        # Legacy int-keyed dict
+        try:
+            return [v for _, v in sorted(raw.items(), key=lambda x: int(x[0]))]
+        except (ValueError, TypeError):
+            return []
+    return []
+
+
+def _search_master_with_section_filter(
+    section_id: str, embedding: np.ndarray, top_k: int = 5
+) -> list[dict]:
+    """
+    Search master FAISS index and post-filter results to students in ``section_id``.
+
+    Used as a fallback when no section-specific index has been built yet.
+    The master index has one vector per student; positions map 1-to-1 to the
+    student_map list via the ``embedding_idx`` field (or just list order).
+    """
+    if not MASTER_INDEX_PATH.exists():
+        logger.warning("Master FAISS index not found at %s", MASTER_INDEX_PATH)
+        return []
+
+    smap = _load_master_map()
+    if not smap:
+        logger.warning("Master student map is empty or missing")
+        return []
+
+    dept, year, sec = _parse_section_id(section_id)
+
+    try:
+        master_idx = faiss.read_index(str(MASTER_INDEX_PATH))
+        vec = embedding.astype(np.float32).reshape(1, 512)
+        faiss.normalize_L2(vec)
+
+        # Over-fetch from master, then filter to the target section
+        search_k = min(master_idx.ntotal, max(top_k * 8, 60))
+        distances, indices = master_idx.search(vec, search_k)
+
+        results = []
+        for i in range(len(indices[0])):
+            idx = int(indices[0][i])
+            if idx < 0 or idx >= len(smap):
+                continue
+            student = smap[idx]
+            s_dept = student.get("branch") or student.get("department", "")
+            s_year_raw = student.get("year")
+            s_year = int(s_year_raw) if s_year_raw is not None else None
+            s_sec = student.get("section", "")
+
+            dept_ok = dept == s_dept
+            year_ok = year is None or year == s_year
+            sec_ok = sec == s_sec
+
+            if dept_ok and year_ok and sec_ok:
+                results.append({
+                    "student_id": student.get("id") or student.get("student_id", ""),
+                    "student_name": student.get("name", ""),
+                    "distance": float(distances[0][i]),
+                    "rank": len(results) + 1,
+                })
+                if len(results) >= top_k:
+                    break
+
+        logger.info(
+            "Master-index fallback for section '%s': searched %d, returned %d section matches",
+            section_id, search_k, len(results)
+        )
+        return results
+
+    except Exception as e:
+        logger.error("Master-index fallback search failed for section %s: %s", section_id, e)
+        return []
+
+
+def build_section_index_from_master(section_id: str) -> dict:
+    """
+    Build (or rebuild) a section-specific FAISS index from the master index.
+
+    Reads ``data/faiss_index.bin`` and ``data/student_map.json``, filters to
+    students whose ``branch/year/section`` matches ``section_id``, and writes
+    ``data/section_indices/section_<section_id>_index.bin`` +
+    ``data/section_indices/section_<section_id>_map.json``.
+
+    Returns a summary dict with keys: section_id, students_added, success.
+    """
+    dept, year, sec = _parse_section_id(section_id)
+
+    if not MASTER_INDEX_PATH.exists():
+        return {"section_id": section_id, "students_added": 0, "success": False,
+                "error": "Master FAISS index not found"}
+
+    smap = _load_master_map()
+    if not smap:
+        return {"section_id": section_id, "students_added": 0, "success": False,
+                "error": "Master student map empty or missing"}
+
+    with _faiss_lock:
+        try:
+            master_idx = faiss.read_index(str(MASTER_INDEX_PATH))
+
+            new_index = faiss.IndexFlatIP(512)
+            new_smap: list[dict] = []
+
+            for list_pos, student in enumerate(smap):
+                s_dept = student.get("branch") or student.get("department", "")
+                s_year_raw = student.get("year")
+                s_year = int(s_year_raw) if s_year_raw is not None else None
+                s_sec = student.get("section", "")
+
+                if s_dept != dept:
+                    continue
+                if year is not None and s_year != year:
+                    continue
+                if s_sec != sec:
+                    continue
+
+                # Reconstruct vector from master index
+                faiss_pos = int(student.get("embedding_idx", list_pos))
+                if faiss_pos >= master_idx.ntotal:
+                    continue
+
+                vec = np.zeros((1, 512), dtype=np.float32)
+                master_idx.reconstruct(faiss_pos, vec[0])
+                faiss.normalize_L2(vec)
+                new_index.add(vec)
+
+                new_smap.append({
+                    "id": student.get("id") or student.get("student_id", ""),
+                    "name": student.get("name", ""),
+                })
+
+            # Persist
+            _ensure_section_dir()
+            _save_section_faiss_index(section_id, new_index)
+            _save_section_student_map(section_id, new_smap)
+
+            logger.info(
+                "Built section index for '%s': %d students from master of %d",
+                section_id, len(new_smap), len(smap)
+            )
+            return {"section_id": section_id, "students_added": len(new_smap), "success": True}
+
+        except Exception as e:
+            logger.error("build_section_index_from_master failed for %s: %s", section_id, e)
+            return {"section_id": section_id, "students_added": 0, "success": False, "error": str(e)}
 
 
 def section_exists(section_id: str) -> bool:
