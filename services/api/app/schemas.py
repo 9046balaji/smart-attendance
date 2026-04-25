@@ -98,9 +98,12 @@ class DeviceOut(BaseModel):
 
 class DashboardStats(BaseModel):
     present_today: int
-    total_events_today: int
-    sessions_today: int
-    active_devices: int
+    total_students: int
+    events_today: int
+    active_sessions: int
+    online_devices: int
+    total_devices: int
+    offline_alerts: int
     recent_events: list[AttendanceEventOut]
 
 

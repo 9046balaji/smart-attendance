@@ -39,25 +39,40 @@ async def dashboard_stats(
         ),
         {"t0": today_start, "t1": tomorrow},
     )
-    total_events = r2.scalar() or 0
+    events_today = r2.scalar() or 0
 
     r3 = await db.execute(
         text(
             """
             SELECT COUNT(*) FROM sessions
             WHERE started_at >= :t0 AND started_at < :t1
+            AND ended_at IS NULL
             """
         ),
         {"t0": today_start, "t1": tomorrow},
     )
-    sessions_today = r3.scalar() or 0
+    active_sessions = r3.scalar() or 0
 
-    r4 = await db.execute(
+    r4_online = await db.execute(
         text("SELECT COUNT(*) FROM edge_nodes WHERE last_seen >= NOW() - INTERVAL '5 minutes'")
     )
-    active_devices = r4.scalar() or 0
+    online_devices = r4_online.scalar() or 0
+
+    r4_total = await db.execute(text("SELECT COUNT(*) FROM edge_nodes"))
+    total_devices = r4_total.scalar() or 0
+
+    offline_alerts = max(total_devices - online_devices, 0)
 
     r5 = await db.execute(
+        text(
+            """
+            SELECT COUNT(*) FROM students WHERE is_active = TRUE
+            """
+        )
+    )
+    total_students = r5.scalar() or 0
+
+    r6 = await db.execute(
         text(
             """
             SELECT ae.id, ae.device_id, ae.room_id, ae.student_id,
@@ -70,12 +85,15 @@ async def dashboard_stats(
             """
         )
     )
-    recent = [AttendanceEventOut(**dict(r)) for r in r5.mappings().all()]
+    recent = [AttendanceEventOut(**dict(r)) for r in r6.mappings().all()]
 
     return DashboardStats(
         present_today=present_today,
-        total_events_today=total_events,
-        sessions_today=sessions_today,
-        active_devices=active_devices,
+        total_students=total_students,
+        events_today=events_today,
+        active_sessions=active_sessions,
+        online_devices=online_devices,
+        total_devices=total_devices,
+        offline_alerts=offline_alerts,
         recent_events=recent,
     )
