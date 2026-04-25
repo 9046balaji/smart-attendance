@@ -13,6 +13,7 @@ import {
   Wifi,
   WifiOff,
   AlertCircle,
+  LogOut,
 } from 'lucide-react'
 import type { Role } from '@/types/api'
 
@@ -367,7 +368,16 @@ const UserDropdown = ({
               </div>
             </div>
             
-            {/* Menu items removed as per user request */}
+            {/* Logout */}
+            <div className="p-3">
+              <button
+                onClick={() => { setIsOpen(false); onLogout(); }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign out
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
