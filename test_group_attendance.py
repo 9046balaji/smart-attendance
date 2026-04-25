@@ -6,13 +6,22 @@ SmartClass Attendance v2.0
 Tests the full recognition pipeline on static group photos:
   SCRFD detection → 5-point alignment → MobileFaceNet embedding → FAISS search
 
+Section filter: only students belonging to the configured SECTION_FILTER
+(default: AIML branch, Section D) are counted as recognised and marked
+present.  Faces in the photo belonging to other sections are still detected
+and annotated visually but are EXCLUDED from the attendance roster and API
+calls — matching the behaviour of the frontend scanner when opened for a
+specific section.
+
 Usage:
     python test_group_attendance.py
+    python test_group_attendance.py --api-url http://localhost:8000 --token <JWT>
 """
 
 import sys
 import os
 import csv
+import argparse
 import scipy.optimize
 from pathlib import Path
 import json
@@ -21,9 +30,15 @@ import glob
 import logging
 from pathlib import Path
 from collections import defaultdict
+from typing import Optional
 
 import cv2
 import numpy as np
+try:
+    import requests as _requests
+    _HAS_REQUESTS = True
+except ImportError:
+    _HAS_REQUESTS = False
 
 # Ensure src is on path
 SRC_DIR = os.path.join(os.path.dirname(__file__), "src")
@@ -55,17 +70,122 @@ CONFIG = {
     "nms_threshold": 0.4,
     "cosine_threshold": 0.22,  # Optimized threshold for V4 sequential enhancement (142+ students)
     "multi_scale": True,
-    "scales": [0.5, 1.0, 1.5, 2.0],  # Increased scale to 2x
+    "scales": [0.5, 1.0, 1.5, 2.0],
     "tile_size": 640,
     "tile_overlap": 0.2,
-    "upscale_factor": 2.0  # Upscale initial image before processing to improve alignment warp detail
+    "upscale_factor": 2.0,
+    # ── Section filter ─────────────────────────────────────────────────────
+    # Only students matching BOTH branch AND section below will be included
+    # in the attendance roster and API marking calls, even if faces from
+    # other sections appear in the same photo.  This mirrors the behaviour
+    # of the frontend attendance scanner when opened for a specific section.
+    "section_filter": {"branch": "AIML", "section": "D"},
+    # section_id used when calling the backend REST API
+    "api_section_id": "AIML-3-D",
 }
 
 # ── Colors for annotation ────────────────────────────────────────────────────
-GREEN  = (0, 200, 0)
-YELLOW = (0, 220, 255)
-RED    = (0, 0, 255)
+GREEN  = (0, 200, 0)   # Section-D match
+YELLOW = (0, 220, 255) # Recognised but NOT in target section
+RED    = (0, 0, 255)   # Unknown / below threshold
 WHITE  = (255, 255, 255)
+
+
+# ── Section whitelist ─────────────────────────────────────────────────────────
+
+def build_section_whitelist(student_map_path: str) -> set[str]:
+    """
+    Return a set of student IDs that belong to the configured section.
+
+    Even if faces from other sections are detected in the photo, only IDs
+    present in this whitelist are included in the attendance roster and the
+    API marking calls.  This mirrors the frontend scanner: opening the scanner
+    for AIML-3-D means attendance is recorded ONLY for AIML Section-D students.
+    """
+    sf = CONFIG.get("section_filter", {})
+    target_branch  = sf.get("branch", "").upper()
+    target_section = sf.get("section", "").upper()
+
+    if not target_branch and not target_section:
+        logger.info("[FILTER] No section filter configured — all students eligible.")
+        return set()   # empty = no filtering
+
+    with open(student_map_path, encoding="utf-8") as fh:
+        data = json.load(fh)
+
+    whitelist: set[str] = set()
+    for s in data.get("students", []):
+        branch  = str(s.get("branch", "")).upper()
+        section = str(s.get("section", "")).upper()
+        if (not target_branch  or branch  == target_branch) and \
+           (not target_section or section == target_section):
+            whitelist.add(s["id"])
+
+    logger.info(
+        "[FILTER] Section filter → branch=%s section=%s  |  %d enrolled students whitelisted",
+        target_branch or "ANY", target_section or "ANY", len(whitelist),
+    )
+    return whitelist
+
+
+def is_in_section(student_id: str, whitelist: set[str]) -> bool:
+    """Return True when the student_id is in the target section (or no filter set)."""
+    if not whitelist:
+        return True   # no filter → all pass
+    return student_id in whitelist
+
+
+# ── API attendance marking ────────────────────────────────────────────────────
+
+def mark_attendance_via_api(
+    student_id: str,
+    student_name: str,
+    confidence: float,
+    api_url: str,
+    token: str,
+    session_id: Optional[str] = None,
+) -> bool:
+    """
+    POST to the backend REST API to mark a Section-D student present.
+
+    Only called for students that pass the section whitelist filter.
+    Returns True on success, False on any failure.
+    """
+    if not _HAS_REQUESTS:
+        logger.warning("[API] 'requests' library not available — skipping API marking.")
+        return False
+
+    section_id = CONFIG.get("api_section_id", "AIML-3-D")
+    url = f"{api_url}/api/v1/sections/{section_id}/attendance/mark"
+    payload = {
+        "student_id": student_id,
+        "confidence": confidence,
+    }
+    if session_id:
+        payload["session_id"] = session_id
+
+    try:
+        resp = _requests.post(
+            url,
+            json=payload,
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10,
+        )
+        if resp.status_code == 200:
+            logger.info(
+                "[API] ✓ Marked present: %-25s (ID: %s, conf: %.3f)",
+                student_name, student_id, confidence,
+            )
+            return True
+        else:
+            logger.warning(
+                "[API] ✗ Failed for %s: HTTP %d — %s",
+                student_id, resp.status_code, resp.text[:200],
+            )
+            return False
+    except Exception as exc:
+        logger.error("[API] Request error for %s: %s", student_id, exc)
+        return False
 
 
 def load_pipeline():
@@ -118,8 +238,15 @@ def detect_faces(detector, image):
     return faces
 
 
-def process_photo(detector, recognizer, faiss_index, image_path):
-    """Process a single group photo through the full pipeline."""
+def process_photo(detector, recognizer, faiss_index, image_path, section_whitelist: set = None):
+    """Process a single group photo through the full pipeline.
+
+    Args:
+        section_whitelist: Set of student IDs for the target section.
+            Faces recognized as students NOT in this set are annotated
+            YELLOW and excluded from the returned ``students`` list.
+            If None/empty, all recognised students are included (no filter).
+    """
     image = cv2.imread(image_path)
     if image is None:
         logger.error("Could not load image: %s", image_path)
@@ -222,6 +349,7 @@ def process_photo(detector, recognizer, faiss_index, image_path):
     t2 = time.time()
     recognized_students = []
     seen_ids = set()
+    other_section_count = 0
     annotated = image.copy()
 
     total_enrolled = faiss_index.total_enrolled
@@ -254,18 +382,24 @@ def process_photo(detector, recognizer, faiss_index, image_path):
             name = faiss_index.get_student_name(sid) or sid
             
             if sim >= CONFIG["cosine_threshold"]:
-                logger.info("      Face %d (bbox %s) GLOBAL MATCH: %s (sim: %.3f)", orig_idx, list(bbox), name, sim)
-                color = GREEN
-                label = f"{name} ({sim:.2f})"
-                
-                if sid not in seen_ids:
-                    seen_ids.add(sid)
-                    recognized_students.append({
-                        "student_id": sid,
-                        "name": name,
-                        "similarity": round(sim, 4),
-                        "confidence": round((sim + 1.0) / 2.0, 4)
-                    })
+                in_section = is_in_section(sid, section_whitelist)
+                if in_section:
+                    logger.info("      Face %d (bbox %s) SECTION MATCH: %s (sim: %.3f)", orig_idx, list(bbox), name, sim)
+                    color = GREEN
+                    label = f"{name} ({sim:.2f})"
+                    if sid not in seen_ids:
+                        seen_ids.add(sid)
+                        recognized_students.append({
+                            "student_id": sid,
+                            "name": name,
+                            "similarity": round(sim, 4),
+                            "confidence": round((sim + 1.0) / 2.0, 4)
+                        })
+                else:
+                    logger.info("      Face %d (bbox %s) OTHER SECTION: %s (sim: %.3f) — skipped", orig_idx, list(bbox), name, sim)
+                    color = YELLOW
+                    label = f"~{name} [other sec]"
+                    other_section_count += 1
             else:
                 logger.info("      Face %d (bbox %s) match rejected: %s (sim: %.3f)", orig_idx, list(bbox), name, sim)
                 color = RED
@@ -315,12 +449,16 @@ def process_photo(detector, recognizer, faiss_index, image_path):
         marker = "✓" if s["similarity"] >= 0.65 else "~"
         logger.info("    %s %-25s (ID: %s, sim: %.4f)", marker, s["name"], s["student_id"], s["similarity"])
 
+    in_section_count = len(recognized_students)
+    logger.info("  [SECTION] %d in target section, %d filtered (other section)", in_section_count, other_section_count)
+
     return {
         "file": fname,
         "dimensions": f"{w}x{h}",
         "faces_detected": len(faces),
         "faces_aligned": len(embeddings_list),
-        "faces_recognized": len(recognized_students),
+        "faces_recognized": in_section_count,
+        "faces_other_section": other_section_count,
         "students": recognized_students,
         "detection_ms": round(det_ms, 1),
         "recognition_ms": round(total_recog_ms, 1),
@@ -329,8 +467,28 @@ def process_photo(detector, recognizer, faiss_index, image_path):
 
 
 def main():
-    # Load pipeline
+    # ── CLI arguments ────────────────────────────────────────────────────────
+    parser = argparse.ArgumentParser(description="SmartClass group photo attendance tester")
+    parser.add_argument("--api-url", default=None,
+                        help="Backend base URL, e.g. http://localhost:8000")
+    parser.add_argument("--token", default=None,
+                        help="JWT Bearer token for attendance marking API calls")
+    parser.add_argument("--session-id", default=None,
+                        help="Active session ID to mark attendance against")
+    parser.add_argument("--photos-dir", default=None,
+                        help="Override photos directory (default from CONFIG)")
+    args = parser.parse_args()
+
+    if args.photos_dir:
+        CONFIG["photos_dir"] = args.photos_dir
+
+    # ── Load pipeline ────────────────────────────────────────────────────────
     detector, recognizer, faiss_index = load_pipeline()
+
+    # ── Build AIML Section-D whitelist ───────────────────────────────────────
+    section_whitelist = build_section_whitelist(CONFIG["student_map"])
+    sf = CONFIG.get("section_filter", {})
+    filter_label = f"{sf.get('branch','?')} Section {sf.get('section','?')}" if sf else "(no filter)"
 
     # Find test photos
     photo_dir = CONFIG["photos_dir"]
@@ -345,10 +503,12 @@ def main():
     logger.info("=" * 60)
     logger.info("SmartClass Group Photo Attendance Test")
     logger.info("=" * 60)
-    logger.info("Photos found:    %d", len(photos))
-    logger.info("FAISS enrolled:  %d vectors", faiss_index.total_enrolled)
-    logger.info("Cosine threshold: %.2f", CONFIG["cosine_threshold"])
-    logger.info("Multi-scale:     %s", CONFIG["multi_scale"])
+    logger.info("Photos found:      %d", len(photos))
+    logger.info("FAISS enrolled:    %d vectors", faiss_index.total_enrolled)
+    logger.info("Section filter:    %s (%d students)", filter_label, len(section_whitelist))
+    logger.info("Cosine threshold:  %.2f", CONFIG["cosine_threshold"])
+    logger.info("Multi-scale:       %s", CONFIG["multi_scale"])
+    logger.info("API marking:       %s", "ENABLED" if (args.api_url and args.token) else "disabled (pass --api-url + --token to enable)")
     logger.info("")
 
     # Process each photo
@@ -356,7 +516,7 @@ def main():
     all_students = {}
 
     for photo_path in photos:
-        result = process_photo(detector, recognizer, faiss_index, photo_path)
+        result = process_photo(detector, recognizer, faiss_index, photo_path, section_whitelist)
         if result:
             all_results.append(result)
             for s in result.get("students", []):
@@ -378,14 +538,16 @@ def main():
 
     total_faces = sum(r["faces_detected"] for r in all_results)
     total_recognized = len(all_students)
+    total_other_section = sum(r.get("faces_other_section", 0) for r in all_results)
     high_conf = sum(1 for s in all_students.values() if s["best_similarity"] >= CONFIG["cosine_threshold"])
     low_conf = total_recognized - high_conf
 
     logger.info("Total photos processed:        %d", len(all_results))
     logger.info("Total faces detected:          %d", total_faces)
-    logger.info("Unique students recognized:    %d", total_recognized)
+    logger.info("Unique %s students:       %d", filter_label, total_recognized)
     logger.info("  Matched (>= threshold):      %d", high_conf)
     logger.info("  Matched (< threshold):       %d", low_conf)
+    logger.info("  Other-section (skipped):     %d", total_other_section)
     logger.info("")
 
     # Per-photo table
@@ -400,7 +562,7 @@ def main():
 
     # Attendance roster
     logger.info("")
-    logger.info("ATTENDANCE ROSTER (sorted by name):")
+    logger.info("ATTENDANCE ROSTER — %s (sorted by name):", filter_label)
     logger.info("-" * 70)
     for sid in sorted(all_students, key=lambda x: all_students[x]["name"]):
         s = all_students[sid]
@@ -409,6 +571,28 @@ def main():
                      s["name"], s["student_id"],
                      s["best_similarity"], status, len(s["seen_in"]))
 
+    # ── API Attendance Marking ────────────────────────────────────────────────
+    if args.api_url and args.token:
+        logger.info("")
+        logger.info("Marking attendance via API (%s)...", args.api_url)
+        marked_ok = 0
+        marked_fail = 0
+        for sid in sorted(all_students):
+            s = all_students[sid]
+            if s["best_similarity"] >= CONFIG["cosine_threshold"]:
+                ok = mark_attendance_via_api(
+                    sid, s["name"], s["best_similarity"],
+                    args.api_url, args.token, args.session_id
+                )
+                if ok:
+                    marked_ok += 1
+                else:
+                    marked_fail += 1
+        logger.info("API marking complete: %d succeeded, %d failed", marked_ok, marked_fail)
+    else:
+        logger.info("")
+        logger.info("(API marking skipped — run with --api-url <url> --token <jwt> to mark attendance)")
+
     # Save JSON report
     report = {
         "test_timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -416,11 +600,14 @@ def main():
             "cosine_threshold": CONFIG["cosine_threshold"],
             "multi_scale": CONFIG["multi_scale"],
             "total_enrolled": faiss_index.total_enrolled,
+            "section_filter": CONFIG.get("section_filter", {}),
+            "section_whitelist_size": len(section_whitelist),
         },
         "summary": {
             "photos_processed": len(all_results),
             "total_faces_detected": total_faces,
             "unique_students_recognized": total_recognized,
+            "other_section_filtered": total_other_section,
             "high_confidence": high_conf,
             "low_confidence": low_conf,
         },
