@@ -13,6 +13,8 @@ Ref: docs/08_STUDENT_ENROLLMENT_PIPELINE.md
 import hashlib
 import io
 import asyncio
+import sys
+import threading
 import json
 import logging
 import os
@@ -43,7 +45,23 @@ logger = logging.getLogger(__name__)
 
 # ── Project paths ────────────────────────────────────────────────────────────
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]  # services/api/app → project root
+# Flexible project root resolution (works for both local and Docker)
+_this_file = Path(__file__).resolve()
+PROJECT_ROOT = _this_file.parent
+for _ in range(5):
+    if (PROJECT_ROOT / "src").exists() or (PROJECT_ROOT / "app").exists():
+        if (PROJECT_ROOT / "src").exists():
+             break
+    PROJECT_ROOT = PROJECT_ROOT.parent
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+# Add src to path so internal imports in src packages work
+_src_path = PROJECT_ROOT / "src"
+if _src_path.exists() and str(_src_path) not in sys.path:
+    sys.path.insert(0, str(_src_path))
+
 DATA_DIR = PROJECT_ROOT / "data"
 PHOTOS_DIR = DATA_DIR / "photos"
 FAISS_INDEX_PATH = DATA_DIR / "faiss_index.bin"
