@@ -561,7 +561,7 @@ async def list_students_v2(
             SELECT s.id, s.name, s.email, s.phone, s.department, s.year,
                    s.section, s.campus_id, s.is_lateral_entry,
                    s.enrollment_date, s.dob, s.is_active,
-                   (s.face_encoding IS NOT NULL OR s.photo_path IS NOT NULL) AS has_face_enrolled,
+                   (s.face_encoding IS NOT NULL OR s.face_image_path IS NOT NULL) AS has_face_enrolled,
                    s.enrolled_at AS created_at,
                    d.code AS department_code
             FROM students s

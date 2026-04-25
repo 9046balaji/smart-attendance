@@ -145,8 +145,8 @@ async def compute_attendance_summary(
             "dept": department,
             "year": year,
             "section": section,
-            "from_date": str(from_date),
-            "to_date": str(to_date),
+            "from_date": from_date,
+            "to_date": to_date,
         },
     )
     rows = result.mappings().all()
