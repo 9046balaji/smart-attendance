@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { format } from 'date-fns';
 import {
   Calendar,
+  Camera,
   CheckSquare,
   ClipboardCheck,
   Search,
@@ -74,7 +76,26 @@ function getYearLabel(batchYearStr: string): string {
   return `${yearNumber}th Year (${batchYearStr})`;
 }
 
+function toScannerSectionId(branch: string, batchYear: string, section: string): string {
+  const normalizedBranch = normalizeForLookup(branch);
+  const branchAliases: Record<string, string> = {
+    AIANDML: 'AIML',
+  };
+  const studyYearByBatch: Record<string, string> = {
+    '2025': '1',
+    '2024': '2',
+    '2023': '3',
+    '2022': '4',
+  };
+
+  const canonicalBranch = branchAliases[normalizedBranch] ?? branch.toUpperCase();
+  const canonicalYear = studyYearByBatch[batchYear] ?? batchYear;
+
+  return `${canonicalBranch}-${canonicalYear}-${section}`;
+}
+
 export default function Attendance(): JSX.Element {
+  const navigate = useNavigate();
   const [selectedDate, setSelectedDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [selectedYear, setSelectedYear] = useState('2025');
   const [selectedDepartment, setSelectedDepartment] = useState('');
@@ -465,19 +486,34 @@ export default function Attendance(): JSX.Element {
             </div>
 
             <div className="pt-4 border-t border-slate-200">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <p className="text-base text-black font-mono">
                   Session: <span className="font-bold text-blue-600 text-lg">{effectiveSessionId || 'Select session'}</span>
                 </p>
-                <button
-                  type="button"
-                  onClick={submitAttendance}
-                  disabled={isSubmitting || !effectiveSessionId || students.length === 0}
-                  className="group relative inline-flex items-center gap-2 rounded-xl border-2 border-blue-300 bg-gradient-to-r from-blue-50 to-blue-100 px-8 py-3 text-base font-bold text-blue-700 shadow-lg ring-1 ring-blue-200 hover:shadow-blue-500/30 hover:scale-[1.03] hover:from-blue-100 hover:to-blue-200 focus:ring-blue-400/50 transition-all duration-300 active:scale-[1.01] disabled:opacity-60 disabled:cursor-not-allowed overflow-hidden"
-                >
-                  <SendHorizontal className="h-5 w-5 group-hover:rotate-12 transition-transform duration-300" />
-                  {isSubmitting ? '⏳ Submitting...' : '🚀 Submit Attendance'}
-                </button>
+                <div className="flex items-center gap-3">
+                  {selectedBranch && selectedSection && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const sectionId = toScannerSectionId(selectedBranch, selectedYear, selectedSection);
+                        navigate(`/attendance/scan?section=${encodeURIComponent(sectionId)}`);
+                      }}
+                      className="group relative inline-flex items-center gap-2 rounded-xl border-2 border-cyan-300 bg-gradient-to-r from-cyan-50 to-cyan-100 px-6 py-3 text-base font-bold text-cyan-700 shadow-lg ring-1 ring-cyan-200 hover:shadow-cyan-500/30 hover:scale-[1.03] hover:from-cyan-100 hover:to-cyan-200 transition-all duration-300 active:scale-[1.01] overflow-hidden"
+                    >
+                      <Camera className="h-5 w-5 group-hover:scale-110 transition-transform duration-300" />
+                      📷 Scan with Camera
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={submitAttendance}
+                    disabled={isSubmitting || !effectiveSessionId || students.length === 0}
+                    className="group relative inline-flex items-center gap-2 rounded-xl border-2 border-blue-300 bg-gradient-to-r from-blue-50 to-blue-100 px-8 py-3 text-base font-bold text-blue-700 shadow-lg ring-1 ring-blue-200 hover:shadow-blue-500/30 hover:scale-[1.03] hover:from-blue-100 hover:to-blue-200 focus:ring-blue-400/50 transition-all duration-300 active:scale-[1.01] disabled:opacity-60 disabled:cursor-not-allowed overflow-hidden"
+                  >
+                    <SendHorizontal className="h-5 w-5 group-hover:rotate-12 transition-transform duration-300" />
+                    {isSubmitting ? '⏳ Submitting...' : '🚀 Submit Attendance'}
+                  </button>
+                </div>
               </div>
             </div>
           </main>

@@ -234,6 +234,11 @@ function App() {
                     <SectionAttendanceScannerPage />
                   </PrivateRoute>
                 } />
+                  <Route path="/attendance/scan" element={
+                    <PrivateRoute pageId="section-attendance">
+                      <SectionAttendanceScannerPage />
+                    </PrivateRoute>
+                  } />
                 
                 {/* Admin + superadmin only */}
                 <Route path="/students" element={
