@@ -14,10 +14,42 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..auth import require_role, write_audit_log
 from ..database import get_db
 from ..enrollment_sections.enrollment import _decode_uploaded_image, _get_models
-from ..section_faiss import add_to_section_faiss
+from ..section_faiss import add_to_section_faiss, build_section_index_from_master
 from ..schemas import FaceEnrollResponse
 
 router = APIRouter(tags=["Section Enrollment"])
+
+_DEPARTMENT_ALIASES = {
+    "AIANDML": "AIML",
+}
+_BATCH_YEAR_TO_STUDY_YEAR = {
+    2025: 1,
+    2024: 2,
+    2023: 3,
+    2022: 4,
+}
+
+
+def _canonicalize_section_id(section_id: str) -> str:
+    parts = [part.strip() for part in section_id.split("-") if part.strip()]
+    if not parts:
+        return section_id
+
+    department = _DEPARTMENT_ALIASES.get(parts[0].upper(), parts[0].upper())
+
+    if len(parts) >= 3:
+        year_token = parts[1]
+        section = "-".join(parts[2:]).upper()
+        if year_token.isdigit():
+            year_value = int(year_token)
+            year_value = _BATCH_YEAR_TO_STUDY_YEAR.get(year_value, year_value)
+            return f"{department}-{year_value}-{section}"
+        return f"{department}-{year_token.upper()}-{section}"
+
+    if len(parts) == 2:
+        return f"{department}-{parts[1].upper()}"
+
+    return department
 
 
 @router.post("/api/v1/sections/{section_id}/students/{student_id}/enroll-face")
@@ -109,20 +141,20 @@ async def enroll_face_section(
     cv2.imwrite(str(photo_path), image, [cv2.IMWRITE_JPEG_QUALITY, 90])
     
     # Update student record
-    relative_photo_path = f"photos/{photo_filename}"
-    embedding_bytes = embedding.astype(np.float32).tobytes()
+    import json
+    face_encoding_json = json.dumps(embedding.tolist())
     
     await db.execute(
         text("""
             UPDATE students SET
-                photo_path = :photo_path,
-                embedding = :embedding,
-                embedding_updated_at = NOW()
+                face_image_path = :face_image_path,
+                face_encoding = CAST(:face_encoding AS jsonb),
+                enrolled_at = NOW()
             WHERE id = :id
         """),
         {
-            "photo_path": relative_photo_path,
-            "embedding": embedding_bytes,
+            "face_image_path": relative_photo_path,
+            "face_encoding": face_encoding_json,
             "id": student_id,
         },
     )
@@ -167,6 +199,7 @@ async def list_section_students(
     offset: int = 0,
 ):
     """List students in a specific section."""
+    section_id = _canonicalize_section_id(section_id)
     # Parse section_id to extract filters
     # Expected format: "DEPT-YEAR-SECTION" or "DEPT-SECTION"
     parts = section_id.split("-")
@@ -193,9 +226,9 @@ async def list_section_students(
         conditions.append("section = :sec")
         params["sec"] = section
     if has_embedding is True:
-        conditions.append("embedding IS NOT NULL")
+        conditions.append("face_encoding IS NOT NULL")
     elif has_embedding is False:
-        conditions.append("embedding IS NULL")
+        conditions.append("face_encoding IS NULL")
     if search:
         conditions.append("(name ILIKE :q OR id ILIKE :q)")
         params["q"] = f"%{search}%"
@@ -205,8 +238,8 @@ async def list_section_students(
     result = await db.execute(
         text(
             f"""
-            SELECT id, name, department, year, section, enrolled_at, is_active,
-                   (photo_path IS NOT NULL) AS has_face_enrolled
+             SELECT id, name, department, year, section, enrolled_at, is_active,
+                 (face_image_path IS NOT NULL OR face_encoding IS NOT NULL) AS has_face_enrolled
             FROM students
             {where}
             ORDER BY name
@@ -291,4 +324,49 @@ async def validate_section_attendance(
             "year": year_match,
             "section": section_match,
         },
+    }
+
+
+@router.post("/api/v1/sections/{section_id}/sync-index")
+async def sync_section_index(
+    section_id: str,
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    db=Depends(get_db),
+):
+    """
+    Build (or rebuild) the section-specific FAISS index from the master index.
+
+    This is a one-time operation you run after changing section enrollments or
+    after the master index is updated.  The resulting per-section index speeds up
+    recognition and is what ``search_in_section`` uses going forward.
+
+    Falls back to master-index search automatically until this has been called.
+    """
+    canonical_section_id = _canonicalize_section_id(section_id)
+    result = build_section_index_from_master(canonical_section_id)
+
+    if not result["success"]:
+        raise HTTPException(
+            status_code=500,
+            detail=result.get("error", "Failed to build section index"),
+        )
+
+    await write_audit_log(
+        db,
+        current_user["id"],
+        "section_index_sync",
+        "sections",
+        resource_id=canonical_section_id,
+        details={"section_id": canonical_section_id, "students_added": result["students_added"]},
+        request=None,
+    )
+
+    return {
+        "status": "ok",
+        "section_id": canonical_section_id,
+        "students_indexed": result["students_added"],
+        "message": (
+            f"Section index for '{canonical_section_id}' built with {result['students_added']} students. "
+            "Recognition will now use the section-specific index."
+        ),
     }
