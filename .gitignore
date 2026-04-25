@@ -225,7 +225,6 @@ FACE_RECOGNITION_IMPROVEMENT_PLAN.md
 !frontend/enrollment_*.csv
 
 # Frontend generated / runtime artefacts
-frontend/attandance/
 frontend/playwright-results.json
 
 # One-off helper / import scripts at repo root
@@ -273,7 +272,10 @@ secring.*
 
 ## PKCS #12
 *.p12
-
+!frontend/III AIML LESS THAN 70% IN MODULE 1.xlsx
+!frontend/ACSE TIMETABLE (V10)-  W.e.f 05-03-2026.xlsx
+!frontend/marks_module1.xlsx
+!frontend/timetable_acse.xlsx
 ## PEM-encoded certificate data
 *.pem
 
@@ -282,10 +284,10 @@ secring.*
 
 ## SSLeay data
 *.ssleay
-
+!frontend/data
 ## S/MIME message
 *.smime
-
+!frontend/src/data
 # ide
 .idea/
 
