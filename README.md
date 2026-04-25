@@ -101,6 +101,17 @@ python src/main_pipeline.py --config config/edge_config.yaml
 python scripts/test_event_attendance.py --config config/edge_config.yaml
 ```
 
+## Section Scanner Workflow
+
+The web application now supports section-scoped face attendance from the attendance page.
+
+1. Open the attendance screen and choose the target branch, year, and section.
+2. Launch the scanner from the camera shortcut.
+3. Allow location access so the client can validate the campus geofence.
+4. Capture a live frame or upload a group photo for section-aware attendance marking.
+
+If a section-specific FAISS index is missing, the API can fall back to the master index and faculty can trigger an index sync from the scanner UI.
+
 ## 🔐 Compliance & Security
 **DPDP Act 2023 Compliant:**
 * **No Video Retention:** Raw frames are processed in `<15ms` and immediately purged from RAM.
