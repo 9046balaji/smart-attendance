@@ -14,6 +14,7 @@ export const CAMPUS_LOCATIONS: ReadonlyArray<readonly [number, number]> = [
   [16.230727479197988, 80.55052741129848],
   [16.233406130074854, 80.55091310886696],
   [16.2326263795635,   80.55036652219601],
+  [16.234739439587944, 80.5490210596212],
 ] as const;
 
 /** Allowed distance from any campus anchor (in metres) */
