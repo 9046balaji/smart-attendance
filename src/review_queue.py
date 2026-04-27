@@ -21,6 +21,12 @@ from typing import Optional
 import cv2
 import numpy as np
 
+try:
+    from vlm_reviewer import VLMReviewer, VLMResult as _VLMResult  # noqa: F401
+    _VLM_AVAILABLE = True
+except ImportError:
+    _VLM_AVAILABLE = False
+
 logger = logging.getLogger(__name__)
 
 
@@ -70,9 +76,59 @@ class ReviewQueue:
         self._crops_dir.mkdir(parents=True, exist_ok=True)
         self._log_dir.mkdir(parents=True, exist_ok=True)
 
+        # Phase 2: optional VLM reviewer for async borderline verification
+        self._vlm_reviewer = None
+        self._enrolled_variants_root: Optional[Path] = None
+
     def should_review(self, top1_similarity: float) -> bool:
         """Check if a detection falls in the borderline review band."""
         return self._similarity_low <= top1_similarity < self._similarity_high
+
+    def set_vlm_reviewer(self, reviewer, enrolled_variants_root: str) -> None:
+        """Register a VLMReviewer for async face-pair verification on borderline crops.
+
+        Args:
+            reviewer: VLMReviewer instance (already started)
+            enrolled_variants_root: root dir of per-student accepted photo variants,
+                e.g. ``data/variants/{student_id}/accepted/*.jpg``
+        """
+        self._vlm_reviewer = reviewer
+        self._enrolled_variants_root = Path(enrolled_variants_root)
+
+    def _find_enrolled_photo(self, student_id: str) -> Optional[str]:
+        """Return any accepted enrolled photo path for the given student ID."""
+        if self._enrolled_variants_root is None or not student_id:
+            return None
+        for sdir in self._enrolled_variants_root.iterdir():
+            if sdir.is_dir() and sdir.name.startswith(student_id):
+                acc = sdir / "accepted"
+                if acc.exists():
+                    imgs = sorted(p for p in acc.iterdir()
+                                  if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
+                    if imgs:
+                        return str(imgs[0])
+        return None
+
+    def _on_vlm_result(self, track_id: int, result) -> None:
+        """Callback invoked by VLMReviewer worker thread with verification outcome."""
+        outcome = getattr(result, "outcome", "unavailable").upper()
+        confidence = getattr(result, "confidence", 0.0)
+        reasoning = getattr(result, "reasoning", "")
+        if outcome == "SAME":
+            logger.info(
+                "VLM review track=%d: SAME (conf=%.2f) → candidate confirmed. %s",
+                track_id, confidence, reasoning,
+            )
+        elif outcome == "DIFFERENT":
+            logger.info(
+                "VLM review track=%d: DIFFERENT (conf=%.2f) → candidate likely wrong. %s",
+                track_id, confidence, reasoning,
+            )
+        else:
+            logger.debug(
+                "VLM review track=%d: %s (conf=%.2f) %s",
+                track_id, outcome, confidence, reasoning,
+            )
 
     def add(self,
             track_id: int,
@@ -144,6 +200,22 @@ class ReviewQueue:
                 review_candidates[0].similarity if review_candidates else 0.0,
                 crop_filename,
             )
+
+            # Phase 2: async VLM verification for borderline candidates
+            if (self._vlm_reviewer is not None and _VLM_AVAILABLE
+                    and review_candidates and crop is not None and crop_path):
+                top = review_candidates[0]
+                enrolled_photo = self._find_enrolled_photo(top.student_id)
+                if enrolled_photo:
+                    crop_for_vlm = crop_save if crop is not None else None
+                    self._vlm_reviewer.submit(
+                        track_id=track_id,
+                        crop=crop_for_vlm,
+                        enrolled_path=enrolled_photo,
+                        top_student_id=top.student_id,
+                        callback=self._on_vlm_result,
+                    )
+
             return crop_path
 
         except Exception as exc:

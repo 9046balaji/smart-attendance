@@ -29,6 +29,10 @@ from review_queue import ReviewQueue
 from tracker import ByteTracker
 from identity_evidence_engine import IdentityEvidenceEngine
 from liveness import TemporalLivenessChecker
+
+import cv2
+import numpy as np
+from face_enhance import enhance_face as _enhance_face
 logger = logging.getLogger(__name__)
 
 
@@ -289,6 +293,11 @@ class CameraPipeline:
                         quality_scores.append(float(getattr(track, "last_quality_score", 1.0)))
                     else:
                         quality_scores.append(1.0)
+
+                    # RC-5 fix: conditional enhancement for dark/blurry crops before embedding
+                    _pipe_gray = cv2.cvtColor(aligned.astype(np.uint8), cv2.COLOR_BGR2GRAY)
+                    if _pipe_gray.mean() < 60 or cv2.Laplacian(_pipe_gray, cv2.CV_64F).var() < 15:
+                        aligned = _enhance_face(aligned)
 
                     aligned_faces.append(aligned)
                     candidate_tracks.append(track)
