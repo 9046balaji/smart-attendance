@@ -18,6 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..auth import require_role, write_audit_log
 from ..database import get_db
 from ..section_faiss import search_in_section
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Section Attendance"])
 
@@ -394,6 +397,16 @@ async def recognize_section_attendance(
     from ..face_align import align_face
     from ..enrollment_sections.enrollment import _get_models
 
+    canonical_section_id = _canonicalize_section_id(section_id)
+
+    # ── Auto-sync section FAISS index if missing ────────────────────────────
+    from ..section_faiss import section_exists, build_section_index_from_master
+    import asyncio as _asyncio
+    if not section_exists(canonical_section_id):
+        logger.info("Section index missing for '%s' — auto-building in background", canonical_section_id)
+        loop = _asyncio.get_event_loop()
+        loop.run_in_executor(None, build_section_index_from_master, canonical_section_id)
+
     # ── Geofence check (only when coordinates are supplied) ─────────────────────────
     if body.latitude is not None and body.longitude is not None:
         if not _is_within_campus(body.latitude, body.longitude):
@@ -405,6 +418,14 @@ async def recognize_section_attendance(
                     f"Must be within {GEOFENCE_RADIUS_METERS} m of an authorised campus location."
                 ),
             )
+
+    # ── Resolve session FIRST (before any image processing) ─────────────────
+    session_id = await _resolve_session(db, canonical_section_id, body.session_id)
+    if not session_id:
+        raise HTTPException(
+            status_code=404,
+            detail="No active session found for this section. Please start a session first.",
+        )
 
     # Minimum cosine-similarity threshold (IndexFlatIP returns inner product on L2-normed vecs)
     MIN_CONFIDENCE = 0.25
@@ -431,17 +452,22 @@ async def recognize_section_attendance(
     if len(faces) == 0:
         raise HTTPException(status_code=422, detail="No face detected in the photo.")
 
-    # ── Resolve session ───────────────────────────────────────────────────────
-    session_id = await _resolve_session(db, canonical_section_id, body.session_id)
-    if not session_id:
-        raise HTTPException(
-            status_code=404,
-            detail="No active session found for this section. Please start a session first.",
+    # ── Cap face count to prevent timeout on very large group photos ─────────
+    MAX_FACES_PER_REQUEST = 100
+    if len(faces) > MAX_FACES_PER_REQUEST:
+        logger.warning(
+            "Detected %d faces — capping to %d for this request",
+            len(faces), MAX_FACES_PER_REQUEST,
         )
+        def face_area(f):
+            bbox = f.get('bbox', f[:4] if hasattr(f, '__len__') else [0, 0, 1, 1])
+            return (bbox[2] - bbox[0]) * (bbox[3] - bbox[1])
+        faces = sorted(faces, key=face_area, reverse=True)[:MAX_FACES_PER_REQUEST]
 
     scan_details = []
     marked_count = 0
     errors = []
+    seen_student_ids: set[str] = set()
 
     # ── Process each detected face ───────────────────────────────────────────
     for i, face in enumerate(faces):
@@ -472,6 +498,17 @@ async def recognize_section_attendance(
                     "message": f"Confidence too low ({confidence:.2f})."
                 })
                 continue
+
+            # ── Deduplication check ───────────────────────────────────────────
+            if matched_student_id in seen_student_ids:
+                scan_details.append({
+                    "face_index": i,
+                    "status": "duplicate",
+                    "student_id": matched_student_id,
+                    "message": "Already marked in this scan."
+                })
+                continue
+            seen_student_ids.add(matched_student_id)
 
             # ── Verify DB section membership ──────────────────────────────────
             res = await db.execute(
