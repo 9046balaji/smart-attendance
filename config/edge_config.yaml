@@ -25,8 +25,9 @@ models:
     conf_threshold: 0.45
     nms_threshold: 0.4
     # ── Multi-Scale Detection (for group photos / dense classrooms) ─────────
+    # RC-1 fix: enabled with classroom-optimised scales (no 0.5x which wastes cycles)
     multi_scale_enabled: true
-    scales: [0.5, 0.75, 1.0, 1.5]
+    scales: [0.75, 1.0, 1.5]
     tile_size: 640
     tile_overlap: 0.20
   recognition:
@@ -88,6 +89,22 @@ mobile_bridge:
   cosine_threshold: 0.65
   attendance_cooldown_sec: 30
 
+# ─── FaRL Face Recognition Backbone (Phase 2) ────────────────────────────────
+farl:
+  # ViT-B/16 FaRL backbone — 512-dim ONNX embeddings, same interface as MFN.
+  # Download: https://github.com/FaceXFormer/FaRL (farl_face_b16_ep64.onnx)
+  model_path: models/farl/farl_face_b16_ep64.onnx
+  enabled: true   # silently skipped if model file is absent
+
+# ─── VLM Reviewer: InternVL2-2B face-pair verification (Phase 2) ─────────────
+vlm_reviewer:
+  # INT4-quantised InternVL2-2B used as async judge for borderline crops.
+  # Enable only on a GPU node; runs in a background worker thread.
+  model_dir: models/internvl2
+  enabled: false          # OFF by default; set true on GPU nodes
+  timeout_sec: 5.0        # max seconds per inference call
+  queue_maxsize: 50       # drop oldest if queue full
+
 # ─── FAISS Index (Edge Storage) ───────────────────────────────────────────────
 faiss:
   # Plaintext paths for hackathon / local testing; switch to .enc for production.
@@ -96,6 +113,11 @@ faiss:
   # section_index_path: data/sections/AIML_Y3_D.faiss      # enable after running generate_section_indices.py
   # section_student_map_path: data/sections/AIML_Y3_D_map.json
   index_type: "Flat"             # IVFFlat for >10k; Flat is fine for 15k (per Roadmap)
+
+  # ── Phase 3: far-distance (classroom-captured) enrollment index ────────────
+  # Build with: conda run -n attendance python scripts/rebuild_dual_faiss.py
+  # far_distance_index_path: data/faiss_far_distance.bin
+  # far_distance_map_path:   data/student_map_far.json
 
 # ─── Secure FAISS Sync (optional, for ENG-401) ─────────────────────────────
 faiss_sync:

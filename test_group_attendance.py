@@ -68,12 +68,12 @@ CONFIG = {
     "output_dir": str(BASE_DIR / "test_output"),
     "conf_threshold": 0.45,
     "nms_threshold": 0.4,
-    "cosine_threshold": 0.22,  # Optimized threshold for V4 sequential enhancement (142+ students)
+    "cosine_threshold": 0.45,  # RC-3 fix: raised from 0.22 to production-grade threshold
     "multi_scale": True,
-    "scales": [0.5, 1.0, 1.5, 2.0],
+    "scales": [0.75, 1.0, 1.5],  # RC-1 fix: removed 2.0x which caused Lanczos ringing artifacts
     "tile_size": 640,
     "tile_overlap": 0.2,
-    "upscale_factor": 2.0,
+    "upscale_factor": 1.0,  # RC-1 fix: detect at original resolution — no full-frame upscale
     # ── Section filter ─────────────────────────────────────────────────────
     # Only students matching BOTH branch AND section below will be included
     # in the attendance roster and API marking calls, even if faces from
@@ -303,16 +303,23 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
             # 1. Align from UPSCALED image
             aligned = align_face(proc_image, face)
             
-            # 1.5 AI FSRCNN Sub-Pixel Restoration
-            if use_sr:
+            # 1.5 AI FSRCNN: per-crop SR gate — only upscale faces that are too small (< 64px wide)
+            face_w = int(face.bbox[2] - face.bbox[0])
+            if use_sr and face_w < 64:
                 try:
                     aligned = sr.upsample(aligned)
                     aligned = cv2.resize(aligned, (112, 112), interpolation=cv2.INTER_LANCZOS4)
                 except Exception as sr_e:
                     logger.debug("   FSRCNN skipped for crop: %s", sr_e)
-            
-            # 2. Adaptive face enhancement (Retinex/CLAHE/Laplacian)
-            enhanced = enhance_face(aligned)
+
+            # 2. RC-2 fix: conditional enhancement — only for dark or blurry crops
+            _enh_gray = cv2.cvtColor(aligned.astype(np.uint8), cv2.COLOR_BGR2GRAY)
+            _mean_bright = float(_enh_gray.mean())
+            _blur_var = float(cv2.Laplacian(_enh_gray, cv2.CV_64F).var())
+            if _mean_bright < 60 or _blur_var < 15:
+                enhanced = enhance_face(aligned.copy())
+            else:
+                enhanced = aligned  # well-lit face: skip enhancement to avoid embedding shift
             
             # 3. Test-Time Augmentation (Original + Flipped)
             flipped = enhanced[:, ::-1, :].copy()
@@ -381,10 +388,19 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
             sid = faiss_index.student_ids[stud_idx] if stud_idx < len(faiss_index.student_ids) else "UNKNOWN"
             name = faiss_index.get_student_name(sid) or sid
             
-            if sim >= CONFIG["cosine_threshold"]:
+            # RC-3 fix: margin guard — top-1 must beat top-2 by at least _MARGIN_MIN
+            _MARGIN_MIN = 0.05
+            if sim_matrix.shape[1] >= 2:
+                _row = sim_matrix[face_idx]
+                _top2 = np.partition(_row, -2)[-2:]
+                _margin = float(_top2[1]) - float(_top2[0])
+            else:
+                _margin = 1.0  # only one enrolled, no ambiguity
+
+            if sim >= CONFIG["cosine_threshold"] and _margin >= _MARGIN_MIN:
                 in_section = is_in_section(sid, section_whitelist)
                 if in_section:
-                    logger.info("      Face %d (bbox %s) SECTION MATCH: %s (sim: %.3f)", orig_idx, list(bbox), name, sim)
+                    logger.info("      Face %d (bbox %s) SECTION MATCH: %s (sim: %.3f margin: %.3f)", orig_idx, list(bbox), name, sim, _margin)
                     color = GREEN
                     label = f"{name} ({sim:.2f})"
                     if sid not in seen_ids:
@@ -401,7 +417,7 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
                     label = f"~{name} [other sec]"
                     other_section_count += 1
             else:
-                logger.info("      Face %d (bbox %s) match rejected: %s (sim: %.3f)", orig_idx, list(bbox), name, sim)
+                logger.info("      Face %d (bbox %s) match rejected: %s (sim: %.3f margin: %.3f)", orig_idx, list(bbox), name, sim, _margin)
                 color = RED
                 label = "Unknown"
                 

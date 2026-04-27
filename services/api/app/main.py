@@ -142,10 +142,16 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
-    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
-    response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    response.headers["Cache-Control"] = "no-store"
+    # NOTE: Do NOT set Permissions-Policy, Content-Security-Policy or
+    # Strict-Transport-Security on API responses.
+    # Permissions-Policy: Chrome 87+ applies it from same-origin fetch responses
+    #   to the page context — "camera=()" would permanently block the camera.
+    # Content-Security-Policy on API responses is ignored by the page context but
+    #   'default-src none' would break any API response rendered as HTML.
+    # Strict-Transport-Security on HTTP causes forced-HTTPS redirect on next visit.
+    # These headers belong on the HTML document (nginx), not the API.
     return response
 
 
