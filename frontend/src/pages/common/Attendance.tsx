@@ -204,7 +204,7 @@ export default function Attendance(): JSX.Element {
 
   const absentCount = Math.max(0, students.length - presentIds.length);
 
-  const { data: sessions = [], isLoading: sessionsLoading } = useSessions({
+  const { data: sessions = [], isLoading: _sessionsLoading } = useSessions({
     date: selectedDate,
     year: Number(selectedYear),
     section: selectedSection || undefined,

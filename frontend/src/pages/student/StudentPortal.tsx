@@ -101,7 +101,7 @@ export default function StudentPortal() {
         (s) => s.rollNumber.toUpperCase().replace(/[^A-Z0-9]/g, '') === rollNumber,
       ) || null
     );
-  }, [meQuery.data?.roll_number, academicDataQuery.data?.students]);
+  }, [meQuery.data, academicDataQuery.data]);
 
   // Load saved data from localStorage
   useEffect(() => {

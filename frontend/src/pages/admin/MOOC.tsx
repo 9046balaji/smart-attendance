@@ -29,7 +29,7 @@ import toast from 'react-hot-toast'
 import { isAxiosError } from 'axios'
 
 // Types
-interface MOOCEnrollment {
+interface MOOCEnrollment extends Record<string, unknown> {
   id: number
   student_id: string
   student_name?: string

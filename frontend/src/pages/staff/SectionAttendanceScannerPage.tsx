@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
-import SectionAttendanceScanner from '@/components/camera/SectionAttendanceScanner';
+import SectionAttendanceScanner, { AttendanceScanResult } from '@/components/camera/SectionAttendanceScanner';
 import { ArrowLeft, Calendar, CheckCircle2, Clock } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import { ENDPOINTS } from '@/api/endpoints';
@@ -30,9 +30,9 @@ export default function SectionAttendanceScannerPage() {
 
   const sessionId = sessionIdFromUrl ?? activeSessionData?.session_id ?? undefined;
 
-  const [lastAttendance, setLastAttendance] = useState<any>(null);
+  const [lastAttendance, setLastAttendance] = useState<AttendanceScanResult | null>(null);
 
-  const handleAttendanceMarked = (result: any) => {
+  const handleAttendanceMarked = (result: AttendanceScanResult) => {
     setLastAttendance(result);
   };
 
@@ -45,7 +45,6 @@ export default function SectionAttendanceScannerPage() {
       <PageHeader
         title="Section Attendance Scanner"
         subtitle="Face recognition attendance for specific sections"
-        icon={<CheckCircle2 className="h-6 w-6 text-cyan-600" />}
         actions={[
           <button
             key="back"

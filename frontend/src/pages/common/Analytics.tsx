@@ -37,13 +37,20 @@ const COLORS = {
   chart: ['#06b6d4', '#8b5cf6', '#3b82f6', '#10b981', '#f59e0b']
 }
 
-const GlassTooltip = ({ active, payload, label }: any) => {
+interface GlassTooltipEntry {
+  name: string;
+  value: number | string;
+  color?: string;
+  fill?: string;
+}
+
+const GlassTooltip = ({ active, payload, label }: { active?: boolean; payload?: GlassTooltipEntry[]; label?: string }) => {
   if (!active || !payload || !payload.length) return null
   return (
     <div className="glass p-4 rounded-2xl border border-white/20 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.15)] ring-1 ring-black/5">
       <p className="text-slate-900 font-bold text-xs uppercase tracking-widest mb-3 opacity-60">{label}</p>
       <div className="space-y-2">
-        {payload.map((entry: any, index: number) => (
+        {payload.map((entry, index: number) => (
           <div key={index} className="flex items-center justify-between gap-6">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full shadow-[0_0_8px_rgba(0,0,0,0.1)]" style={{ backgroundColor: entry.color || entry.fill }} />
@@ -388,7 +395,7 @@ export default function Analytics() {
             ].map(tab => (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => setActiveTab(tab.id as 'overview' | 'sections' | 'risk' | 'sectionwise')}
                 className={cn(
                   "flex items-center gap-2 px-6 py-3 text-sm font-medium transition-all relative",
                   activeTab === tab.id ? "text-cyan-600" : "text-slate-500 hover:text-slate-700"
@@ -836,8 +843,8 @@ export default function Analytics() {
                           }}
                         />
                         <Scatter name="Students" data={stats?.scatterData} animationBegin={500} animationDuration={1500}>
-                          {stats?.scatterData.map((_entry: any, index: number) => {
-                            const val = (stats.scatterData[index] as any).x;
+                          {stats?.scatterData.map((entry, index: number) => {
+                            const val = entry.x;
                             return (
                               <Cell
                                 key={`cell-${index}`}
