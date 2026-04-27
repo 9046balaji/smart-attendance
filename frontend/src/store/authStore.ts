@@ -187,6 +187,9 @@ export const useAuthStore = create<AuthState>()(
         }),
         onRehydrateStorage: () => (state) => {
           if (state?.token) {
+            // Re-populate the dedicated access_token key so the request interceptor
+            // can always find it via getToken(), regardless of how the page was opened.
+            setToken(state.token)
             api.defaults.headers.common.Authorization = `Bearer ${state.token}`
             useAuthStore.setState({
               token: state.token,
