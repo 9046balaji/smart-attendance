@@ -96,6 +96,14 @@ class FAISSIndex:
         self._section_student_branches: list[str] = []
         self._section_student_sections: list[str] = []
 
+        # Phase 3: far-distance (classroom-captured) index for distribution-gap bridging
+        self._far_index: Optional[faiss.Index] = None
+        self._far_student_ids: list[str] = []
+        self._far_student_names: list[str] = []
+        self._far_student_roll_numbers: list[str] = []
+        self._far_student_branches: list[str] = []
+        self._far_student_sections: list[str] = []
+
         if os.path.exists(index_path) and os.path.exists(student_map_path):
             self.load()
         else:
@@ -136,7 +144,7 @@ class FAISSIndex:
                 if scoped_result.matched:
                     return scoped_result
 
-            return self._search_single_index(
+            portrait_result = self._search_single_index(
                 self._index,
                 self._student_ids,
                 self._student_names,
@@ -146,6 +154,29 @@ class FAISSIndex:
                 query,
                 top_k,
             )
+            if portrait_result.matched:
+                return portrait_result
+
+            # Phase 3: far-distance index fallback — bridges portrait→classroom gap
+            if self._far_index is not None and self._far_index.ntotal > 0:
+                far_result = self._search_single_index(
+                    self._far_index,
+                    self._far_student_ids,
+                    self._far_student_names,
+                    self._far_student_roll_numbers,
+                    self._far_student_branches,
+                    self._far_student_sections,
+                    query,
+                    top_k,
+                )
+                if far_result.matched:
+                    logger.debug(
+                        "Far-distance index resolved borderline: %s (sim=%.3f)",
+                        far_result.student_id, far_result.cosine_similarity,
+                    )
+                    return far_result
+
+            return portrait_result
 
     def _search_single_index(
         self,
@@ -294,6 +325,36 @@ class FAISSIndex:
         """Convert cosine similarity to normalized confidence via cosine distance."""
         cosine_distance = max(0.0, 1.0 - float(similarity))
         return 1.0 / (1.0 + cosine_distance)
+
+    def load_far_distance_index(self, index_path: str, map_path: str) -> None:
+        """Load a secondary FAISS index built from classroom-distance enrollment photos.
+
+        Phase 3: bridges the portrait-vs-classroom distribution gap.  When the portrait
+        portrait index gives a borderline / no-match, ``search()`` automatically falls
+        back to this index before returning the portrait result.
+
+        Build this index with ``scripts/rebuild_dual_faiss.py``.
+        """
+        with self._lock:
+            if not os.path.exists(index_path) or not os.path.exists(map_path):
+                logger.warning("Far-distance FAISS index not found at %s — skipping.", index_path)
+                return
+            try:
+                raw_idx, smap = self._read_index_and_map(index_path, map_path)
+                normalized = self._normalize_student_map(smap, int(raw_idx.d))
+                self._far_index = raw_idx
+                self._far_student_ids = [s["id"] for s in normalized]
+                self._far_student_names = [s.get("name", s["id"]) for s in normalized]
+                self._far_student_roll_numbers = [s.get("roll_number", "") for s in normalized]
+                self._far_student_branches = [s.get("branch", s.get("department", "")) for s in normalized]
+                self._far_student_sections = [s.get("section", "") for s in normalized]
+                logger.info(
+                    "Far-distance FAISS loaded: %d vectors, source=%s",
+                    raw_idx.ntotal, index_path,
+                )
+            except Exception as exc:
+                logger.error("Failed to load far-distance FAISS: %s", exc)
+                self._far_index = None
 
     def load_section_scope(self,
                            section_index_path: str,
