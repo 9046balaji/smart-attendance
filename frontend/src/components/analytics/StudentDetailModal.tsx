@@ -3,7 +3,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
@@ -20,7 +19,6 @@ import {
   BookOpen,
   ChartBar,
   GraduationCap,
-  Users,
   Target,
   FileText,
 } from 'lucide-react';
@@ -36,8 +34,6 @@ interface StudentDetailModalProps {
   student: StudentAcademicRecord | null;
 }
 
-const COLORS = ['#0891b2', '#16a34a', '#f59e0b', '#ef4444', '#a855f7', '#0ea5e9'];
-
 const formatPercent = (value: number | null): string => {
   if (value === null || Number.isNaN(value)) {
     return '-';
@@ -45,25 +41,11 @@ const formatPercent = (value: number | null): string => {
   return `${value.toFixed(1)}%`;
 };
 
-const formatMark = (value: number | null, maxMarks: number | null): string => {
-  if (value === null || Number.isNaN(value)) {
-    return '-';
-  }
-  if (!maxMarks) {
-    return value.toFixed(1);
-  }
-  return `${value.toFixed(1)} / ${maxMarks.toFixed(0)}`;
-};
-
 const formatClasses = (attended: number | null, conducted: number | null): string => {
   if (attended === null || conducted === null) {
     return '-';
   }
   return `${attended.toFixed(1)} / ${conducted.toFixed(0)}`;
-};
-
-const displaySubject = (subject: string, subjectCode: string | null): string => {
-  return subjectCode ? `${subjectCode} • ${subject}` : subject;
 };
 
 const getRiskLevel = (student: StudentAcademicRecord) => {
@@ -309,12 +291,18 @@ function MetricCardItem({ title, value, icon, subtitle }: { title: string, value
   );
 }
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+interface TooltipEntry {
+  name: string;
+  value: number | string;
+  color?: string;
+}
+
+const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: TooltipEntry[]; label?: string }) => {
   if (active && payload && payload.length) {
     return (
       <div className="rounded-lg border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur-md">
         <p className="mb-2 text-xs font-bold text-slate-900">{label}</p>
-        {payload.map((entry: any, index: number) => (
+        {payload.map((entry, index: number) => (
           <div key={index} className="flex items-center gap-2 text-[11px]">
             <div className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: entry.color }} />
             <span className="text-slate-500">{entry.name}:</span>
