@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '@/store/authStore'
 import { useUIStore } from '@/store/uiStore'
-import { canAccess, getRoleLabel } from '@/utils/roleGuard'
+import { canAccess } from '@/utils/roleGuard'
 import { cn } from '@/utils/cn'
 import {
   LayoutDashboard,
@@ -18,7 +18,6 @@ import {
   ShieldAlert,
   ChevronLeft,
   ChevronRight,
-  LogOut,
   ClipboardCheck,
   FileQuestion,
   Bell,
@@ -27,7 +26,6 @@ import {
   BookOpen,
   Menu,
 } from 'lucide-react'
-import type { Role } from '@/types/api'
 
 // Navigation item type
 interface NavItem {
@@ -94,57 +92,11 @@ const Tooltip = ({ children, content }: { children: React.ReactNode; content: st
   )
 }
 
-// User avatar with initials
-const UserAvatar = ({ name, collapsed }: { name?: string; collapsed: boolean }) => {
-  const safeName = (name ?? '').trim() || 'User'
-  const initials = safeName
-    .split(' ')
-    .map(n => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
-  
-  return (
-    <div 
-      className={cn(
-        "flex items-center justify-center font-semibold text-white",
-        collapsed ? "w-10 h-10 rounded-full text-xs" : "w-9 h-9 rounded-full text-sm"
-      )}
-      style={{
-        background: 'linear-gradient(135deg, #00d4ff 0%, #7c3aed 100%)',
-      }}
-    >
-      {initials}
-    </div>
-  )
-}
-
-// Role badge component
-const RoleBadge = ({ role }: { role: Role }) => {
-  const colors: Record<Role, string> = {
-    superadmin: 'bg-red-100 text-red-700 border-red-200',
-    admin: 'bg-orange-100 text-orange-700 border-orange-200',
-    faculty: 'bg-blue-100 text-blue-700 border-blue-200',
-    viewer: 'bg-gray-100 text-gray-700 border-gray-200',
-    student: 'bg-green-100 text-green-700 border-green-200',
-  }
-  
-  return (
-    <span className={cn(
-      "px-2 py-0.5 rounded-full text-xs font-medium border",
-      colors[role]
-    )}>
-      {getRoleLabel(role)}
-    </span>
-  )
-}
-
 // Main Sidebar Component
 export const Sidebar = (): JSX.Element => {
-  const { user, logout } = useAuthStore()
+  const { user, role: storeRole } = useAuthStore()
   const { sidebarCollapsed, toggleSidebar, setSidebarCollapsed } = useUIStore()
   const location = useLocation()
-  const navigate = useNavigate()
   const [isMobileOpen, setIsMobileOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
   const sidebarRef = useRef<HTMLDivElement>(null)
@@ -168,16 +120,18 @@ export const Sidebar = (): JSX.Element => {
   useEffect(() => {
     setIsMobileOpen(false)
   }, [location.pathname])
-  
-  if (!user) return <></>
-  
-  const mainItems = NAV_ITEMS.filter(item => !item.section && canAccess(user.role, item.id))
-  const adminItems = NAV_ITEMS.filter(item => item.section === 'admin' && canAccess(user.role, item.id))
-  
-  const handleLogout = () => {
-    logout()
-    navigate('/login', { replace: true })
+
+  // Use the persisted role (available immediately from localStorage) so nav items
+  // render on first paint — before the async checkAuth() populates `user`.
+  const effectiveRole = user?.role ?? storeRole
+
+  // No role means not authenticated — PrivateRoute will redirect, render nothing.
+  if (!effectiveRole) {
+    return <aside className="hidden lg:block w-20 shrink-0" />
   }
+
+  const mainItems = NAV_ITEMS.filter(item => !item.section && canAccess(effectiveRole, item.id))
+  const adminItems = NAV_ITEMS.filter(item => item.section === 'admin' && canAccess(effectiveRole, item.id))
   
   // Mobile drawer sidebar
   const MobileSidebar = () => (
