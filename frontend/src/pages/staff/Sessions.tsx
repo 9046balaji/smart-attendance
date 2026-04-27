@@ -108,7 +108,7 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
     section: session && session.section !== 'NA' ? session.section : undefined,
   });
 
-  const enrolledStudents = enrolledData?.items ?? [];
+  const enrolledStudents = useMemo(() => enrolledData?.items ?? [], [enrolledData]);
 
   // Build a set of present student IDs from events
   const presentIds = useMemo(

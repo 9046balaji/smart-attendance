@@ -61,7 +61,7 @@ export const parseTimetableExcel = async (file: File): Promise<ParsedSlot[]> => 
         // Process each sheet
         workbook.SheetNames.forEach((sheetName) => {
           const sheet = workbook.Sheets[sheetName];
-          const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
+          const jsonData = XLSX.utils.sheet_to_json<(string | number | undefined)[]>(sheet, { header: 1 });
           
           // Parse sheet name to extract department, year, section
           // Expected format: "CS-1-A" or "AI 2 B" or similar
@@ -97,7 +97,7 @@ export const parseTimetableExcel = async (file: File): Promise<ParsedSlot[]> => 
  * Parse individual sheet data
  */
 const parseSheetData = (
-  data: any[][],
+  data: (string | number | undefined)[][],
   department: string,
   year: number,
   section: string

@@ -1,9 +1,9 @@
-import type { TimetableSlot } from '@/hooks/useTimetable';
+import type { TimetableSlotApi } from '@/hooks/useTimetable';
 
 // Sample ACSE Timetable Data for W.e.f 05-03-2026
 // This is a sample structure - adjust based on actual Excel content
 
-export const sampleACSETimetable: TimetableSlot[] = [
+export const sampleACSETimetable: TimetableSlotApi[] = [
   // Example data - replace with actual parsed data from your Excel file
   // Format: department, year, section, day_of_week, period, start_time, end_time, subject_code, subject_name, room_id, faculty_name, is_lab
   

@@ -117,6 +117,7 @@ export interface Session {
 
 export interface Student {
   id: string
+  student_id?: string
   name: string
   roll_number?: string
   department: string

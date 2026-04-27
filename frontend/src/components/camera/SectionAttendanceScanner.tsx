@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
 import CameraCapture from './CameraCapture';
-import { Camera, CheckCircle2, AlertCircle, Loader2, User, RefreshCw, XCircle, MapPin, MapPinOff, Upload, Image as ImageIcon } from 'lucide-react';
+import { Camera, CheckCircle2, AlertCircle, Loader2, User, RefreshCw, XCircle, MapPin, MapPinOff, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   isWithinCampus,
@@ -11,10 +11,30 @@ import {
   GEOFENCE_RADIUS_METERS,
 } from '@/utils/geofence';
 
+interface ScanResultItem {
+  status: string;
+  student_name?: string;
+  studentName?: string;
+  name?: string;
+  student_section?: string;
+  confidence?: number;
+}
+
+export interface AttendanceScanResult {
+  status: 'error' | 'marked' | 'wrong_section' | 'success' | 'low_confidence' | 'not_recognized' | 'no_face';
+  message?: string;
+  student_name?: string;
+  student_section?: string;
+  confidence?: number;
+  marked_count?: number;
+  scan_count?: number;
+  results?: ScanResultItem[];
+}
+
 interface SectionAttendanceScannerProps {
   sectionId: string;
   sessionId?: string;
-  onAttendanceMarked?: (result: any) => void;
+  onAttendanceMarked?: (result: AttendanceScanResult) => void;
 }
 
 export default function SectionAttendanceScanner({
@@ -24,10 +44,10 @@ export default function SectionAttendanceScanner({
 }: SectionAttendanceScannerProps) {
   const [showCamera, setShowCamera] = useState(false);
   const [scanning, setScanning] = useState(false);
-  const [scanResult, setScanResult] = useState<any>(null);
+  const [scanResult, setScanResult] = useState<AttendanceScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showUploadMode, setShowUploadMode] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Geolocation state
@@ -170,9 +190,9 @@ export default function SectionAttendanceScanner({
         setScanResult(null);
       }, 4000);
 
-    } catch (err: any) {
+    } catch (err) {
       console.error('Scan error:', err);
-      const errorMessage = err.response?.data?.detail || 'Recognition failed. Please try again.';
+      const errorMessage = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Recognition failed. Please try again.';
       setError(errorMessage);
       
       setTimeout(() => {
@@ -207,6 +227,7 @@ export default function SectionAttendanceScanner({
     }
 
     setUploadingImage(true);
+    setUploadProgress('Reading image file...');
     setError(null);
     setScanResult(null);
 
@@ -217,6 +238,7 @@ export default function SectionAttendanceScanner({
         const imageData = e.target?.result as string;
         
         try {
+          setUploadProgress('Uploading to server...');
           const response = await api.post(
             ENDPOINTS.SECTION_ATTENDANCE.RECOGNIZE(sectionId),
             {
@@ -229,6 +251,7 @@ export default function SectionAttendanceScanner({
 
           const result = response.data;
           setScanResult(result);
+          setUploadProgress(`Processing ${result.scan_count || 0} detected faces...`);
           
           if (result.status === "marked" || result.marked_count > 0) {
             const count = result.marked_count || 0;
@@ -258,9 +281,9 @@ export default function SectionAttendanceScanner({
             setScanResult(null);
           }, 6000);
 
-        } catch (err: any) {
+        } catch (err) {
           console.error('Scan error:', err);
-          const errorMessage = err.response?.data?.detail || 'Recognition failed. Please try again.';
+          const errorMessage = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Recognition failed. Please try again.';
           setError(errorMessage);
           
           setTimeout(() => {
@@ -268,12 +291,14 @@ export default function SectionAttendanceScanner({
           }, 3000);
         } finally {
           setUploadingImage(false);
+          setUploadProgress('');
         }
       };
       
       reader.onerror = () => {
         toast.error('Failed to read image file');
         setUploadingImage(false);
+        setUploadProgress('');
       };
       
       reader.readAsDataURL(file);
@@ -282,6 +307,7 @@ export default function SectionAttendanceScanner({
       console.error('Image upload error:', err);
       toast.error('Failed to process image');
       setUploadingImage(false);
+      setUploadProgress('');
     }
   }, [sectionId, sessionId, onAttendanceMarked, geoCoords]);
 
@@ -311,7 +337,7 @@ export default function SectionAttendanceScanner({
 
   if (showCamera) {
     const feedbackResult = scanResult ? {
-      status: scanResult.status,
+      status: (scanResult.status === 'no_face' ? 'error' : scanResult.status) as 'error' | 'marked' | 'wrong_section' | 'success' | 'low_confidence' | 'not_recognized',
       message: scanResult.message,
       studentName: scanResult.student_name,
       markedCount: scanResult.marked_count,
@@ -329,7 +355,7 @@ export default function SectionAttendanceScanner({
         sectionId={sectionId}
         label="Attendance Scanner"
         isProcessing={scanning}
-        result={feedbackResult as any}
+        result={feedbackResult}
       />
     );
   }
@@ -453,7 +479,7 @@ export default function SectionAttendanceScanner({
                 <h3 className="text-lg font-bold text-white">Upload Photo</h3>
                 <p className="mt-1.5 text-sm text-violet-100 leading-relaxed">
                   {uploadingImage
-                    ? 'Processing image...'
+                    ? (uploadProgress || 'Processing...')
                     : 'Upload a group photo to mark attendance for multiple students'}
                 </p>
               </div>
@@ -509,7 +535,7 @@ export default function SectionAttendanceScanner({
                 </div>
               </div>
             </div>
-          ) : scanResult && (scanResult.marked_count > 1 || (scanResult.results && scanResult.results.length > 1)) ? (
+          ) : scanResult && ((scanResult.marked_count ?? 0) > 1 || (scanResult.results && scanResult.results.length > 1)) ? (
             // Multiple students recognized (from group photo upload)
             <div className="mt-4 rounded-xl bg-emerald-500/10 p-6 border border-emerald-500/20">
               <div className="flex items-center gap-3 mb-4">
@@ -519,16 +545,36 @@ export default function SectionAttendanceScanner({
                     Group Attendance Marked
                   </h3>
                   <p className="text-sm text-emerald-400">
-                    {scanResult.marked_count || scanResult.results?.length || 0} students recognized
+                    {scanResult.marked_count || 0} students marked present
                   </p>
+                </div>
+              </div>
+              {/* Summary counts grid */}
+              <div className="grid grid-cols-3 gap-2 mb-3">
+                <div className="rounded-lg bg-emerald-500/20 border border-emerald-500/20 p-2 text-center">
+                  <p className="text-xl font-bold text-emerald-400">{scanResult.marked_count || 0}</p>
+                  <p className="text-xs text-emerald-300">Marked</p>
+                </div>
+                <div className="rounded-lg bg-amber-500/20 border border-amber-500/20 p-2 text-center">
+                  <p className="text-xl font-bold text-amber-400">
+                    {(scanResult.results || []).filter((r) => r.status === 'wrong_section').length}
+                  </p>
+                  <p className="text-xs text-amber-300">Other Section</p>
+                </div>
+                <div className="rounded-lg bg-slate-500/20 border border-slate-500/20 p-2 text-center">
+                  <p className="text-xl font-bold text-slate-400">
+                    {(scanResult.results || []).filter((r) =>
+                      r.status === 'not_recognized' || r.status === 'low_confidence').length}
+                  </p>
+                  <p className="text-xs text-slate-300">Unrecognized</p>
                 </div>
               </div>
               {/* List of recognized students */}
               {scanResult.results && scanResult.results.length > 0 && (
                 <div className="max-h-48 overflow-y-auto space-y-2">
-                  {scanResult.results.filter((r: any) => r.status === 'marked').map((r: any, i: number) => (
+                  {scanResult.results.filter((r) => r.status === 'marked').map((r, i: number) => (
                     <div key={i} className="flex items-center justify-between bg-emerald-500/20 border border-emerald-500/30 rounded-lg py-2 px-4">
-                      <span className="text-white font-medium">{r.studentName || r.name}</span>
+                      <span className="text-white font-medium">{r.student_name || r.studentName || r.name}</span>
                       {r.confidence && (
                         <span className="text-xs text-emerald-300">
                           {(r.confidence * 100).toFixed(0)}%
@@ -536,6 +582,28 @@ export default function SectionAttendanceScanner({
                       )}
                     </div>
                   ))}
+                </div>
+              )}
+              {/* Wrong-section students — detected but NOT marked */}
+              {scanResult.results && scanResult.results.filter((r) => r.status === 'wrong_section').length > 0 && (
+                <div className="mt-3 border-t border-amber-500/30 pt-3">
+                  <p className="text-xs font-semibold text-amber-400 mb-2 uppercase tracking-wide">
+                    Detected from other sections — NOT marked:
+                  </p>
+                  <div className="space-y-1.5">
+                    {scanResult.results
+                      .filter((r) => r.status === 'wrong_section')
+                      .map((r, i: number) => (
+                        <div key={i} className="flex items-center justify-between rounded-lg bg-amber-500/10 border border-amber-500/20 py-1.5 px-3">
+                          <span className="text-amber-200 text-sm font-medium">
+                            {r.student_name || r.studentName}
+                          </span>
+                          <span className="text-amber-400 text-xs font-mono">
+                            {r.student_section}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -578,7 +646,7 @@ export default function SectionAttendanceScanner({
             <div className="max-h-96 overflow-y-auto rounded-xl bg-white/5">
               {sectionStudents?.students && sectionStudents.students.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
-                  {sectionStudents.students.map((student: any) => (
+                  {sectionStudents.students.map((student: { id: string; name: string }) => (
                     <button
                       key={student.id}
                       type="button"

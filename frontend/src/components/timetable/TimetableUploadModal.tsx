@@ -78,12 +78,13 @@ export const TimetableUploadModal = ({ isOpen, onClose, onSuccess }: TimetableUp
         onSuccess?.();
         handleClose();
       }, 2000);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Timetable upload error:', error);
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       setParseResult({
         success: false,
         count: 0,
-        message: error.response?.data?.message || error.message || 'Failed to upload timetable',
+        message: err.response?.data?.message || err.message || 'Failed to upload timetable',
       });
       toast.error('Failed to upload timetable');
     } finally {

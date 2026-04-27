@@ -113,7 +113,6 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
 
     void startCamera();
     return () => stopCamera();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
   useEffect(() => {
@@ -391,7 +390,7 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
                 ) : null}
                 <button
                   type="button"
-                  onClick={captureGuidedShot}
+                  onClick={() => captureGuidedShot()}
                   disabled={guidedShots.length >= GUIDED_POSES.length || isGuidedAutoCapturing}
                   className="inline-flex items-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-300 disabled:opacity-50"
                 >

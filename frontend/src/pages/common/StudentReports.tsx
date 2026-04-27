@@ -4,12 +4,11 @@ import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import MetricCard from '@/components/ui/MetricCard';
 import FilterBar from '@/components/ui/FilterBar';
-import Badge from '@/components/ui/Badge';
-import { useStudents, useStudentStats } from '@/hooks/useStudents';
+import { useStudents } from '@/hooks/useStudents';
 import { 
   Users, FileText, Download, Printer, BarChart3, 
   GraduationCap, UserCheck, AlertTriangle, Award,
-  ChevronRight, FileSpreadsheet, Eye, Filter
+  ChevronRight, FileSpreadsheet, Eye
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -89,10 +88,8 @@ export default function StudentReports() {
     per_page: 1000,
   });
 
-  const { data: studentsData, isLoading } = useStudents(filters);
-  const { data: stats } = useStudentStats();
-
-  const students = studentsData?.items || [];
+  const { data: studentsData } = useStudents(filters);
+  const students = useMemo(() => studentsData?.items ?? [], [studentsData]);
 
   // Calculate report data
   const reportData = useMemo(() => {
@@ -180,7 +177,6 @@ export default function StudentReports() {
   };
 
   const selectedReportConfig = REPORT_TYPES.find(r => r.id === selectedReport);
-  const colors = selectedReportConfig ? colorClasses[selectedReportConfig.color] : colorClasses.blue;
 
   return (
     <div className="min-h-screen bg-white text-black">
@@ -571,7 +567,7 @@ export default function StudentReports() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                           <div>
                             <h4 className="font-bold text-black mb-3">Top Branches</h4>
-                            {reportData.branches.slice(0, 5).map((b, i) => (
+                            {reportData.branches.slice(0, 5).map((b) => (
                               <div key={b.name} className="flex justify-between items-center py-2 border-b border-slate-100">
                                 <span className="text-sm">{b.name}</span>
                                 <span className="text-sm font-medium">{b.count} ({b.percent}%)</span>
@@ -580,7 +576,7 @@ export default function StudentReports() {
                           </div>
                           <div>
                             <h4 className="font-bold text-black mb-3">Year Distribution</h4>
-                            {reportData.years.map((y, i) => (
+                            {reportData.years.map((y) => (
                               <div key={y.year} className="flex justify-between items-center py-2 border-b border-slate-100">
                                 <span className="text-sm">Year {y.year}</span>
                                 <span className="text-sm font-medium">{y.count} ({y.percent}%)</span>

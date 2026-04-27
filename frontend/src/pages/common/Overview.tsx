@@ -4,7 +4,7 @@ import { Users, Activity, Shield, Monitor, AlertTriangle, CheckCircle, Clock, Bo
 import { format } from 'date-fns';
 import { useDashboardStats, useAttendanceRates, useActivityFeed } from '@/hooks/useDashboardStats';
 import { useReviewCycles } from '@/hooks/useCompliance';
-import { useStudents } from '@/hooks/useStudents';
+import { useStudentStats } from '@/hooks/useStudents';
 import { useHolidays } from '@/hooks/useHolidays';
 import { useDevices } from '@/hooks/useDevices';
 import { useAttendanceAlerts } from '@/hooks/useAttendance';
@@ -99,8 +99,8 @@ export default function Overview() {
   const { data: rates, isLoading: ratesLoading } = useAttendanceRates();
   const { data: feed, isLoading: eventsLoading } = useActivityFeed(15);
   const reviewCyclesQuery = useReviewCycles({ semester: activeSemester });
-  const { data: studentStats } = useStudents({ page: 1, per_page: 1 });
-  const { holidays, isHoliday, isExamPeriod } = useHolidays();
+  const { data: studentStats } = useStudentStats();
+  const { holidays, isExamPeriod } = useHolidays();
   const { devices } = useDevices();
   const { data: attendanceAlerts } = useAttendanceAlerts({ page: 1, per_page: 5 });
   const [time, setTime] = useState(new Date());
