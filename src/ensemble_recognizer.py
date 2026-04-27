@@ -24,6 +24,7 @@ from PIL import Image
 from recognizer import MobileFaceNetRecognizer
 from face_enhance import enhance_face
 from faiss_search import BatchSearchResult, SearchCandidate
+from farl_recognizer import FaRLRecognizer
 
 logger = logging.getLogger(__name__)
 
@@ -44,9 +45,11 @@ class MatchResult:
 
 class EnsembleFaceSystem:
     def __init__(self, adaface_dir: str, mfn_model_path: str, ort_session_opts: dict,
-                 variants_dir: str, student_csv: str = ""):
+                 variants_dir: str, student_csv: str = "", farl_model_path: str = ""):
         self.adaface = self._load_adaface(adaface_dir)
         self.mfn = MobileFaceNetRecognizer(mfn_model_path, ort_session_opts)
+        # Phase 2: FaRL as 3rd backbone for 2-of-3 majority vote
+        self.farl = FaRLRecognizer(farl_model_path, ort_session_opts)
         self._ada_transform = Compose([ToTensor(), Normalize([0.5]*3, [0.5]*3)])
         
         self.student_meta = {}
@@ -117,7 +120,7 @@ class EnsembleFaceSystem:
 
     def _build_dual_faiss(self, variants_dir: str, max_variants=50):
         variants_root = Path(variants_dir)
-        ada_embs, mfn_embs, sids = [], [], []
+        ada_embs, mfn_embs, farl_embs, sids = [], [], [], []
         self.variants_dir = variants_dir
         
         if not variants_root.exists():
@@ -138,6 +141,8 @@ class EnsembleFaceSystem:
                     ada_embs.append(self._embed_ada(img))
                 if self.mfn is not None:
                     mfn_embs.append(self.mfn.get_embedding(img.astype(np.float32)))
+                if self.farl.is_available:
+                    farl_embs.append(self.farl.get_embedding(img.astype(np.float32)))
                 sids.append(sid)
 
         indices = {}
@@ -148,8 +153,11 @@ class EnsembleFaceSystem:
         if mfn_embs:
             a = np.vstack(mfn_embs).astype(np.float32); faiss.normalize_L2(a)
             idx = faiss.IndexFlatIP(512); idx.add(a); indices["mobilefacenet"] = idx
-            
-        logger.info(f"Built Dual FAISS: {', '.join(f'{k}={v.ntotal}' for k,v in indices.items())}")
+        if farl_embs:
+            a = np.vstack(farl_embs).astype(np.float32); faiss.normalize_L2(a)
+            idx = faiss.IndexFlatIP(512); idx.add(a); indices["farl"] = idx
+
+        logger.info(f"Built Triple FAISS: {', '.join(f'{k}={v.ntotal}' for k,v in indices.items())}")
         return indices, sids
 
     def _embed_tta(self, crop: np.ndarray, has_kps=False, kps_arr=None):
@@ -175,6 +183,12 @@ class EnsembleFaceSystem:
             avg = (e1 + e2) / 2.0
             results["mobilefacenet"] = avg / max(np.linalg.norm(avg), 1e-6)
 
+        if self.farl is not None and self.farl.is_available:
+            e1 = self.farl.get_embedding(crop.astype(np.float32))
+            e2 = self.farl.get_embedding(flipped.astype(np.float32))
+            avg = (e1 + e2) / 2.0
+            results["farl"] = avg / max(np.linalg.norm(avg), 1e-6)
+
         return results
 
     def _search_index(self, index, emb, top_k=3):
@@ -199,8 +213,13 @@ class EnsembleFaceSystem:
         """
         if not self.indices:
             return []
-            
-        aligned_enh = enhance_face(aligned_bgr.copy())
+
+        # RC-2 fix: only enhance dark/blurry faces — skip for well-lit group photos
+        _ens_gray = cv2.cvtColor(aligned_bgr.astype(np.uint8), cv2.COLOR_BGR2GRAY)
+        if _ens_gray.mean() < 60 or cv2.Laplacian(_ens_gray, cv2.CV_64F).var() < 15:
+            aligned_enh = enhance_face(aligned_bgr.copy())
+        else:
+            aligned_enh = aligned_bgr  # well-lit: skip enhancement, use raw embedding
         
         # Calculate keypoints in 112 space if face_bbox_kps is provided
         kps_112 = None
@@ -219,20 +238,39 @@ class EnsembleFaceSystem:
         embeddings_enh = self._embed_tta(aligned_enh, has_kps, kps_112)
 
         all_matches = {}
-        
-        for model_name in ["adaface", "mobilefacenet"]:
-            if model_name not in self.indices: continue
-            
+
+        # Collect per-model top-1 votes for 2-of-3 majority decision (Phase 2)
+        _model_votes: dict = {}
+
+        for model_name in ["adaface", "mobilefacenet", "farl"]:
+            if model_name not in self.indices:
+                continue
+
+            _best_sid_this_model: str = ""
+            _best_sim_this_model: float = 0.0
+
             for embs in [embeddings_raw, embeddings_enh]:
-                if model_name not in embs: continue
+                if model_name not in embs:
+                    continue
                 matches = self._search_index(self.indices[model_name], embs[model_name], top_k=top_k*2)
-                
                 for sid, sim in matches.items():
                     if sid not in all_matches or sim > all_matches[sid]:
                         all_matches[sid] = sim
-                        
+                    if sim > _best_sim_this_model:
+                        _best_sid_this_model = sid
+                        _best_sim_this_model = sim
+
+            # Cast this model's top-1 vote if it clears the threshold
+            if _best_sid_this_model and _best_sim_this_model >= threshold:
+                _model_votes[_best_sid_this_model] = _model_votes.get(_best_sid_this_model, 0) + 1
+
         if not all_matches:
             return []
+
+        # 2-of-3 majority boost: students agreed by ≥2 models get +0.05 similarity
+        for sid, vote_count in _model_votes.items():
+            if vote_count >= 2 and sid in all_matches:
+                all_matches[sid] = min(1.0, all_matches[sid] + 0.05)
 
         # Sort all discovered candidates by highest similarity
         sorted_sids = sorted(all_matches.items(), key=lambda x: x[1], reverse=True)[:top_k]
