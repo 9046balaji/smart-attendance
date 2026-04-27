@@ -1,7 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
-import type { DayOfWeekStats } from '@/types/api';
+
+export interface DayOfWeekStats {
+  avg_percentage: number;
+  total_sessions: number;
+}
+
+export interface FacultyLoadEntry {
+  subjects: Array<{
+    subject_code: string;
+    attendance_rate: number;
+  }>;
+  sections: Array<{
+    section: string;
+    attendance_rate: number;
+  }>;
+}
 
 export interface WeeklyTrend {
   week_number: number;
