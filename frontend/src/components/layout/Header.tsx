@@ -387,7 +387,7 @@ const UserDropdown = ({
 
 // Main Header Component
 export const Header = (): JSX.Element => {
-  const { user, logout } = useAuthStore()
+  const { user, role: storeRole, logout } = useAuthStore()
   const { toggleSidebar, setAlerts } = useUIStore()
   const location = useLocation()
   const navigate = useNavigate()
@@ -406,7 +406,11 @@ export const Header = (): JSX.Element => {
     navigate('/login', { replace: true })
   }
   
-  if (!user) return <></>
+  // Derive display fields — user is populated async by checkAuth(), but role is
+  // persisted in localStorage so it's available on first paint.
+  const effectiveRole = user?.role ?? storeRole
+  const displayName = user?.displayName ?? ''
+  const userEmail = user?.email
   
   return (
     <header 
@@ -458,7 +462,7 @@ export const Header = (): JSX.Element => {
           
           {/* User dropdown */}
           <UserDropdown 
-            user={{ displayName: user.displayName, role: user.role, email: user.email }}
+            user={{ displayName: displayName, role: effectiveRole ?? 'faculty', email: userEmail }}
             onLogout={handleLogout}
           />
         </div>
