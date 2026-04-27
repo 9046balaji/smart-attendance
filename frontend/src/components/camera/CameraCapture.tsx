@@ -10,12 +10,13 @@ interface CameraCaptureProps {
   isProcessing?: boolean;
   result?: {
     status: 'marked' | 'success' | 'error' | 'wrong_section' | 'low_confidence' | 'not_recognized';
-    message: string;
+    message?: string;
     studentName?: string;
     markedCount?: number;
     scanCount?: number;
     results?: Array<{
       status: string;
+      student_name?: string;
       studentName?: string;
       message?: string;
     }>;
@@ -32,12 +33,12 @@ export default function CameraCapture({
 }: CameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [permissionGranted, setPermissionGranted] = useState(false);
 
   useEffect(() => {
     let mounted = true;
+    let localStream: MediaStream | null = null;
 
     const startCamera = async () => {
       try {
@@ -50,7 +51,7 @@ export default function CameraCapture({
         });
 
         if (mounted) {
-          setStream(mediaStream);
+          localStream = mediaStream;
           setPermissionGranted(true);
           setError(null);
 
@@ -71,9 +72,7 @@ export default function CameraCapture({
 
     return () => {
       mounted = false;
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-      }
+      localStream?.getTracks().forEach(track => track.stop());
     };
   }, []);
 
@@ -192,9 +191,9 @@ export default function CameraCapture({
                     </span>
                     {result.results && result.results.length > 1 ? (
                       <div className="max-h-48 overflow-y-auto space-y-2 px-4 scrollbar-hide">
-                        {result.results.filter((r: any) => r.status === 'marked').map((r: any, i: number) => (
+                        {result.results.filter((r) => r.status === 'marked').map((r, i: number) => (
                           <div key={i} className="bg-emerald-500/20 border border-emerald-500/30 rounded-xl py-2 px-4 flex items-center justify-between animate-in slide-in-from-bottom-2" style={{ animationDelay: `${i * 100}ms` }}>
-                            <span className="text-white font-bold text-sm truncate">{r.studentName}</span>
+                            <span className="text-white font-bold text-sm truncate">{r.student_name || r.studentName}</span>
                             <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                           </div>
                         ))}
