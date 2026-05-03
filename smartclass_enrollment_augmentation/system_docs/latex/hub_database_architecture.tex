@@ -1,0 +1,1076 @@
+%=============================================================================
+%  SMARTCLASS HUB DATABASE ARCHITECTURE — TECHNICAL DOCUMENTATION
+%  Version 1.0 | May 2026
+%  Complete reference for PostgreSQL schema, ORM models, and temporal versioning
+%=============================================================================
+
+\documentclass[12pt,a4paper,openany]{report}
+
+%─── Packages ────────────────────────────────────────────────────────────────
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm, top=3cm, bottom=3cm, headheight=15pt]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{
+  shapes.geometric, shapes.multipart, shapes.symbols,
+  positioning, arrows.meta, calc, matrix, chains, scopes
+}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{mdframed}
+\usepackage[most,skins,breakable,listings]{tcolorbox}
+\usepackage{fontawesome5}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{parskip}
+
+%─── Colours ─────────────────────────────────────────────────────────────────
+\definecolor{PrimaryBlue}{RGB}{30,90,168}
+\definecolor{DeepBlue}{RGB}{15,55,110}
+\definecolor{AccentTeal}{RGB}{0,150,136}
+\definecolor{AccentOrange}{RGB}{230,81,0}
+\definecolor{AccentGreen}{RGB}{46,125,50}
+\definecolor{AccentRed}{RGB}{183,28,28}
+\definecolor{AccentPurple}{RGB}{81,45,168}
+\definecolor{LightGray}{RGB}{245,245,245}
+\definecolor{MidGray}{RGB}{200,200,200}
+\definecolor{DarkGray}{RGB}{66,66,66}
+\definecolor{CodeBg}{RGB}{250,250,250}
+\definecolor{NodeDB}{RGB}{46,125,50}
+\definecolor{NodeTable}{RGB}{0,150,136}
+
+%─── Header / Footer ─────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyhead[L]{\small\textcolor{PrimaryBlue}{\textbf{Hub Database Architecture}}}
+\fancyhead[R]{\small\textcolor{DarkGray}{\leftmark}}
+\fancyfoot[C]{\small\textcolor{DarkGray}{--- \thepage\ ---}}
+\fancyfoot[R]{\small\textcolor{MidGray}{Technical Documentation v1.0}}
+
+%─── Title Formatting ────────────────────────────────────────────────────────
+\titleformat{\chapter}[block]
+  {\normalfont\huge\bfseries\color{PrimaryBlue}}
+  {\thechapter}{1em}{}
+  [\vspace{2pt}\color{PrimaryBlue}\titlerule]
+
+\titleformat{\section}[block]
+  {\normalfont\Large\bfseries\color{DeepBlue}}
+  {\thesection}{1em}{}
+
+\titleformat{\subsection}[block]
+  {\normalfont\large\bfseries\color{AccentTeal}}
+  {\thesubsection}{1em}{}
+
+%─── Listings ────────────────────────────────────────────────────────────────
+\lstdefinestyle{codestyle}{
+  backgroundcolor=\color{CodeBg},
+  commentstyle=\color{MidGray}\ttfamily,
+  keywordstyle=\color{PrimaryBlue}\bfseries,
+  numberstyle=\tiny\color{MidGray},
+  stringstyle=\color{AccentOrange},
+  basicstyle=\ttfamily\small,
+  breakatwhitespace=false,
+  breaklines=true,
+  captionpos=b,
+  keepspaces=true,
+  numbers=left,
+  numbersep=5pt,
+  showspaces=false,
+  showstringspaces=false,
+  showtabs=false,
+  tabsize=2,
+  xleftmargin=0pt,
+  aboveskip=8pt,
+  belowskip=6pt
+}
+\lstset{style=codestyle}
+
+%─── Custom Boxes ────────────────────────────────────────────────────────────
+\tcbset{
+  infobox/.style={
+    colback=LightGray!50,
+    colframe=PrimaryBlue,
+    coltitle=white,
+    fonttitle=\bfseries,
+    left=8pt,
+    right=8pt,
+    top=6pt,
+    bottom=6pt,
+    arc=2pt
+  },
+  warnbox/.style={
+    colback=AccentRed!10,
+    colframe=AccentRed,
+    coltitle=white,
+    fonttitle=\bfseries,
+    left=8pt,
+    right=8pt,
+    top=6pt,
+    bottom=6pt,
+    arc=2pt
+  },
+  successbox/.style={
+    colback=AccentGreen!10,
+    colframe=AccentGreen,
+    coltitle=white,
+    fonttitle=\bfseries,
+    left=8pt,
+    right=8pt,
+    top=6pt,
+    bottom=6pt,
+    arc=2pt
+  }
+}
+
+%─── Table columns ───────────────────────────────────────────────────────────
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+%─── Helpers ─────────────────────────────────────────────────────────────────
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\tech}[1]{\textbf{\textcolor{PrimaryBlue}{#1}}}
+\newcommand{\table}[1]{\textbf{\textcolor{NodeTable}{#1}}}
+\newcommand{\column}[1]{\texttt{\textcolor{AccentOrange}{#1}}}
+\newcommand{\model}[1]{\textbf{\textcolor{AccentPurple}{#1}}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\onehalfspacing
+
+%=============================================================================
+%  DOCUMENT START
+%=============================================================================
+\begin{document}
+
+%─── Title Page ──────────────────────────────────────────────────────────────
+\begin{titlepage}
+  \pagecolor{DeepBlue}
+  \color{white}
+  \vspace*{3cm}
+  
+  \begin{center}
+    {\Huge\bfseries Hub Database Architecture}\\[10pt]
+    {\Large\bfseries Technical Documentation}\\[2cm]
+    
+    {\large PostgreSQL schema, SQLAlchemy ORM, temporal versioning, and operational queries}\\[5cm]
+    
+    \begin{tcolorbox}[enhanced, colback=PrimaryBlue!20, colframe=white, boxrule=2pt]
+      \textbf{SmartClass Enrollment Hub}\\[3pt]
+      Persistent storage for face embeddings and organizational hierarchies
+    \end{tcolorbox}
+    
+    \vfill
+    
+    {\small Version 1.0 — May 2026}\\[2pt]
+    {\small Development Team}\\[2pt]
+    {\small \today}
+  \end{center}
+  
+  \pagecolor{white}
+  \color{black}
+\end{titlepage}
+
+%─── Abstract ────────────────────────────────────────────────────────────────
+\chapter*{Executive Summary}
+\addcontentsline{toc}{chapter}{Executive Summary}
+
+The \textbf{SmartClass Hub Database} is a PostgreSQL-backed persistent store for all enrollment data, face embeddings, and organizational metadata. While the Enrollment Augmentation Pipeline (EAP) generates FAISS flat-file bundles for edge deployment, the Hub provides:
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Permanent audit trail} — Every enrollment, update, and re-enrollment is recorded
+  \item \textbf{Temporal versioning} — Track how student faces change over time without lossy deletion
+  \item \textbf{Organizational hierarchy} — University → Year → Branch → Section grouping
+  \item \textbf{Pgvector search} — Direct SQL queries on embeddings (cosine similarity, L2 distance)
+  \item \textbf{High-availability backup} — Full database replication and point-in-time recovery
+\end{enumerate}
+
+The Hub is \textbf{optional}: the EAP can run in flat FAISS-only mode without any database. However, for institutional deployments requiring audit compliance, temporal face tracking, and analytics, the Hub is essential.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\newpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+%=============================================================================
+%  CHAPTER 1 — INTRODUCTION
+%=============================================================================
+\chapter{Introduction}
+
+\section{Role of the Hub Database}
+
+The Hub Database serves as the \textbf{single source of truth} for:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Student enrollment records} with birth dates, registration numbers, organizational placement
+  \item \textbf{Face embeddings} with session versioning (v1 = initial, v2 = 6-month update, etc.)
+  \item \textbf{Organizational structures} modeling university hierarchies
+  \item \textbf{Audit trails} logging all mutations (inserts, updates, deletes)
+  \item \textbf{Analytics data} for reporting and compliance checks
+\end{itemize}
+
+\section{Design Principles}
+
+\begin{tcolorbox}[infobox, title={Core Database Design Principles}]
+\begin{enumerate}[leftmargin=*, label=\faIcon\ ]
+  \item \textbf{Immutability by default}: Historical versions are never deleted; instead, new versions are created
+  \item \textbf{Temporal tracking}: Every record knows when it was created and last updated
+  \item \textbf{Normalization}: Organizational hierarchy is self-referencing (no data duplication)
+  \item \textbf{Pgvector integration}: Native vector type for embedding similarity search
+  \item \textbf{Efficient indexing}: B-tree and GiST indices for fast lookups and vector queries
+  \item \textbf{ACID compliance}: Full transactional guarantees for consistency
+\end{enumerate}
+\end{tcolorbox}
+
+\section{Technology Stack}
+
+\begin{table}[h!]
+\centering
+\caption{Hub Database Technology Components}
+\begin{tabularx}{\textwidth}{L{3cm}L{4cm}L{7cm}}
+\toprule
+\textbf{Component} & \textbf{Technology} & \textbf{Purpose} \\
+\midrule
+Database engine & PostgreSQL 14+ & Relational data, ACID, pgvector extension \\
+Vector type & pgvector v0.4+ & Native 512-dim float32 vector storage \\
+ORM framework & SQLAlchemy 2.0 & Python object-relational mapping \\
+Connection pooling & sqlalchemy.pool & Efficient connection reuse (pool\_size=5, max\_overflow=10) \\
+Driver & psycopg v3 & Synchronous PostgreSQL adapter (psycopg[binary]) \\
+Migrations & Alembic & Schema versioning and evolution \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=============================================================================
+%  CHAPTER 2 — DATABASE SCHEMA
+%=============================================================================
+\chapter{Database Schema}
+
+\section{Schema Overview}
+
+The Hub schema consists of the following core tables:
+
+\begin{table}[h!]
+\centering
+\caption{Core Database Tables}
+\begin{tabularx}{\textwidth}{L{3.5cm}C{2cm}L{8cm}}
+\toprule
+\textbf{Table} & \textbf{Rows (est.)} & \textbf{Purpose} \\
+\midrule
+\table{organization\_node} & 100--500 & Hierarchical org structure (year → branch → section) \\
+\table{student} & 10K--100K & Student profiles and section assignment \\
+\table{face\_embedding} & 100K--2M & 512-dim embedding variants with temporal versioning \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Detailed Table Definitions}
+
+\subsection{organization\_node}
+
+Hierarchical tree of organizational units:
+
+\begin{lstlisting}[language=sql, caption={organization\_node table definition}]
+CREATE TABLE organization_node (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    node_type ENUM('university', 'year', 'branch', 'section'),
+    name VARCHAR(100) NOT NULL,
+    full_path VARCHAR(500) NOT NULL UNIQUE,
+    parent_id UUID REFERENCES organization_node(id) ON DELETE SET NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX ix_org_path_prefix ON organization_node(full_path text_pattern_ops);
+\end{lstlisting}
+
+\textbf{Example data}:
+\begin{lstlisting}[language=sql, caption={organization\_node example rows}]
+id              | node_type | name | full_path       | parent_id
+───────────────────────────────────────────────────────────────────────
+abc-def-ghi     | university| VFSTR| VFSTR           | NULL
+jkl-mno-pqr     | year      | 2026 | 2026            | abc-def-ghi
+stu-vwx-yz1     | branch    | CSE  | 2026/CSE        | jkl-mno-pqr
+abc-def-ghi-2   | section   | A    | 2026/CSE/A      | stu-vwx-yz1
+abc-def-ghi-3   | section   | B    | 2026/CSE/B      | stu-vwx-yz1
+\end{lstlisting}
+
+\subsection{student}
+
+Core student record:
+
+\begin{lstlisting}[language=sql, caption={student table definition}]
+CREATE TABLE student (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    student_id VARCHAR(50) NOT NULL UNIQUE,
+    name VARCHAR(200) NOT NULL DEFAULT '',
+    roll_number VARCHAR(50) NOT NULL DEFAULT '',
+    dob VARCHAR(20),
+    section_id UUID REFERENCES organization_node(id) ON DELETE SET NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+CREATE INDEX ix_student_id ON student(student_id);
+CREATE INDEX ix_section_id ON student(section_id);
+\end{lstlisting}
+
+\textbf{Example data}:
+\begin{lstlisting}[language=sql, caption={student example rows}]
+id              | student_id  | name           | roll_number | section_id    | is_active
+──────────────────────────────────────────────────────────────────────────────────────────
+xyz-001-abc     | CS2026001   | Anjali Kumar   | R001        | abc-def-ghi-2 | true
+xyz-002-def     | CS2026002   | Ravi Sharma    | R002        | abc-def-ghi-2 | true
+\end{lstlisting}
+
+\subsection{face\_embedding}
+
+Face embedding vectors with temporal versioning:
+
+\begin{lstlisting}[language=sql, caption={face\_embedding table definition}]
+CREATE TABLE face_embedding (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    student_id VARCHAR(50) NOT NULL
+        REFERENCES student(student_id) ON DELETE CASCADE,
+    session_version INTEGER NOT NULL DEFAULT 1,
+    vector VECTOR(512) NOT NULL,
+    session_timestamp TIMESTAMP WITH TIME ZONE NOT NULL,
+    enrollment_ts TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    quality_score FLOAT DEFAULT 0.0,
+    variant_count INTEGER DEFAULT 0,
+    source_img_hash VARCHAR(64),
+    model_version VARCHAR(100) DEFAULT 'w600k_mbf.onnx',
+    is_active BOOLEAN DEFAULT TRUE
+);
+
+CREATE INDEX ix_fe_student_active ON face_embedding(student_id, is_active);
+CREATE INDEX ix_fe_session_lookup ON face_embedding(student_id, session_version, is_active);
+\end{lstlisting}
+
+\textbf{Key points}:
+\begin{itemize}[leftmargin=*]
+  \item \code{VECTOR(512)}: pgvector type for L2-normalized embeddings
+  \item \code{student\_id}: references \code{student.student\_id} (string FK, not UUID)
+  \item \code{session\_version}: 1 (initial), 2 (6-month update), etc.
+  \item Multiple rows per student per session — one row per accepted variant
+  \item Both old and new sessions remain \code{is\_active=TRUE} for temporal coverage
+  \item \code{model\_version}: tracks ONNX model used (embeddings are model-specific)
+\end{itemize}
+
+\subsection{Audit Log (JSONL flat file)}
+
+All mutations are recorded as a line-delimited JSON audit trail written to
+\code{faiss\_bundle/audit\_log.jsonl}. This is a flat file, \textbf{not} a database table.
+
+\begin{lstlisting}[language=json, caption={audit\_log.jsonl example entries}]
+{"ts": 1714234567.89, "event": "student_enrolled",
+ "student_id": "CS2026001", "variants_accepted": 28}
+{"ts": 1714234568.12, "event": "student_updated",
+ "student_id": "CS2026002", "session_version": 2}
+{"ts": 1714234570.00, "event": "embedding_deactivated",
+ "student_id": "CS2026001", "session_version": 1}
+\end{lstlisting}
+
+\section{Relationships Diagram}
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  >=Stealth, scale=0.9,
+  table/.style={rectangle, draw=NodeTable, fill=NodeTable!10, minimum width=2.5cm, minimum height=0.6cm, font=\small\bfseries},
+  field/.style={font=\tiny},
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt, color=PrimaryBlue}
+]
+
+  % Tables
+  \node[table] (org) {organization\_node};
+  \node[table, below=2.2cm of org] (student) {student};
+  \node[table, right=3.5cm of student] (embedding) {face\_embedding};
+  \node[table, below=2.2cm of student] (audit) {enrollment\_audit};
+  
+  % Fields (simplified)
+  \node[field, below=0.3cm of org] {id, name, full\_path};
+  \node[field, below=0.3cm of student] {id, student\_id, name};
+  \node[field, below=0.3cm of embedding] {id, embedding\_vector};
+  \node[field, below=0.3cm of audit] {id, action, resource\_type};
+  
+  % Arrows
+  \draw[arr] (org) -- (student) 
+    node[midway, above, font=\tiny]{organization\_node\_id};
+  \draw[arr] (student) -- (embedding)
+    node[midway, above, font=\tiny]{student\_id};
+  \draw[arr] (student) -| (audit)
+    node[midway, above, font=\tiny]{resource\_id};
+
+\end{tikzpicture}
+\caption{Database relationship diagram}
+\label{fig:db_relationships}
+\end{figure}
+
+%=============================================================================
+%  CHAPTER 3 — SQLALCHEMY ORM MODELS
+%=============================================================================
+\chapter{SQLAlchemy ORM Models}
+
+\section{Overview}
+
+The Hub uses SQLAlchemy 2.0 with the new \code{Mapped}/\code{mapped\_column} API for type-safe, fully-annotated models.
+
+\section{Base Declarative Class}
+
+\begin{lstlisting}[language=python, caption={SQLAlchemy declarative base}]
+from sqlalchemy.orm import DeclarativeBase
+
+class Base(DeclarativeBase):
+    """Base for all ORM models."""
+    pass
+\end{lstlisting}
+
+\section{Model Definitions}
+
+\subsection{OrganizationNode Model}
+
+\begin{lstlisting}[language=python, caption={OrganizationNode ORM model}]
+from sqlalchemy import DateTime, Enum as SAEnum, ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import UUID
+from datetime import datetime
+import uuid
+import enum
+
+class NodeType(enum.Enum):
+    university = "university"
+    year = "year"
+    branch = "branch"
+    section = "section"
+
+class OrganizationNode(Base):
+    """Hierarchical organizational unit."""
+    __tablename__ = "organization_node"
+    __table_args__ = (
+        UniqueConstraint("full_path", name="uq_org_node_path"),
+        Index(
+            "ix_org_path_prefix",
+            "full_path",
+            postgresql_ops={"full_path": "text_pattern_ops"},
+        ),
+    )
+    
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), 
+        primary_key=True, 
+        default=uuid.uuid4
+    )
+    node_type: Mapped[NodeType] = mapped_column(
+        SAEnum(NodeType, name="node_type_enum"), 
+        nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("organization_node.id", ondelete="SET NULL"),
+        nullable=True
+    )
+    full_path: Mapped[str] = mapped_column(String(500), nullable=False, unique=True)
+    year_num: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default="now()"
+    )
+    
+    # Relationships
+    students: Mapped[list["Student"]] = relationship(
+        back_populates="section"
+    )
+    children: Mapped[list["OrganizationNode"]] = relationship(
+        back_populates="parent",
+        foreign_keys="OrganizationNode.parent_id"
+    )
+    parent: Mapped["OrganizationNode | None"] = relationship(
+        remote_side="OrganizationNode.id",
+        back_populates="children",
+        foreign_keys="OrganizationNode.parent_id"
+    )
+\end{lstlisting}
+
+\subsection{Student Model}
+
+\begin{lstlisting}[language=python, caption={Student ORM model}]
+from datetime import date
+
+class Student(Base):
+    """Student enrollment record."""
+    __tablename__ = "student"
+    
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4
+    )
+    student_id: Mapped[str] = mapped_column(
+        String(50), unique=True, nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    roll_number: Mapped[str] = mapped_column(String(50), nullable=False, default="")
+    dob: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    
+    section_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("organization_node.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
+    
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default="now()"
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default="now()", onupdate="now()"
+    )
+    
+    # Relationships
+    section: Mapped[OrganizationNode | None] = relationship(
+        back_populates="students"
+    )
+    embeddings: Mapped[list["FaceEmbedding"]] = relationship(
+        back_populates="student_rel"
+    )
+\end{lstlisting}
+
+\subsection{FaceEmbedding Model}
+
+\begin{lstlisting}[language=python, caption={FaceEmbedding ORM model}]
+try:
+    from pgvector.sqlalchemy import Vector
+    _PGVECTOR_OK = True
+except ImportError:
+    Vector = None  # type: ignore
+    _PGVECTOR_OK = False
+
+class FaceEmbedding(Base):
+    """Face embedding variant — one row per accepted augmented variant."""
+    __tablename__ = "face_embedding"
+    __table_args__ = (
+        Index("ix_fe_student_active", "student_id", "is_active"),
+        Index("ix_fe_session_lookup", "student_id", "session_version", "is_active"),
+    )
+    
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4
+    )
+    # String FK referencing student.student_id (not UUID to student.id)
+    student_id: Mapped[str] = mapped_column(
+        String(50),
+        ForeignKey("student.student_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    
+    # Vector storage (falls back to Text if pgvector not installed)
+    vector: Mapped[object] = mapped_column(Vector(512), nullable=False)
+    
+    # Temporal versioning
+    session_version: Mapped[int] = mapped_column(Integer, default=1)
+    session_timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    enrollment_ts: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default="now()"
+    )
+    
+    # Metadata
+    quality_score: Mapped[float] = mapped_column(Float, default=0.0)
+    variant_count: Mapped[int] = mapped_column(Integer, default=0)
+    source_img_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    model_version: Mapped[str] = mapped_column(
+        String(100), default="w600k_mbf.onnx"
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    
+    # Relationships
+    student_rel: Mapped[Student] = relationship(back_populates="embeddings")
+\end{lstlisting}
+
+\section{Model Usage Examples}
+
+\subsection{Enroll a Student via DatabaseManager}
+
+The recommended way to create records is through \code{DatabaseManager}, which handles hierarchy creation, upserts, and locking automatically:
+
+\begin{lstlisting}[language=python, caption={Enroll student via DatabaseManager}]
+from hub.database_manager import DatabaseManager
+import numpy as np
+
+db = DatabaseManager("postgresql+psycopg://user:pass@localhost/smartclass")
+
+# 1. Create student + section hierarchy
+student = db.upsert_student_hierarchy(
+    year=2026, branch="CSE", section="A",
+    student_data={
+        "student_id": "CS2026001",
+        "name": "Anjali Kumar",
+        "roll_number": "R001",
+        "dob": "2004-05-15"
+    }
+)
+
+# 2. Store all accepted variant embeddings (one row per variant)
+embeddings = [np.random.randn(512).astype(np.float32) for _ in range(18)]
+count = db.add_face_embeddings(
+    student_id="CS2026001",
+    embeddings=embeddings,
+    session_timestamp=datetime.now(timezone.utc),
+    quality_score=0.92,
+    variant_count=18,
+    session_version=1
+)
+print(f"Stored {count} embedding rows")  # 18
+\end{lstlisting}
+
+\subsection{Query Students by Organization}
+
+\begin{lstlisting}[language=python, caption={Query students by section via DatabaseManager}]
+from hub.database_manager import DatabaseManager
+
+db = DatabaseManager("postgresql+psycopg://user:pass@localhost/smartclass")
+
+# Get all active students in a section (returns detached Student objects)
+students = db.get_students_in_subtree("2026/CSE/A")
+print(f"Found {len(students)} students")
+
+# Can also query a whole branch or year
+branch_students = db.get_students_in_subtree("2026/CSE")
+all_students    = db.get_students_in_subtree("ALL")
+\end{lstlisting}
+
+\subsection{Query Embeddings for Edge Compilation}
+
+\begin{lstlisting}[language=python, caption={Fetch embeddings for FAISS index build}]
+from hub.database_manager import DatabaseManager
+import numpy as np
+
+db = DatabaseManager("postgresql+psycopg://user:pass@localhost/smartclass")
+
+# Returns {student_id: [{"version": N, "vector": np.ndarray, ...}, ...]}
+rows = db.get_active_embedding_rows_for_target("2026/CSE/A")
+
+for student_id, emb_list in rows.items():
+    print(f"{student_id}: {len(emb_list)} active embedding rows")
+\end{lstlisting}
+
+%=============================================================================
+%  CHAPTER 4 — TEMPORAL VERSIONING STRATEGY
+%=============================================================================
+\chapter{Temporal Versioning Strategy}
+
+\section{The Problem: Temporal Face Changes}
+
+Students' faces change over time due to:
+
+\begin{itemize}[leftmargin=*]
+  \item Haircuts and styling changes
+  \item Weight loss or gain
+  \item Facial hair growth
+  \item Glasses adoption or removal
+  \item Aging over the 4-year degree
+\end{itemize}
+
+A naive approach (delete old embedding, insert new) causes recognition failure: a student who changed appearance 6 months ago would be completely unrecognizable if we only kept the newest embedding.
+
+\section{Solution: Keep All Versions, Mark Deletions}
+
+\begin{tcolorbox}[successbox, title={Temporal Versioning: History Not Deletion}]
+\begin{enumerate}[leftmargin=*, label=\faCheckCircle\ ]
+  \item \textbf{Initial enrollment (Jan 2026)} → \code{session\_version=1}, \code{is\_active=true}
+  \item \textbf{Student re-photos (Jul 2026)} → New \code{session\_version=2}, \code{is\_active=true}
+  \item \textbf{Both embeddings kept} — No deletion, both rows remain
+  \item \textbf{Edge compiler sees both} — FAISS index includes both v1 and v2
+  \item \textbf{Recognition works for both} — Old face (Jan) and new face (Jul) both matchable
+\end{enumerate}
+\end{tcolorbox}
+
+\section{Operational Queries}
+
+\subsection{Find Students with Multiple Versions}
+
+\begin{lstlisting}[language=sql, caption={Query: Re-enrolled students}]
+SELECT 
+    s.student_id,
+    s.name,
+    COUNT(DISTINCT fe.session_version) as num_versions,
+    STRING_AGG(
+        DISTINCT fe.session_version::TEXT, ', ' ORDER BY fe.session_version::TEXT
+    ) as versions,
+    MIN(fe.enrollment_ts) as first_enrolled,
+    MAX(fe.enrollment_ts) as last_enrolled
+FROM student s
+JOIN face_embedding fe ON s.student_id = fe.student_id
+WHERE fe.is_active = true
+GROUP BY s.id, s.student_id, s.name
+HAVING COUNT(DISTINCT fe.session_version) > 1
+ORDER BY last_enrolled DESC;
+\end{lstlisting}
+
+\subsection{Deactivate Old Session (If Needed)}
+
+In rare cases where an old embedding should be deactivated:
+
+\begin{lstlisting}[language=sql, caption={Deactivate old session}]
+UPDATE face_embedding
+SET is_active = false
+WHERE student_id = 'CS2026001'
+  AND session_version = 1;
+\end{lstlisting}
+
+\section{FAISS Bundle Generation with Versioning}
+
+The edge compiler includes all active embeddings:
+
+\begin{lstlisting}[language=python, caption={Generate FAISS with versioning}]
+async def build_faiss_with_versioning(session: Session):
+    """Build FAISS index including all active variant rows (all sessions)."""
+    
+    # Fetch all active embedding rows (across all versions and variants)
+    stmt = (
+        select(Student, FaceEmbedding)
+        .join(FaceEmbedding, Student.student_id == FaceEmbedding.student_id)
+        .where(
+            (FaceEmbedding.is_active == True)
+            & (Student.is_active == True)
+        )
+        .order_by(Student.student_id, FaceEmbedding.session_version)
+    )
+    
+    records = session.execute(stmt).all()
+    
+    # Collect embeddings
+    embeddings = []
+    student_map = []
+    idx = 0
+    
+    for student, embedding in records:
+        embeddings.append(np.array(embedding.vector, dtype=np.float32))
+        student_map.append({
+            'student_id': student.student_id,
+            'embedding_idx': idx,
+            'session_version': embedding.session_version
+        })
+        idx += 1
+    
+    # Build FAISS
+    embeddings_array = np.array(embeddings)
+    index = faiss.IndexFlatIP(512)
+    index.add(embeddings_array)
+    
+    return index, student_map
+\end{lstlisting}
+
+%=============================================================================
+%  CHAPTER 5 — DATABASE OPERATIONS
+%=============================================================================
+\chapter{Database Operations and Queries}
+
+\section{Connection and Pooling}
+
+\begin{lstlisting}[language=python, caption={Database engine setup}]
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+# Use psycopg v3 driver (postgresql+psycopg://)
+DATABASE_URL = "postgresql+psycopg://user:password@localhost/smartclass"
+
+engine = create_engine(
+    DATABASE_URL,
+    pool_size=5,          # Default pool size
+    max_overflow=10,       # Extra connections allowed
+    pool_pre_ping=True,   # Test connection before using
+    echo=False            # Set to True for SQL logging
+)
+
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+def get_session() -> Session:
+    """Get a new database session."""
+    return SessionLocal()
+\end{lstlisting}
+
+\section{Bulk Operations}
+
+\subsection{Bulk Insert Students}
+
+\begin{lstlisting}[language=python, caption={Bulk insert students via DatabaseManager}]
+from hub.database_manager import DatabaseManager
+
+db = DatabaseManager("postgresql+psycopg://user:pass@localhost/smartclass")
+
+student_records = [
+    {"student_id": "CS2026001", "name": "Anjali Kumar", "roll_number": "R001"},
+    {"student_id": "CS2026002", "name": "Ravi Sharma",  "roll_number": "R002"},
+]
+
+for r in student_records:
+    db.upsert_student_hierarchy(
+        year=2026, branch="CSE", section="A",
+        student_data=r
+    )
+\end{lstlisting}
+
+\subsection{Bulk Insert Face Embeddings}
+
+\begin{lstlisting}[language=python, caption={Bulk insert embeddings via DatabaseManager}]
+from hub.database_manager import DatabaseManager
+from datetime import datetime, timezone
+import numpy as np
+
+db = DatabaseManager("postgresql+psycopg://user:pass@localhost/smartclass")
+
+# All accepted variant embeddings for a student
+accepted_embeddings = [np.random.randn(512).astype(np.float32) for _ in range(18)]
+
+count = db.add_face_embeddings(
+    student_id="CS2026001",
+    embeddings=accepted_embeddings,
+    session_timestamp=datetime.now(timezone.utc),
+    quality_score=0.92,
+    variant_count=18,
+    model_version="w600k_mbf.onnx",
+    session_version=1
+)
+print(f"Inserted {count} embedding rows")  # 18
+\end{lstlisting}
+
+\section{Analytics Queries}
+
+\subsection{Enrollment Status Summary}
+
+\begin{lstlisting}[language=sql, caption={Enrollment summary}]
+SELECT 
+    org.full_path,
+    COUNT(DISTINCT s.id) as total_students,
+    COUNT(DISTINCT fe.id) as total_embeddings,
+    COUNT(DISTINCT CASE WHEN fe.session_version = 1 THEN fe.id END) as session1,
+    COUNT(DISTINCT CASE WHEN fe.session_version > 1 THEN fe.id END) as re_enrolled,
+    AVG(fe.quality_score) as avg_quality_score,
+    AVG(fe.variant_count) as avg_variant_count
+FROM organization_node org
+LEFT JOIN student s ON s.section_id = org.id
+LEFT JOIN face_embedding fe ON fe.student_id = s.student_id AND fe.is_active = true
+WHERE org.node_type = 'section'
+GROUP BY org.full_path
+ORDER BY org.full_path;
+\end{lstlisting}
+
+\subsection{Low-Quality Enrollments}
+
+\begin{lstlisting}[language=sql, caption={Quality check query}]
+SELECT 
+    s.student_id,
+    s.name,
+    org.full_path,
+    fe.session_version,
+    fe.quality_score,
+    fe.variant_count,
+    fe.enrollment_ts
+FROM student s
+JOIN organization_node org ON s.section_id = org.id
+JOIN face_embedding fe ON fe.student_id = s.student_id
+WHERE fe.is_active = true
+  AND fe.quality_score < 0.70
+ORDER BY fe.quality_score ASC;
+\end{lstlisting}
+
+\subsection{Embedding Statistics by Section}
+
+\begin{lstlisting}[language=sql, caption={Embedding statistics}]
+SELECT 
+    org.full_path,
+    percentile_cont(0.25) WITHIN GROUP (ORDER BY fe.quality_score) as q1,
+    percentile_cont(0.50) WITHIN GROUP (ORDER BY fe.quality_score) as median,
+    percentile_cont(0.75) WITHIN GROUP (ORDER BY fe.quality_score) as q3,
+    MIN(fe.quality_score) as min_score,
+    MAX(fe.quality_score) as max_score
+FROM organization_node org
+JOIN student s ON s.section_id = org.id
+JOIN face_embedding fe ON fe.student_id = s.student_id AND fe.is_active = true
+WHERE org.node_type = 'section'
+GROUP BY org.full_path
+ORDER BY org.full_path;
+\end{lstlisting}
+
+%=============================================================================
+%  CHAPTER 6 — MIGRATIONS AND SCHEMA EVOLUTION
+%=============================================================================
+\chapter{Migrations and Schema Evolution}
+
+\section{Alembic for Version Control}
+
+Database schema changes are managed with Alembic:
+
+\begin{lstlisting}[language=bash, caption={Alembic initialization}]
+# Initialize Alembic in project
+alembic init alembic
+
+# Autogenerate migration from ORM models
+alembic revision --autogenerate -m "Add face_embedding table"
+
+# Apply migration
+alembic upgrade head
+
+# Rollback last migration
+alembic downgrade -1
+\end{lstlisting}
+
+\section{Example Migration: Add pgvector Extension}
+
+\begin{lstlisting}[language=python, caption={Migration: Enable pgvector}]
+from alembic import op
+import sqlalchemy as sa
+
+def upgrade() -> None:
+    # Enable pgvector extension
+    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    
+    # Create face_embedding table with VECTOR type
+    op.create_table(
+        'face_embedding',
+        sa.Column('id', sa.UUID(), nullable=False),
+        sa.Column('student_id', sa.UUID(), nullable=False),
+        sa.Column('embedding_vector', 
+                  sa.dialects.postgresql.vector, nullable=False),
+        sa.ForeignKeyConstraint(['student_id'], ['student.id']),
+        sa.PrimaryKeyConstraint('id'),
+        sa.UniqueConstraint('student_id', 'session_version')
+    )
+    
+    # Create IVFFlat index for cosine similarity
+    op.execute(
+        "CREATE INDEX ix_embedding_cosine "
+        "ON face_embedding "
+        "USING ivfflat (embedding_vector vector_cosine_ops) "
+        "WITH (lists = 100)"
+    )
+
+def downgrade() -> None:
+    op.drop_table('face_embedding')
+    op.execute("DROP EXTENSION IF EXISTS vector")
+\end{lstlisting}
+
+%=============================================================================
+%  CHAPTER 7 — BACKUP AND RECOVERY
+%=============================================================================
+\chapter{Backup and Recovery}
+
+\section{Full Database Backup}
+
+\begin{lstlisting}[language=bash, caption={PostgreSQL backup}]
+# Full backup
+pg_dump -U smartclass_admin smartclass > smartclass_backup.sql
+
+# Compressed backup
+pg_dump -U smartclass_admin smartclass | gzip > smartclass_backup.sql.gz
+
+# Backup with custom format (faster restore)
+pg_dump -U smartclass_admin -Fc smartclass > smartclass_backup.dump
+\end{lstlisting}
+
+\section{Point-in-Time Recovery}
+
+\begin{lstlisting}[language=bash, caption={PITR setup}]
+# Enable WAL archiving in postgresql.conf
+wal_level = replica
+archive_mode = on
+archive_command = 'test ! -f /backup/wal_archive/%f && cp %p /backup/wal_archive/%f'
+
+# Perform base backup
+pg_basebackup -D /backup/smartclass_base -Fp -Xs
+
+# To recover to specific time
+pg_restore -U smartclass_admin -d smartclass /backup/smartclass_backup.dump \
+           -t 'YYYYMMDD HH:MM:SS'
+\end{lstlisting}
+
+\section{Incremental Backup Strategy}
+
+Recommended backup retention:
+
+\begin{table}[h!]
+\centering
+\caption{Backup Retention Policy}
+\begin{tabularx}{\textwidth}{L{3cm}C{3cm}L{6cm}}
+\toprule
+\textbf{Backup Type} & \textbf{Frequency} & \textbf{Retention} \\
+\midrule
+Full backup & Daily (02:00 UTC) & Last 7 days \\
+Incremental backup & Every 6 hours & Last 3 days \\
+WAL archive & Continuous & Last 30 days \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=============================================================================
+%  CHAPTER 8 — PERFORMANCE TUNING
+%=============================================================================
+\chapter{Performance Tuning}
+
+\section{PostgreSQL Configuration}
+
+Critical parameters in \code{postgresql.conf}:
+
+\begin{table}[h!]
+\centering
+\caption{PostgreSQL Performance Parameters}
+\begin{tabularx}{\textwidth}{L{4cm}C{2cm}L{6cm}}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Rationale} \\
+\midrule
+\code{shared\_buffers} & 25\% RAM & Buffer pool for hot data \\
+\code{effective\_cache\_size} & 75\% RAM & Query planner cost model \\
+\code{work\_mem} & 512 MB & Sort/hash working memory \\
+\code{maintenance\_work\_mem} & 2 GB & Index creation memory \\
+\code{random\_page\_cost} & 1.1 & SSD-friendly (not HDD) \\
+\code{max\_wal\_size} & 4 GB & WAL retention before checkpoint \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Connection Pool Sizing}
+
+The \code{DatabaseManager} is initialized with \code{pool\_size=5} and
+\code{max\_overflow=10}, giving a maximum of 15 concurrent database connections.
+For deployments with many concurrent pipeline workers, increase these values:
+
+\begin{lstlisting}[language=python, caption={Custom pool sizing}]
+db = DatabaseManager(
+    "postgresql+psycopg://user:pass@localhost/smartclass"
+)
+# To override pool size, pass a custom engine:
+from sqlalchemy import create_engine
+engine = create_engine(url, pool_size=20, max_overflow=40, pool_pre_ping=True)
+\end{lstlisting}
+
+\end{document}
