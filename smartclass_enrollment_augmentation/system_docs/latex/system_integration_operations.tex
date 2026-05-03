@@ -1,0 +1,542 @@
+%=============================================================================
+%  SMARTCLASS SYSTEM INTEGRATION AND OPERATIONS GUIDE
+%  Version 1.0 | May 2026
+%  Comprehensive guide for deployment, integration, and operational procedures
+%=============================================================================
+
+\documentclass[12pt,a4paper,openany]{report}
+
+%─── Packages ────────────────────────────────────────────────────────────────
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm, top=3cm, bottom=3cm, headheight=15pt]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, calc, matrix, chains, scopes, shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{mdframed}
+\usepackage[most,skins,breakable,listings]{tcolorbox}
+\usepackage{fontawesome5}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{parskip}
+
+%─── Colours ─────────────────────────────────────────────────────────────────
+\definecolor{PrimaryBlue}{RGB}{30,90,168}
+\definecolor{DeepBlue}{RGB}{15,55,110}
+\definecolor{AccentTeal}{RGB}{0,150,136}
+\definecolor{AccentOrange}{RGB}{230,81,0}
+\definecolor{AccentGreen}{RGB}{46,125,50}
+\definecolor{AccentRed}{RGB}{183,28,28}
+\definecolor{LightGray}{RGB}{245,245,245}
+\definecolor{MidGray}{RGB}{200,200,200}
+\definecolor{DarkGray}{RGB}{66,66,66}
+\definecolor{CodeBg}{RGB}{250,250,250}
+
+%─── Header / Footer ─────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyhead[L]{\small\textcolor{PrimaryBlue}{\textbf{System Integration and Operations}}}
+\fancyhead[R]{\small\textcolor{DarkGray}{\leftmark}}
+\fancyfoot[C]{\small\textcolor{DarkGray}{--- \thepage\ ---}}
+\fancyfoot[R]{\small\textcolor{MidGray}{Technical Documentation v1.0}}
+
+%─── Title Formatting ────────────────────────────────────────────────────────
+\titleformat{\chapter}[block]
+  {\normalfont\huge\bfseries\color{PrimaryBlue}}
+  {\thechapter}{1em}{}
+  [\vspace{2pt}\color{PrimaryBlue}\titlerule]
+
+\titleformat{\section}[block]
+  {\normalfont\Large\bfseries\color{DeepBlue}}
+  {\thesection}{1em}{}
+
+\titleformat{\subsection}[block]
+  {\normalfont\large\bfseries\color{AccentTeal}}
+  {\thesubsection}{1em}{}
+
+%─── Listings ────────────────────────────────────────────────────────────────
+\lstdefinestyle{codestyle}{
+  backgroundcolor=\color{CodeBg},
+  commentstyle=\color{MidGray}\ttfamily,
+  keywordstyle=\color{PrimaryBlue}\bfseries,
+  numberstyle=\tiny\color{MidGray},
+  stringstyle=\color{AccentOrange},
+  basicstyle=\ttfamily\small,
+  breakatwhitespace=false,
+  breaklines=true,
+  captionpos=b,
+  keepspaces=true,
+  numbers=left,
+  numbersep=5pt,
+  showspaces=false,
+  showstringspaces=false,
+  showtabs=false,
+  tabsize=2,
+  xleftmargin=0pt,
+  aboveskip=8pt,
+  belowskip=6pt
+}
+\lstset{style=codestyle}
+
+%─── Custom Boxes ────────────────────────────────────────────────────────────
+\tcbset{
+  infobox/.style={
+    colback=LightGray!50,
+    colframe=PrimaryBlue,
+    coltitle=white,
+    fonttitle=\bfseries,
+    left=8pt,
+    right=8pt,
+    top=6pt,
+    bottom=6pt,
+    arc=2pt
+  },
+  warnbox/.style={
+    colback=AccentRed!10,
+    colframe=AccentRed,
+    coltitle=white,
+    fonttitle=\bfseries,
+    left=8pt,
+    right=8pt,
+    top=6pt,
+    bottom=6pt,
+    arc=2pt
+  },
+  successbox/.style={
+    colback=AccentGreen!10,
+    colframe=AccentGreen,
+    coltitle=white,
+    fonttitle=\bfseries,
+    left=8pt,
+    right=8pt,
+    top=6pt,
+    bottom=6pt,
+    arc=2pt
+  }
+}
+
+%─── Table columns ───────────────────────────────────────────────────────────
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+%─── Helpers ─────────────────────────────────────────────────────────────────
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\tech}[1]{\textbf{\textcolor{PrimaryBlue}{#1}}}
+\newcommand{\cmd}[1]{\texttt{\textcolor{AccentOrange}{#1}}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\onehalfspacing
+
+%=============================================================================
+%  DOCUMENT START
+%=============================================================================
+\begin{document}
+
+%─── Title Page ──────────────────────────────────────────────────────────────
+\begin{titlepage}
+  \pagecolor{DeepBlue}
+  \color{white}
+  \vspace*{3cm}
+  
+  \begin{center}
+    {\Huge\bfseries System Integration and Operations}\\[10pt]
+    {\Large\bfseries Technical Documentation}\\[2cm]
+    
+    {\large End-to-end deployment, integration patterns, and operational runbooks}\\[5cm]
+    
+    \begin{tcolorbox}[enhanced, colback=PrimaryBlue!20, colframe=white, boxrule=2pt]
+      \textbf{SmartClass Enrollment System}\\[3pt]
+      Complete guide for system administrators and operators
+    \end{tcolorbox}
+    
+    \vfill
+    
+    {\small Version 1.0 — May 2026}\\[2pt]
+    {\small Development Team}\\[2pt]
+    {\small \today}
+  \end{center}
+  
+  \pagecolor{white}
+  \color{black}
+\end{titlepage}
+
+%─── Abstract ────────────────────────────────────────────────────────────────
+\chapter*{Executive Summary}
+\addcontentsline{toc}{chapter}{Executive Summary}
+
+This document provides comprehensive operational guidance for the SmartClass enrollment system, including deployment strategies, integration patterns, edge device management, and troubleshooting procedures. It covers:
+
+\begin{enumerate}[leftmargin=*]
+  \item Complete system deployment (EAP, Hub DB, Edge Nodes, Central API)
+  \item Integration workflows for bundling EAP → Hub → FAISS → Edge
+  \item Edge device configuration and FAISS bundle deployment
+  \item Monitoring, alerting, and observability
+  \item Disaster recovery and backup procedures
+  \item Troubleshooting common issues
+\end{enumerate}
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\newpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+%=============================================================================
+%  CHAPTER 1 — SYSTEM ARCHITECTURE OVERVIEW
+%=============================================================================
+\chapter{System Architecture Overview}
+
+\section{Complete Component Stack}
+
+Figure~\ref{fig:complete_arch} shows all components and their interactions:
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  >=Stealth,
+  layer/.style={rectangle, rounded corners, draw=PrimaryBlue, fill=LightGray!50, minimum width=4cm, minimum height=0.8cm, font=\small\bfseries},
+  component/.style={rectangle, rounded corners, draw=AccentTeal, fill=AccentTeal!10, minimum width=1.8cm, minimum height=0.6cm, font=\footnotesize},
+  storage/.style={rectangle, draw=AccentOrange, fill=AccentOrange!10, minimum width=1.8cm, minimum height=0.6cm, font=\footnotesize},
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt}
+]
+
+  % Layer 1: Enrollment
+  \node[layer] (eap) {Enrollment Augmentation Pipeline};
+  
+  % Layer 2: Storage
+  \node[layer, below=0.8cm of eap] (storage) {Storage Layer};
+  \node[storage, left=3cm of storage] (hub) {Hub Database (PostgreSQL)};
+  \node[storage, right=3cm of storage] (artifacts) {ML Artifacts};
+  
+  % Layer 3: Central API
+  \node[layer, below=0.8cm of storage] (api) {Central API Server};
+  
+  % Layer 4: Edge Deployment
+  \node[layer, below=0.8cm of api] (edge) {Edge Nodes};
+  \node[component, left=2.5cm of edge] (device1) {Classroom A};
+  \node[component, right=2.5cm of edge] (device3) {Classroom C};
+  
+  % Arrows
+  \draw[arr] (eap) -- (hub);
+  \draw[arr] (eap) -- (artifacts);
+  \draw[arr] (hub) -- (api);
+  \draw[arr] (api) -- (device1);
+  \draw[arr] (api) -- (device3);
+
+\end{tikzpicture}
+\caption{Complete SmartClass system architecture with all layers}
+\label{fig:complete_arch}
+\end{figure}
+
+\section{Data Flow Diagram}
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  >=Stealth, node distance=1.2cm,
+  process/.style={rectangle, rounded corners, draw=AccentTeal, fill=AccentTeal!10, minimum width=2cm, minimum height=0.5cm, font=\tiny},
+  storage/.style={trapezium, trapezium left angle=80, trapezium right angle=100, draw=AccentOrange, fill=AccentOrange!10, minimum width=1.8cm, font=\tiny},
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt}
+]
+
+  % Students
+  \node[storage] (csv) {Student CSV};
+  \node[storage, right=1cm of csv] (photos) {Photos};
+  
+  % EAP
+  \node[process, below=1cm of csv] (eap) {Enrollment Augmentation};
+  
+  % Artifacts
+  \node[storage, below=1cm of eap, xshift=-2cm] (faiss) {FAISS Bundle};
+  \node[storage, below=1cm of eap, xshift=0cm] (hub) {Hub DB};
+  \node[storage, below=1cm of eap, xshift=2cm] (audit) {Audit Log};
+  
+  % Central API
+  \node[process, below=1.5cm of hub] (central) {Central API};
+  
+  % Edge
+  \node[storage, below=1.5cm of central, xshift=-2cm] (edge1) {Edge Device 1};
+  \node[storage, below=1.5cm of central, xshift=0cm] (edge2) {Edge Device 2};
+  \node[storage, below=1.5cm of central, xshift=2cm] (edge3) {Edge Device N};
+  
+  % Arrows
+  \draw[arr] (csv) -- (eap);
+  \draw[arr] (photos) -- (eap);
+  \draw[arr] (eap) -- (faiss);
+  \draw[arr] (eap) -- (hub);
+  \draw[arr] (eap) -- (audit);
+  \draw[arr] (faiss) -- (central);
+  \draw[arr] (hub) -- (central);
+  \draw[arr] (central) -- (edge1);
+  \draw[arr] (central) -- (edge2);
+  \draw[arr] (central) -- (edge3);
+
+\end{tikzpicture}
+\caption{Data flow from enrollment to edge devices}
+\label{fig:data_flow}
+\end{figure}
+
+%=============================================================================
+%  CHAPTER 2 — DEPLOYMENT CHECKLIST
+%=============================================================================
+\chapter{Deployment Checklist}
+
+\section{Pre-Deployment Verification}
+
+Before deploying the system, verify:
+
+\begin{tcolorbox}[infobox, title={Pre-Deployment Checks}]
+\begin{itemize}[leftmargin=*]
+  \item \faCheck\ Infrastructure: PostgreSQL (with pgvector), nginx/reverse proxy available
+  \item \faCheck\ Networking: Firewall rules configured; API port (8000) reachable from edge devices
+  \item \faCheck\ Storage: Sufficient disk space for FAISS bundles ($\sim 10$ MB per 1000 students)
+  \item \faCheck\ Python: Python 3.11+ installed with required dependencies
+  \item \faCheck\ Models: ML models downloaded (\code{python download\_models.py})
+  \item \faCheck\ Database: PostgreSQL initialized; pgvector extension installed
+  \item \faCheck\ Certificates: TLS/SSL certificates for HTTPS (recommended for production)
+\end{itemize}
+\end{tcolorbox}
+
+\section{Deployment Sequence}
+
+\begin{table}[h!]
+\centering
+\caption{Recommended deployment order}
+\begin{tabularx}{\textwidth}{C{1.5cm}L{3cm}L{8cm}}
+\toprule
+\textbf{Phase} & \textbf{Component} & \textbf{Actions} \\
+\midrule
+1 & PostgreSQL Hub & Initialize database, apply Alembic migrations, verify connection \\
+2 & Central API & Deploy API server, configure environment, verify health check \\
+3 & EAP (CLI) & Run enrollment on sample data, verify FAISS bundle generation \\
+4 & Edge Devices & Install Python, configure edge app, test local FAISS search \\
+5 & Integration & Deploy FAISS bundles to edge, test end-to-end recognition \\
+6 & Monitoring & Configure Prometheus, Grafana dashboards, alerting rules \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=============================================================================
+%  CHAPTER 3 — ENVIRONMENT CONFIGURATION
+%=============================================================================
+\chapter{Environment Configuration}
+
+\section{Environment Variables}
+
+The system is configured via environment variables. Copy \code{.env} and edit as needed:
+
+\begin{lstlisting}[language=bash, caption={Key environment variables}]
+# PostgreSQL connection string (psycopg v3 driver)
+DATABASE_URL=postgresql+psycopg://user:pass@localhost/smartclass
+
+# NVIDIA API key for Tier-3 generative augmentation (optional)
+NVIDIA_API_KEY=nvapi-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+
+# Output directories
+EAP_OUTPUT_DIR=./faiss_bundle/
+EAP_SAVE_VARIANTS_DIR=./variants_output/
+
+# Workaround for OpenMP on Windows/macOS
+KMP_DUPLICATE_LIB_OK=TRUE
+\end{lstlisting}
+
+\section{Python Dependencies}
+
+Install all dependencies with:
+
+\begin{lstlisting}[language=bash, caption={Install dependencies}]
+pip install -r requirements.txt
+\end{lstlisting}
+
+Core packages and versions:
+
+\begin{table}[h!]
+\centering
+\caption{Key Python Dependencies}
+\begin{tabularx}{\textwidth}{L{4cm}C{3cm}L{6cm}}
+\toprule
+\textbf{Package} & \textbf{Version} & \textbf{Purpose} \\
+\midrule
+opencv-python-headless & 4.9.0.80 & Image processing and face alignment \\
+numpy & 1.26.4 & Numerical arrays and embedding math \\
+onnxruntime & 1.17.1 & ONNX model inference (CPU) \\
+insightface & 0.7.3 & SCRFD face detector \\
+mediapipe & 0.10.14 & Face mesh for Tier-2 pose synthesis \\
+faiss-cpu & 1.7.4 & FAISS vector search index \\
+PyYAML & 6.0.1 & Configuration loading \\
+sqlalchemy & 2.0.x & ORM for Hub database \\
+pgvector & latest & pgvector SQLAlchemy column type \\
+psycopg[binary] & 3.x & PostgreSQL driver (sync) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=============================================================================
+%  CHAPTER 4 — EDGE DEVICE DEPLOYMENT
+%=============================================================================
+\chapter{Edge Device Deployment}
+
+\section{Bundle Compilation}
+
+After enrollment, compile section-scoped FAISS bundles for each classroom:
+
+\begin{lstlisting}[language=bash, caption={Compile edge bundles}]
+# Single section
+python edge/edge_compiler.py \
+    --target 2026/CSE/A \
+    --output ./bundles/room_101/
+
+# Multiple sections
+python edge/edge_compiler.py \
+    --targets 2026/CSE/A,2026/CSE/B,2026/CSE/C \
+    --output ./bundles/
+
+# All sections (university-wide)
+python edge/edge_compiler.py \
+    --target ALL \
+    --output ./bundles/university/
+\end{lstlisting}
+
+\section{Aggregation Modes}
+
+The edge compiler supports two aggregation strategies:
+
+\begin{table}[h!]
+\centering
+\caption{Edge Bundle Aggregation Modes}
+\begin{tabularx}{\textwidth}{L{3.5cm}C{2cm}L{8cm}}
+\toprule
+\textbf{Mode} & \textbf{Bundle Size} & \textbf{Description} \\
+\midrule
+\cmd{session-centroid} & Small & One centroid per session per student (recommended) \\
+\cmd{all} & Large & All active embedding rows (backward-compatible) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=bash, caption={Choose aggregation mode}]
+python edge/edge_compiler.py \
+    --target ALL \
+    --aggregation session-centroid \
+    --output ./bundles/university/
+\end{lstlisting}
+
+\section{Deploy to Classroom Device}
+
+\begin{lstlisting}[language=bash, caption={Deploy bundle to edge device}]
+# Copy bundle to device
+scp -r ./bundles/room_101/* \
+    edge_user@192.168.1.50:/opt/attendance/faiss_bundle/
+
+# Restart edge service
+ssh edge_user@192.168.1.50 "systemctl restart attendance-edge"
+\end{lstlisting}
+
+\section{Bundle Size Reference}
+
+\begin{table}[h!]
+\centering
+\caption{Section vs.\ Global Bundle Comparison}
+\begin{tabularx}{\textwidth}{L{4cm}C{3cm}C{3cm}}
+\toprule
+\textbf{Metric} & \textbf{Global (All)} & \textbf{Section Bundle} \\
+\midrule
+Students & 5{,}000 & $\sim$50 per section \\
+FAISS index size & $\sim$10 MB & $\sim$100 KB \\
+Search latency & 15--20 ms & 0.5--1 ms \\
+Memory footprint & 500 MB & 5 MB \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=============================================================================
+%  CHAPTER 5 — OPERATIONAL RUNBOOKS
+%=============================================================================
+\chapter{Operational Runbooks}
+
+\section{New Academic Year Setup}
+
+\begin{lstlisting}[language=bash, caption={Full year setup workflow}]
+# 1. Build student manifest from spreadsheets
+python build_manifests.py \
+  --data-files "data/2026_admissions.csv" \
+  --photo-dir "photos/2026" \
+  --output students_2026.csv
+
+# 2. Download ML models (first time only)
+python download_models.py
+
+# 3. Run full enrollment (Tier 1 + Tier 2)
+python enroll.py --input students_2026.csv --output ./faiss_bundle/
+
+# 4. Compile section bundles and deploy
+python edge/edge_compiler.py \
+  --target 2026/CSE/A,2026/CSE/B \
+  --output ./bundles/
+\end{lstlisting}
+
+\section{Mid-Year Updates (Bulk Actions)}
+
+\begin{lstlisting}[language=bash, caption={Bulk changes workflow}]
+python enroll.py \
+  --mode bulk_actions \
+  --changes-csv changes.csv \
+  --output ./faiss_bundle/ \
+  --compile-edge \
+  --continue-on-error
+\end{lstlisting}
+
+\textbf{changes.csv operations}: \cmd{enroll}, \cmd{update}, \cmd{move}, \cmd{delete}, \cmd{reactivate}
+
+\section{Troubleshooting Common Issues}
+
+\begin{tcolorbox}[warnbox, title={PostgreSQL Connection Failed}]
+\begin{enumerate}[leftmargin=*]
+  \item Verify PostgreSQL is running: \cmd{psql -U user -d smartclass}
+  \item Check \code{DATABASE\_URL} environment variable
+  \item Ensure pgvector is installed: \cmd{CREATE EXTENSION IF NOT EXISTS vector;}
+  \item Install Python driver: \cmd{pip install 'psycopg[binary]' pgvector sqlalchemy}
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={No Face Detected in Photo}]
+\begin{enumerate}[leftmargin=*]
+  \item Use clear front-facing photos with good lighting
+  \item Minimum 112$\times$112 pixels (1000+ px recommended)
+  \item Lower detection threshold in \code{eap\_config.yaml} if borderline
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={Tier-3 Not Running}]
+\begin{enumerate}[leftmargin=*]
+  \item Ensure \cmd{--tier3} flag is passed
+  \item Set \code{NVIDIA\_API\_KEY} environment variable (NVIDIA FLUX API required)
+  \item Check API key validity and network connectivity
+\end{enumerate}
+\end{tcolorbox}
+
+\end{document}
