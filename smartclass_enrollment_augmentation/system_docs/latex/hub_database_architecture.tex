@@ -1,12 +1,12 @@
 %=============================================================================
-%  SMARTCLASS HUB DATABASE ARCHITECTURE — TECHNICAL DOCUMENTATION
+%  SMARTCLASS HUB DATABASE ARCHITECTURE -- TECHNICAL DOCUMENTATION
 %  Version 1.0 | May 2026
 %  Complete reference for PostgreSQL schema, ORM models, and temporal versioning
 %=============================================================================
 
 \documentclass[12pt,a4paper,openany]{report}
 
-%─── Packages ────────────────────────────────────────────────────────────────
+%--- Packages ----------------------------------------------------------------
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
@@ -40,8 +40,10 @@
 \usepackage{microtype}
 \usepackage{setspace}
 \usepackage{parskip}
+\setlength{\emergencystretch}{3em}
+\hfuzz=2pt
 
-%─── Colours ─────────────────────────────────────────────────────────────────
+%--- Colours -----------------------------------------------------------------
 \definecolor{PrimaryBlue}{RGB}{30,90,168}
 \definecolor{DeepBlue}{RGB}{15,55,110}
 \definecolor{AccentTeal}{RGB}{0,150,136}
@@ -56,7 +58,7 @@
 \definecolor{NodeDB}{RGB}{46,125,50}
 \definecolor{NodeTable}{RGB}{0,150,136}
 
-%─── Header / Footer ─────────────────────────────────────────────────────────
+%--- Header / Footer ---------------------------------------------------------
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -66,7 +68,7 @@
 \fancyfoot[C]{\small\textcolor{DarkGray}{--- \thepage\ ---}}
 \fancyfoot[R]{\small\textcolor{MidGray}{Technical Documentation v1.0}}
 
-%─── Title Formatting ────────────────────────────────────────────────────────
+%--- Title Formatting --------------------------------------------------------
 \titleformat{\chapter}[block]
   {\normalfont\huge\bfseries\color{PrimaryBlue}}
   {\thechapter}{1em}{}
@@ -80,7 +82,7 @@
   {\normalfont\large\bfseries\color{AccentTeal}}
   {\thesubsection}{1em}{}
 
-%─── Listings ────────────────────────────────────────────────────────────────
+%--- Listings ----------------------------------------------------------------
 \lstdefinestyle{codestyle}{
   backgroundcolor=\color{CodeBg},
   commentstyle=\color{MidGray}\ttfamily,
@@ -104,7 +106,7 @@
 }
 \lstset{style=codestyle}
 
-%─── Custom Boxes ────────────────────────────────────────────────────────────
+%--- Custom Boxes ------------------------------------------------------------
 \tcbset{
   infobox/.style={
     colback=LightGray!50,
@@ -141,15 +143,15 @@
   }
 }
 
-%─── Table columns ───────────────────────────────────────────────────────────
+%--- Table columns -----------------------------------------------------------
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 \newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
 
-%─── Helpers ─────────────────────────────────────────────────────────────────
+%--- Helpers -----------------------------------------------------------------
 \newcommand{\code}[1]{\texttt{\small #1}}
 \newcommand{\tech}[1]{\textbf{\textcolor{PrimaryBlue}{#1}}}
-\newcommand{\table}[1]{\textbf{\textcolor{NodeTable}{#1}}}
+\newcommand{\dbtable}[1]{\textbf{\textcolor{NodeTable}{#1}}}
 \newcommand{\column}[1]{\texttt{\textcolor{AccentOrange}{#1}}}
 \newcommand{\model}[1]{\textbf{\textcolor{AccentPurple}{#1}}}
 
@@ -162,7 +164,7 @@
 %=============================================================================
 \begin{document}
 
-%─── Title Page ──────────────────────────────────────────────────────────────
+%--- Title Page --------------------------------------------------------------
 \begin{titlepage}
   \pagecolor{DeepBlue}
   \color{white}
@@ -181,7 +183,7 @@
     
     \vfill
     
-    {\small Version 1.0 — May 2026}\\[2pt]
+    {\small Version 1.0 -- May 2026}\\[2pt]
     {\small Development Team}\\[2pt]
     {\small \today}
   \end{center}
@@ -190,18 +192,18 @@
   \color{black}
 \end{titlepage}
 
-%─── Abstract ────────────────────────────────────────────────────────────────
+%--- Abstract ----------------------------------------------------------------
 \chapter*{Executive Summary}
 \addcontentsline{toc}{chapter}{Executive Summary}
 
 The \textbf{SmartClass Hub Database} is a PostgreSQL-backed persistent store for all enrollment data, face embeddings, and organizational metadata. While the Enrollment Augmentation Pipeline (EAP) generates FAISS flat-file bundles for edge deployment, the Hub provides:
 
 \begin{enumerate}[leftmargin=*]
-  \item \textbf{Permanent audit trail} — Every enrollment, update, and re-enrollment is recorded
-  \item \textbf{Temporal versioning} — Track how student faces change over time without lossy deletion
-  \item \textbf{Organizational hierarchy} — University → Year → Branch → Section grouping
-  \item \textbf{Pgvector search} — Direct SQL queries on embeddings (cosine similarity, L2 distance)
-  \item \textbf{High-availability backup} — Full database replication and point-in-time recovery
+  \item \textbf{Permanent audit trail} -- Every enrollment, update, and re-enrollment is recorded
+  \item \textbf{Temporal versioning} -- Track how student faces change over time without lossy deletion
+  \item \textbf{Organizational hierarchy} -- University \textrightarrow{} Year \textrightarrow{} Branch \textrightarrow{} Section grouping
+  \item \textbf{Pgvector search} -- Direct SQL queries on embeddings (cosine similarity, L2 distance)
+  \item \textbf{High-availability backup} -- Full database replication and point-in-time recovery
 \end{enumerate}
 
 The Hub is \textbf{optional}: the EAP can run in flat FAISS-only mode without any database. However, for institutional deployments requiring audit compliance, temporal face tracking, and analytics, the Hub is essential.
@@ -215,7 +217,7 @@ The Hub is \textbf{optional}: the EAP can run in flat FAISS-only mode without an
 \setcounter{page}{1}
 
 %=============================================================================
-%  CHAPTER 1 — INTRODUCTION
+%  CHAPTER 1 -- INTRODUCTION
 %=============================================================================
 \chapter{Introduction}
 
@@ -234,7 +236,7 @@ The Hub Database serves as the \textbf{single source of truth} for:
 \section{Design Principles}
 
 \begin{tcolorbox}[infobox, title={Core Database Design Principles}]
-\begin{enumerate}[leftmargin=*, label=\faIcon\ ]
+\begin{enumerate}[leftmargin=*, label=\faAngleRight]
   \item \textbf{Immutability by default}: Historical versions are never deleted; instead, new versions are created
   \item \textbf{Temporal tracking}: Every record knows when it was created and last updated
   \item \textbf{Normalization}: Organizational hierarchy is self-referencing (no data duplication)
@@ -264,7 +266,7 @@ Migrations & Alembic & Schema versioning and evolution \\
 \end{table}
 
 %=============================================================================
-%  CHAPTER 2 — DATABASE SCHEMA
+%  CHAPTER 2 -- DATABASE SCHEMA
 %=============================================================================
 \chapter{Database Schema}
 
@@ -279,9 +281,9 @@ The Hub schema consists of the following core tables:
 \toprule
 \textbf{Table} & \textbf{Rows (est.)} & \textbf{Purpose} \\
 \midrule
-\table{organization\_node} & 100--500 & Hierarchical org structure (year → branch → section) \\
-\table{student} & 10K--100K & Student profiles and section assignment \\
-\table{face\_embedding} & 100K--2M & 512-dim embedding variants with temporal versioning \\
+\dbtable{organization\_node} & 100--500 & Hierarchical org structure (year \textrightarrow{} branch \textrightarrow{} section) \\
+\dbtable{student} & 10K--100K & Student profiles and section assignment \\
+\dbtable{face\_embedding} & 100K--2M & 512-dim embedding variants with temporal versioning \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -292,7 +294,7 @@ The Hub schema consists of the following core tables:
 
 Hierarchical tree of organizational units:
 
-\begin{lstlisting}[language=sql, caption={organization\_node table definition}]
+\begin{lstlisting}[language=sql, breaklines=true, caption={organization\_node table definition}]
 CREATE TABLE organization_node (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     node_type ENUM('university', 'year', 'branch', 'section'),
@@ -307,9 +309,9 @@ CREATE INDEX ix_org_path_prefix ON organization_node(full_path text_pattern_ops)
 \end{lstlisting}
 
 \textbf{Example data}:
-\begin{lstlisting}[language=sql, caption={organization\_node example rows}]
+\begin{lstlisting}[language=sql, breaklines=true, basicstyle=\ttfamily\scriptsize, caption={organization\_node example rows}]
 id              | node_type | name | full_path       | parent_id
-───────────────────────────────────────────────────────────────────────
+-----------------------------------------------------------------------
 abc-def-ghi     | university| VFSTR| VFSTR           | NULL
 jkl-mno-pqr     | year      | 2026 | 2026            | abc-def-ghi
 stu-vwx-yz1     | branch    | CSE  | 2026/CSE        | jkl-mno-pqr
@@ -321,7 +323,7 @@ abc-def-ghi-3   | section   | B    | 2026/CSE/B      | stu-vwx-yz1
 
 Core student record:
 
-\begin{lstlisting}[language=sql, caption={student table definition}]
+\begin{lstlisting}[language=sql, breaklines=true, caption={student table definition}]
 CREATE TABLE student (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     student_id VARCHAR(50) NOT NULL UNIQUE,
@@ -339,18 +341,18 @@ CREATE INDEX ix_section_id ON student(section_id);
 \end{lstlisting}
 
 \textbf{Example data}:
-\begin{lstlisting}[language=sql, caption={student example rows}]
-id              | student_id  | name           | roll_number | section_id    | is_active
-──────────────────────────────────────────────────────────────────────────────────────────
-xyz-001-abc     | CS2026001   | Anjali Kumar   | R001        | abc-def-ghi-2 | true
-xyz-002-def     | CS2026002   | Ravi Sharma    | R002        | abc-def-ghi-2 | true
+\begin{lstlisting}[language=sql, breaklines=true, basicstyle=\ttfamily\scriptsize, caption={student example rows}]
+id         | student_id | name          | roll | section  | active
+-----------------------------------------------------------------------
+xyz-001-abc| CS2026001  | Anjali Kumar  | R001 | abc-...-2| true
+xyz-002-def| CS2026002  | Ravi Sharma   | R002 | abc-...-2| true
 \end{lstlisting}
 
 \subsection{face\_embedding}
 
 Face embedding vectors with temporal versioning:
 
-\begin{lstlisting}[language=sql, caption={face\_embedding table definition}]
+\begin{lstlisting}[language=sql, breaklines=true, caption={face\_embedding table definition}]
 CREATE TABLE face_embedding (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     student_id VARCHAR(50) NOT NULL
@@ -375,7 +377,7 @@ CREATE INDEX ix_fe_session_lookup ON face_embedding(student_id, session_version,
   \item \code{VECTOR(512)}: pgvector type for L2-normalized embeddings
   \item \code{student\_id}: references \code{student.student\_id} (string FK, not UUID)
   \item \code{session\_version}: 1 (initial), 2 (6-month update), etc.
-  \item Multiple rows per student per session — one row per accepted variant
+  \item Multiple rows per student per session -- one row per accepted variant
   \item Both old and new sessions remain \code{is\_active=TRUE} for temporal coverage
   \item \code{model\_version}: tracks ONNX model used (embeddings are model-specific)
 \end{itemize}
@@ -385,7 +387,7 @@ CREATE INDEX ix_fe_session_lookup ON face_embedding(student_id, session_version,
 All mutations are recorded as a line-delimited JSON audit trail written to
 \code{faiss\_bundle/audit\_log.jsonl}. This is a flat file, \textbf{not} a database table.
 
-\begin{lstlisting}[language=json, caption={audit\_log.jsonl example entries}]
+\begin{lstlisting}[language=bash, breaklines=true, basicstyle=\ttfamily\scriptsize, caption={audit\_log.jsonl example entries}]
 {"ts": 1714234567.89, "event": "student_enrolled",
  "student_id": "CS2026001", "variants_accepted": 28}
 {"ts": 1714234568.12, "event": "student_updated",
@@ -431,7 +433,7 @@ All mutations are recorded as a line-delimited JSON audit trail written to
 \end{figure}
 
 %=============================================================================
-%  CHAPTER 3 — SQLALCHEMY ORM MODELS
+%  CHAPTER 3 -- SQLALCHEMY ORM MODELS
 %=============================================================================
 \chapter{SQLAlchemy ORM Models}
 
@@ -571,7 +573,7 @@ except ImportError:
     _PGVECTOR_OK = False
 
 class FaceEmbedding(Base):
-    """Face embedding variant — one row per accepted augmented variant."""
+    """Face embedding variant -- one row per accepted augmented variant."""
     __tablename__ = "face_embedding"
     __table_args__ = (
         Index("ix_fe_student_active", "student_id", "is_active"),
@@ -684,7 +686,7 @@ for student_id, emb_list in rows.items():
 \end{lstlisting}
 
 %=============================================================================
-%  CHAPTER 4 — TEMPORAL VERSIONING STRATEGY
+%  CHAPTER 4 -- TEMPORAL VERSIONING STRATEGY
 %=============================================================================
 \chapter{Temporal Versioning Strategy}
 
@@ -705,12 +707,12 @@ A naive approach (delete old embedding, insert new) causes recognition failure: 
 \section{Solution: Keep All Versions, Mark Deletions}
 
 \begin{tcolorbox}[successbox, title={Temporal Versioning: History Not Deletion}]
-\begin{enumerate}[leftmargin=*, label=\faCheckCircle\ ]
-  \item \textbf{Initial enrollment (Jan 2026)} → \code{session\_version=1}, \code{is\_active=true}
-  \item \textbf{Student re-photos (Jul 2026)} → New \code{session\_version=2}, \code{is\_active=true}
-  \item \textbf{Both embeddings kept} — No deletion, both rows remain
-  \item \textbf{Edge compiler sees both} — FAISS index includes both v1 and v2
-  \item \textbf{Recognition works for both} — Old face (Jan) and new face (Jul) both matchable
+\begin{enumerate}[leftmargin=*, label=\faCheck]
+  \item \textbf{Initial enrollment (Jan 2026)} \textrightarrow{} \code{session\_version=1}, \code{is\_active=true}
+  \item \textbf{Student re-photos (Jul 2026)} \textrightarrow{} New \code{session\_version=2}, \code{is\_active=true}
+  \item \textbf{Both embeddings kept} -- No deletion, both rows remain
+  \item \textbf{Edge compiler sees both} -- FAISS index includes both v1 and v2
+  \item \textbf{Recognition works for both} -- Old face (Jan) and new face (Jul) both matchable
 \end{enumerate}
 \end{tcolorbox}
 
@@ -718,7 +720,7 @@ A naive approach (delete old embedding, insert new) causes recognition failure: 
 
 \subsection{Find Students with Multiple Versions}
 
-\begin{lstlisting}[language=sql, caption={Query: Re-enrolled students}]
+\begin{lstlisting}[language=sql, breaklines=true, caption={Query: Re-enrolled students}]
 SELECT 
     s.student_id,
     s.name,
@@ -740,7 +742,7 @@ ORDER BY last_enrolled DESC;
 
 In rare cases where an old embedding should be deactivated:
 
-\begin{lstlisting}[language=sql, caption={Deactivate old session}]
+\begin{lstlisting}[language=sql, breaklines=true, caption={Deactivate old session}]
 UPDATE face_embedding
 SET is_active = false
 WHERE student_id = 'CS2026001'
@@ -791,7 +793,7 @@ async def build_faiss_with_versioning(session: Session):
 \end{lstlisting}
 
 %=============================================================================
-%  CHAPTER 5 — DATABASE OPERATIONS
+%  CHAPTER 5 -- DATABASE OPERATIONS
 %=============================================================================
 \chapter{Database Operations and Queries}
 
@@ -868,7 +870,7 @@ print(f"Inserted {count} embedding rows")  # 18
 
 \subsection{Enrollment Status Summary}
 
-\begin{lstlisting}[language=sql, caption={Enrollment summary}]
+\begin{lstlisting}[language=sql, breaklines=true, caption={Enrollment summary}]
 SELECT 
     org.full_path,
     COUNT(DISTINCT s.id) as total_students,
@@ -887,7 +889,7 @@ ORDER BY org.full_path;
 
 \subsection{Low-Quality Enrollments}
 
-\begin{lstlisting}[language=sql, caption={Quality check query}]
+\begin{lstlisting}[language=sql, breaklines=true, caption={Quality check query}]
 SELECT 
     s.student_id,
     s.name,
@@ -906,7 +908,7 @@ ORDER BY fe.quality_score ASC;
 
 \subsection{Embedding Statistics by Section}
 
-\begin{lstlisting}[language=sql, caption={Embedding statistics}]
+\begin{lstlisting}[language=sql, breaklines=true, caption={Embedding statistics}]
 SELECT 
     org.full_path,
     percentile_cont(0.25) WITHIN GROUP (ORDER BY fe.quality_score) as q1,
@@ -923,7 +925,7 @@ ORDER BY org.full_path;
 \end{lstlisting}
 
 %=============================================================================
-%  CHAPTER 6 — MIGRATIONS AND SCHEMA EVOLUTION
+%  CHAPTER 6 -- MIGRATIONS AND SCHEMA EVOLUTION
 %=============================================================================
 \chapter{Migrations and Schema Evolution}
 
@@ -931,7 +933,7 @@ ORDER BY org.full_path;
 
 Database schema changes are managed with Alembic:
 
-\begin{lstlisting}[language=bash, caption={Alembic initialization}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Alembic initialization}]
 # Initialize Alembic in project
 alembic init alembic
 
@@ -981,13 +983,13 @@ def downgrade() -> None:
 \end{lstlisting}
 
 %=============================================================================
-%  CHAPTER 7 — BACKUP AND RECOVERY
+%  CHAPTER 7 -- BACKUP AND RECOVERY
 %=============================================================================
 \chapter{Backup and Recovery}
 
 \section{Full Database Backup}
 
-\begin{lstlisting}[language=bash, caption={PostgreSQL backup}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={PostgreSQL backup}]
 # Full backup
 pg_dump -U smartclass_admin smartclass > smartclass_backup.sql
 
@@ -1000,7 +1002,7 @@ pg_dump -U smartclass_admin -Fc smartclass > smartclass_backup.dump
 
 \section{Point-in-Time Recovery}
 
-\begin{lstlisting}[language=bash, caption={PITR setup}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={PITR setup}]
 # Enable WAL archiving in postgresql.conf
 wal_level = replica
 archive_mode = on
@@ -1033,7 +1035,7 @@ WAL archive & Continuous & Last 30 days \\
 \end{table}
 
 %=============================================================================
-%  CHAPTER 8 — PERFORMANCE TUNING
+%  CHAPTER 8 -- PERFORMANCE TUNING
 %=============================================================================
 \chapter{Performance Tuning}
 
