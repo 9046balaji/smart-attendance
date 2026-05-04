@@ -1,0 +1,1396 @@
+%=============================================================================
+%  SMARTCLASS ENROLLMENT AUGMENTATION PIPELINE
+%  MASTER TECHNICAL DOCUMENTATION
+%  Version 1.0 | May 2026
+%  Derived strictly from source code in smartclass_enrollment_augmentation/
+%=============================================================================
+
+\documentclass[12pt,a4paper,openany]{report}
+
+%--- Packages ----------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm, top=3cm, bottom=3cm, headheight=15pt]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{
+  shapes.geometric, shapes.multipart, shapes.symbols,
+  positioning, arrows.meta, calc, matrix, chains, scopes
+}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{mdframed}
+\usepackage[most,skins,breakable,listings]{tcolorbox}
+\usepackage{fontawesome5}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{parskip}
+\setlength{\emergencystretch}{3em}
+\hfuzz=4pt
+
+%--- Colour Palette ----------------------------------------------------------
+\definecolor{PrimaryBlue}{RGB}{30,90,168}
+\definecolor{DeepBlue}{RGB}{15,55,110}
+\definecolor{AccentTeal}{RGB}{0,150,136}
+\definecolor{AccentOrange}{RGB}{230,81,0}
+\definecolor{AccentGreen}{RGB}{46,125,50}
+\definecolor{AccentRed}{RGB}{183,28,28}
+\definecolor{AccentPurple}{RGB}{81,45,168}
+\definecolor{LightGray}{RGB}{245,245,245}
+\definecolor{MidGray}{RGB}{200,200,200}
+\definecolor{DarkGray}{RGB}{66,66,66}
+\definecolor{CodeBg}{RGB}{250,250,250}
+
+%--- Hyperref ----------------------------------------------------------------
+\hypersetup{
+  colorlinks=true,
+  linkcolor=PrimaryBlue,
+  citecolor=AccentTeal,
+  urlcolor=AccentOrange,
+  bookmarksnumbered=true,
+  pdfpagemode=UseOutlines,
+  pdftitle={SmartClass EAP Master Documentation},
+  pdfauthor={SmartClass Engineering Team}
+}
+
+%--- Header / Footer ---------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyhead[L]{\small\textcolor{PrimaryBlue}{\textbf{SmartClass EAP}}}
+\fancyhead[R]{\small\textcolor{DarkGray}{\leftmark}}
+\fancyfoot[C]{\small\textcolor{DarkGray}{--- \thepage\ ---}}
+\fancyfoot[R]{\small\textcolor{MidGray}{Master Documentation v1.0}}
+
+%--- Title Formatting --------------------------------------------------------
+\titleformat{\chapter}[block]
+  {\normalfont\huge\bfseries\color{PrimaryBlue}}
+  {\thechapter}{1em}{}
+  [\vspace{2pt}\color{PrimaryBlue}\titlerule]
+
+\titleformat{\section}[block]
+  {\normalfont\Large\bfseries\color{DeepBlue}}
+  {\thesection}{1em}{}
+
+\titleformat{\subsection}[block]
+  {\normalfont\large\bfseries\color{AccentTeal}}
+  {\thesubsection}{1em}{}
+
+\titleformat{\subsubsection}[block]
+  {\normalfont\normalsize\bfseries\color{DarkGray}}
+  {\thesubsubsection}{1em}{}
+
+%--- Listings ----------------------------------------------------------------
+\lstdefinestyle{codestyle}{
+  backgroundcolor=\color{CodeBg},
+  commentstyle=\color{MidGray}\itshape,
+  keywordstyle=\color{PrimaryBlue}\bfseries,
+  numberstyle=\tiny\color{MidGray},
+  stringstyle=\color{AccentOrange},
+  basicstyle=\ttfamily\small,
+  breakatwhitespace=false,
+  breaklines=true,
+  captionpos=b,
+  keepspaces=true,
+  numbers=left,
+  numbersep=5pt,
+  showspaces=false,
+  showstringspaces=false,
+  showtabs=false,
+  tabsize=2,
+  xleftmargin=0pt,
+  aboveskip=8pt,
+  belowskip=6pt
+}
+\lstset{style=codestyle}
+
+%--- Custom tcolorbox styles -------------------------------------------------
+\tcbset{
+  infobox/.style={
+    colback=LightGray!50,colframe=PrimaryBlue,coltitle=white,
+    fonttitle=\bfseries,left=8pt,right=8pt,top=6pt,bottom=6pt,arc=2pt
+  },
+  warnbox/.style={
+    colback=AccentRed!10,colframe=AccentRed,coltitle=white,
+    fonttitle=\bfseries,left=8pt,right=8pt,top=6pt,bottom=6pt,arc=2pt
+  },
+  successbox/.style={
+    colback=AccentGreen!10,colframe=AccentGreen,coltitle=white,
+    fonttitle=\bfseries,left=8pt,right=8pt,top=6pt,bottom=6pt,arc=2pt
+  },
+  notebox/.style={
+    colback=AccentOrange!10,colframe=AccentOrange,coltitle=white,
+    fonttitle=\bfseries,left=8pt,right=8pt,top=6pt,bottom=6pt,arc=2pt
+  }
+}
+
+%--- Column Types ------------------------------------------------------------
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+%--- Helper Commands ---------------------------------------------------------
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\tech}[1]{\textbf{\textcolor{PrimaryBlue}{#1}}}
+\newcommand{\module}[1]{\texttt{\textcolor{AccentPurple}{#1}}}
+\newcommand{\flag}[1]{\texttt{\textcolor{AccentOrange}{#1}}}
+\newcommand{\file}[1]{\texttt{\textcolor{DeepBlue}{#1}}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\onehalfspacing
+
+%=============================================================================
+%  TITLE PAGE
+%=============================================================================
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+
+\begin{tcolorbox}[
+  enhanced,
+  colback=PrimaryBlue!95,
+  colframe=DeepBlue,
+  arc=6pt,
+  boxrule=2pt,
+  width=\textwidth
+]
+\centering
+\vspace{0.6cm}
+{\Huge\bfseries\color{white} SmartClass}\\[6pt]
+{\LARGE\bfseries\color{white!85} Enrollment Augmentation Pipeline}\\[4pt]
+{\large\color{white!70} Master Technical Documentation}\\[0.3cm]
+{\normalsize\color{white!60} Complete Reference for Face Recognition Infrastructure}
+\vspace{0.6cm}
+\end{tcolorbox}
+
+\vspace{1.5cm}
+
+\begin{tabular}{ll}
+\textbf{\textcolor{DarkGray}{Project:}} & SmartClass Face Attendance System \\[4pt]
+\textbf{\textcolor{DarkGray}{Module:}} & Enrollment Augmentation Pipeline (EAP) \\[4pt]
+\textbf{\textcolor{DarkGray}{Version:}} & 1.0 \\[4pt]
+\textbf{\textcolor{DarkGray}{Date:}} & May 2026 \\[4pt]
+\textbf{\textcolor{DarkGray}{Authors:}} & SmartClass Engineering Team \\[4pt]
+\textbf{\textcolor{DarkGray}{Status:}} & Production Ready \\[4pt]
+\end{tabular}
+
+\vspace{2cm}
+
+\begin{tcolorbox}[infobox, title={Document Scope}]
+This master document provides comprehensive technical coverage of the
+SmartClass Enrollment Augmentation Pipeline---a system that transforms a single
+enrollment photograph per student into a production-ready FAISS vector search
+bundle capable of recognising students under real classroom conditions.
+All technical information is derived directly from the source code in
+\file{smartclass\_enrollment\_augmentation/}.
+\end{tcolorbox}
+
+\vfill
+{\small\textcolor{MidGray}{CONFIDENTIAL --- For Internal Use Only}}
+\end{titlepage}
+
+%=============================================================================
+%  TABLE OF CONTENTS
+%=============================================================================
+\tableofcontents
+\newpage
+
+%=============================================================================
+%  CHAPTER 1: INTRODUCTION
+%=============================================================================
+\chapter{Introduction}
+
+\section{Project Overview}
+
+The \textbf{SmartClass Enrollment Augmentation Pipeline (EAP)} is the data-preparation
+backbone of the SmartClass Smart Attendance System. It solves a fundamental challenge in
+deployed face recognition: a single high-quality enrollment photograph per student is
+insufficient to reliably recognise that student under the wide variety of conditions
+encountered in a real classroom.
+
+\begin{tcolorbox}[infobox, title={Core Value Proposition}]
+\textbf{Input:} One clear photograph per student + a CSV manifest with student metadata.\\
+\textbf{Output:} A FAISS vector index bundle that recognises students in any classroom
+condition: poor lighting, head tilt, glasses, varying distance, different camera
+compression levels, and appearance changes over a 4-year academic career.
+\end{tcolorbox}
+
+\section{Problem Statement}
+
+Traditional face recognition deployments enroll students from a single frontal photograph
+taken under controlled conditions. This fails in practice because:
+
+\begin{itemize}[itemsep=2pt]
+  \item Classroom cameras capture faces from multiple angles and distances
+  \item Lighting varies dramatically (bright windows, projector shadows, dim evenings)
+  \item Students change appearance over time (haircuts, glasses, weight change)
+  \item Camera hardware ranges from high-quality IP cameras to compressed CCTV feeds
+  \item A single embedding cannot capture intra-class variation across 4 years of study
+\end{itemize}
+
+\section{Solution Architecture}
+
+The EAP addresses these challenges through a \textbf{three-tier augmentation pipeline}
+that generates 30--50 identity-preserving image variants per student, validates each
+variant using the same recognition model as the edge pipeline, and builds a
+quality-weighted mean embedding aggregated into a FAISS flat inner product index.
+
+\begin{tcolorbox}[successbox, title={Key Design Decisions (from source code)}]
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Same model at enrollment and runtime} --- \code{w600k\_mbf.onnx} (MobileFaceNet
+    ArcFace W600K) is used both to validate variants during enrollment and to perform
+    recognition at the edge. This guarantees embedding space consistency.
+  \item \textbf{Cosine similarity validation} --- Every generated variant must achieve
+    $\geq 0.35$ cosine similarity with the original embedding, enforced by
+    \module{pipeline.identity\_validator.IdentityValidator}.
+  \item \textbf{Quality-weighted aggregation} --- Final embeddings are not a simple mean;
+    they are weighted by each variant's similarity to the centroid, implemented in
+    \module{pipeline.embedding\_aggregator.EmbeddingAggregator}.
+  \item \textbf{Temporal versioning} --- The Hub database stores all enrollment sessions
+    (\code{session\_version} 1, 2, 3\ldots), so a student re-photographed 6 months later
+    remains recognisable by both old and new appearance.
+  \item \textbf{Zero hard dependencies on a database} --- The pipeline runs in flat
+    FAISS-only mode with no \code{DATABASE\_URL}; the Hub database is strictly additive.
+\end{itemize}
+\end{tcolorbox}
+
+\section{Scope and Objectives}
+
+\subsection{In-Scope}
+\begin{itemize}[itemsep=2pt]
+  \item Face detection using SCRFD 2.5G (\code{scrfd\_2.5g\_bnkps.onnx})
+  \item Face alignment to 112\texttimes{}112 ArcFace canonical crop
+  \item Tier-1 classical augmentation (10 variants per student, always active)
+  \item Tier-2 pose and geometry synthesis via MediaPipe Face Mesh ($\sim$15 variants)
+  \item Tier-3 generative augmentation via NVIDIA FLUX API (8 optional variants)
+  \item Background compositing using real classroom reference photographs
+  \item Identity validation with MobileFaceNet ONNX
+  \item CVLFace AdaFace ViT secondary validation (optional)
+  \item FAISS \code{IndexFlatIP} bundle construction and packaging
+  \item Hub database dual-write to PostgreSQL + pgvector
+  \item Edge bundle compilation scoped to year/branch/section hierarchies
+  \item Checkpoint and resume for large batches
+  \item DPDP-compliant audit logging (SHA-256 pseudonymisation, no PII in logs)
+  \item HTML enrollment quality report generation
+\end{itemize}
+
+\subsection{Out-of-Scope}
+\begin{itemize}[itemsep=2pt]
+  \item Real-time attendance marking (handled by separate edge pipeline)
+  \item Student management UI / web dashboard
+  \item Camera hardware integration
+  \item Mobile application development
+\end{itemize}
+
+\section{Target Users and Organisations}
+
+\begin{description}
+  \item[Academic Institutions] Universities and colleges using biometric attendance
+    to replace manual roll calls in large classrooms of 60--120 students.
+  \item[System Administrators] IT staff responsible for running the annual enrollment
+    batch at the start of each academic year.
+  \item[Faculty] Department coordinators who trigger incremental updates when students
+    transfer sections or require photo re-enrollment.
+  \item[Security/Compliance Officers] Staff verifying audit trails under the Digital
+    Personal Data Protection Act (DPDP) 2023.
+\end{description}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 2: FEATURES
+%=============================================================================
+\chapter{Features}
+
+\section{Core Features}
+
+\begin{longtable}{L{4cm}L{10cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Face Detection & SCRFD 2.5G ONNX model detects faces from enrollment photos;
+  rejects images with low confidence ($<$0.75) or small face area ($<$10\% of image) \\
+\addlinespace
+Face Alignment & Affine transform via InsightFace \code{norm\_crop()} maps
+  5-point landmarks to a canonical 112\texttimes{}112 ArcFace template \\
+\addlinespace
+Quality Assessment & Laplacian blur score, detection confidence, face area
+  ratio, and yaw estimation gate images before augmentation \\
+\addlinespace
+Tier-1 Augmentation & 10 classical CV variants: brightness up/down, rotation
+  $\pm$15\textdegree{}, horizontal flip, Gaussian blur, JPEG compression (Q=60),
+  grayscale, CLAHE, Gaussian noise \\
+\addlinespace
+Tier-2 Augmentation & $\sim$15 pose/geometry variants via MediaPipe Face Mesh:
+  yaw $\pm$20\textdegree{}/28\textdegree{}, pitch, illumination gradients,
+  occlusion, distance simulation, glasses overlay \\
+\addlinespace
+Background Compositing & Composites aligned faces onto real classroom reference
+  photographs using per-seat illumination matching and soft elliptical alpha-blending \\
+\addlinespace
+Tier-3 Generative & 8 NVIDIA FLUX img2img variants placing the student's face
+  in realistic classroom scenes (requires \code{NVIDIA\_API\_KEY}) \\
+\addlinespace
+Identity Validation & Every variant is validated: cosine similarity
+  $\geq 0.35$ vs.\ original embedding is required for acceptance \\
+\addlinespace
+CVLFace Validation & Optional secondary validation using CVLFace AdaFace ViT
+  model for higher-accuracy rejection of artefact variants \\
+\addlinespace
+Embedding Aggregation & Quality-weighted mean of all accepted 512-dim
+  L2-normalised embeddings; FAISS \code{IndexFlatIP} construction \\
+\addlinespace
+FAISS Bundle Output & Complete bundle: \code{faiss\_index.bin},
+  \code{student\_map.json} (schema v2), \code{bundle\_manifest.json},
+  \code{audit\_log.jsonl}, \code{enrollment\_report.html} \\
+\addlinespace
+Hub Database & PostgreSQL + pgvector dual-write; hierarchical org tree
+  (university\textrightarrow{}year\textrightarrow{}branch\textrightarrow{}section);
+  temporal multi-session versioning \\
+\addlinespace
+Edge Compilation & Section-scoped FAISS bundles compiled from Hub;
+  supports aggregation modes: \code{session-centroid} and \code{all} \\
+\addlinespace
+Checkpoint \& Resume & Saves pipeline state every $N$ students (default 500);
+  supports crash recovery with \flag{--resume} \\
+\addlinespace
+Bulk Operations & CSV-driven batch of enroll/update/move/delete/reactivate
+  operations via \flag{--mode bulk\_actions} \\
+\addlinespace
+Temporal Versioning & Students re-photographed at any point receive a new
+  session version; all sessions remain active in the FAISS index \\
+\addlinespace
+DPDP Audit Log & Append-only JSONL audit trail; student IDs pseudonymised
+  via SHA-256; no PII (names, images) in logs \\
+\addlinespace
+HTML Quality Report & Per-student variant count, acceptance rate, quality
+  scores, and flagged students displayed in a browser-ready report \\
+\addlinespace
+GPU Support & Optional CUDA acceleration for ONNX inference via
+  \flag{--gpu} flag; falls back to CPU gracefully \\
+\end{longtable}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 3: SYSTEM ARCHITECTURE
+%=============================================================================
+\chapter{System Architecture}
+
+\section{High-Level Architecture}
+
+The EAP follows a \textbf{hub-and-spoke} design pattern: a central Hub database
+serves as the authoritative record store, while lightweight FAISS bundles
+(``spokes'') are compiled and deployed to individual classroom edge devices.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  >=Stealth,
+  box/.style={rectangle, rounded corners=3pt, draw=#1, fill=#1!10,
+    minimum width=3.5cm, minimum height=0.8cm, font=\small\bfseries,
+    text=#1!60!black},
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt, draw=DarkGray}
+]
+
+\node[box=PrimaryBlue] (csv)     at (0,6)    {CSV Manifest};
+\node[box=PrimaryBlue] (photos)  at (4,6)    {Photo Files};
+
+\node[box=AccentTeal]  (eap)     at (2,4.3)  {EAP Pipeline};
+\node[box=AccentTeal]  (detect)  at (0,2.8)  {Face Detect};
+\node[box=AccentTeal]  (t1)      at (-2,1.3) {Tier 1};
+\node[box=AccentTeal]  (t2)      at (0,1.3)  {Tier 2};
+\node[box=AccentTeal]  (t3)      at (2,1.3)  {Tier 3};
+\node[box=AccentTeal]  (val)     at (0,0)    {Validate};
+\node[box=AccentTeal]  (agg)     at (0,-1.3) {Aggregate};
+
+\node[box=AccentOrange](faiss)   at (-3.5,-1.3) {FAISS Bundle};
+\node[box=AccentGreen] (hub)     at (3.5,-1.3)  {Hub DB};
+
+\node[box=DeepBlue]    (edge1)   at (-3.5,-3)   {Edge: Room A};
+\node[box=DeepBlue]    (edge2)   at (0,-3)       {Edge: Room B};
+\node[box=DeepBlue]    (edge3)   at (3.5,-3)     {Edge: Room C};
+
+\draw[arr] (csv)    -- (eap);
+\draw[arr] (photos) -- (eap);
+\draw[arr] (eap)    -- (detect);
+\draw[arr] (detect) -- (t1);
+\draw[arr] (detect) -- (t2);
+\draw[arr] (detect) -- (t3);
+\draw[arr] (t1)     -- (val);
+\draw[arr] (t2)     -- (val);
+\draw[arr] (t3)     -- (val);
+\draw[arr] (val)    -- (agg);
+\draw[arr] (agg)    -- (faiss);
+\draw[arr] (agg)    -- (hub);
+\draw[arr, dashed] (hub) -- (edge1);
+\draw[arr, dashed] (hub) -- (edge2);
+\draw[arr, dashed] (hub) -- (edge3);
+
+\end{tikzpicture}
+\caption{High-level EAP system architecture: augmentation pipeline feeds both
+the flat FAISS bundle and the Hub database; section-scoped edge bundles are
+compiled from the Hub for classroom deployment.}
+\label{fig:arch}
+\end{figure}
+
+\section{Component Breakdown}
+
+\begin{longtable}{L{3.5cm}L{4cm}L{7cm}}
+\toprule
+\textbf{Component} & \textbf{File} & \textbf{Responsibility} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+CLI Entry Point & \file{enroll.py} & Parses all CLI flags; dispatches to
+  \code{EnrollmentOrchestrator} based on \flag{--mode} \\
+\addlinespace
+Configuration & \file{config/config\_loader.py} & Loads and validates
+  \file{eap\_config.yaml}; resolves relative model paths \\
+\addlinespace
+Orchestrator & \file{pipeline/orchestrator.py} & Coordinates all pipeline
+  stages for each student; manages Hub dual-write \\
+\addlinespace
+Preprocessor & \file{pipeline/preprocessor.py} & SCRFD detection, 5-point
+  landmark extraction, ArcFace alignment, quality gating \\
+\addlinespace
+Tier-1 & \file{pipeline/tier1\_classical.py} & 10 classical CV variants
+  using OpenCV + NumPy only \\
+\addlinespace
+Tier-2 & \file{pipeline/tier2\_pose.py} & 15 pose/geometry/occlusion
+  variants using MediaPipe Face Mesh \\
+\addlinespace
+Tier-3 & \file{pipeline/tier3\_generative.py} & 8 NVIDIA FLUX img2img
+  generative variants (optional, API key required) \\
+\addlinespace
+Background Compositor & \file{pipeline/background\_compositor.py} & Composites
+  faces onto real classroom reference photos \\
+\addlinespace
+Identity Validator & \file{pipeline/identity\_validator.py} & MobileFaceNet
+  embedding extraction + cosine similarity gating \\
+\addlinespace
+Embedding Aggregator & \file{pipeline/embedding\_aggregator.py} & Quality-weighted
+  mean embedding; builds FAISS \code{IndexFlatIP} \\
+\addlinespace
+Checkpoint Manager & \file{pipeline/checkpoint\_manager.py} & Saves/restores
+  pipeline state every $N$ students \\
+\addlinespace
+Hub Database Manager & \file{hub/database\_manager.py} & PostgreSQL CRUD;
+  org-hierarchy upsert; embedding batch insert \\
+\addlinespace
+ORM Models & \file{hub/models.py} & SQLAlchemy 2.0 declarative models:
+  \code{OrganizationNode}, \code{Student}, \code{FaceEmbedding} \\
+\addlinespace
+CVLFace Validator & \file{hub/cvlface\_validator.py} & AdaFace ViT secondary
+  validator for higher-quality rejection \\
+\addlinespace
+Edge Compiler & \file{edge/edge\_compiler.py} & Compiles section-scoped FAISS
+  bundles from Hub; supports schema v2 \\
+\addlinespace
+Audit Logger & \file{utils/audit\_logger.py} & DPDP-compliant JSONL audit
+  trail; SHA-256 pseudonymised student IDs \\
+\addlinespace
+Report Generator & \file{utils/report\_generator.py} & HTML quality report
+  with per-student stats and distribution charts \\
+\addlinespace
+I/O Helpers & \file{utils/io\_helpers.py} & \code{safe\_imread()},
+  \code{load\_student\_csv()}, \code{compute\_image\_hash()} \\
+\end{longtable}
+
+\section{Data Flow}
+
+The enrollment pipeline processes one student at a time in the following sequence:
+
+\begin{enumerate}[itemsep=3pt]
+  \item \textbf{Load image} --- \code{safe\_imread()} reads the photo from disk; validates
+    size ($\leq$20MB, $\geq$100\texttimes{}100px).
+  \item \textbf{Detect \& Align} --- SCRFD detects the largest face; \code{norm\_crop()}
+    aligns it to 112\texttimes{}112 BGR using 5-point landmarks.
+  \item \textbf{Quality Gate} --- \code{QualityAssessment} checks confidence ($\geq$0.75),
+    face ratio ($\geq$10\%), blur score, and yaw. Status: PASS / FLAG / REJECT.
+  \item \textbf{Augmentation} --- Tier-1 (10 variants), Tier-2 ($\sim$15 variants),
+    Background Compositor ($\leq$12 variants), optional Tier-3 (8 variants) each return
+    \code{(name, 112\texttimes{}112 BGR)} tuples.
+  \item \textbf{Identity Validation} --- Each variant is embedded by MobileFaceNet;
+    cosine similarity $\geq 0.35$ with the original embedding is required.
+  \item \textbf{CVLFace Secondary Check} --- Optional second-pass rejection using
+    \code{CVLFaceValidator} if the model is available.
+  \item \textbf{Aggregation} --- \code{EmbeddingAggregator.add\_student()} computes the
+    quality-weighted mean of all accepted 512-dim embeddings, L2-normalises it, and adds
+    it to \code{faiss.IndexFlatIP}.
+  \item \textbf{Hub Dual-Write} --- If \code{DATABASE\_URL} is configured, the
+    \code{DatabaseManager} upserts the student hierarchy and stores every accepted
+    variant embedding as a separate \code{FaceEmbedding} row.
+  \item \textbf{Checkpoint} --- State is saved every 500 students (configurable).
+  \item \textbf{Bundle Output} --- On completion: \code{faiss\_index.bin},
+    \code{student\_map.json}, \code{bundle\_manifest.json}, \code{audit\_log.jsonl},
+    \code{enrollment\_report.html}.
+\end{enumerate}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 4: TECHNOLOGY STACK
+%=============================================================================
+\chapter{Technology Stack}
+
+\section{Runtime Dependencies (from \texttt{requirements.txt})}
+
+\begin{longtable}{L{5cm}C{3cm}L{6cm}}
+\toprule
+\textbf{Package} & \textbf{Version} & \textbf{Purpose} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\tech{opencv-python-headless} & 4.9.0.80 & Image I/O, geometric transforms,
+  CLAHE, Gaussian operations, JPEG encode/decode \\
+\addlinespace
+\tech{numpy} & 1.26.4 & Numerical arrays, vectorised embedding maths,
+  cosine similarity \\
+\addlinespace
+\tech{Pillow} & 10.3.0 & PNG/JPEG I/O, colour space conversion for
+  Tier-3 FLUX API \\
+\addlinespace
+\tech{onnxruntime} & 1.17.1 & ONNX inference runtime for SCRFD detector
+  and MobileFaceNet recogniser (CPU); replace with
+  \code{onnxruntime-gpu} for CUDA \\
+\addlinespace
+\tech{insightface} & 0.7.3 & SCRFD face detection model zoo wrapper;
+  \code{norm\_crop()} 5-point alignment \\
+\addlinespace
+\tech{mediapipe} & 0.10.14 & Face Mesh 468-landmark extraction for Tier-2
+  yaw/pitch/roll warp synthesis \\
+\addlinespace
+\tech{faiss-cpu} & 1.7.4 & \code{IndexFlatIP} vector search; bundle
+  serialisation; replace with \code{faiss-gpu} for GPU search \\
+\addlinespace
+\tech{PyYAML} & 6.0.1 & \code{eap\_config.yaml} loading via
+  \code{yaml.safe\_load()} \\
+\addlinespace
+\tech{tqdm} & 4.66.2 & Per-student progress bars in CLI \\
+\addlinespace
+\tech{pytest} & 8.1.1 & Unit and integration test framework \\
+\addlinespace
+\tech{pytest-cov} & 5.0.0 & Test coverage reporting \\
+\end{longtable}
+
+\section{Optional/Hub Dependencies}
+
+\begin{longtable}{L{5cm}C{2.5cm}L{6.5cm}}
+\toprule
+\textbf{Package} & \textbf{Version} & \textbf{Purpose} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\tech{sqlalchemy} & 2.0.* & ORM for Hub PostgreSQL database;
+  \code{postgresql+psycopg://} driver string \\
+\addlinespace
+\tech{pgvector} & latest & \code{Vector(512)} column type for PostgreSQL;
+  cosine similarity SQL queries \\
+\addlinespace
+\tech{psycopg[binary]} & v3 & Modern PostgreSQL adapter (psycopg3);
+  async-compatible \\
+\addlinespace
+\tech{torch} & 2.2.0 & PyTorch for Tier-3 diffusion pipeline (optional) \\
+\addlinespace
+\tech{diffusers} & 0.27.0 & HuggingFace diffusers for FLUX model (optional) \\
+\addlinespace
+\tech{transformers} & 4.40.0 & HuggingFace transformers for FLUX tokeniser \\
+\addlinespace
+\tech{accelerate} & 0.29.0 & Optimised GPU inference for FLUX \\
+\end{longtable}
+
+\section{Models}
+
+\begin{longtable}{L{5cm}L{4cm}L{5cm}}
+\toprule
+\textbf{Model} & \textbf{File} & \textbf{Used For} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+SCRFD 2.5G BNkps & \code{scrfd\_2.5g\_bnkps.onnx} & Face detection with
+  5-point landmark prediction; 2.5 GFlops; 640\texttimes{}640 input \\
+\addlinespace
+ArcFace W600K MBF & \code{w600k\_mbf.onnx} & MobileFaceNet embedding
+  extraction; 512-dim output; trained on WebFace600K \\
+\addlinespace
+MediaPipe Face Mesh & Bundled in mediapipe & 468-point 3-D face landmarks
+  for Tier-2 pose synthesis \\
+\addlinespace
+CVLFace AdaFace ViT & \code{cvlface\_adaface\_} \code{vit\_base\_kprpe\_} \code{webface12m/} & Secondary validator;
+  Vision Transformer; higher accuracy than MBF \\
+\addlinespace
+NVIDIA FLUX.2-klein & NVIDIA API & Tier-3 img2img 4-step distilled model;
+  512\texttimes{}512 output; \code{strength=0.60} \\
+\end{longtable}
+
+\section{Language and Toolchain}
+
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Python 3.11+} --- Required minimum; uses match-case, \code{str | None}
+    union types, and \code{list[str]} generic syntax.
+  \item \textbf{ONNX Runtime 1.17.1} --- Cross-platform ML inference;
+    \code{CPUExecutionProvider} default, \code{CUDAExecutionProvider} optional.
+  \item \textbf{FAISS} --- Facebook AI Similarity Search; \code{IndexFlatIP} performs
+    exact inner product search (equivalent to cosine search on L2-normalised vectors).
+  \item \textbf{PostgreSQL 14+} with \textbf{pgvector extension} for the Hub database.
+  \item \textbf{SQLAlchemy 2.0} declarative ORM with \code{Mapped}/\code{mapped\_column}.
+\end{itemize}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 5: INSTALLATION AND SETUP
+%=============================================================================
+\chapter{Installation and Setup}
+
+\section{Prerequisites}
+
+\begin{itemize}[itemsep=3pt]
+  \item \textbf{Operating System:} Windows 10+, Ubuntu 20.04+, macOS 12+
+  \item \textbf{Python:} 3.11 or higher (3.12 recommended)
+  \item \textbf{RAM:} 4GB minimum; 8GB recommended for Tier-2; 16GB for Tier-3
+  \item \textbf{Disk:} 2GB for models; plus $\sim$50MB per 1,000 students (variants)
+  \item \textbf{GPU:} Optional (NVIDIA with CUDA 11.8+ for \code{onnxruntime-gpu})
+  \item \textbf{Database:} PostgreSQL 14+ with pgvector extension (Hub mode only)
+\end{itemize}
+
+\section{Step-by-Step Installation}
+
+\subsection{Step 1: Clone and Enter the Repository}
+
+\begin{lstlisting}[language=bash, caption={Clone the project}]
+git clone <repo-url> smartclass_enrollment_augmentation
+cd smartclass_enrollment_augmentation
+\end{lstlisting}
+
+\subsection{Step 2: Install Python Dependencies}
+
+\begin{lstlisting}[language=bash, caption={Install from requirements.txt}]
+pip install -r requirements.txt
+
+# For GPU acceleration (optional):
+pip install onnxruntime-gpu==1.17.1 faiss-gpu==1.7.4
+
+# For Hub database (optional):
+pip install sqlalchemy==2.0.* pgvector "psycopg[binary]"
+
+# For Tier-3 generative (optional, GPU only):
+pip install torch==2.2.0 torchvision==0.17.0 \
+    diffusers==0.27.0 transformers==4.40.0 accelerate==0.29.0
+\end{lstlisting}
+
+\subsection{Step 3: Download ONNX Models}
+
+\begin{lstlisting}[language=bash, caption={Download face detection and recognition models}]
+python download_models.py
+# Downloads ~200MB:
+#   models/scrfd_2.5g_bnkps.onnx   (face detector)
+#   models/w600k_mbf.onnx           (face recogniser)
+\end{lstlisting}
+
+\subsection{Step 4: Configure Environment Variables}
+
+\begin{lstlisting}[language=bash, caption={.env file (auto-loaded by enroll.py)}]
+# .env  (place in project root, never commit to git)
+NVIDIA_API_KEY=nvapi-xxxxxxxxxxxxxxxxxxxx   # For Tier-3
+KMP_DUPLICATE_LIB_OK=TRUE                   # Windows MKL fix
+
+EAP_OUTPUT_DIR=./faiss_bundle/
+EAP_SAVE_VARIANTS_DIR=./variants_output/
+
+# Hub database (optional):
+DATABASE_URL=postgresql+psycopg://user:pass@localhost/smartclass
+\end{lstlisting}
+
+\subsection{Step 5: Prepare Classroom Reference Photos}
+
+Place your institution's classroom photos in \file{assets/classroom\_refs/}.
+The Background Compositor uses these to simulate real seating conditions.
+Supported formats: JPEG, PNG. Any resolution. More photos = more variant diversity.
+
+\subsection{Step 6: Verify Installation}
+
+\begin{lstlisting}[language=bash, caption={Run smoke test}]
+python smoke_test.py
+# Expected: all pipeline stages initialise without errors
+\end{lstlisting}
+
+\section{Configuration}
+
+All tunable parameters live in \file{config/eap\_config.yaml}.
+Key settings derived from the source:
+
+\begin{lstlisting}[language=bash, caption={eap\_config.yaml key settings}]
+pipeline:
+  enable_tier2: true           # Tier-2 MediaPipe pose synthesis
+  enable_tier3: false          # NVIDIA FLUX (disabled by default)
+  identity_check_threshold: 0.35  # Cosine similarity floor
+  min_valid_variants: 10       # Alert if below this count
+  random_seed: 42              # Reproducibility
+  checkpoint_every: 500        # Save every N students
+  use_gpu: false               # Enable ONNX CUDA EP
+
+models:
+  detector:   models/scrfd_2.5g_bnkps.onnx
+  recognizer: models/w600k_mbf.onnx
+
+compositor:
+  enabled: true
+  refs_dir: assets/classroom_refs/
+  max_variants: 12             # Increase for more coverage
+
+tier3:
+  mode: img2img                # CRITICAL: always img2img
+  strength: 0.60               # Noise level (0.55-0.65)
+  num_variants: 8
+  steps: 4                     # FLUX.2-klein is 4-step distilled
+\end{lstlisting}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 6: USAGE GUIDE
+%=============================================================================
+\chapter{Usage Guide}
+
+\section{Preparing the Student Manifest}
+
+Create \file{students.csv} with the following columns:
+
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+\textbf{Column} & \textbf{Type} & \textbf{Example} & \textbf{Required} \\
+\midrule
+\code{student\_id}  & String  & \code{CS2026001}       & Yes \\
+\code{name}         & String  & \code{Anjali Kumar}    & Yes \\
+\code{roll\_number} & String  & \code{R001}            & Yes \\
+\code{photo\_path}  & String  & \code{photos/a.jpg}    & Yes \\
+\code{branch}       & String  & \code{CSE}             & Yes \\
+\code{year}         & Integer & \code{2026}            & Yes \\
+\code{section}      & String  & \code{A}               & Yes \\
+\code{dob}          & String  & \code{2004-05-15}      & No  \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Enrollment Modes}
+
+\subsection{Full Batch (New Academic Year)}
+
+\begin{lstlisting}[language=bash, caption={Standard full enrollment}]
+python enroll.py --input students.csv --output ./faiss_bundle/
+\end{lstlisting}
+
+\subsection{Incremental (Add New Students Only)}
+
+\begin{lstlisting}[language=bash, caption={Skip already-enrolled students}]
+python enroll.py --input students.csv --output ./faiss_bundle/ \
+                 --mode incremental
+\end{lstlisting}
+
+\subsection{Update Student Photo (Temporal Versioning)}
+
+\begin{lstlisting}[language=bash, caption={Re-enroll one student with new photo}]
+python enroll.py --input students.csv --output ./faiss_bundle/ \
+                 --mode update_student --student-id CS2026001 \
+                 --session-version 2
+# Old session-1 embeddings remain active; both v1 and v2
+# will appear in the next compiled edge bundle.
+\end{lstlisting}
+
+\subsection{Bulk Actions (Mid-Year Changes)}
+
+\begin{lstlisting}[language=bash, caption={changes.csv format and usage}]
+# changes.csv
+operation,student_id,name,roll_number,branch,year,section,photo_path,target_path,hard_delete
+enroll,CS2026010,New Student,R010,CSE,2026,A,photos/new.jpg,,,
+update,CS2026002,Ravi Sharma,R002,CSE,2026,A,photos/ravi_new.jpg,,,
+move,CS2026003,,,,,,,2026/CSE/B,
+delete,CS2026004,,,,,,,,false
+reactivate,CS2026005,,,,,,,,,
+
+python enroll.py --mode bulk_actions --changes-csv changes.csv \
+                 --output ./faiss_bundle/ --compile-edge \
+                 --continue-on-error
+\end{lstlisting}
+
+\section{Edge Bundle Compilation}
+
+\begin{lstlisting}[language=bash, caption={Compile section-scoped bundles}]
+# Single section
+python enroll.py --input students.csv --output ./faiss_bundle/ \
+                 --compile-edge --target 2026/CSE/A \
+                 --edge-output ./bundles/room_101/
+
+# Multiple sections in one run
+python enroll.py --input students.csv --output ./faiss_bundle/ \
+                 --compile-edge \
+                 --target 2026/CSE/A,2026/CSE/B,2026/CSE/C \
+                 --edge-output ./bundles/
+\end{lstlisting}
+
+\section{Quality Inspection}
+
+\begin{lstlisting}[language=bash, caption={Save variants for visual QA}]
+python enroll.py --input students.csv --output ./faiss_bundle/ \
+                 --save-variants ./variants_qa/
+# Creates: variants_qa/R001_Anjali-Kumar/accepted/
+#          variants_qa/R001_Anjali-Kumar/variants_manifest.txt
+\end{lstlisting}
+
+\section{Resume After Interruption}
+
+\begin{lstlisting}[language=bash, caption={Resume from last checkpoint}]
+python enroll.py --input students.csv --output ./faiss_bundle/ --resume
+# Resumes from <output>/checkpoints/checkpoint.json
+\end{lstlisting}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 7: API DOCUMENTATION
+%=============================================================================
+\chapter{API Documentation}
+
+\section{CLI Interface (\texttt{enroll.py})}
+
+The primary interface is the command-line tool. All flags are documented here,
+derived directly from the \code{argparse} configuration in \file{enroll.py}.
+
+\begin{longtable}{L{4.5cm}L{2cm}L{7cm}}
+\toprule
+\textbf{Flag} & \textbf{Default} & \textbf{Description} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\flag{--input FILE} & required & Path to \code{students.csv} manifest \\
+\addlinespace
+\flag{--output DIR} & \code{./faiss\_bundle/} & Output directory for FAISS bundle
+  (also from \code{\$EAP\_OUTPUT\_DIR}) \\
+\addlinespace
+\flag{--mode} & \code{full} & One of: \code{full}, \code{incremental},
+  \code{update\_student}, \code{move\_student}, \code{delete\_student},
+  \code{reactivate\_student}, \code{bulk\_actions} \\
+\addlinespace
+\flag{--config FILE} & \code{config/eap\_config.yaml} & Path to YAML config file \\
+\addlinespace
+\flag{--save-variants DIR} & None & Save augmented images grouped by student \\
+\addlinespace
+\flag{--no-tier2} & False & Disable Tier-2 pose synthesis \\
+\addlinespace
+\flag{--tier3} & False & Enable Tier-3 NVIDIA FLUX generation \\
+\addlinespace
+\flag{--no-tier3} & False & Force-disable Tier-3 (mutually exclusive with \flag{--tier3}) \\
+\addlinespace
+\flag{--resume} & False & Resume from last checkpoint \\
+\addlinespace
+\flag{--gpu} & False & Enable CUDA execution provider \\
+\addlinespace
+\flag{--seed INT} & 42 (config) & Random seed override \\
+\addlinespace
+\flag{--log-level} & \code{INFO} & One of: DEBUG, INFO, WARNING, ERROR \\
+\addlinespace
+\flag{--student-id ID} & None & Required for \code{update\_student},
+  \code{move\_student}, \code{delete\_student}, \code{reactivate\_student} \\
+\addlinespace
+\flag{--session-version N} & 1 & Temporal session number for Hub dual-write \\
+\addlinespace
+\flag{--move-to PATH} & None & Target section path for \code{move\_student} \\
+\addlinespace
+\flag{--hard-delete} & False & Permanently delete student record \\
+\addlinespace
+\flag{--compile-edge} & False & Compile FAISS edge bundle after enrollment \\
+\addlinespace
+\flag{--target PATH} & None & Hierarchy path(s) for edge compilation,
+  comma-separated (e.g., \code{2026/CSE/A,2026/CSE/B}) \\
+\addlinespace
+\flag{--edge-output DIR} & \code{<output>/edge\_bundle/} & Edge bundle output directory \\
+\addlinespace
+\flag{--changes-csv FILE} & None & Required for \code{bulk\_actions} mode \\
+\addlinespace
+\flag{--continue-on-error} & False & Continue bulk\_actions on row errors \\
+\end{longtable}
+
+\section{Python API: EnrollmentOrchestrator}
+
+\begin{lstlisting}[language=python, caption={Core orchestrator methods}]
+from pipeline.orchestrator import EnrollmentOrchestrator
+from config.config_loader import load_config
+
+config = load_config("config/eap_config.yaml")
+orch = EnrollmentOrchestrator(config)
+
+# Full batch enrollment
+bundle_path = orch.enroll_batch(
+    csv_path="students.csv",
+    output_dir="./faiss_bundle/",
+    resume=False,
+    save_variants_dir="./variants/"   # optional
+)
+
+# Incremental enrollment (skips existing students in Hub DB)
+bundle_path = orch.enroll_batch_incremental(
+    csv_path="students.csv",
+    output_dir="./faiss_bundle/",
+    session_version=1,
+    save_variants_dir=None
+)
+
+# Update single student
+orch.update_student(
+    student_data={
+        "student_id": "CS2026001",
+        "name": "Anjali Kumar",
+        "roll_number": "R001",
+        "branch": "CSE",
+        "year": 2026,
+        "section": "A",
+        "photo_path": "photos/anjali_v2.jpg"
+    },
+    output_dir="./faiss_bundle/",
+    session_version=2,
+    save_variants_dir=None
+)
+\end{lstlisting}
+
+\section{Python API: DatabaseManager}
+
+\begin{lstlisting}[language=python, caption={Hub database operations}]
+from hub.database_manager import DatabaseManager
+
+db = DatabaseManager("postgresql+psycopg://user:pass@localhost/smartclass")
+
+# Upsert student with org hierarchy
+student = db.upsert_student_hierarchy(
+    year=2026, branch="CSE", section="A",
+    student_data={"student_id": "CS2026001", "name": "Anjali Kumar"}
+)
+
+# Store embeddings (all accepted variants)
+count = db.add_face_embeddings(
+    student_id="CS2026001",
+    embeddings=[emb1, emb2, ...],    # list of (512,) float32 arrays
+    session_timestamp=datetime.now(timezone.utc),
+    quality_score=0.98,
+    session_version=1
+)
+
+# Query students in a section
+students = db.get_students_in_subtree("2026/CSE/A")
+
+# Lifecycle operations
+db.move_student_to_section("CS2026001", "2026/CSE/B")
+db.deactivate_student("CS2026004", deactivate_embeddings=True)
+db.reactivate_student("CS2026004", reactivate_embeddings=True)
+db.hard_delete_student("CS2026004")
+\end{lstlisting}
+
+\section{Python API: EdgeCompiler}
+
+\begin{lstlisting}[language=python, caption={Edge bundle compilation}]
+from edge.edge_compiler import compile_edge_bundle, compile_edge_bundles
+
+# Single section
+out_path = compile_edge_bundle(
+    target_path="2026/CSE/A",
+    output_dir="./bundles/room_101/",
+    db=db,
+    aggregation_mode="session-centroid"  # or "all"
+)
+
+# Multiple sections
+out_map = compile_edge_bundles(
+    targets=["2026/CSE/A", "2026/CSE/B"],
+    output_dir="./bundles/",
+    db=db
+)
+\end{lstlisting}
+
+\section{FAISS Bundle Format}
+
+The output bundle in \code{<output\_dir>/} contains:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{File} & \textbf{Contents} \\
+\midrule
+\code{faiss\_index.bin} & Serialised \code{IndexFlatIP}; 512-dim L2-normalised vectors \\
+\code{student\_map.json} & Schema v2 envelope with students[] array \\
+\code{bundle\_manifest.json} & SHA-256 checksums, compilation timestamp, metadata \\
+\code{audit\_log.jsonl} & Append-only DPDP-compliant event log \\
+\code{enrollment\_report.html} & Visual quality report (open in browser) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 8: TROUBLESHOOTING
+%=============================================================================
+\chapter{Troubleshooting}
+
+\section{Common Errors and Resolutions}
+
+\begin{tcolorbox}[warnbox, title={\faExclamationTriangle\quad Error: No face detected in source image}]
+\textbf{Cause:} \code{FacePreprocessor.preprocess()} raises \code{ValueError("No face detected")}
+when SCRFD returns no bounding boxes.\\[4pt]
+\textbf{Resolutions:}
+\begin{itemize}[itemsep=1pt]
+  \item Ensure the photo is front-facing with the face clearly visible
+  \item Check minimum resolution (must be $\geq$100\texttimes{}100px)
+  \item Verify the image is not corrupt: \code{cv2.imread(path)} should return a non-None array
+  \item Ensure good lighting; avoid silhouettes or extreme backlighting
+  \item Verify the ONNX model downloaded correctly (\code{python download\_models.py})
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={\faExclamationTriangle\quad Error: Source image rejected (low\_detection\_confidence)}]
+\textbf{Cause:} Detection confidence below the REJECT threshold (0.75).\\[4pt]
+\textbf{Resolutions:}
+\begin{itemize}[itemsep=1pt]
+  \item Use a clearer photograph; avoid heavy makeup, masks, or face-obscuring objects
+  \item Lower the threshold in config: \code{identity\_check\_threshold: 0.30}
+  \item Check that the face occupies $\geq$10\% of image area
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={\faExclamationTriangle\quad Very low accepted variant count}]
+\textbf{Cause:} Most augmented variants fail the 0.35 cosine similarity gate.\\[4pt]
+\textbf{Resolutions:}
+\begin{itemize}[itemsep=1pt]
+  \item Lower \code{identity\_check\_threshold} in \code{eap\_config.yaml} (try 0.30 or 0.25)
+  \item Use \flag{--save-variants} to inspect rejected images visually
+  \item Check source photo quality (blur score, face ratio in enrollment report)
+  \item If Tier-2 is causing rejections, try \flag{--no-tier2} to isolate the issue
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={\faExclamationTriangle\quad Tier-3 not running / API key error}]
+\textbf{Cause:} NVIDIA API key missing or invalid.\\[4pt]
+\textbf{Resolutions:}
+\begin{itemize}[itemsep=1pt]
+  \item Confirm \flag{--tier3} flag is present
+  \item Set \code{NVIDIA\_API\_KEY} in \code{.env} or as environment variable
+  \item Verify the key at \url{https://build.nvidia.com}
+  \item Check network connectivity to the NVIDIA API endpoint
+  \item Review \code{tier3.timeout\_s} (default 45s) and \code{tier3.retry\_count} (default 2)
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={\faExclamationTriangle\quad Out of memory during augmentation}]
+\textbf{Cause:} MediaPipe or OpenCV buffers exceed available RAM.\\[4pt]
+\textbf{Resolutions:}
+\begin{itemize}[itemsep=1pt]
+  \item Disable Tier-3: remove \flag{--tier3} flag
+  \item Disable Tier-2: add \flag{--no-tier2}
+  \item Reduce \code{compositor.max\_variants} from 12 to 6 in config
+  \item Process in smaller batches and use \flag{--resume}
+  \item Ensure no other memory-heavy processes are running
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={\faExclamationTriangle\quad PostgreSQL / Hub database connection failed}]
+\textbf{Cause:} \code{DatabaseManager} cannot connect to the specified URL.\\[4pt]
+\textbf{Resolutions:}
+\begin{itemize}[itemsep=1pt]
+  \item Verify \code{DATABASE\_URL} format: \code{postgresql+psycopg://user:pass@host/db}
+  \item Ensure PostgreSQL is running: \code{pg\_isready -h localhost}
+  \item Check that the pgvector extension is installed: \code{CREATE EXTENSION vector;}
+  \item Install Python dependencies: \code{pip install sqlalchemy pgvector "psycopg[binary]"}
+  \item The pipeline continues in flat FAISS-only mode if Hub is unavailable
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={\faExclamationTriangle\quad Windows: FileNotFoundError / path too long}]
+\textbf{Cause:} Windows MAX\_PATH limitation (260 chars).\\[4pt]
+\textbf{Resolutions:}
+\begin{itemize}[itemsep=1pt]
+  \item Use shorter output directory paths (e.g., \code{C:\textbackslash{}eap\textbackslash{}out})
+  \item Set \code{CVLFACE\_HF\_CACHE=C:\textbackslash{}hf\_cache} in environment
+  \item Enable long path support: \code{HKLM\textbackslash{}SYSTEM\textbackslash{}\ldots\textbackslash{}LongPathsEnabled = 1}
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={\faExclamationTriangle\quad Model download fails}]
+\textbf{Cause:} Network or firewall blocking model download in \code{download\_models.py}.\\[4pt]
+\textbf{Resolutions:}
+\begin{itemize}[itemsep=1pt]
+  \item Check internet connectivity
+  \item Whitelist the model host URLs in firewall rules
+  \item Download manually and place in \file{models/} directory
+  \item Check available disk space (models require $\sim$200MB)
+\end{itemize}
+\end{tcolorbox}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 9: PERFORMANCE BENCHMARKS
+%=============================================================================
+\chapter{Performance Benchmarks}
+
+The following benchmarks are taken directly from the project \file{README.md} and are
+for an Intel i7-10700K system with 32GB RAM and no GPU.
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Mode} & \textbf{Students} & \textbf{Time} & \textbf{Speed} \\
+\midrule
+Tier 1 Only & 100 & 3.5 min & $\approx$2 sec/student \\
+Tier 1 + 2 (Default) & 100 & 13 min & $\approx$8 sec/student \\
+Tier 1 + 2 + 3 & 100 & 52 min & $\approx$31 sec/student \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{With GPU (NVIDIA RTX 3060):}
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Mode} & \textbf{Students} & \textbf{Time} & \textbf{Speed} \\
+\midrule
+Tier 1 + 2 & 100 & 8 min & $\approx$5 sec/student \\
+Tier 1 + 2 + 3 & 100 & 35 min & $\approx$21 sec/student \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Scaling projections:}
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Students} & \textbf{Time (Tier 1+2, CPU)} & \textbf{Recommendation} \\
+\midrule
+1,000 & $\approx$2.2 hours & Run overnight; use checkpointing \\
+5,000 & $\approx$11 hours & Split into batches; use GPU \\
+15,000 & $\approx$33 hours & Multi-machine or GPU mandatory \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 10: FUTURE ENHANCEMENTS
+%=============================================================================
+\chapter{Future Enhancements}
+
+Based on the current codebase structure and the limitations evident in the code,
+the following enhancements are recommended:
+
+\begin{enumerate}[itemsep=6pt]
+  \item \textbf{Mobile Application} --- A mobile app for students to self-register
+    (upload photo + confirm identity) would reduce dependency on institution-managed
+    photo databases. The EAP's enrollment API could be exposed as a REST endpoint.
+
+  \item \textbf{GPS-Anchored Attendance} --- Combine face recognition with GPS
+    coordinates to verify the student is physically in the registered classroom
+    location. Useful for preventing proxy attendance.
+
+  \item \textbf{Multi-Camera Fusion} --- The current edge pipeline processes one
+    camera per classroom. Supporting multiple cameras per room (front + rear +
+    side) would dramatically improve coverage and recognition rates for large
+    auditoriums.
+
+  \item \textbf{Real-Time Analytics Dashboard} --- A web UI showing live attendance
+    rates, per-section trends, and flagged students requiring re-enrollment. The
+    Hub database's rich schema provides all needed data.
+
+  \item \textbf{Federated Enrollment} --- The EAP currently runs batch-mode.
+    A federated model where each department runs its own EAP node and synchronises
+    to the central Hub would scale better for multi-campus universities.
+
+  \item \textbf{Automated Photo Quality Screening} --- A pre-enrollment web portal
+    that validates uploaded photos (blur, face area, lighting) before the EAP batch
+    runs, reducing the failure rate for photo-quality issues.
+
+  \item \textbf{On-Device Embedding Updates} --- The edge device could push new
+    attendance-session embeddings back to the Hub as quality feedback, allowing the
+    system to learn from real classroom recognition events.
+
+  \item \textbf{Differential Privacy on Embeddings} --- Add calibrated Gaussian
+    noise to stored embeddings before FAISS index construction to provide formal
+    differential privacy guarantees for biometric data.
+
+  \item \textbf{Automated Temporal Re-enrollment Alerts} --- Proactively notify
+    administrators when a student's FAISS match score drops below a threshold across
+    multiple sessions, indicating the student's appearance has drifted and
+    re-enrollment is needed.
+
+  \item \textbf{Multi-Model Ensemble} --- Use multiple face recognition models
+    (e.g., ArcFace + AdaFace + FaceNet) and average their embeddings to improve
+    robustness against model-specific failure modes.
+\end{enumerate}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 11: CONCLUSION
+%=============================================================================
+\chapter{Conclusion}
+
+The \textbf{SmartClass Enrollment Augmentation Pipeline} represents a robust,
+production-ready solution to one of the most challenging problems in applied face
+recognition: building a recognition database that remains reliable across the full
+range of real-world classroom conditions from a minimal input of one photograph per
+student.
+
+\subsection*{Technical Achievements}
+
+The pipeline achieves this through several key technical innovations:
+
+\begin{itemize}[itemsep=3pt]
+  \item A \textbf{three-tier augmentation strategy} that combines fast classical
+    transformations (Tier 1, $\sim$2s), geometry-aware pose synthesis (Tier 2, $\sim$8s),
+    and AI-powered generative augmentation (Tier 3, $\sim$31s), with each tier optional
+    and independently configurable.
+
+  \item An \textbf{identity-first validation gate} that ensures every generated variant
+    is genuinely the same person as the original enrollment photo, preventing ghost
+    identities from accumulating in the FAISS index.
+
+  \item A \textbf{quality-weighted embedding aggregation} that gives more weight to
+    variants whose embeddings are closer to the class centroid, producing a final
+    representative embedding that is more robust than any single photograph would yield.
+
+  \item A \textbf{temporal multi-session architecture} in the Hub database that allows
+    a student's appearance to evolve over a 4-year academic career without losing
+    recognisability at any point in that journey.
+
+  \item An \textbf{edge compilation system} that distils the full Hub database into
+    lightweight, section-scoped FAISS bundles deployable to any classroom device,
+    keeping sensitive biometric data local and recognition latency minimal.
+\end{itemize}
+
+\subsection*{Impact}
+
+By converting a single enrollment photograph into 30--50 validated, identity-preserving
+variants, the EAP dramatically reduces the recognition error rate under real classroom
+conditions compared to single-image enrollment. Combined with the temporal versioning
+strategy, institutions can maintain reliable attendance tracking across the full duration
+of a student's academic career.
+
+The system's compliance with DPDP Act 2023 through SHA-256 pseudonymisation of audit
+records, the absence of raw biometric data in any log file, and the support for data
+purge via \code{dpdp\_purge.py} makes it suitable for deployment in regulated educational
+environments in India and beyond.
+
+\vspace{1cm}
+
+\begin{tcolorbox}[successbox, title={System Readiness}]
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Production-ready:} Checkpoint/resume, incremental mode, bulk operations
+  \item \textbf{Scalable:} Tested projections to 15,000 students; GPU-accelerated path available
+  \item \textbf{Compliant:} DPDP Act 2023 audit trail; no PII in logs
+  \item \textbf{Maintainable:} Full YAML configuration; zero code changes for parameter tuning
+  \item \textbf{Extensible:} Hub-and-spoke architecture supports adding new edge devices
+    and enrollment modes without modifying the core pipeline
+\end{itemize}
+\end{tcolorbox}
+
+\newpage
+
+%=============================================================================
+%  APPENDIX A: GLOSSARY
+%=============================================================================
+\chapter*{Appendix A: Glossary}
+\addcontentsline{toc}{chapter}{Appendix A: Glossary}
+
+\begin{description}[leftmargin=4cm, style=nextline]
+  \item[ArcFace] Angular margin loss function for face recognition; produces
+    highly discriminative embeddings; used in training \code{w600k\_mbf.onnx}.
+  \item[CLAHE] Contrast Limited Adaptive Histogram Equalization; normalises
+    local contrast in an 8\texttimes{}8 tile grid.
+  \item[Cosine Similarity] Dot product of two L2-normalised vectors; range $[-1, 1]$;
+    used as the identity preservation metric.
+  \item[DPDP] Digital Personal Data Protection Act (India, 2023).
+  \item[Edge Bundle] Section-scoped FAISS bundle deployed to a classroom device.
+  \item[EAP] Enrollment Augmentation Pipeline -- this system.
+  \item[FAISS] Facebook AI Similarity Search; \code{IndexFlatIP} performs exact
+    inner-product (cosine) search.
+  \item[Hub] Central PostgreSQL + pgvector database storing all student records,
+    embeddings, and organisational hierarchy.
+  \item[Identity Validation] Cosine similarity check ($\geq 0.35$) between a
+    variant embedding and the original photo embedding.
+  \item[MobileFaceNet] Lightweight face embedding model; \code{w600k\_mbf.onnx};
+    produces 512-dim embeddings.
+  \item[ONNX] Open Neural Network Exchange; cross-platform model format.
+  \item[pgvector] PostgreSQL extension adding a native \code{vector} column type
+    for efficient similarity search.
+  \item[SCRFD] Sample and Computation Redistribution for Efficient Face Detection;
+    \code{scrfd\_2.5g\_bnkps.onnx} detects faces and 5-point landmarks.
+  \item[Session Version] Integer tracking temporal re-enrollments: 1 = initial,
+    2 = 6-month update, 3 = year+1 update.
+  \item[Tier 1] Classical OpenCV augmentation: 10 variants always active.
+  \item[Tier 2] MediaPipe-based pose synthesis: $\sim$15 variants; active by default.
+  \item[Tier 3] NVIDIA FLUX img2img generative: 8 variants; disabled by default.
+\end{description}
+
+\newpage
+
+%=============================================================================
+%  APPENDIX B: RELATED DOCUMENTS
+%=============================================================================
+\chapter*{Appendix B: Related Documents}
+\addcontentsline{toc}{chapter}{Appendix B: Related Documents}
+
+\begin{longtable}{L{5cm}L{9cm}}
+\toprule
+\textbf{Document} & \textbf{Contents} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\file{enrollment\_augmentation\_} \file{pipeline.tex} & Complete technical reference for
+  all pipeline stages, augmentation algorithms, embedding extraction, and FAISS bundle
+  construction \\
+\addlinespace
+\file{hub\_database\_} \file{architecture.tex} & PostgreSQL schema definition, ORM model
+  documentation, temporal versioning strategy, and Hub operational runbooks \\
+\addlinespace
+\file{system\_integration\_} \file{operations.tex} & Deployment checklist, edge device
+  configuration, environment variables, and operational procedures \\
+\addlinespace
+\file{README.md} & Quick-start guide, common use-case examples, performance benchmarks,
+  and troubleshooting summary \\
+\addlinespace
+\file{config/eap\_config.yaml} & Authoritative configuration reference with all tunable
+  parameters and their defaults \\
+\end{longtable}
+
+\end{document}
