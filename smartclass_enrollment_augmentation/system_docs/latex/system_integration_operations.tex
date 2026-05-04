@@ -37,6 +37,8 @@
 \usepackage{microtype}
 \usepackage{setspace}
 \usepackage{parskip}
+\setlength{\emergencystretch}{5em}
+\hfuzz=3pt
 
 %─── Colours ─────────────────────────────────────────────────────────────────
 \definecolor{PrimaryBlue}{RGB}{30,90,168}
@@ -214,10 +216,11 @@ This document provides comprehensive operational guidance for the SmartClass enr
 
 Figure~\ref{fig:complete_arch} shows all components and their interactions:
 
-\begin{figure}[h!]
+\begin{figure}[htbp]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  >=Stealth,
+  >=Stealth, scale=0.75,
   layer/.style={rectangle, rounded corners, draw=PrimaryBlue, fill=LightGray!50, minimum width=4cm, minimum height=0.8cm, font=\small\bfseries},
   component/.style={rectangle, rounded corners, draw=AccentTeal, fill=AccentTeal!10, minimum width=1.8cm, minimum height=0.6cm, font=\footnotesize},
   storage/.style={rectangle, draw=AccentOrange, fill=AccentOrange!10, minimum width=1.8cm, minimum height=0.6cm, font=\footnotesize},
@@ -248,16 +251,18 @@ Figure~\ref{fig:complete_arch} shows all components and their interactions:
   \draw[arr] (api) -- (device3);
 
 \end{tikzpicture}
+}% end resizebox
 \caption{Complete SmartClass system architecture with all layers}
 \label{fig:complete_arch}
 \end{figure}
 
 \section{Data Flow Diagram}
 
-\begin{figure}[h!]
+\begin{figure}[htbp]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  >=Stealth, node distance=1.2cm,
+  >=Stealth, scale=0.75, node distance=1.2cm,
   process/.style={rectangle, rounded corners, draw=AccentTeal, fill=AccentTeal!10, minimum width=2cm, minimum height=0.5cm, font=\tiny},
   storage/.style={trapezium, trapezium left angle=80, trapezium right angle=100, draw=AccentOrange, fill=AccentOrange!10, minimum width=1.8cm, font=\tiny},
   arr/.style={->, thick, shorten >=2pt, shorten <=2pt}
@@ -296,6 +301,7 @@ Figure~\ref{fig:complete_arch} shows all components and their interactions:
   \draw[arr] (central) -- (edge3);
 
 \end{tikzpicture}
+}% end resizebox
 \caption{Data flow from enrollment to edge devices}
 \label{fig:data_flow}
 \end{figure}
@@ -349,7 +355,7 @@ Before deploying the system, verify:
 
 The system is configured via environment variables. Copy \code{.env} and edit as needed:
 
-\begin{lstlisting}[language=bash, caption={Key environment variables}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Key environment variables}]
 # PostgreSQL connection string (psycopg v3 driver)
 DATABASE_URL=postgresql+psycopg://user:pass@localhost/smartclass
 
@@ -368,7 +374,7 @@ KMP_DUPLICATE_LIB_OK=TRUE
 
 Install all dependencies with:
 
-\begin{lstlisting}[language=bash, caption={Install dependencies}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Install dependencies}]
 pip install -r requirements.txt
 \end{lstlisting}
 
@@ -404,7 +410,7 @@ psycopg[binary] & 3.x & PostgreSQL driver (sync) \\
 
 After enrollment, compile section-scoped FAISS bundles for each classroom:
 
-\begin{lstlisting}[language=bash, caption={Compile edge bundles}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Compile edge bundles}]
 # Single section
 python edge/edge_compiler.py \
     --target 2026/CSE/A \
@@ -438,7 +444,7 @@ The edge compiler supports two aggregation strategies:
 \end{tabularx}
 \end{table}
 
-\begin{lstlisting}[language=bash, caption={Choose aggregation mode}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Choose aggregation mode}]
 python edge/edge_compiler.py \
     --target ALL \
     --aggregation session-centroid \
@@ -447,7 +453,7 @@ python edge/edge_compiler.py \
 
 \section{Deploy to Classroom Device}
 
-\begin{lstlisting}[language=bash, caption={Deploy bundle to edge device}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Deploy bundle to edge device}]
 # Copy bundle to device
 scp -r ./bundles/room_101/* \
     edge_user@192.168.1.50:/opt/attendance/faiss_bundle/
@@ -480,7 +486,7 @@ Memory footprint & 500 MB & 5 MB \\
 
 \section{New Academic Year Setup}
 
-\begin{lstlisting}[language=bash, caption={Full year setup workflow}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Full year setup workflow}]
 # 1. Build student manifest from spreadsheets
 python build_manifests.py \
   --data-files "data/2026_admissions.csv" \
@@ -501,7 +507,7 @@ python edge/edge_compiler.py \
 
 \section{Mid-Year Updates (Bulk Actions)}
 
-\begin{lstlisting}[language=bash, caption={Bulk changes workflow}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Bulk changes workflow}]
 python enroll.py \
   --mode bulk_actions \
   --changes-csv changes.csv \
