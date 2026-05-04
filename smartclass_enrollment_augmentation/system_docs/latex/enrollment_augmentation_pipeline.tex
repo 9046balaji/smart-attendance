@@ -40,6 +40,8 @@
 \usepackage{microtype}
 \usepackage{setspace}
 \usepackage{parskip}
+\setlength{\emergencystretch}{3em}
+\hfuzz=4pt
 
 %--- Colour Palette ----------------------------------------------------------
 \definecolor{PrimaryBlue}{RGB}{30,90,168}
@@ -322,7 +324,7 @@ The key insight is that these augmentations must preserve student identity: a fa
 
 Figure~\ref{fig:eap_pipeline} illustrates the complete enrollment pipeline from source CSV to FAISS bundle.
 
-\begin{figure}[h!]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[
   >=Stealth, node distance=0.9cm,
@@ -400,10 +402,11 @@ Figure~\ref{fig:eap_pipeline} illustrates the complete enrollment pipeline from 
 
 The EAP consists of the following major components:
 
-\begin{table}[h!]
+\begin{table}[htbp]
 \centering
+\scriptsize
 \caption{EAP Module Overview}
-\begin{tabularx}{\textwidth}{L{3cm}L{5cm}L{7cm}}
+\begin{tabular}{@{}p{5.0cm}p{4.5cm}p{4.5cm}@{}}
 \toprule
 \textbf{Module} & \textbf{Primary Responsibility} & \textbf{Key Classes/Functions} \\
 \midrule
@@ -415,19 +418,19 @@ The EAP consists of the following major components:
 \addlinespace
 \module{pipeline.tier2\_pose} & MediaPipe-based head pose and lighting synthesis & Tier2PoseSynthesizer, Tier2Config \\
 \addlinespace
-\module{pipeline.tier3\_generative} & GAN-based generative augmentation (optional) & Tier3Synthesizer, Tier3Config \\
+\module{pipeline.tier3\_generative} & NVIDIA FLUX img2img generative augmentation (optional) & Tier3Synthesizer, Tier3Config \\
 \addlinespace
-\module{pipeline.identity\_validator} & MobileFaceNet embedding extraction and validation & IdentityValidator, get\_embedding(), validate\_identity() \\
+\module{pipeline.identity\allowbreak\_validator} & MobileFaceNet embedding extraction and validation & IdentityValidator, get\_embedding(), \newline validate\_identity() \\
 \addlinespace
-\module{pipeline.embedding\_aggregator} & FAISS index construction and bundle generation & EmbeddingAggregator, StudentEntry \\
+\module{pipeline.embedding\allowbreak\_aggregator} & FAISS index construction and bundle generation & EmbeddingAggregator, \newline StudentEntry \\
 \addlinespace
-\module{pipeline.orchestrator} & Main coordinator orchestrating all pipeline stages & EnrollmentOrchestrator, run\_enrollment() \\
+\module{pipeline.orchestrator} & Main coordinator orchestrating all pipeline stages & EnrollmentOrchestrator, \newline run\_enrollment() \\
 \addlinespace
-\module{hub.database\_manager} & PostgreSQL connection and bulk inserts (dual-write) & DatabaseManager, upsert\_face\_embedding() \\
+\module{hub.database\_manager} & PostgreSQL connection and bulk inserts (dual-write) & DatabaseManager, \newline upsert\_face\_embedding() \\
 \addlinespace
-\module{pipeline.background\_compositor} & Classroom scene compositing & BackgroundCompositor, composite\_face() \\
+\module{pipeline.background\allowbreak\_compositor} & Classroom scene compositing & BackgroundCompositor, composite\_face() \\
 \addlinespace
-\module{pipeline.checkpoint\_manager} & Checkpoint save/restore for resume & CheckpointManager, save(), load() \\
+\module{pipeline.checkpoint\allowbreak\_manager} & Checkpoint save/restore for resume & CheckpointManager, save(), load() \\
 \addlinespace
 \module{hub.cvlface\_validator} & CVLFace AdaFace secondary validator & CVLFaceValidator, validate() \\
 \addlinespace
@@ -435,14 +438,14 @@ The EAP consists of the following major components:
 \addlinespace
 \module{utils.report\_generator} & HTML enrollment report generation & generate\_enrollment\_report() \\
 \bottomrule
-\end{tabularx}
+\end{tabular}
 \end{table}
 
 \section{Data Flow Diagram}
 
 Figure~\ref{fig:data_flow} shows the detailed data flow through the pipeline, including quality gates and checkpoints.
 
-\begin{figure}[h!]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[
   >=Stealth, scale=0.9,
@@ -475,7 +478,7 @@ Figure~\ref{fig:data_flow} shows the detailed data flow through the pipeline, in
   
   % Augmentation Tier 2
   \node[process, below=1.0cm of source, xshift=0.5cm] (t2) {Tier 2 Pose};
-  \node[cache, below=0.6cm of t2, xshift=0.5cm] (v2) {12--20 variants};
+  \node[cache, below=0.6cm of t2, xshift=0.5cm] (v2) {12--15 variants};
   
   % Identity Validation (for all variants)
   \node[decision, below=1.2cm of v1, xshift=0.75cm] (valid) {Identity OK?};
@@ -528,7 +531,8 @@ The student manifest is a CSV file with the following columns:
 \begin{table}[h!]
 \centering
 \caption{Required CSV Columns}
-\begin{tabularx}{\textwidth}{L{2.5cm}L{2cm}L{3cm}L{6cm}}
+\scriptsize
+\begin{tabularx}{\textwidth}{p{2cm}p{1.8cm}p{3.5cm}X}
 \toprule
 \textbf{Column Name} & \textbf{Type} & \textbf{Example} & \textbf{Purpose} \\
 \midrule
@@ -546,7 +550,7 @@ The student manifest is a CSV file with the following columns:
 
 \subsection{Example CSV}
 
-\begin{lstlisting}[language=bash, caption={Example student CSV file}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Example student CSV file}]
 student_id,name,roll_number,photo_path,year,branch,section,dob
 CS2026001,Anjali Kumar,R001,photos/anjali.jpg,2026,CSE,A,2004-05-15
 CS2026002,Ravi Sharma,R002,photos/ravi.jpg,2026,CSE,A,2003-08-22
@@ -562,7 +566,7 @@ Source photos must meet the following minimum quality standards:
 \begin{table}[h!]
 \centering
 \caption{Photo Quality Requirements}
-\begin{tabularx}{\textwidth}{L{4cm}L{4cm}L{6cm}}
+\begin{tabularx}{\textwidth}{L{3.5cm}L{3.5cm}X}
 \toprule
 \textbf{Requirement} & \textbf{Minimum} & \textbf{Notes} \\
 \midrule
@@ -582,7 +586,7 @@ Occlusions & Minimal & No hands covering face, minimal glasses glare \\
 
 The pipeline behavior is controlled via an \code{eap\_config.yaml} file:
 
-\begin{lstlisting}[language=python, caption={EAP configuration YAML (eap\_config.yaml)}]
+\begin{lstlisting}[language=python, breaklines=true, caption={EAP configuration YAML (eap\_config.yaml)}]
 # eap_config.yaml - Enrollment Augmentation Pipeline Configuration
 
 pipeline:
@@ -667,7 +671,7 @@ The preprocessing stage detects faces, aligns them to a canonical 112x112 pixel 
 
 The \module{FacePreprocessor} uses the SCRFD detector (Scaled-RPN for Face Detection), an anchor-based object detector optimized for faces:
 
-\begin{lstlisting}[language=python, caption={SCRFD detection usage}]
+\begin{lstlisting}[language=python, breaklines=true, caption={SCRFD detection usage}]
 preprocessor = FacePreprocessor(
     detector_model_path="models/buffalo_m/det_500m.onnx",
     use_gpu=False
@@ -699,7 +703,7 @@ After detection, faces are affinely transformed to the ArcFace canonical space (
 
 The canonical landmark positions are:
 
-\begin{lstlisting}[language=python, caption={ArcFace canonical landmarks}]
+\begin{lstlisting}[language=python, breaklines=true, caption={ArcFace canonical landmarks}]
 # Canonical 5-point positions in 112x112 space (centered, normalized)
 ARCFACE_LANDMARKS_112 = np.array([
     [38.2946, 51.6963],    # left eye
@@ -712,7 +716,7 @@ ARCFACE_LANDMARKS_112 = np.array([
 
 \subsection{Alignment Implementation}
 
-\begin{lstlisting}[language=python, caption={Affine alignment pseudocode}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Affine alignment pseudocode}]
 def align_face(image, landmarks):
     """
     Compute affine matrix from detected landmarks to canonical positions,
@@ -739,7 +743,7 @@ def align_face(image, landmarks):
 
 The quality assessment stage evaluates source image characteristics to gate enrollment:
 
-\begin{lstlisting}[language=python, caption={Quality assessment metrics}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Quality assessment metrics}]
 @dataclass
 class QualityAssessment:
     status: str          # 'PASS', 'FLAG', 'REJECT'
@@ -793,7 +797,7 @@ Tier 1 applies fast, CPU-only transformations to simulate classroom lighting and
 
 Simulates varying classroom lighting conditions:
 
-\begin{lstlisting}[language=python, caption={Brightness augmentation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Brightness augmentation}]
 def brightness_augment(image, factor):
     """
     Multiply pixel intensities by a factor.
@@ -810,7 +814,7 @@ def brightness_augment(image, factor):
 
 Simulates slight head tilts (roll angle):
 
-\begin{lstlisting}[language=python, caption={Rotation augmentation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Rotation augmentation}]
 def rotate_augment(image, angle_degrees):
     """
     Rotate image around center by angle_degrees.
@@ -829,7 +833,7 @@ def rotate_augment(image, angle_degrees):
 
 Simulates camera focus variations and slight out-of-focus:
 
-\begin{lstlisting}[language=python, caption={Gaussian blur augmentation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Gaussian blur augmentation}]
 def blur_augment(image, sigma):
     """
     Apply Gaussian blur with standard deviation sigma.
@@ -844,7 +848,7 @@ def blur_augment(image, sigma):
 
 Simulates camera sensor noise:
 
-\begin{lstlisting}[language=python, caption={Gaussian noise augmentation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Gaussian noise augmentation}]
 def noise_augment(image, std):
     """
     Add Gaussian noise with standard deviation std.
@@ -861,7 +865,7 @@ def noise_augment(image, std):
 
 Simulates network transmission and storage compression:
 
-\begin{lstlisting}[language=python, caption={JPEG compression augmentation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={JPEG compression augmentation}]
 def jpeg_augment(image, quality):
     """
     Encode to JPEG at given quality, then decode.
@@ -879,7 +883,7 @@ def jpeg_augment(image, quality):
 
 Enhances local contrast:
 
-\begin{lstlisting}[language=python, caption={CLAHE augmentation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={CLAHE augmentation}]
 def clahe_augment(image):
     """
     Contrast Limited Adaptive Histogram Equalization.
@@ -897,7 +901,7 @@ def clahe_augment(image):
 
 For each source image, Tier 1 generates 8--10 variants:
 
-\begin{lstlisting}[language=python, caption={Tier 1 variant generation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Tier 1 variant generation}]
 def generate_tier1_variants(image, config):
     """Generate classical augmentation variants."""
     variants = []
@@ -967,7 +971,7 @@ MediaPipe provides a 468-point 3D face mesh that captures:
 
 The face mesh is projected from 2D image coordinates to 3D using weakly-supervised depth regression:
 
-\begin{lstlisting}[language=python, caption={3D pose estimation from MediaPipe mesh}]
+\begin{lstlisting}[language=python, breaklines=true, caption={3D pose estimation from MediaPipe mesh}]
 def estimate_3d_pose_from_mesh(landmarks_2d, focal_length=1000):
     """
     Estimate 3D head pose (yaw, pitch, roll) from 2D landmarks.
@@ -1003,7 +1007,7 @@ def estimate_3d_pose_from_mesh(landmarks_2d, focal_length=1000):
 
 Yaw rotation is synthesized by manipulating the 3D mesh and projecting back to 2D:
 
-\begin{lstlisting}[language=python, caption={Yaw synthesis algorithm}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Yaw synthesis algorithm}]
 def synthesize_yaw(image, mesh_3d, target_yaw, source_yaw, focal_length):
     """
     Transform source image to target yaw angle by:
@@ -1039,7 +1043,7 @@ def synthesize_yaw(image, mesh_3d, target_yaw, source_yaw, focal_length):
 
 Pitch synthesis uses similar 3D rotation but around the horizontal axis:
 
-\begin{lstlisting}[language=python, caption={Pitch synthesis}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Pitch synthesis}]
 def synthesize_pitch(image, mesh_3d, target_pitch, source_pitch, focal_length):
     """
     Synthesize looking up/down by rotating 3D mesh around horizontal axis.
@@ -1055,7 +1059,7 @@ def synthesize_pitch(image, mesh_3d, target_pitch, source_pitch, focal_length):
 
 Illumination is simulated by rendering a gradient across the face mesh:
 
-\begin{lstlisting}[language=python, caption={Illumination synthesis}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Illumination synthesis}]
 def synthesize_illumination(image, mesh_2d, intensity, direction):
     """
     Apply gradient lighting across face.
@@ -1093,7 +1097,7 @@ def synthesize_illumination(image, mesh_2d, intensity, direction):
 
 \section{Tier 2 Variant Generation}
 
-\begin{lstlisting}[language=python, caption={Tier 2 variant generation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Tier 2 variant generation}]
 def generate_tier2_variants(image, mesh_3d, source_yaw, config):
     """Generate pose-synthesis variants."""
     variants = []
@@ -1146,7 +1150,7 @@ python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
 
 Tier 3 uses \textbf{img2img} (not text-to-image). The student's face is passed as the \code{init\_image}; the model injects classroom context while preserving identity:
 
-\begin{lstlisting}[language=python, caption={Tier 3 FLUX img2img invocation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Tier 3 FLUX img2img invocation}]
 import requests, base64
 
 def tier3_flux_synthesis(source_face_bgr, prompt, api_key, strength=0.60):
@@ -1186,7 +1190,7 @@ Using \code{mode: "t2i"} (text-to-image) generates random faces that \textbf{do 
 
 Tier 3 cycles through classroom-context prompts (up to 8 per student):
 
-\begin{lstlisting}[language=python, caption={Example classroom prompts}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Example classroom prompts}]
 CLASSROOM_PROMPTS = [
     "student sitting in university lecture hall, natural window light",
     "student in classroom, overhead fluorescent lighting",
@@ -1201,7 +1205,7 @@ CLASSROOM_PROMPTS = [
 
 Enable Tier 3 in \code{eap\_config.yaml}:
 
-\begin{lstlisting}[language=python, caption={Enable Tier 3 in config}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Enable Tier 3 in config}]
 tier3:
   api_key: ""          # Leave blank; set NVIDIA_API_KEY env var
   num_variants: 8      # Number of generative variants (max 14)
@@ -1229,7 +1233,7 @@ After augmentation, all variants must pass identity validation: they are only ac
 
 The \module{IdentityValidator} uses the MobileFaceNet ONNX model to extract 512-dimensional face embeddings:
 
-\begin{lstlisting}[language=python, caption={MobileFaceNet embedding extraction}]
+\begin{lstlisting}[language=python, breaklines=true, caption={MobileFaceNet embedding extraction}]
 class IdentityValidator:
     def get_embedding(self, face_112x112):
         """
@@ -1261,7 +1265,7 @@ class IdentityValidator:
 
 Each augmented variant is validated by comparing its embedding to the source image embedding:
 
-\begin{lstlisting}[language=python, caption={Identity validation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Identity validation}]
 def validate_variant_identity(source_embedding, variant_embedding, threshold=0.35):
     """
     Check if variant preserves source student's identity.
@@ -1306,7 +1310,7 @@ At threshold 0.35, the rejection rate for legitimate intra-class variants is $\s
 
 After all variants are validated, embeddings are aggregated into a single quality-weighted mean:
 
-\begin{lstlisting}[language=python, caption={Quality-weighted mean embedding}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Quality-weighted mean embedding}]
 def aggregate_embeddings(source_embedding, variant_embeddings, similarity_scores):
     """
     Compute quality-weighted mean embedding.
@@ -1334,7 +1338,7 @@ def aggregate_embeddings(source_embedding, variant_embeddings, similarity_scores
 \begin{table}[h!]
 \centering
 \caption{Per-Student Embedding Summary}
-\begin{tabularx}{\textwidth}{L{3.5cm}L{4cm}L{7.5cm}}
+\begin{tabularx}{\textwidth}{p{3.5cm}p{4cm}X}
 \toprule
 \textbf{Statistic} & \textbf{Type} & \textbf{Usage} \\
 \midrule
@@ -1370,7 +1374,7 @@ The index type is \code{IndexFlatIP} (Flat Inner Product), which:
 
 \subsection{Index Construction}
 
-\begin{lstlisting}[language=python, caption={FAISS index construction}]
+\begin{lstlisting}[language=python, breaklines=true, caption={FAISS index construction}]
 import faiss
 import numpy as np
 
@@ -1401,7 +1405,7 @@ def build_faiss_index(embeddings_normalized):
 
 \subsection{Index Serialization}
 
-\begin{lstlisting}[language=python, caption={FAISS index serialization}]
+\begin{lstlisting}[language=python, breaklines=true, caption={FAISS index serialization}]
 def save_faiss_index(index, output_path):
     """Save FAISS index to disk."""
     faiss.write_index(index, output_path)
@@ -1417,7 +1421,7 @@ def load_faiss_index(index_path):
 
 The enrollment output is a self-contained bundle with the following files:
 
-\begin{lstlisting}[language=bash, caption={FAISS bundle directory structure}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={FAISS bundle directory structure}]
 faiss_bundle/
 |-- faiss_index.bin              # FAISS IndexFlatIP (binary)
 |-- student_map.json             # Student metadata + enrollment indices
@@ -1437,7 +1441,7 @@ faiss_bundle/
 
 \subsection{student\_map.json Schema}
 
-\begin{lstlisting}[language=python, caption={student\_map.json structure}]
+\begin{lstlisting}[language=python, breaklines=true, caption={student\_map.json structure}]
 {
   "schema_version": 1,
   "enrollment_timestamp": "2026-05-01T10:30:45Z",
@@ -1467,7 +1471,7 @@ faiss_bundle/
 
 \subsection{bundle\_manifest.json}
 
-\begin{lstlisting}[language=python, caption={bundle\_manifest.json}]
+\begin{lstlisting}[language=python, breaklines=true, caption={bundle\_manifest.json}]
 {
   "version": "1.0",
   "created": "2026-05-01T10:35:00Z",
@@ -1489,7 +1493,7 @@ faiss_bundle/
 
 All artifacts are checksummed for integrity verification:
 
-\begin{lstlisting}[language=python, caption={Checksum computation}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Checksum computation}]
 import hashlib
 
 def compute_sha256(file_path):
@@ -1503,7 +1507,7 @@ def compute_sha256(file_path):
 
 The bundle is verified on deployment by comparing checksums:
 
-\begin{lstlisting}[language=python, caption={Bundle verification}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Bundle verification}]
 def verify_bundle(bundle_dir):
     """Verify bundle integrity against manifest."""
     manifest_path = os.path.join(bundle_dir, 'bundle_manifest.json')
@@ -1541,7 +1545,7 @@ The Hub uses SQLAlchemy 2.0 with pgvector for embedding storage:
 
 Hierarchical organization structure (university -> year -> branch -> section):
 
-\begin{lstlisting}[language=python, caption={OrganizationNode model}]
+\begin{lstlisting}[language=python, breaklines=true, caption={OrganizationNode model}]
 class OrganizationNode(Base):
     """
     Hierarchical node: university -> year -> branch -> section.
@@ -1568,7 +1572,7 @@ class OrganizationNode(Base):
 
 Core student record:
 
-\begin{lstlisting}[language=python, caption={Student model}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Student model}]
 class Student(Base):
     """Student enrollment record with organizational context."""
     __tablename__ = "student"
@@ -1596,7 +1600,7 @@ class Student(Base):
 
 Face embeddings with temporal versioning:
 
-\begin{lstlisting}[language=python, caption={FaceEmbedding model}]
+\begin{lstlisting}[language=python, breaklines=true, caption={FaceEmbedding model}]
 class FaceEmbedding(Base):
     """
     Face embedding vector with session versioning.
@@ -1656,7 +1660,7 @@ This avoids the catastrophic failure mode where a student's face changes (haircu
 
 When the orchestrator runs with a database URL, it performs dual-write:
 
-\begin{lstlisting}[language=python, caption={Dual-write to FAISS and DB}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Dual-write to FAISS and DB}]
 class EnrollmentOrchestrator:
     def enroll_student(self, student_data, aggregated_embedding):
         # 1. Add to FAISS index (flat file)
@@ -1689,7 +1693,7 @@ Example queries enabled by Hub storage:
 
 \subsection{Find students with low-quality enrollments}
 
-\begin{lstlisting}[language=sql, caption={Query: Low-quality enrollments}]
+\begin{lstlisting}[language=sql, breaklines=true, caption={Query: Low-quality enrollments}]
 SELECT 
     s.student_id, 
     s.name,
@@ -1705,7 +1709,7 @@ ORDER BY fe.source_quality_score ASC;
 
 \subsection{Find students with multiple versions}
 
-\begin{lstlisting}[language=sql, caption={Query: Re-enrolled students}]
+\begin{lstlisting}[language=sql, breaklines=true, caption={Query: Re-enrolled students}]
 SELECT 
     s.student_id,
     s.name,
@@ -1731,7 +1735,7 @@ The Edge Compiler generates section-scoped FAISS bundles optimized for deploymen
 
 \section{Compilation Process}
 
-\begin{lstlisting}[language=python, caption={Edge compiler workflow}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Edge compiler workflow}]
 class EdgeCompiler:
     """
     Filter global FAISS index and student metadata to a specific
@@ -1794,7 +1798,7 @@ class EdgeCompiler:
 
 Section-scoped bundles are deployed to classroom devices via SCP or HTTP:
 
-\begin{lstlisting}[language=bash, caption={Edge bundle deployment}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Edge bundle deployment}]
 #!/bin/bash
 
 # Compile bundle for section A
@@ -1847,7 +1851,7 @@ Deployment size & Large (slow sync) & Tiny (fast sync) \\
 
 \subsection{Step-by-Step Installation}
 
-\begin{lstlisting}[language=bash, caption={Installation steps}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Installation steps}]
 # 1. Clone repository
 git clone https://github.com/org/smartclass-eap.git
 cd smartclass-eap
@@ -1872,7 +1876,7 @@ python -c "from pipeline.orchestrator import EnrollmentOrchestrator; print('OK')
 
 Create a CSV file with student information:
 
-\begin{lstlisting}[language=bash, caption={Create student CSV}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Create student CSV}]
 cat > students.csv << 'EOF'
 student_id,name,roll_number,photo_path,year,branch,section,dob
 CS2026001,Anjali Kumar,R001,photos/anjali.jpg,2026,CSE,A,2004-05-15
@@ -1882,7 +1886,7 @@ EOF
 
 \subsection{2. Run Full Enrollment}
 
-\begin{lstlisting}[language=bash, caption={Full enrollment}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Full enrollment}]
 python enroll.py \
     --input students.csv \
     --output ./faiss_bundle/
@@ -1907,7 +1911,7 @@ Output:
 
 \subsection{3. Inspect the Bundle}
 
-\begin{lstlisting}[language=bash, caption={Inspect bundle}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Inspect bundle}]
 ls -la ./faiss_bundle/
 
 # Output
@@ -1925,7 +1929,7 @@ cat ./faiss_bundle/student_map.json | jq '.students[] | {id, name, variant_count
 
 \subsection{Incremental Enrollment (Add New Students)}
 
-\begin{lstlisting}[language=bash, caption={Incremental enrollment}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Incremental enrollment}]
 python enroll.py \
     --input new_students.csv \
     --output ./faiss_bundle/ \
@@ -1937,7 +1941,7 @@ This enrolls only students not yet in the Hub database.
 
 \subsection{Update Single Student's Photo}
 
-\begin{lstlisting}[language=bash, caption={Re-enroll a student}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Re-enroll a student}]
 python enroll.py \
     --input students_updated.csv \
     --output ./faiss_bundle/ \
@@ -1951,7 +1955,7 @@ This creates a new \code{session\_version=2} embedding while preserving v1.
 
 \subsection{Save Variant Images (Debugging)}
 
-\begin{lstlisting}[language=bash, caption={Save variants for inspection}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Save variants for inspection}]
 python enroll.py \
     --input students.csv \
     --output ./faiss_bundle/ \
@@ -1973,7 +1977,7 @@ variants_output/
 
 \subsection{Disable Tier 2 and Tier 3 (Fast Mode)}
 
-\begin{lstlisting}[language=bash, caption={Tier-1-only enrollment}]
+\begin{lstlisting}[language=bash, breaklines=true, caption={Tier-1-only enrollment}]
 python enroll.py \
     --input students.csv \
     --output ./faiss_bundle/ \
@@ -1987,7 +1991,7 @@ This runs only Tier 1 classical augmentation (fastest, ~1 second per student).
 
 \subsection{Ultra-Fast Mode (Tier 1 only)}
 
-\begin{lstlisting}[language=python, caption={Ultra-fast configuration}]
+\begin{lstlisting}[language=python, breaklines=true, caption={Ultra-fast configuration}]
 pipeline:
   enable_tier1: true
   enable_tier2: false
@@ -1999,7 +2003,7 @@ tier1:
 
 \subsection{High-Quality Mode (All Tiers)}
 
-\begin{lstlisting}[language=python, caption={High-quality configuration}]
+\begin{lstlisting}[language=python, breaklines=true, caption={High-quality configuration}]
 pipeline:
   enable_tier1: true
   enable_tier2: true
