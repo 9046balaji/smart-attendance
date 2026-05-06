@@ -36,6 +36,7 @@ from pipeline.tier2_pose import Tier2PoseSynthesizer, Tier2Config
 from pipeline.identity_validator import IdentityValidator
 from pipeline.embedding_aggregator import EmbeddingAggregator
 from pipeline.checkpoint_manager import CheckpointManager
+from pipeline.restoration import FaceRestorer
 from hub.cvlface_validator import CVLFaceValidator
 
 from utils.io_helpers import safe_imread, compute_image_hash, load_student_csv
@@ -140,9 +141,11 @@ class EnrollmentOrchestrator:
         use_gpu = pipeline_cfg.get("use_gpu", False)
 
         # Initialize face detector/preprocessor
+        detector_mode = config.get("detector", {}).get("mode", "scrfd")
         self.preprocessor = FacePreprocessor(
             detector_model_path=config["models"]["detector"],
             use_gpu=use_gpu,
+            detector_mode=detector_mode,
         )
 
         # Initialize identity validator (uses same MobileFaceNet as edge)
@@ -223,6 +226,24 @@ class EnrollmentOrchestrator:
             model_name=os.path.basename(config["models"]["recognizer"]),
         )
 
+        # Initialize optional face restorer (feature-flagged)
+        restoration_cfg = config.get("restoration", {})
+        self._restoration_enabled = restoration_cfg.get("enabled", False)
+        self._restoration_apply_on = restoration_cfg.get("apply_on_status", "FLAG")
+        self._restoration_max_sim_drop = restoration_cfg.get("max_similarity_drop", 0.03)
+        self.restorer: Optional[FaceRestorer] = None
+        if self._restoration_enabled:
+            model_path = restoration_cfg.get("model_path", "")
+            if model_path and not os.path.isabs(model_path):
+                model_path = os.path.join(self._project_root, model_path)
+            self.restorer = FaceRestorer(model_path=model_path)
+            if self.restorer.is_available():
+                logger.info("Face restoration enabled (apply_on=%s)", self._restoration_apply_on)
+            else:
+                logger.warning("Face restoration enabled in config but model unavailable")
+                self.restorer = None
+                self._restoration_enabled = False
+
         # Initialize audit logger
         self.audit = AuditLogger(config["logging"]["audit_log_path"])
 
@@ -236,6 +257,13 @@ class EnrollmentOrchestrator:
             "total_variants_accepted": 0,
             "total_variants_rejected": 0,
             "skipped_checkpoint": 0,
+            # Provenance counters (new — zero-impact when flags off)
+            "restoration_attempted": 0,
+            "restoration_applied": 0,
+            "restoration_rollback": 0,
+            "source_quality_pass": 0,
+            "source_quality_flag": 0,
+            "source_quality_reject": 0,
         }
 
         logger.info("EnrollmentOrchestrator initialized successfully")
@@ -445,9 +473,50 @@ class EnrollmentOrchestrator:
         # Get source embedding for identity checks
         source_embedding = self.validator.get_embedding(aligned_face)
 
+        # Track source quality status
+        if result.quality.status == "PASS":
+            self.stats["source_quality_pass"] += 1
+        elif result.quality.status == "FLAG":
+            self.stats["source_quality_flag"] += 1
+
+        # --- Stage 1b: Conditional restoration (feature-flagged) ---
+        restoration_applied = False
+        if (
+            self._restoration_enabled
+            and self.restorer is not None
+            and result.quality.status == self._restoration_apply_on
+        ):
+            self.stats["restoration_attempted"] += 1
+            rest_result = self.restorer.restore(aligned_face)
+            if rest_result.applied and rest_result.restored_face is not None:
+                # Identity guardrail: check if restoration preserves identity
+                restored_embedding = self.validator.get_embedding(rest_result.restored_face)
+                sim_drop = float(np.dot(source_embedding, restored_embedding))
+                identity_drop = 1.0 - sim_drop
+                if identity_drop <= self._restoration_max_sim_drop:
+                    # Restoration accepted — use restored face as source
+                    aligned_face = rest_result.restored_face
+                    source_embedding = restored_embedding
+                    restoration_applied = True
+                    self.stats["restoration_applied"] += 1
+                    logger.debug(
+                        "Restoration applied for %s (sim=%.3f, drop=%.4f)",
+                        student_id, sim_drop, identity_drop,
+                    )
+                else:
+                    # Rollback: identity degradation too high
+                    self.stats["restoration_rollback"] += 1
+                    logger.debug(
+                        "Restoration rolled back for %s (sim=%.3f, drop=%.4f > max %.4f)",
+                        student_id, sim_drop, identity_drop,
+                        self._restoration_max_sim_drop,
+                    )
+
         # --- Stage 2: Augment ---
+        # Track source provenance
+        source_tag = "source_restored" if restoration_applied else "source_raw"
         all_candidates: list[tuple[str, np.ndarray]] = []
-        all_candidates.append(("source", aligned_face))
+        all_candidates.append((source_tag, aligned_face))
 
         # Tier-1: 10 classical variants
         all_candidates.extend(self.tier1.augment(aligned_face))
@@ -554,7 +623,7 @@ class EnrollmentOrchestrator:
         embeddings: list[np.ndarray] = [source_embedding]
         augmentation_used = False
         for variant_name, img_variant, _ in accepted:
-            if variant_name != "source":
+            if not variant_name.startswith("source"):
                 embeddings.append(self.validator.get_embedding(img_variant))
             augmentation_used = True
 
