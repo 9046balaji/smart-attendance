@@ -10,8 +10,12 @@ consistent with the edge pipeline's SCRFD model.
 """
 
 import logging
+import os
 from dataclasses import dataclass
 from typing import Optional
+
+# Workaround for OpenMP multiple runtime conflict caused by insightface on Windows
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
 import cv2
 import numpy as np
@@ -76,12 +80,18 @@ class PreprocessResult:
         bbox: Detection bounding box [x1, y1, x2, y2, score].
         landmarks: 5-point landmarks [[x,y], ...].
         quality: Quality assessment of the source image.
+        restoration_applied: Whether restoration was applied to source.
+        restoration_model: Name of restoration model used, if any.
+        restoration_score_delta: Quality score change from restoration.
     """
 
     aligned_face: np.ndarray
     bbox: np.ndarray
     landmarks: np.ndarray
     quality: QualityAssessment
+    restoration_applied: bool = False
+    restoration_model: str = ""
+    restoration_score_delta: float = 0.0
 
 
 class FacePreprocessor:
@@ -100,12 +110,20 @@ class FacePreprocessor:
     BLUR_SCORE_PASS = 100.0
     YAW_FLAG = 1.5  # Normalized yaw estimate threshold
 
-    def __init__(self, detector_model_path: str, use_gpu: bool = False) -> None:
+    def __init__(
+        self,
+        detector_model_path: str,
+        use_gpu: bool = False,
+        detector_mode: str = "scrfd",
+    ) -> None:
         """Initialize the face preprocessor.
 
         Args:
             detector_model_path: Path to SCRFD ONNX model file.
             use_gpu: Whether to use GPU for detection.
+            detector_mode: Detection backend strategy. Currently only "scrfd"
+                is implemented. "retinaface_enrollment" is a reserved hook
+                for future enrollment-only detector upgrades.
 
         Raises:
             ImportError: If insightface is not installed.
@@ -119,6 +137,17 @@ class FacePreprocessor:
 
         self._use_gpu = use_gpu
         self._detector_path = detector_model_path
+        self._detector_mode = detector_mode
+
+        # Hook: future detector backends can be initialized here
+        if detector_mode != "scrfd":
+            # TODO: needs verification — RetinaFace integration not yet implemented
+            logger.warning(
+                "Detector mode '%s' is not yet implemented. "
+                "Falling back to SCRFD.",
+                detector_mode,
+            )
+            self._detector_mode = "scrfd"
 
         # Initialize InsightFace model
         try:
@@ -137,9 +166,10 @@ class FacePreprocessor:
             ) from e
 
         logger.info(
-            "FacePreprocessor initialized with %s (GPU=%s)",
+            "FacePreprocessor initialized with %s (GPU=%s, mode=%s)",
             detector_model_path,
             use_gpu,
+            self._detector_mode,
         )
 
     def preprocess(self, img: np.ndarray) -> PreprocessResult:
@@ -166,7 +196,24 @@ class FacePreprocessor:
         bboxes, kpss = self._detector.detect(img, max_num=1)
 
         if bboxes is None or len(bboxes) == 0:
-            raise ValueError("No face detected in the source image")
+            # Fallback: Apply traditional CV enhancements (CLAHE) to improve detection
+            # Convert to LAB, apply CLAHE to L channel, convert back to BGR
+            lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+            l, a, b = cv2.split(lab)
+            clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+            cl = clahe.apply(l)
+            enhanced_img = cv2.merge((cl, a, b))
+            enhanced_img = cv2.cvtColor(enhanced_img, cv2.COLOR_LAB2BGR)
+            
+            # Retry detection on enhanced image
+            bboxes, kpss = self._detector.detect(enhanced_img, max_num=1)
+            
+            # Use the enhanced image if detection succeeds
+            if bboxes is not None and len(bboxes) > 0:
+                img = enhanced_img
+
+        if bboxes is None or len(bboxes) == 0:
+            raise ValueError("No face detected in the source image (even after CLAHE enhancement)")
 
         bbox = bboxes[0]  # [x1, y1, x2, y2, confidence]
         kps = kpss[0]  # 5-point: [left_eye, right_eye, nose, left_mouth, right_mouth]
