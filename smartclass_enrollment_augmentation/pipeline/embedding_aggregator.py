@@ -106,6 +106,7 @@ class EmbeddingAggregator:
         augmentation_used: bool,
         embeddings: list[np.ndarray],
         source_quality_score: float,
+        external_weights: Optional[list[float]] = None,
     ) -> int:
         """Compute quality-weighted mean embedding and add to FAISS index.
 
@@ -121,6 +122,10 @@ class EmbeddingAggregator:
             embeddings: List of L2-normalized 512-dim embeddings from valid
                         variants. Must contain at least 1 embedding.
             source_quality_score: Detection confidence of the source photo.
+            external_weights: Optional per-embedding weights from orchestrator.
+                              When provided and valid (same length, non-negative,
+                              non-zero sum), these override centroid-sim weights.
+                              When None or invalid, centroid-sim is used as fallback.
 
         Returns:
             The FAISS index position (integer) for this student.
@@ -149,6 +154,28 @@ class EmbeddingAggregator:
         # Stack into matrix: shape (N, 512)
         emb_matrix = np.vstack(embeddings).astype(np.float32)
 
+        # Determine weight mode and compute weights
+        weight_mode = "centroid_sim"
+        weights: Optional[np.ndarray] = None
+
+        # Try external weights first
+        if external_weights is not None:
+            if (
+                len(external_weights) == len(embeddings)
+                and all(w >= 0 for w in external_weights)
+                and sum(external_weights) > 1e-6
+            ):
+                weights = np.array(external_weights, dtype=np.float32)
+                weights = weights / weights.sum()
+                weight_mode = "external"
+            else:
+                logger.warning(
+                    "Student %s: invalid external_weights (len=%d vs %d embeddings, "
+                    "sum=%.4f) — falling back to centroid_sim",
+                    student_id, len(external_weights), len(embeddings),
+                    sum(external_weights) if external_weights else 0.0,
+                )
+
         # Step 1: Compute centroid (simple mean)
         centroid = emb_matrix.mean(axis=0)
         centroid_norm = np.linalg.norm(centroid)
@@ -159,21 +186,24 @@ class EmbeddingAggregator:
                 student_id,
             )
             final_embedding = centroid
+            weights = np.ones(len(embeddings), dtype=np.float32) / len(embeddings)
+            weight_mode = "uniform_fallback"
         else:
             centroid = centroid / centroid_norm
 
-            # Step 2: Compute quality weights (cosine similarity to centroid)
-            # Higher similarity to centroid = more "typical" embedding = more weight
-            weights = (emb_matrix @ centroid).clip(min=0)  # Non-negative
-            weight_sum = weights.sum()
-            if weight_sum < 1e-6:
-                # Fallback: uniform weights
-                weights = np.ones(len(embeddings), dtype=np.float32)
-                weights /= weights.sum()
-            else:
-                weights /= weight_sum
+            if weights is None:
+                # Default: centroid-sim weighting
+                weights = (emb_matrix @ centroid).clip(min=0)  # Non-negative
+                weight_sum = weights.sum()
+                if weight_sum < 1e-6:
+                    # Fallback: uniform weights
+                    weights = np.ones(len(embeddings), dtype=np.float32)
+                    weights /= weights.sum()
+                    weight_mode = "uniform_fallback"
+                else:
+                    weights /= weight_sum
 
-            # Step 3: Quality-weighted mean
+            # Quality-weighted mean
             final_embedding = (weights[:, np.newaxis] * emb_matrix).sum(axis=0)
 
         # Step 4: L2-normalize for FAISS IndexFlatIP (cosine via inner product)
@@ -203,7 +233,13 @@ class EmbeddingAggregator:
         )
         self.student_map[str(idx)] = asdict(entry)
 
-        # Track stats for enrollment report
+        # Track stats for enrollment report (with weight diagnostics)
+        weight_stats = {
+            "mean": float(np.mean(weights)),
+            "min": float(np.min(weights)),
+            "max": float(np.max(weights)),
+        } if weights is not None else {}
+
         self._student_stats.append({
             "student_id": student_id,
             "name": name,
@@ -214,6 +250,8 @@ class EmbeddingAggregator:
             "augmentation_used": bool(augmentation_used),
             "variant_count": len(embeddings),
             "quality_score": round(float(source_quality_score), 4),
+            "weight_mode": weight_mode,
+            "weight_diagnostics": weight_stats,
         })
 
         self._current_idx += 1
