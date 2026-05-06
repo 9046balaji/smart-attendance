@@ -86,6 +86,33 @@ cvlface:
   model_cache_dir: "./models/cvlface_adaface_vit_base_kprpe_webface12m/"
   threshold: 0.25
 
+# --------------------------------------------------------------------------
+# Restoration — optional face quality enhancement for FLAG-status sources
+# --------------------------------------------------------------------------
+restoration:
+  enabled: false                        # Master switch — default off
+  model_path: ""                        # Path to GFPGAN/CodeFormer weights
+  apply_on_status: "FLAG"               # Only restore when quality status matches
+  max_similarity_drop: 0.03             # Rollback if identity sim drops more than this
+
+# --------------------------------------------------------------------------
+# Detector mode — controls face detection backend for enrollment
+# --------------------------------------------------------------------------
+detector:
+  mode: "scrfd"                         # "scrfd" (default/edge-safe) or "retinaface_enrollment"
+
+# --------------------------------------------------------------------------
+# Embedding backend — controls recognizer model for identity validation
+# --------------------------------------------------------------------------
+embedding:
+  backend: "mobilefacenet"              # "mobilefacenet" (default), future: "adaface", "magface"
+
+# --------------------------------------------------------------------------
+# Aggregation — controls how per-student embeddings are weighted
+# --------------------------------------------------------------------------
+aggregation:
+  weight_mode: "centroid_sim"           # "centroid_sim" (default) or "quality_aware"
+
 # Background compositor (Vignan classroom reference compositing)
 # No GPU required — uses your actual classroom photos
 compositor:
