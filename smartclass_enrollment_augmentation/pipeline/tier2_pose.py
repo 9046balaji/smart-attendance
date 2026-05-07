@@ -417,16 +417,9 @@ class Tier2PoseSynthesizer:
             far_img = cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
             variants.append(("distance_far", far_img))
 
-        # --- Close distance: center crop + upscale ---
-        # Simulates a student sitting closer; face fills more of the frame
-        close_scale = self.cfg.distance_close_scale
-        crop_size = int(h / close_scale)
-        if crop_size > 20:
-            y_start = (h - crop_size) // 2
-            x_start = (w - crop_size) // 2
-            cropped = face[y_start:y_start + crop_size, x_start:x_start + crop_size]
-            close_img = cv2.resize(cropped, (w, h), interpolation=cv2.INTER_LINEAR)
-            variants.append(("distance_close", close_img))
+        # Note: distance_close (zooming in) was removed because center-cropping
+        # and upscaling changes the inter-ocular distance, completely breaking
+        # the strict 5-point alignment required by MobileFaceNet.
 
         return variants
 
@@ -522,21 +515,21 @@ class Tier2PoseSynthesizer:
         h, w = face.shape[:2]
         variants = []
 
-        # Top occlusion (forehead/hair) — top 20% blacked out
+        # Top occlusion (forehead/hair) — top 15% blacked out
         top = face.copy()
-        top_cut = int(h * self.cfg.occlusion_top_ratio)
+        top_cut = int(h * 0.15)
         top[:top_cut, :] = 0
         variants.append(("occlude_top", top))
 
-        # Left side occlusion — left 30% blacked out
+        # Left side occlusion — left 15% blacked out (avoids destroying the left eye)
         left = face.copy()
-        left_cut = int(w * self.cfg.occlusion_side_ratio)
+        left_cut = int(w * 0.15)
         left[:, :left_cut] = 0
         variants.append(("occlude_left", left))
 
-        # Bottom occlusion (mask/chin) — bottom 30% blacked out
+        # Bottom occlusion (mask/chin) — bottom 20% blacked out
         bottom = face.copy()
-        bottom_start = int(h * (1.0 - self.cfg.occlusion_side_ratio))
+        bottom_start = int(h * 0.80)
         bottom[bottom_start:, :] = 0
         variants.append(("occlude_bottom", bottom))
 
