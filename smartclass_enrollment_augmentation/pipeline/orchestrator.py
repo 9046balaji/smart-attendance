@@ -621,10 +621,12 @@ class EnrollmentOrchestrator:
 
         # --- Stage 5: Extract embeddings ---
         embeddings: list[np.ndarray] = [source_embedding]
+        external_weights: list[float] = [10.0]  # Heavy anchor on true source
         augmentation_used = False
-        for variant_name, img_variant, _ in accepted:
+        for variant_name, img_variant, sim_score in accepted:
             if not variant_name.startswith("source"):
                 embeddings.append(self.validator.get_embedding(img_variant))
+                external_weights.append(float(sim_score))
             augmentation_used = True
 
         # --- Stage 6: Add to FAISS (flat bundle) ---
@@ -640,6 +642,7 @@ class EnrollmentOrchestrator:
             augmentation_used=augmentation_used,
             embeddings=embeddings,
             source_quality_score=quality_score,
+            external_weights=external_weights,
         )
 
         # --- Stage 7 (optional): Dual-write to Hub database ---
