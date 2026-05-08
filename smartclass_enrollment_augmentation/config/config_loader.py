@@ -69,6 +69,21 @@ _DEFAULTS: dict[str, Any] = {
         "model_cache_dir": "./models/cvlface/",
         "threshold": 0.25,
     },
+    "restoration": {
+        "enabled": False,
+        "model_path": "",
+        "apply_on_status": "FLAG",
+        "max_similarity_drop": 0.03,
+    },
+    "detector": {
+        "mode": "scrfd",
+    },
+    "embedding": {
+        "backend": "mobilefacenet",
+    },
+    "aggregation": {
+        "weight_mode": "centroid_sim",
+    },
     "output": {
         "bundle_dir": "./faiss_bundle/",
     },
@@ -171,6 +186,49 @@ def _validate_config(config: dict) -> None:
     if tier3["retry_delay_s"] < 0:
         raise ValueError(
             f"tier3.retry_delay_s must be >= 0, got {tier3['retry_delay_s']}"
+        )
+
+    # --- Restoration validation ---
+    restoration = config.get("restoration", {})
+    valid_restore_statuses = ("FLAG", "REJECT", "PASS")
+    apply_status = restoration.get("apply_on_status", "FLAG")
+    if apply_status not in valid_restore_statuses:
+        raise ValueError(
+            f"restoration.apply_on_status must be one of {valid_restore_statuses}, "
+            f"got '{apply_status}'"
+        )
+    max_sim_drop = restoration.get("max_similarity_drop", 0.03)
+    if not 0.0 <= max_sim_drop <= 1.0:
+        raise ValueError(
+            f"restoration.max_similarity_drop must be in [0, 1], got {max_sim_drop}"
+        )
+
+    # --- Detector mode validation ---
+    detector = config.get("detector", {})
+    valid_detector_modes = ("scrfd", "retinaface_enrollment")
+    det_mode = detector.get("mode", "scrfd")
+    if det_mode not in valid_detector_modes:
+        raise ValueError(
+            f"detector.mode must be one of {valid_detector_modes}, got '{det_mode}'"
+        )
+
+    # --- Embedding backend validation ---
+    embedding = config.get("embedding", {})
+    valid_backends = ("mobilefacenet", "adaface", "magface")
+    backend = embedding.get("backend", "mobilefacenet")
+    if backend not in valid_backends:
+        raise ValueError(
+            f"embedding.backend must be one of {valid_backends}, got '{backend}'"
+        )
+
+    # --- Aggregation weight mode validation ---
+    aggregation = config.get("aggregation", {})
+    valid_weight_modes = ("centroid_sim", "quality_aware")
+    weight_mode = aggregation.get("weight_mode", "centroid_sim")
+    if weight_mode not in valid_weight_modes:
+        raise ValueError(
+            f"aggregation.weight_mode must be one of {valid_weight_modes}, "
+            f"got '{weight_mode}'"
         )
 
 

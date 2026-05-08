@@ -10,8 +10,12 @@ consistent with the edge pipeline's SCRFD model.
 """
 
 import logging
+import os
 from dataclasses import dataclass
 from typing import Optional
+
+# Workaround for OpenMP multiple runtime conflict caused by insightface on Windows
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
 import cv2
 import numpy as np
@@ -25,6 +29,14 @@ try:
     _INSIGHTFACE_AVAILABLE = True
 except ImportError:
     _INSIGHTFACE_AVAILABLE = False
+
+try:
+    import mediapipe as mp
+    from mediapipe.tasks import python
+    from mediapipe.tasks.python import vision
+    _MEDIAPIPE_AVAILABLE = True
+except ImportError:
+    _MEDIAPIPE_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
 
@@ -54,9 +66,10 @@ class QualityAssessment:
         status: One of 'PASS', 'FLAG', 'REJECT'.
         confidence: Detection confidence score (0-1).
         face_ratio: Fraction of image area occupied by face.
-        blur_score: Laplacian variance (higher = sharper).
-        estimated_yaw: Rough yaw estimate from landmarks.
-        reason: Machine-readable failure/flag reason, if any.
+        blur_score: Laplacian variance blur metric.
+        estimated_yaw: Normalized yaw estimation.
+        estimated_pitch_ratio: Ratio of eye-to-nose vs nose-to-mouth distance.
+        reason: Optional rejection/flag reason.
     """
 
     status: str
@@ -64,6 +77,7 @@ class QualityAssessment:
     face_ratio: float = 0.0
     blur_score: float = 0.0
     estimated_yaw: float = 0.0
+    estimated_pitch_ratio: float = 1.0
     reason: str = ""
 
 
@@ -76,12 +90,18 @@ class PreprocessResult:
         bbox: Detection bounding box [x1, y1, x2, y2, score].
         landmarks: 5-point landmarks [[x,y], ...].
         quality: Quality assessment of the source image.
+        restoration_applied: Whether restoration was applied to source.
+        restoration_model: Name of restoration model used, if any.
+        restoration_score_delta: Quality score change from restoration.
     """
 
     aligned_face: np.ndarray
     bbox: np.ndarray
     landmarks: np.ndarray
     quality: QualityAssessment
+    restoration_applied: bool = False
+    restoration_model: str = ""
+    restoration_score_delta: float = 0.0
 
 
 class FacePreprocessor:
@@ -98,14 +118,25 @@ class FacePreprocessor:
     FACE_RATIO_FLAG = 0.15
     BLUR_SCORE_FLAG = 50.0
     BLUR_SCORE_PASS = 100.0
-    YAW_FLAG = 1.5  # Normalized yaw estimate threshold
+    YAW_FLAG = 1.5  # Normalized yaw estimate flag threshold
+    YAW_REJECT = 2.5  # Extreme profile shot rejection threshold
+    PITCH_DOWN_REJECT = 2.0  # Extreme looking down
+    PITCH_UP_REJECT = 0.5  # Extreme looking up
 
-    def __init__(self, detector_model_path: str, use_gpu: bool = False) -> None:
+    def __init__(
+        self,
+        detector_model_path: str,
+        use_gpu: bool = False,
+        detector_mode: str = "scrfd",
+    ) -> None:
         """Initialize the face preprocessor.
 
         Args:
             detector_model_path: Path to SCRFD ONNX model file.
             use_gpu: Whether to use GPU for detection.
+            detector_mode: Detection backend strategy. Currently only "scrfd"
+                is implemented. "retinaface_enrollment" is a reserved hook
+                for future enrollment-only detector upgrades.
 
         Raises:
             ImportError: If insightface is not installed.
@@ -119,6 +150,17 @@ class FacePreprocessor:
 
         self._use_gpu = use_gpu
         self._detector_path = detector_model_path
+        self._detector_mode = detector_mode
+
+        # Hook: future detector backends can be initialized here
+        if detector_mode != "scrfd":
+            # TODO: needs verification — RetinaFace integration not yet implemented
+            logger.warning(
+                "Detector mode '%s' is not yet implemented. "
+                "Falling back to SCRFD.",
+                detector_mode,
+            )
+            self._detector_mode = "scrfd"
 
         # Initialize InsightFace model
         try:
@@ -136,10 +178,28 @@ class FacePreprocessor:
                 f"Failed to load face detector from {detector_model_path}: {e}"
             ) from e
 
+        # Initialize MediaPipe Quality Gate (if available)
+        self._mp_detector = None
+        mp_task_path = "models/face_landmarker.task"
+        if _MEDIAPIPE_AVAILABLE and os.path.exists(mp_task_path):
+            try:
+                base_options = python.BaseOptions(model_asset_path=mp_task_path)
+                options = vision.FaceLandmarkerOptions(
+                    base_options=base_options,
+                    output_face_blendshapes=True,
+                    output_facial_transformation_matrixes=True,
+                    num_faces=1
+                )
+                self._mp_detector = vision.FaceLandmarker.create_from_options(options)
+                logger.info("MediaPipe Quality Guardrail enabled.")
+            except Exception as e:
+                logger.warning("Failed to load MediaPipe Face Landmarker: %s", e)
+
         logger.info(
-            "FacePreprocessor initialized with %s (GPU=%s)",
+            "FacePreprocessor initialized with %s (GPU=%s, mode=%s)",
             detector_model_path,
             use_gpu,
+            self._detector_mode,
         )
 
     def preprocess(self, img: np.ndarray) -> PreprocessResult:
@@ -162,11 +222,31 @@ class FacePreprocessor:
                 f"Expected 3-channel BGR image, got shape {img.shape}"
             )
 
-        # Detect face — select the largest/most-centered face (FR-01)
+        # 1. Run MediaPipe Quality Guardrail (if available)
+        self._run_mediapipe_guardrail(img)
+
+        # 2. Detect face — select the largest/most-centered face (FR-01)
         bboxes, kpss = self._detector.detect(img, max_num=1)
 
         if bboxes is None or len(bboxes) == 0:
-            raise ValueError("No face detected in the source image")
+            # Fallback: Apply traditional CV enhancements (CLAHE) to improve detection
+            # Convert to LAB, apply CLAHE to L channel, convert back to BGR
+            lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+            l, a, b = cv2.split(lab)
+            clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+            cl = clahe.apply(l)
+            enhanced_img = cv2.merge((cl, a, b))
+            enhanced_img = cv2.cvtColor(enhanced_img, cv2.COLOR_LAB2BGR)
+            
+            # Retry detection on enhanced image
+            bboxes, kpss = self._detector.detect(enhanced_img, max_num=1)
+            
+            # Use the enhanced image if detection succeeds
+            if bboxes is not None and len(bboxes) > 0:
+                img = enhanced_img
+
+        if bboxes is None or len(bboxes) == 0:
+            raise ValueError("No face detected in the source image (even after CLAHE enhancement)")
 
         bbox = bboxes[0]  # [x1, y1, x2, y2, confidence]
         kps = kpss[0]  # 5-point: [left_eye, right_eye, nose, left_mouth, right_mouth]
@@ -192,6 +272,49 @@ class FacePreprocessor:
             landmarks=kps,
             quality=quality,
         )
+
+    def _run_mediapipe_guardrail(self, img: np.ndarray) -> None:
+        """Run MediaPipe strict quality checks before alignment.
+        
+        Checks blendshapes for closed eyes (blink) to prevent
+        enrolling sleepy/closed-eye images.
+        """
+        if not self._mp_detector:
+            return
+
+        # MediaPipe expects RGB image
+        rgb_img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_img)
+        
+        result = self._mp_detector.detect(mp_img)
+        if not result.face_blendshapes:
+            # If SCRFD found a face (which it will, because we run CLAHE etc) 
+            # but MediaPipe strictly rejects it, it strongly implies heavy occlusion (e.g. face mask)
+            # or extreme angles. We reject for enrollment.
+            raise ValueError("MediaPipe Guardrail: Face heavily occluded, masked, or unrecognizable by strict 3D landmarker.")
+            
+        blendshapes = result.face_blendshapes[0]
+        
+        # Check for closed eyes and yawning/open mouth
+        blink_left = 0.0
+        blink_right = 0.0
+        jaw_open = 0.0
+        
+        for category in blendshapes:
+            if category.category_name == "eyeBlinkLeft":
+                blink_left = category.score
+            elif category.category_name == "eyeBlinkRight":
+                blink_right = category.score
+            elif category.category_name == "jawOpen":
+                jaw_open = category.score
+                
+        # If both eyes are highly closed, reject
+        if blink_left > 0.65 and blink_right > 0.65:
+            raise ValueError(f"MediaPipe Guardrail: Eyes appear to be closed (Blink scores: L={blink_left:.2f}, R={blink_right:.2f})")
+            
+        # If mouth is unnaturally wide open (yawning, shouting)
+        if jaw_open > 0.80:
+            raise ValueError(f"MediaPipe Guardrail: Mouth is unnaturally wide open (JawOpen: {jaw_open:.2f})")
 
     def _assess_quality(
         self,
@@ -237,6 +360,15 @@ class FacePreprocessor:
         # Normalized deviation: 0 = frontal, >1.5 = extreme profile
         estimated_yaw = abs(eye_center_x - nose_x) / max(face_width * 0.3, 1.0)
 
+        # Metric 5: Pitch estimate from vertical ratios
+        eye_y = (kps[0][1] + kps[1][1]) / 2.0
+        nose_y = kps[2][1]
+        mouth_y = (kps[3][1] + kps[4][1]) / 2.0
+        
+        dist_eye_nose = abs(nose_y - eye_y)
+        dist_nose_mouth = abs(mouth_y - nose_y)
+        estimated_pitch_ratio = dist_eye_nose / max(dist_nose_mouth, 1e-5)
+
         # Determine status based on thresholds
         if confidence < self.CONFIDENCE_REJECT:
             return QualityAssessment(
@@ -245,6 +377,7 @@ class FacePreprocessor:
                 face_ratio=face_ratio,
                 blur_score=blur_score,
                 estimated_yaw=estimated_yaw,
+                estimated_pitch_ratio=estimated_pitch_ratio,
                 reason="low_detection_confidence",
             )
 
@@ -255,7 +388,41 @@ class FacePreprocessor:
                 face_ratio=face_ratio,
                 blur_score=blur_score,
                 estimated_yaw=estimated_yaw,
+                estimated_pitch_ratio=estimated_pitch_ratio,
                 reason="face_too_small",
+            )
+
+        if estimated_yaw > self.YAW_REJECT:
+            return QualityAssessment(
+                status="REJECT",
+                confidence=confidence,
+                face_ratio=face_ratio,
+                blur_score=blur_score,
+                estimated_yaw=estimated_yaw,
+                estimated_pitch_ratio=estimated_pitch_ratio,
+                reason="extreme_side_profile",
+            )
+            
+        if estimated_pitch_ratio > self.PITCH_DOWN_REJECT:
+            return QualityAssessment(
+                status="REJECT",
+                confidence=confidence,
+                face_ratio=face_ratio,
+                blur_score=blur_score,
+                estimated_yaw=estimated_yaw,
+                estimated_pitch_ratio=estimated_pitch_ratio,
+                reason="extreme_pitch_down",
+            )
+            
+        if estimated_pitch_ratio < self.PITCH_UP_REJECT:
+            return QualityAssessment(
+                status="REJECT",
+                confidence=confidence,
+                face_ratio=face_ratio,
+                blur_score=blur_score,
+                estimated_yaw=estimated_yaw,
+                estimated_pitch_ratio=estimated_pitch_ratio,
+                reason="extreme_pitch_up",
             )
 
         # Check for FLAG conditions (degrade augmentation tiers)
@@ -276,6 +443,7 @@ class FacePreprocessor:
                 face_ratio=face_ratio,
                 blur_score=blur_score,
                 estimated_yaw=estimated_yaw,
+                estimated_pitch_ratio=estimated_pitch_ratio,
                 reason=",".join(reason_parts),
             )
 
@@ -285,4 +453,5 @@ class FacePreprocessor:
             face_ratio=face_ratio,
             blur_score=blur_score,
             estimated_yaw=estimated_yaw,
+            estimated_pitch_ratio=estimated_pitch_ratio,
         )

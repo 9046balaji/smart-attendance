@@ -1,14 +1,23 @@
 """
 SmartClass EAP — Identity Validator
 
-Uses MobileFaceNet ONNX model (same as edge pipeline) to extract 512-dim
-embeddings and verify that augmented images preserve the student's identity.
+Uses a pluggable embedding backend (default: MobileFaceNet ONNX) to extract
+512-dim embeddings and verify that augmented images preserve the student's
+identity.
+
+Architecture:
+    - EmbeddingBackend: Abstract base for recognizer backends.
+    - MobileFaceNetBackend: Current default backend (same as edge pipeline).
+    - IdentityValidator: Wraps a backend with validation/batch logic.
+    - Future backends (AdaFace, MagFace) can be added by subclassing
+      EmbeddingBackend without modifying existing code.
 
 Critical module: the threshold of 0.35 cosine similarity is empirically
 calibrated to accept legitimate intra-class variation while rejecting
 GAN/warp failures. See doc 02 §Identity Preservation for calibration data.
 """
 
+import abc
 import logging
 from typing import Optional
 
@@ -20,11 +29,43 @@ import onnxruntime as ort
 logger = logging.getLogger(__name__)
 
 
-class IdentityValidator:
-    """Validates identity preservation of augmented face images.
+# =============================================================================
+# EMBEDDING BACKEND ABSTRACTION
+# =============================================================================
 
-    Uses the same MobileFaceNet ONNX model as the edge pipeline to ensure
-    embedding consistency between enrollment and runtime recognition.
+class EmbeddingBackend(abc.ABC):
+    """Abstract base class for face embedding extraction backends.
+
+    Subclasses must implement get_embedding() which takes an aligned
+    112×112 BGR uint8 face and returns a L2-normalized 512-dim float32 vector.
+    """
+
+    @abc.abstractmethod
+    def get_embedding(self, face: np.ndarray) -> np.ndarray:
+        """Extract L2-normalized embedding from an aligned face.
+
+        Args:
+            face: Aligned 112×112 BGR uint8 numpy array.
+
+        Returns:
+            L2-normalized float32 embedding of shape (512,).
+        """
+        ...
+
+    @property
+    @abc.abstractmethod
+    def backend_name(self) -> str:
+        """Human-readable backend identifier."""
+        ...
+
+    @property
+    def embedding_dim(self) -> int:
+        """Embedding dimensionality (default 512)."""
+        return 512
+
+
+class MobileFaceNetBackend(EmbeddingBackend):
+    """MobileFaceNet ONNX backend — current default, edge-compatible.
 
     The model expects:
         Input:  float32 tensor of shape (1, 3, 112, 112), normalized to [-1, 1]
@@ -34,26 +75,17 @@ class IdentityValidator:
     def __init__(
         self,
         recognizer_model_path: str,
-        threshold: float = 0.35,
         use_gpu: bool = False,
     ) -> None:
-        """Initialize the identity validator with MobileFaceNet ONNX model.
+        """Initialize the MobileFaceNet ONNX backend.
 
         Args:
             recognizer_model_path: Path to MobileFaceNet .onnx file.
-            threshold: Minimum cosine similarity for identity preservation.
-                       Default 0.35 per empirical calibration.
             use_gpu: Whether to use CUDA execution provider.
 
         Raises:
-            FileNotFoundError: If the model file does not exist.
             RuntimeError: If the ONNX session cannot be created.
         """
-        self.threshold = threshold
-
-        # Select providers with robust fallback.
-        # In Colab and mixed CUDA setups this avoids hard failure when CUDA EP
-        # exists but cannot initialize for the current runtime.
         available_providers = set(ort.get_available_providers())
         providers = ["CPUExecutionProvider"]
         if use_gpu and "CUDAExecutionProvider" in available_providers:
@@ -76,21 +108,24 @@ class IdentityValidator:
 
         if hasattr(self.session, "get_providers"):
             active_providers = self.session.get_providers()
-            logger.info("IdentityValidator providers: %s", active_providers)
+            logger.info("MobileFaceNetBackend providers: %s", active_providers)
 
         # Cache input/output metadata for validation
         self._input_name = self.session.get_inputs()[0].name
         self._input_shape = self.session.get_inputs()[0].shape  # [1, 3, 112, 112]
         self._output_shape = self.session.get_outputs()[0].shape  # [1, 512]
+        self._model_path = recognizer_model_path
 
         logger.info(
-            "IdentityValidator initialized: model=%s, threshold=%.2f, "
-            "input=%s, output=%s",
+            "MobileFaceNetBackend initialized: model=%s, input=%s, output=%s",
             recognizer_model_path,
-            threshold,
             self._input_shape,
             self._output_shape,
         )
+
+    @property
+    def backend_name(self) -> str:
+        return "mobilefacenet"
 
     def get_embedding(self, face: np.ndarray) -> np.ndarray:
         """Extract L2-normalized 512-dim embedding from an aligned 112×112 face.
@@ -155,6 +190,164 @@ class IdentityValidator:
 
         embedding = embedding / norm
         return embedding.astype(np.float32)
+
+
+# =============================================================================
+# FUTURE BACKEND STUBS
+# =============================================================================
+
+class AdaFaceBackend(EmbeddingBackend):
+    """Stub for future AdaFace embedding backend.
+
+    Not yet implemented — requires ONNX export and preprocessing parity
+    verification before production use.
+    """
+
+    def __init__(self, model_path: str, use_gpu: bool = False) -> None:
+        # TODO: needs verification — AdaFace ONNX export and preprocessing
+        raise NotImplementedError(
+            "AdaFace backend is not yet implemented. "
+            "Requires validated ONNX export and preprocessing pipeline."
+        )
+
+    @property
+    def backend_name(self) -> str:
+        return "adaface"
+
+    def get_embedding(self, face: np.ndarray) -> np.ndarray:
+        raise NotImplementedError("AdaFace backend not implemented")
+
+
+class MagFaceBackend(EmbeddingBackend):
+    """Stub for future MagFace embedding backend.
+
+    Not yet implemented — requires ONNX export and magnitude-aware
+    preprocessing before production use.
+    """
+
+    def __init__(self, model_path: str, use_gpu: bool = False) -> None:
+        # TODO: needs verification — MagFace ONNX export and preprocessing
+        raise NotImplementedError(
+            "MagFace backend is not yet implemented. "
+            "Requires validated ONNX export and preprocessing pipeline."
+        )
+
+    @property
+    def backend_name(self) -> str:
+        return "magface"
+
+    def get_embedding(self, face: np.ndarray) -> np.ndarray:
+        raise NotImplementedError("MagFace backend not implemented")
+
+
+# =============================================================================
+# BACKEND FACTORY
+# =============================================================================
+
+_BACKEND_REGISTRY: dict[str, type[EmbeddingBackend]] = {
+    "mobilefacenet": MobileFaceNetBackend,
+    "adaface": AdaFaceBackend,
+    "magface": MagFaceBackend,
+}
+
+
+def create_embedding_backend(
+    backend_name: str,
+    model_path: str,
+    use_gpu: bool = False,
+) -> EmbeddingBackend:
+    """Factory function to create an embedding backend by name.
+
+    Args:
+        backend_name: One of "mobilefacenet", "adaface", "magface".
+        model_path: Path to the model file.
+        use_gpu: Whether to use GPU acceleration.
+
+    Returns:
+        An initialized EmbeddingBackend instance.
+
+    Raises:
+        ValueError: If backend_name is not recognized.
+        NotImplementedError: If the backend is a stub.
+    """
+    backend_cls = _BACKEND_REGISTRY.get(backend_name)
+    if backend_cls is None:
+        raise ValueError(
+            f"Unknown embedding backend '{backend_name}'. "
+            f"Available: {list(_BACKEND_REGISTRY.keys())}"
+        )
+    return backend_cls(model_path, use_gpu=use_gpu)
+
+
+# =============================================================================
+# IDENTITY VALIDATOR (preserved public interface)
+# =============================================================================
+
+class IdentityValidator:
+    """Validates identity preservation of augmented face images.
+
+    Uses a pluggable EmbeddingBackend (default: MobileFaceNet) to ensure
+    embedding consistency between enrollment and runtime recognition.
+
+    The default backend produces the same embeddings as the edge pipeline.
+    """
+
+    def __init__(
+        self,
+        recognizer_model_path: str,
+        threshold: float = 0.35,
+        use_gpu: bool = False,
+        backend_name: str = "mobilefacenet",
+    ) -> None:
+        """Initialize the identity validator.
+
+        Args:
+            recognizer_model_path: Path to recognizer .onnx file.
+            threshold: Minimum cosine similarity for identity preservation.
+                       Default 0.35 per empirical calibration.
+            use_gpu: Whether to use CUDA execution provider.
+            backend_name: Embedding backend to use. Default "mobilefacenet".
+                          Future: "adaface", "magface".
+
+        Raises:
+            FileNotFoundError: If the model file does not exist.
+            RuntimeError: If the backend cannot be created.
+        """
+        self.threshold = threshold
+        self._backend_name = backend_name
+
+        self._backend: EmbeddingBackend = create_embedding_backend(
+            backend_name=backend_name,
+            model_path=recognizer_model_path,
+            use_gpu=use_gpu,
+        )
+
+        # Backward compat: expose session for code that directly accesses it
+        if isinstance(self._backend, MobileFaceNetBackend):
+            self.session = self._backend.session
+
+        logger.info(
+            "IdentityValidator initialized: backend=%s, threshold=%.2f",
+            backend_name, threshold,
+        )
+
+    @property
+    def backend_name(self) -> str:
+        """Return the active backend identifier."""
+        return self._backend.backend_name
+
+    def get_embedding(self, face: np.ndarray) -> np.ndarray:
+        """Extract L2-normalized 512-dim embedding from an aligned 112×112 face.
+
+        Delegates to the active embedding backend.
+
+        Args:
+            face: Aligned 112×112 BGR uint8 numpy array.
+
+        Returns:
+            L2-normalized float32 embedding of shape (512,).
+        """
+        return self._backend.get_embedding(face)
 
     def validate(
         self,

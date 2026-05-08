@@ -344,15 +344,10 @@ class BackgroundCompositor:
         # Resize background patch to 112x112
         bg_112 = cv2.resize(bg_patch, (self.OUT_SIZE, self.OUT_SIZE), interpolation=cv2.INTER_CUBIC)
 
-        # Estimate local illumination from the background
-        local_mean = bg_112.mean(axis=(0, 1)).astype(np.float32)
-
-        # Colour-adapt the face to local illumination
-        face_f = face.astype(np.float32)
-        face_mean = face_f.mean(axis=(0, 1))
-        # Add 1.0 to prevent division by zero
-        ratio = (local_mean / (face_mean + 1.0)).clip(0.5, 2.0)
-        face_lit = (face_f * ratio).clip(0, 255).astype(np.uint8)
+        # Removed background-tinting logic. Adapting face colour to background
+        # wall textures caused extreme discolouration (e.g. black faces on chalkboards).
+        # We rely on Tier 1 & 2 for realistic illumination augmentations instead.
+        face_lit = face.astype(np.float32)
 
         # Build an elliptical alpha mask tuned for 112x112 aligned crops
         mask = np.zeros((self.OUT_SIZE, self.OUT_SIZE), dtype=np.float32)
