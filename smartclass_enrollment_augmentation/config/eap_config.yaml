@@ -14,7 +14,7 @@ pipeline:
 
 models:
   detector: "models/scrfd_10g_bnkps.onnx"
-  recognizer: "models/w600k_mbf.onnx"
+  recognizer: "models/adaface_ir_18.onnx"
 
 tier1:
   brightness_up_gamma: 1.4
@@ -88,12 +88,15 @@ cvlface:
 
 # --------------------------------------------------------------------------
 # Restoration — optional face quality enhancement for FLAG-status sources
+# Uses CodeFormer (NOT GFPGAN). GFPGAN hallucinates facial features.
 # --------------------------------------------------------------------------
 restoration:
-  enabled: false                        # Master switch — default off
-  model_path: ""                        # Path to GFPGAN/CodeFormer weights
+  enabled: true                        # Disabled until codeformer.pth is downloaded
+  model_path: "models/codeformer.pth"   # Path to CodeFormer weights (~375 MB)
   apply_on_status: "FLAG"               # Only restore when quality status matches
   max_similarity_drop: 0.03             # Rollback if identity sim drops more than this
+  fidelity_weight: 0.7                  # CodeFormer w parameter (min 0.7, higher = more identity)
+  device: "cpu"                         # "cpu" or "cuda"
 
 # --------------------------------------------------------------------------
 # Detector mode — controls face detection backend for enrollment
