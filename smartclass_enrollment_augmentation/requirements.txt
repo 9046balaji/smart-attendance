@@ -35,3 +35,9 @@ pytest-cov==5.0.0
 # Tier-3 generative augmentation (optional, GPU only):
 #   torch==2.2.0 torchvision==0.17.0
 #   diffusers==0.27.0 transformers==4.40.0 accelerate==0.29.0
+#
+# Face Restoration — CodeFormer (optional — restoration disabled when absent):
+#   codeformer-pytorch==0.1.1
+#   basicsr==1.4.2
+#   facexlib==0.3.0
+#   torch==2.2.0  (shared with Tier-3 if both enabled)
