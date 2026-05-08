@@ -113,7 +113,7 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
         raise FileNotFoundError(f"CSV file not found: {csv_path}")
 
     try:
-        with open(csv_path, newline="", encoding="utf-8") as f:
+        with open(csv_path, newline="", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f)
 
             if reader.fieldnames is None:
@@ -122,7 +122,7 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
             # Verify required columns
             fieldnames = {name.strip() for name in reader.fieldnames if name}
             required = {"student_id", "photo_path", "year", "section"}
-            missing = required - set(reader.fieldnames)
+            missing = required - fieldnames
             if missing:
                 raise ValueError(
                     f"CSV missing required columns {missing}. "
