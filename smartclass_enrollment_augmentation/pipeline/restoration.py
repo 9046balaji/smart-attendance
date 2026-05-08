@@ -1,22 +1,24 @@
 """
-SmartClass EAP — Face Restoration Module
+SmartClass EAP — Face Restoration Module (CodeFormer)
 
-Provides an optional face restoration stage for poor-quality enrollment photos.
-Conditional application: only when preprocessor quality.status == "FLAG"
-and restoration is enabled via config.
+Conditional face restoration for poor-quality enrollment photos.
+Uses CodeFormer with fidelity weight w >= 0.7 to preserve identity
+while sharpening blur artifacts.
 
-Architecture:
-    - FaceRestorer wraps optional restoration backends (GFPGAN/CodeFormer).
-    - Gracefully degrades when dependencies are missing (import-safe).
-    - Includes identity similarity guardrail: if restored image degrades
-      identity beyond configured threshold, the original is kept.
+CRITICAL: Do NOT use GFPGAN. It hallucinates facial features that
+break identity embeddings. CodeFormer's discrete codebook approach
+with fidelity weight prevents this.
+
+Trigger condition: quality.status == "FLAG" (blur_score < 50)
+Identity guardrail: if restored embedding drops > max_similarity_drop, rollback.
 
 Dependencies (optional — restoration disabled when absent):
-    pip install gfpgan basicsr facexlib
+    pip install codeformer-pytorch basicsr facexlib
+    # OR: pip install git+https://github.com/sczhou/CodeFormer.git
 """
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 import cv2
@@ -25,10 +27,10 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 # Lazy import — restoration is optional
-_GFPGAN_AVAILABLE = False
+_CODEFORMER_AVAILABLE = False
 try:
-    from gfpgan import GFPGANer
-    _GFPGAN_AVAILABLE = True
+    import torch
+    _CODEFORMER_AVAILABLE = True
 except ImportError:
     pass
 
@@ -57,15 +59,14 @@ class RestorationResult:
 
 
 class FaceRestorer:
-    """Optional face restoration for low-quality enrollment source images.
+    """CodeFormer-based face restoration for low-quality enrollment photos.
 
-    Wraps GFPGAN-based restoration with:
-    - Safe initialization (no-op when dependencies missing)
-    - Quality-gated application (only on FLAG status)
-    - Identity guardrail support (caller checks similarity post-restoration)
+    Uses fidelity weight w=0.7 to balance restoration vs. identity
+    preservation.  Only activates when preprocessor flags the image
+    (blur_score < 50).
 
     Usage:
-        restorer = FaceRestorer(model_path="models/GFPGANv1.4.pth")
+        restorer = FaceRestorer(model_path="models/codeformer.pth")
         if restorer.is_available():
             result = restorer.restore(aligned_face)
     """
@@ -73,71 +74,113 @@ class FaceRestorer:
     def __init__(
         self,
         model_path: str = "",
-        upscale: int = 1,
-        arch: str = "clean",
-        channel_multiplier: int = 2,
-        bg_upsampler: Optional[object] = None,
+        fidelity_weight: float = 0.7,
+        device: str = "cpu",
     ) -> None:
         """Initialize the face restorer.
 
         Args:
-            model_path: Path to GFPGAN model weights (.pth file).
+            model_path: Path to CodeFormer .pth weights file.
                         Empty string disables restoration.
-            upscale: Upscale factor (1 = same size, 2 = 2x, etc.).
-            arch: GFPGAN architecture variant ("clean" or "original").
-            channel_multiplier: Channel multiplier for the generator.
-            bg_upsampler: Optional background upsampler (typically RealESRGAN).
+            fidelity_weight: w in [0, 1]. Higher = more identity fidelity.
+                             Must be >= 0.7 per spec. Do not lower below 0.5.
+            device: "cpu" or "cuda".
         """
         self._available = False
         self._model_path = model_path
-        self._restorer = None
+        self._fidelity_weight = max(0.7, fidelity_weight)  # Enforce minimum
+        self._device = device
+        self._net = None
 
         if not model_path:
             logger.info("FaceRestorer: no model path provided — disabled")
             return
 
-        if not _GFPGAN_AVAILABLE:
+        if not _CODEFORMER_AVAILABLE:
             logger.warning(
-                "FaceRestorer: gfpgan not installed — restoration disabled. "
-                "Install with: pip install gfpgan basicsr facexlib"
+                "FaceRestorer: torch not installed — restoration disabled. "
+                "Install: pip install codeformer-pytorch basicsr facexlib torch"
             )
             return
 
         try:
-            self._restorer = GFPGANer(
-                model_path=model_path,
-                upscale=upscale,
-                arch=arch,
-                channel_multiplier=channel_multiplier,
-                bg_upsampler=bg_upsampler,
-            )
+            self._load_codeformer(model_path, device)
             self._available = True
             logger.info(
-                "FaceRestorer initialized: model=%s, upscale=%d",
-                model_path, upscale,
+                "FaceRestorer (CodeFormer) initialized: w=%.2f, device=%s",
+                self._fidelity_weight, device,
             )
         except Exception as e:
             logger.warning(
                 "FaceRestorer initialization failed: %s — restoration disabled", e
             )
 
+    def _load_codeformer(self, model_path: str, device: str) -> None:
+        """Load CodeFormer network weights.
+
+        Attempts to load the CodeFormer architecture from the
+        codeformer-pytorch package. Falls back gracefully if the
+        package structure differs across versions.
+        """
+        import torch
+
+        # Try known import paths for CodeFormer architecture
+        CodeFormerNet = None
+        for import_path in [
+            "codeformer.basicsr.archs.codeformer_arch",
+            "codeformer.archs.codeformer_arch",
+            "basicsr.archs.codeformer_arch",
+        ]:
+            try:
+                mod = __import__(import_path, fromlist=["CodeFormer"])
+                CodeFormerNet = getattr(mod, "CodeFormer")
+                break
+            except (ImportError, AttributeError):
+                continue
+
+        if CodeFormerNet is None:
+            raise ImportError(
+                "Cannot import CodeFormer architecture. "
+                "Install: pip install codeformer-pytorch basicsr"
+            )
+
+        self._net = CodeFormerNet(
+            dim_embd=512,
+            codebook_size=1024,
+            n_head=8,
+            n_layers=9,
+            connect_list=["32", "64", "128", "256"],
+        ).to(device)
+
+        checkpoint = torch.load(model_path, map_location=device, weights_only=False)
+        if "params_ema" in checkpoint:
+            self._net.load_state_dict(checkpoint["params_ema"])
+        elif "params" in checkpoint:
+            self._net.load_state_dict(checkpoint["params"])
+        else:
+            # Some checkpoints store state_dict at root level
+            self._net.load_state_dict(checkpoint)
+        self._net.eval()
+
     def is_available(self) -> bool:
         """Check if restoration is available and properly initialized."""
         return self._available
 
     def restore(self, aligned_face: np.ndarray) -> RestorationResult:
-        """Attempt to restore a low-quality aligned face.
+        """Restore a 112×112 aligned face using CodeFormer.
+
+        The face is upscaled to 512×512 for CodeFormer processing,
+        then downscaled back to 112×112 for pipeline compatibility.
 
         Args:
-            aligned_face: 112×112 BGR uint8 numpy array (ArcFace crop).
+            aligned_face: 112×112 BGR uint8 ArcFace-aligned crop.
 
         Returns:
-            RestorationResult with restored face if successful, or
-            original metrics if restoration is unavailable/failed.
+            RestorationResult with restored face if successful.
         """
         original_quality = self._compute_quality_score(aligned_face)
 
-        if not self._available or self._restorer is None:
+        if not self._available or self._net is None:
             return RestorationResult(
                 restored_face=None,
                 applied=False,
@@ -146,48 +189,47 @@ class FaceRestorer:
             )
 
         try:
-            # GFPGAN expects BGR uint8 input
-            # Returns: (restored_bg, restored_faces, cropped_faces)
-            _, restored_faces, _ = self._restorer.enhance(
-                aligned_face,
-                has_aligned=True,
-                only_center_face=True,
-                paste_back=False,
+            import torch
+
+            # Upscale to 512×512 for CodeFormer (it expects 512×512 input)
+            face_512 = cv2.resize(
+                aligned_face, (512, 512), interpolation=cv2.INTER_LANCZOS4
             )
 
-            if not restored_faces or len(restored_faces) == 0:
-                return RestorationResult(
-                    restored_face=None,
-                    applied=False,
-                    original_quality_score=original_quality,
-                    rollback_reason="no_face_restored",
-                )
+            # BGR -> RGB -> tensor [-1, 1]
+            face_rgb = cv2.cvtColor(face_512, cv2.COLOR_BGR2RGB)
+            face_t = torch.from_numpy(face_rgb).float().permute(2, 0, 1).unsqueeze(0)
+            face_t = face_t / 127.5 - 1.0  # [0,255] -> [-1,1]
+            face_t = face_t.to(self._device)
 
-            restored = restored_faces[0]
+            with torch.no_grad():
+                output = self._net(face_t, w=self._fidelity_weight, adain=True)[0]
 
-            # Resize back to 112×112 if restoration changed dimensions
-            if restored.shape[:2] != (112, 112):
-                restored = cv2.resize(
-                    restored, (112, 112), interpolation=cv2.INTER_LANCZOS4
-                )
+            # Tensor -> BGR uint8
+            restored_512 = output.squeeze(0).permute(1, 2, 0).cpu().numpy()
+            restored_512 = np.clip(
+                (restored_512 + 1.0) * 127.5, 0, 255
+            ).astype(np.uint8)
+            restored_512 = cv2.cvtColor(restored_512, cv2.COLOR_RGB2BGR)
 
-            # Ensure uint8
-            if restored.dtype != np.uint8:
-                restored = np.clip(restored, 0, 255).astype(np.uint8)
-
+            # Downscale back to 112×112
+            restored = cv2.resize(
+                restored_512, (112, 112), interpolation=cv2.INTER_LANCZOS4
+            )
             restored_quality = self._compute_quality_score(restored)
 
             return RestorationResult(
                 restored_face=restored,
                 applied=True,
-                model_name="gfpgan",
+                model_name="codeformer",
                 original_quality_score=original_quality,
                 restored_quality_score=restored_quality,
-                # similarity_to_original is populated by caller
             )
 
         except Exception as e:
-            logger.warning("Face restoration failed: %s — keeping original", e)
+            logger.warning(
+                "CodeFormer restoration failed: %s — keeping original", e
+            )
             return RestorationResult(
                 restored_face=None,
                 applied=False,

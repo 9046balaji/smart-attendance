@@ -378,9 +378,9 @@ Examples:
         print(f"[EAP] Continue on error: {args.continue_on_error}")
     if args.save_variants:
         print(f"[EAP] Variants: saving to {args.save_variants}")
-        print(f"[EAP]           folder per student → {{roll}}_{{name}}/accepted/")
+        print(f"[EAP]           folder per student -> {{roll}}_{{name}}/accepted/")
     if args.compile_edge:
-        print(f"[EAP] Edge compile: {args.target} → {args.edge_output or '<output>/edge_bundle/'}")
+        print(f"[EAP] Edge compile: {args.target} -> {args.edge_output or '<output>/edge_bundle/'}")
     print()
 
     # ── Warn on Hub-dependent modes without DB ────────────────────────────────
@@ -878,7 +878,7 @@ Examples:
         # ── Post-enrollment edge compilation ──────────────────────────────────
         if args.compile_edge:
             edge_out = args.edge_output or os.path.join(args.output, "edge_bundle")
-            print(f"[EAP] Compiling edge bundle for '{args.target}' → {edge_out}")
+            print(f"[EAP] Compiling edge bundle for '{args.target}' -> {edge_out}")
             try:
                 from hub.database_manager import DatabaseManager
                 from edge.edge_compiler import compile_edge_bundle, compile_edge_bundles
@@ -896,11 +896,11 @@ Examples:
                 targets = [t.strip() for t in args.target.split(",") if t.strip()]
                 if len(targets) == 1:
                     out = compile_edge_bundle(targets[0], edge_out, db)
-                    print(f"[EAP] Edge bundle compiled → {out}")
+                    print(f"[EAP] Edge bundle compiled -> {out}")
                 else:
                     out_map = compile_edge_bundles(targets, edge_out, db)
                     for target, out in out_map.items():
-                        print(f"[EAP] Edge bundle compiled [{target}] → {out}")
+                        print(f"[EAP] Edge bundle compiled [{target}] -> {out}")
             except ImportError as e:
                 print(
                     f"[ERROR] Edge compilation requires Hub dependencies: {e}\n"

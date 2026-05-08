@@ -236,7 +236,11 @@ class EnrollmentOrchestrator:
             model_path = restoration_cfg.get("model_path", "")
             if model_path and not os.path.isabs(model_path):
                 model_path = os.path.join(self._project_root, model_path)
-            self.restorer = FaceRestorer(model_path=model_path)
+            self.restorer = FaceRestorer(
+                model_path=model_path,
+                fidelity_weight=restoration_cfg.get("fidelity_weight", 0.7),
+                device=restoration_cfg.get("device", "cpu"),
+            )
             if self.restorer.is_available():
                 logger.info("Face restoration enabled (apply_on=%s)", self._restoration_apply_on)
             else:

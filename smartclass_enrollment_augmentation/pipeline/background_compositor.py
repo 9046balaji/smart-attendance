@@ -572,7 +572,7 @@ def calibrate_seats(photo_path: str, output_json: str = "assets/seat_configs.jso
     with open(output_json, "w") as f:
         json.dump(existing, f, indent=2)
 
-    print(f"\nSaved {len(zones)} seat zones for '{photo_key}' → {output_json}")
+    print(f"\nSaved {len(zones)} seat zones for '{photo_key}' -> {output_json}")
     print("Zones:")
     for z in zones:
         print(f"  {z['row']:5s} {z['col']:7s}  cx={z['cx']:4d}  cy={z['cy']:4d}  r={z['face_radius']}")

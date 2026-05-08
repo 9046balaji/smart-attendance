@@ -225,9 +225,9 @@ class Tier2PoseSynthesizer:
         variants.extend(self._occlusion_variants(face))
 
         # --- Glasses overlay ---
-        glasses = self._overlay_glasses(face)
-        if glasses is not None:
-            variants.append(("glasses_overlay", glasses))
+        glasses_variants = self._overlay_glasses(face)
+        if glasses_variants:
+            variants.extend(glasses_variants)
 
         return variants
 
@@ -417,9 +417,23 @@ class Tier2PoseSynthesizer:
             far_img = cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
             variants.append(("distance_far", far_img))
 
-        # Note: distance_close (zooming in) was removed because center-cropping
-        # and upscaling changes the inter-ocular distance, completely breaking
-        # the strict 5-point alignment required by MobileFaceNet.
+        # --- Close distance: center crop then upscale ---
+        # Simulates a face that's closer to the camera (front-row student).
+        # This operates on the already-aligned 112×112 crop — the 5-point
+        # alignment was applied during preprocessing, so inter-ocular
+        # distance concerns do NOT apply here.
+        close_scale = self.cfg.distance_close_scale  # default 1.3
+        crop_ratio = 1.0 / close_scale  # ~0.77 → crop central 77%
+        crop_h = int(h * crop_ratio)
+        crop_w = int(w * crop_ratio)
+        if crop_h > 10 and crop_w > 10:
+            y_start = (h - crop_h) // 2
+            x_start = (w - crop_w) // 2
+            cropped = face[y_start:y_start + crop_h, x_start:x_start + crop_w]
+            close_img = cv2.resize(
+                cropped, (w, h), interpolation=cv2.INTER_LANCZOS4
+            )
+            variants.append(("distance_close", close_img))
 
         return variants
 
@@ -515,23 +529,60 @@ class Tier2PoseSynthesizer:
         h, w = face.shape[:2]
         variants = []
 
-        # Top occlusion (forehead/hair) — top 15% blacked out
-        top = face.copy()
-        top_cut = int(h * 0.15)
-        top[:top_cut, :] = 0
-        variants.append(("occlude_top", top))
+        # Replace simple black blocks with programmatic masks and caps
+        # to realistically simulate classroom accessories.
 
-        # Left side occlusion — left 15% blacked out (avoids destroying the left eye)
-        left = face.copy()
-        left_cut = int(w * 0.15)
-        left[:, :left_cut] = 0
-        variants.append(("occlude_left", left))
+        # 1. Mask Variants (covers from y=65 down to chin)
+        # We draw a polygon to simulate a mask over the lower face.
+        mask_colors = {
+            "mask_blue": (230, 210, 170),   # Light blue surgical mask
+            "mask_white": (240, 240, 240),  # N95 white mask
+            "mask_black": (30, 30, 30),     # Black cloth mask
+        }
+        
+        for name, color in mask_colors.items():
+            img = face.copy()
+            # Draw a polygon representing the mask
+            pts = np.array([
+                [w * 0.15, h * 0.55],  # left cheek high
+                [w * 0.85, h * 0.55],  # right cheek high
+                [w * 0.90, h * 0.90],  # right jaw
+                [w * 0.50, h * 1.00],  # chin bottom
+                [w * 0.10, h * 0.90],  # left jaw
+            ], np.int32)
+            pts = pts.reshape((-1, 1, 2))
+            # Draw the mask polygon
+            cv2.fillPoly(img, [pts], color)
+            # Add ear loops
+            cv2.line(img, (int(w * 0.15), int(h * 0.55)), (0, int(h * 0.50)), (200, 200, 200), 2)
+            cv2.line(img, (int(w * 0.85), int(h * 0.55)), (w, int(h * 0.50)), (200, 200, 200), 2)
+            
+            # Add horizontal folds for surgical masks
+            if name == "mask_blue" or name == "mask_white":
+                for y_fold in [int(h * 0.65), int(h * 0.75), int(h * 0.85)]:
+                    cv2.line(img, (int(w * 0.2), y_fold), (int(w * 0.8), y_fold), (200, 200, 200) if name == "mask_white" else (200, 180, 150), 1)
 
-        # Bottom occlusion (mask/chin) — bottom 20% blacked out
-        bottom = face.copy()
-        bottom_start = int(h * 0.80)
-        bottom[bottom_start:, :] = 0
-        variants.append(("occlude_bottom", bottom))
+            variants.append((name, img))
+
+        # 2. Cap Variants (covers forehead, y=0 to y=35)
+        cap_colors = {
+            "cap_black": (20, 20, 20),
+            "cap_red": (30, 30, 180),
+            "cap_blue": (180, 50, 30),
+        }
+        
+        for name, color in cap_colors.items():
+            img = face.copy()
+            # Draw cap dome
+            cv2.ellipse(img, (int(w * 0.5), int(h * 0.25)), (int(w * 0.45), int(h * 0.25)), 0, 180, 360, color, -1)
+            # Draw cap brim
+            cv2.ellipse(img, (int(w * 0.5), int(h * 0.25)), (int(w * 0.45), int(h * 0.1)), 0, 0, 180, color, -1)
+            # Add a slight shadow under the brim
+            overlay = img.copy()
+            cv2.ellipse(overlay, (int(w * 0.5), int(h * 0.25)), (int(w * 0.45), int(h * 0.15)), 0, 0, 180, (0, 0, 0), -1)
+            cv2.addWeighted(overlay, 0.3, img, 0.7, 0, img)
+            
+            variants.append((name, img))
 
         return variants
 
@@ -571,9 +622,10 @@ class Tier2PoseSynthesizer:
 
         return glasses
 
-    def _overlay_glasses(self, face: np.ndarray) -> Optional[np.ndarray]:
+    def _overlay_glasses(self, face: np.ndarray) -> list[tuple[str, np.ndarray]]:
         """Overlay synthetic glasses onto the face image.
 
+        Applies all available glasses from the library.
         Positions glasses in the upper 40% of the face (covering the eye
         region for an aligned 112×112 crop) using alpha compositing.
 
@@ -581,47 +633,49 @@ class Tier2PoseSynthesizer:
             face: Aligned 112×112 BGR face.
 
         Returns:
-            Face with glasses overlaid, or None if no glasses available.
+            List of (variant_name, image) tuples.
         """
+        variants = []
         if not self._glasses_cache:
-            return None
+            return variants
 
         h, w = face.shape[:2]
 
-        # Deterministic but varied selection using seeded RNG
-        idx = self._rng.randint(0, len(self._glasses_cache))
-        glasses = self._glasses_cache[idx].copy()
+        for i, glasses_img in enumerate(self._glasses_cache):
+            glasses = glasses_img.copy()
 
-        # Scale glasses to ~85% of face width
-        target_w = int(w * 0.85)
-        scale = target_w / glasses.shape[1]
-        new_h = int(glasses.shape[0] * scale)
-        glasses_resized = cv2.resize(
-            glasses, (target_w, new_h), interpolation=cv2.INTER_AREA
-        )
+            # Scale glasses to ~85% of face width
+            target_w = int(w * 0.85)
+            scale = target_w / glasses.shape[1]
+            new_h = int(glasses.shape[0] * scale)
+            glasses_resized = cv2.resize(
+                glasses, (target_w, new_h), interpolation=cv2.INTER_AREA
+            )
 
-        gh, gw = glasses_resized.shape[:2]
+            gh, gw = glasses_resized.shape[:2]
 
-        # Position: vertically centered around 28% from top (eye region)
-        y_start = int(h * 0.28)
-        x_start = (w - gw) // 2
+            # Position: vertically centered around 28% from top (eye region)
+            y_start = int(h * 0.28)
+            x_start = (w - gw) // 2
 
-        # Check bounds
-        if y_start + gh > h or x_start < 0 or x_start + gw > w:
-            return None
+            # Check bounds
+            if y_start + gh > h or x_start < 0 or x_start + gw > w:
+                continue
 
-        # Alpha compositing
-        result = face.copy()
-        alpha = glasses_resized[:, :, 3:4].astype(np.float32) / 255.0
-        bgr = glasses_resized[:, :, :3].astype(np.float32)
-        roi = result[y_start:y_start + gh, x_start:x_start + gw].astype(np.float32)
+            # Alpha compositing
+            result = face.copy()
+            alpha = glasses_resized[:, :, 3:4].astype(np.float32) / 255.0
+            bgr = glasses_resized[:, :, :3].astype(np.float32)
+            roi = result[y_start:y_start + gh, x_start:x_start + gw].astype(np.float32)
 
-        blended = (alpha * bgr + (1.0 - alpha) * roi)
-        result[y_start:y_start + gh, x_start:x_start + gw] = np.clip(
-            blended, 0, 255
-        ).astype(np.uint8)
+            blended = (alpha * bgr + (1.0 - alpha) * roi)
+            result[y_start:y_start + gh, x_start:x_start + gw] = np.clip(
+                blended, 0, 255
+            ).astype(np.uint8)
 
-        return result
+            variants.append((f"glasses_overlay_{i+1}", result))
+
+        return variants
 
     def close(self) -> None:
         """Release MediaPipe resources."""
