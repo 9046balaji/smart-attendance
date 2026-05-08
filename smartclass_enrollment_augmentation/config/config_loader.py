@@ -74,6 +74,8 @@ _DEFAULTS: dict[str, Any] = {
         "model_path": "",
         "apply_on_status": "FLAG",
         "max_similarity_drop": 0.03,
+        "fidelity_weight": 0.7,
+        "device": "cpu",
     },
     "detector": {
         "mode": "scrfd",
@@ -201,6 +203,16 @@ def _validate_config(config: dict) -> None:
     if not 0.0 <= max_sim_drop <= 1.0:
         raise ValueError(
             f"restoration.max_similarity_drop must be in [0, 1], got {max_sim_drop}"
+        )
+    fidelity_weight = restoration.get("fidelity_weight", 0.7)
+    if not 0.0 <= fidelity_weight <= 1.0:
+        raise ValueError(
+            f"restoration.fidelity_weight must be in [0, 1], got {fidelity_weight}"
+        )
+    device = restoration.get("device", "cpu")
+    if device not in ("cpu", "cuda"):
+        raise ValueError(
+            f"restoration.device must be 'cpu' or 'cuda', got '{device}'"
         )
 
     # --- Detector mode validation ---

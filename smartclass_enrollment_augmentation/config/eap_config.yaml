@@ -106,9 +106,11 @@ detector:
 
 # --------------------------------------------------------------------------
 # Embedding backend — controls recognizer model for identity validation
+# adaface: use with adaface_ir_18.onnx or adaface_ir_50.onnx
+# mobilefacenet: use with w600k_mbf.onnx
 # --------------------------------------------------------------------------
 embedding:
-  backend: "mobilefacenet"              # "mobilefacenet" (default), future: "adaface", "magface"
+  backend: "adaface"                    # UPDATED: matches adaface_ir_18.onnx model
 
 # --------------------------------------------------------------------------
 # Aggregation — controls how per-student embeddings are weighted

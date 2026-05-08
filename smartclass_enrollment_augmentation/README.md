@@ -323,6 +323,18 @@ tier3:
   mode: "img2img"                 # CRITICAL: Always use img2img
   strength: 0.60                  # Noise strength (0.55-0.65 recommended)
 
+# Optional face quality enhancement for low-quality source photos
+# Uses CodeFormer — do NOT use GFPGAN (hallucinates facial features)
+restoration:
+  enabled: false                  # Enable once codeformer.pth is downloaded
+  model_path: "models/codeformer.pth"  # Path to CodeFormer weights (~375 MB)
+  apply_on_status: "FLAG"         # Trigger on: "FLAG", "REJECT", or "PASS"
+  max_similarity_drop: 0.03       # Roll back if identity similarity drops more than this
+  fidelity_weight: 0.7            # CodeFormer w parameter — controls identity vs quality
+                                  # Range: 0.0 (max enhancement) to 1.0 (max identity)
+                                  # Minimum recommended: 0.7 to preserve identity
+  device: "cpu"                   # Inference device: "cpu" or "cuda"
+
 compositor:
   enabled: true
   refs_dir: "assets/classroom_refs/"

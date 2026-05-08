@@ -148,11 +148,13 @@ class EnrollmentOrchestrator:
             detector_mode=detector_mode,
         )
 
-        # Initialize identity validator (uses same MobileFaceNet as edge)
+        # Initialize identity validator (uses same ArcFace-family model as edge)
+        embedding_backend = config.get("embedding", {}).get("backend", "mobilefacenet")
         self.validator = IdentityValidator(
             recognizer_model_path=config["models"]["recognizer"],
             threshold=pipeline_cfg["identity_check_threshold"],
             use_gpu=use_gpu,
+            backend_name=embedding_backend,
         )
 
         # Initialize CVLFace secondary validator (optional)

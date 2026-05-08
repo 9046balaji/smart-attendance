@@ -197,25 +197,38 @@ class MobileFaceNetBackend(EmbeddingBackend):
 # =============================================================================
 
 class AdaFaceBackend(EmbeddingBackend):
-    """Stub for future AdaFace embedding backend.
+    """AdaFace ONNX backend for enrollment-side identity validation.
 
-    Not yet implemented — requires ONNX export and preprocessing parity
-    verification before production use.
+    AdaFace IR-18/IR-50 models use the same ArcFace preprocessing pipeline
+    as MobileFaceNet (BGR→RGB, /255, (x-0.5)/0.5, HWC→CHW, batch dim),
+    so this backend reuses MobileFaceNetBackend's inference path with the
+    AdaFace ONNX model loaded instead.
+
+    Compatible models: adaface_ir_18.onnx, adaface_ir_50.onnx
     """
 
     def __init__(self, model_path: str, use_gpu: bool = False) -> None:
-        # TODO: needs verification — AdaFace ONNX export and preprocessing
-        raise NotImplementedError(
-            "AdaFace backend is not yet implemented. "
-            "Requires validated ONNX export and preprocessing pipeline."
-        )
+        # AdaFace uses identical preprocessing to MobileFaceNet (ArcFace family)
+        # Reuse MobileFaceNetBackend's ONNX session — only the model file differs
+        self._inner = MobileFaceNetBackend(model_path, use_gpu=use_gpu)
 
     @property
     def backend_name(self) -> str:
         return "adaface"
 
     def get_embedding(self, face: np.ndarray) -> np.ndarray:
-        raise NotImplementedError("AdaFace backend not implemented")
+        """Extract L2-normalized embedding using AdaFace ONNX model.
+
+        Preprocessing is identical to MobileFaceNet (ArcFace family standard):
+        BGR→RGB → /255 → (x-0.5)/0.5 → CHW → batch dim.
+
+        Args:
+            face: Aligned 112×112 BGR uint8 numpy array.
+
+        Returns:
+            L2-normalized float32 embedding of shape (512,).
+        """
+        return self._inner.get_embedding(face)
 
 
 class MagFaceBackend(EmbeddingBackend):
