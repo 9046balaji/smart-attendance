@@ -15,7 +15,8 @@ Variants produced:
     7. jpeg_compress    — Q=60 (low-bitrate CCTV simulation)
     8. grayscale        — Channel collapse → 3ch (B&W camera mode)
     9. clahe_contrast   — CLAHE clipLimit=3.0 (shadow normalization)
-   10. gaussian_noise   — σ=10 (sensor noise from cheap cameras)
+    10. iso_noise        — Poisson distribution (sensor noise from CCTV)
+   11. motion_blur      — Directional motion blur (student walking)
 """
 
 import logging
@@ -114,7 +115,8 @@ class Tier1Augmentor:
             ("jpeg_compress", self._jpeg_compress(face)),
             ("grayscale", self._to_grayscale_3ch(face)),
             ("clahe_contrast", self._apply_clahe(face)),
-            ("gaussian_noise", self._add_gaussian_noise(face)),
+            ("iso_noise", self._add_iso_noise(face)),
+            ("motion_blur", self._motion_blur(face)),
         ]
 
     # --- Private: Photometric transforms ---
@@ -234,11 +236,11 @@ class Tier1Augmentor:
         lab[:, :, 0] = self._clahe.apply(lab[:, :, 0])
         return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
 
-    def _add_gaussian_noise(self, img: np.ndarray) -> np.ndarray:
-        """Add Gaussian noise to simulate sensor noise from cheap cameras.
+    def _add_iso_noise(self, img: np.ndarray) -> np.ndarray:
+        """Add Poisson noise to simulate high-ISO sensor grain from CCTV cameras.
 
-        Uses a dedicated RandomState for reproducibility without affecting
-        the global numpy random state.
+        Uses a dedicated RandomState for reproducibility. Poisson noise models
+        photon shot noise better than Gaussian noise for low-light CCTV streams.
 
         Args:
             img: BGR uint8 image.
@@ -246,11 +248,27 @@ class Tier1Augmentor:
         Returns:
             Noisy image with pixel values clipped to [0, 255].
         """
-        noise = self._rng.normal(
-            0, self.cfg.gaussian_noise_sigma, img.shape
-        ).astype(np.float32)
-        noisy = img.astype(np.float32) + noise
-        return np.clip(noisy, 0, 255).astype(np.uint8)
+        img_f = img.astype(np.float32) / 255.0
+        # A scale factor of ~30.0 introduces visible but realistic ISO grain
+        noise_scale = 30.0
+        noisy = self._rng.poisson(img_f * noise_scale) / noise_scale
+        return np.clip(noisy * 255.0, 0, 255).astype(np.uint8)
+
+    def _motion_blur(self, img: np.ndarray) -> np.ndarray:
+        """Apply directional motion blur to simulate a student walking.
+
+        Args:
+            img: BGR uint8 image.
+
+        Returns:
+            Blurred image.
+        """
+        # Create a horizontal motion blur kernel
+        kernel_size = 7
+        kernel = np.zeros((kernel_size, kernel_size), dtype=np.float32)
+        kernel[kernel_size // 2, :] = 1.0
+        kernel /= kernel_size
+        return cv2.filter2D(img, -1, kernel)
 
     # --- Private: Geometric transforms ---
 
