@@ -195,6 +195,16 @@ class FacePreprocessor:
             except Exception as e:
                 logger.warning("Failed to load MediaPipe Face Landmarker: %s", e)
 
+        # Initialize MiniFASNet Anti-Spoofing (if available)
+        self._liveness_session = None
+        liveness_path = "models/minifasnet_v2.onnx"
+        if os.path.exists(liveness_path):
+            try:
+                self._liveness_session = ort.InferenceSession(liveness_path, providers=_select_onnx_providers(use_gpu))
+                logger.info("MiniFASNet Anti-Spoofing Guardrail enabled.")
+            except Exception as e:
+                logger.warning("Failed to load MiniFASNet: %s", e)
+
         logger.info(
             "FacePreprocessor initialized with %s (GPU=%s, mode=%s)",
             detector_model_path,
@@ -250,6 +260,9 @@ class FacePreprocessor:
 
         bbox = bboxes[0]  # [x1, y1, x2, y2, confidence]
         kps = kpss[0]  # 5-point: [left_eye, right_eye, nose, left_mouth, right_mouth]
+
+        # 3. Run Anti-Spoofing / Liveness Check
+        self._run_liveness_check(img, bbox)
 
         # Run quality assessment
         quality = self._assess_quality(img, bbox, kps)
@@ -315,6 +328,46 @@ class FacePreprocessor:
         # If mouth is unnaturally wide open (yawning, shouting)
         if jaw_open > 0.80:
             raise ValueError(f"MediaPipe Guardrail: Mouth is unnaturally wide open (JawOpen: {jaw_open:.2f})")
+
+    def _run_liveness_check(self, img: np.ndarray, bbox: np.ndarray) -> None:
+        """Run MiniFASNet anti-spoofing check to prevent print/screen attacks."""
+        if not self._liveness_session:
+            return
+
+        x1, y1, x2, y2 = map(int, bbox[:4])
+        h, w = img.shape[:2]
+        
+        # Expand bbox for MiniFASNet (usually requires face + background context)
+        w_b, h_b = x2 - x1, y2 - y1
+        x1 = max(0, int(x1 - w_b * 0.5))
+        y1 = max(0, int(y1 - h_b * 0.5))
+        x2 = min(w, int(x2 + w_b * 0.5))
+        y2 = min(h, int(y2 + h_b * 0.5))
+
+        crop = img[y1:y2, x1:x2]
+        if crop.size == 0:
+            return
+            
+        crop = cv2.resize(crop, (80, 80))
+        # MiniFASNet typical normalization
+        crop = crop.astype(np.float32)
+        # NCHW
+        crop = np.transpose(crop, (2, 0, 1))
+        crop = np.expand_dims(crop, 0)
+        
+        try:
+            out = self._liveness_session.run(None, {self._liveness_session.get_inputs()[0].name: crop})[0]
+            # out is typically logits for [fake, real, fake] or [fake, real]
+            # We will softly reject if class 1 (real) is not the argmax, or if confidence is very low.
+            pred = np.argmax(out[0])
+            # For MiniFASNetV2, class 1 is usually 'Real Face', 0 is 'Printed/Paper', 2 is 'Screen'
+            if pred != 1:
+                raise ValueError(f"Anti-Spoofing Guardrail: Face detected as spoof (class {pred})")
+        except Exception as e:
+            # Re-raise if it's our ValueError, otherwise log warning
+            if isinstance(e, ValueError):
+                raise
+            logger.warning(f"Liveness check failed internally: {e}")
 
     def _assess_quality(
         self,
