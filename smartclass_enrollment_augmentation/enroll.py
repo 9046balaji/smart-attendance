@@ -419,9 +419,17 @@ Examples:
             explicit_path = str(student_data.get("target_path") or "").strip()
             if explicit_path:
                 return explicit_path.strip("/")
-            year = str(student_data["year"]).strip()
-            branch = str(student_data["branch"]).strip()
-            section = str(student_data["section"]).strip()
+            # MI-8: Use .get() to avoid KeyError on partial dicts
+            year = str(student_data.get("year", "")).strip()
+            branch = str(student_data.get("branch", "")).strip()
+            section = str(student_data.get("section", "")).strip()
+            if not all([year, branch, section]):
+                missing = [k for k in ("year", "branch", "section")
+                           if not str(student_data.get(k, "")).strip()]
+                raise ValueError(
+                    f"Cannot build target path: missing {missing} "
+                    f"for student {student_data.get('student_id', '?')}"
+                )
             return f"{year}/{branch}/{section}"
 
         def _build_student_from_change_row(row: dict, row_number: int) -> dict:
