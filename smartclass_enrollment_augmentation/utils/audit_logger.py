@@ -40,10 +40,21 @@ class AuditLogger:
             OSError: If the log file cannot be created or opened.
         """
         self.log_path = log_path
+        self._file_handle = None
+        # M-6: os.path.dirname returns '' for bare filenames like 'audit.jsonl'
+        log_dir = os.path.dirname(log_path)
+        if log_dir:
+            try:
+                os.makedirs(log_dir, exist_ok=True)
+            except OSError as e:
+                raise OSError(f"Cannot create audit log directory: {e}") from e
+
+        # MI-4: Keep file handle open for the lifetime of the logger
+        # instead of re-opening on every write (significant for large batches).
         try:
-            os.makedirs(os.path.dirname(log_path), exist_ok=True)
-        except OSError as e:
-            raise OSError(f"Cannot create audit log directory: {e}") from e
+            self._file_handle = open(self.log_path, "a", encoding="utf-8")
+        except IOError as e:
+            raise OSError(f"Cannot open audit log file: {e}") from e
 
     @staticmethod
     def _hash_id(student_id: str) -> str:
@@ -79,11 +90,34 @@ class AuditLogger:
             IOError: If the log file cannot be written.
         """
         try:
-            with open(self.log_path, "a", encoding="utf-8") as f:
-                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            if self._file_handle is not None and not self._file_handle.closed:
+                self._file_handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                self._file_handle.flush()
+            else:
+                # Fallback: reopen if handle was closed unexpectedly
+                with open(self.log_path, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         except IOError as e:
             logger.error("Failed to write audit log entry: %s", e)
             raise
+
+    def close(self) -> None:
+        """Close the audit log file handle.
+
+        Should be called at pipeline shutdown (or use the logger as a
+        context manager).
+        """
+        if self._file_handle is not None and not self._file_handle.closed:
+            self._file_handle.close()
+
+    def __enter__(self) -> "AuditLogger":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        self.close()
 
     def log_enrollment_start(
         self,
