@@ -53,12 +53,19 @@ class Tier1Augmentor:
     """Classical computer vision augmentations (Tier-1).
 
     Input:  Aligned 112×112 BGR face crop (np.ndarray, uint8).
-    Output: List of 10 (variant_name, augmented_image) tuples.
+    Output: List of 11 (variant_name, augmented_image) tuples.
 
     All operations are:
     - Deterministic (noise uses a dedicated seeded RandomState)
     - Identity-preserving (100% expected pass rate on identity check)
     - In-memory only (no disk I/O)
+
+    .. warning::
+        This class is **NOT thread-safe**. The internal ``_rng``
+        (numpy.random.RandomState) is mutated on every call to
+        ``augment()`` for Poisson noise generation. If you need to
+        call ``augment()`` from multiple threads, create a separate
+        ``Tier1Augmentor`` instance per thread.
     """
 
     def __init__(
@@ -87,17 +94,17 @@ class Tier1Augmentor:
         self._lut_dim = self._build_gamma_lut(self.cfg.brightness_down_gamma)
 
         logger.info(
-            "Tier1Augmentor initialized: 10 variants, seed=%d", random_seed
+            "Tier1Augmentor initialized: 11 variants, seed=%d", random_seed
         )
 
     def augment(self, face: np.ndarray) -> list[tuple[str, np.ndarray]]:
-        """Generate all 10 Tier-1 augmented variants.
+        """Generate all 11 Tier-1 augmented variants.
 
         Args:
             face: Aligned 112×112 BGR uint8 numpy array.
 
         Returns:
-            List of 10 (variant_name, augmented_image) tuples.
+            List of 11 (variant_name, augmented_image) tuples.
             Each image has shape (112, 112, 3) and dtype uint8.
 
         Raises:
