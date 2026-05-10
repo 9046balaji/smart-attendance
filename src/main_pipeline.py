@@ -45,10 +45,12 @@ class TimetableSession:
 
     def current_session(self) -> Optional[dict]:
         if not self._enabled:
+            # Q-5 fix: stable session_id for the whole day in FREE_RUN mode
+            session_date = datetime.now().strftime("%Y-%m-%d")
             return {
                 "subject": "FREE_RUN",
                 "class_id": "ALL",
-                "id": "free_run_" + datetime.now().strftime("%Y%m%d%H%M"),
+                "id": f"free_run_{session_date}",
             }
 
         now = datetime.now()
@@ -61,10 +63,14 @@ class TimetableSession:
                 continue
             for period in sched.get("periods", []):
                 if period["start"] <= hhmm < period["end"]:
+                    # Q-5 fix: use period's scheduled START time (stable for entire period duration)
+                    # instead of now.strftime('%H:%M') which changes every minute and can split
+                    # events from the same class session across two session_ids at minute boundaries.
+                    session_date = now.strftime("%Y-%m-%d")
                     return {
                         "subject": period["subject"],
                         "class_id": period["class_id"],
-                        "id": f"{period['class_id']}_{period['subject'].replace(' ', '_')}_{now.strftime('%Y-%m-%dT%H:%M')}",
+                        "id": f"{period['class_id']}_{period['subject'].replace(' ', '_')}_{session_date}T{period['start']}",
                     }
         return None
 
@@ -459,9 +465,19 @@ class CameraPipeline:
         except Exception:
             return False
 
+    # MI-1 fix: bounded year range — catches RTC battery failures (1970, 2000 resets).
+    # Update _VALID_YEAR_RANGE with each annual release.
+    _VALID_YEAR_RANGE = (2025, 2028)
+
     @staticmethod
     def _is_clock_valid() -> bool:
-        return datetime.utcnow().year >= 2024
+        """
+        Sanity-check the system clock against a known valid range.
+        Catches RTC battery failures that reset the clock to 1970 or 2000.
+        Update _VALID_YEAR_RANGE with each annual release.
+        """
+        year = datetime.utcnow().year
+        return CameraPipeline._VALID_YEAR_RANGE[0] <= year <= CameraPipeline._VALID_YEAR_RANGE[1]
 
     @staticmethod
     def _candidate_similarity(candidate) -> float:
