@@ -7,10 +7,10 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    database_url: str = (
-        "postgresql+asyncpg://sc_user:sc_password_change_in_prod"
-        "@localhost:5432/smartclass"
-    )
+    # Required — app will NOT start without DATABASE_URL set in environment.
+    # Intentionally no default to prevent silent deployment with insecure credentials.
+    # Set via DATABASE_URL env var or .env file (see .env.example).
+    database_url: str
     DB_POOL_SIZE: int = 10
     DB_POOL_MAX_OVERFLOW: int = 20
     redis_url: str = "redis://localhost:6379"

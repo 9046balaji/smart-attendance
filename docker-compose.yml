@@ -47,7 +47,10 @@ services:
     environment:
       POSTGRES_DB:       smartclass
       POSTGRES_USER:     sc_user
-      POSTGRES_PASSWORD: sc_password_change_in_prod
+      # Security fix: password read from environment, never hardcoded in source.
+      # Set POSTGRES_PASSWORD in your .env file (see .env.example).
+      # 'docker compose up' will fail with a clear error if this is not set.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env or environment}
     ports:
       - "5433:5432"
     volumes:
@@ -75,7 +78,9 @@ services:
       - ./src:/app/src
       - ./services/api/app:/app/app
     environment:
-      DATABASE_URL: postgresql+asyncpg://sc_user:sc_password_change_in_prod@postgres:5432/smartclass
+      # Security fix: DATABASE_URL reads from environment, never hardcoded.
+      # Set DATABASE_URL and POSTGRES_PASSWORD in your .env file (see .env.example).
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env or environment}
       REDIS_URL:    redis://redis:6379
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env file}
       CORS_ORIGINS: '["http://localhost:5173","http://localhost:5174","http://127.0.0.1:5173","http://127.0.0.1:5174","http://frontend:3000"]'
