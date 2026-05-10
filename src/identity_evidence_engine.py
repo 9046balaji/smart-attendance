@@ -91,12 +91,17 @@ class IdentityEvidenceEngine:
             track_ids = {int(e["track_id"]) for e in valid_evidence if "track_id" in e}
             
             # Adaptive Threshold Matrix
+            # Floor is 0.52 — never go below the primary recognizer threshold.
+            # Rewards multi-frame confirmation without creating a bypass
+            # for faces that consistently score below the single-frame accept_threshold (0.65).
             if count == 1:
-                threshold = 0.60
+                threshold = 0.65   # same as single-frame accept_threshold
             elif count <= 3:
-                threshold = 0.50
+                threshold = 0.58
+            elif count <= 6:
+                threshold = 0.54
             else:
-                threshold = 0.40
+                threshold = 0.52   # maximum relaxation for high-evidence scenarios
                 
             if avg_score >= threshold:
                 accepted.append((student_id, avg_score, count, track_ids))
