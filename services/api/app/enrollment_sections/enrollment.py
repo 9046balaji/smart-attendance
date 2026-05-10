@@ -21,7 +21,7 @@ import os
 import re
 import struct
 import tempfile
-import threading
+# MI-2 fix: duplicate 'import threading' removed
 from pathlib import Path
 from typing import Optional
 
@@ -168,6 +168,16 @@ def _get_models():
         )
         logger.info("ML models loaded for enrollment pipeline.")
         return _detector, _recognizer
+
+
+def preload_models() -> None:
+    """M-4 fix: Call at application startup to preload ML models before serving requests.
+
+    Avoids blocking the asyncio event loop on the first photo enrollment request.
+    Should be invoked via asyncio.to_thread(preload_models) in the lifespan context.
+    """
+    _get_models()
+    logger.info("Enrollment ML models preloaded at startup.")
 
 
 # ═════════════════════════════════════════════════════════════════════════════

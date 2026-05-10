@@ -72,6 +72,22 @@ async def lifespan(app: FastAPI):
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
     logger.info("Starting SmartClass Central Server…")
+    # M-4 fix: preload enrollment ML models before serving requests to avoid
+    # blocking the asyncio event loop (1–5 seconds) on the first enrollment request.
+    try:
+        from .enrollment_sections.enrollment import preload_models
+        await asyncio.to_thread(preload_models)
+    except Exception as _preload_exc:
+        logger.warning("Enrollment model preload skipped (non-fatal): %s", _preload_exc)
+
+    # Q-1 fix: start section FAISS subscriber so section indices rebuild immediately
+    # when enrollment.py publishes a new enrollment to the 'faiss_update' channel.
+    try:
+        from .section_faiss import subscribe_to_faiss_updates
+        subscribe_to_faiss_updates(settings.redis_url)
+    except Exception as _sub_exc:
+        logger.warning("Section FAISS subscriber start failed (non-fatal): %s", _sub_exc)
+
     _consumer_task = asyncio.create_task(start_redis_consumer())
     _scheduler_task = asyncio.create_task(session_scheduler())
     yield
