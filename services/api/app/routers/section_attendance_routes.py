@@ -37,15 +37,40 @@ CAMPUS_LOCATIONS: list[tuple[float, float]] = [
 ]
 
 _EARTH_RADIUS_M = 6_371_000.0
+# MI-6 fix: expanded alias map to cover all known VFSTR department codes.
+# Frontend may send various forms; this normalises them to the canonical DB code.
+# Add entries as new department codes are discovered from enrollment data.
 _DEPARTMENT_ALIASES = {
     "AIANDML": "AIML",
+    "AI&ML":   "AIML",
+    "AI_ML":   "AIML",
+    "AIML":    "AIML",
+    "CSE":     "CSE",
+    "CSBS":    "CSBS",
+    "CS":      "CSE",
+    "ECE":     "ECE",
+    "EEE":     "EEE",
+    "MECH":    "MECH",
+    "CIVIL":   "CIVIL",
+    "IT":      "IT",
+    "DS":      "DS",
+    "CSD":     "CSD",
+    "CSM":     "CSM",
+    "IOT":     "IOT",
+    "AIDS":    "AIDS",
 }
-_BATCH_YEAR_TO_STUDY_YEAR = {
-    2025: 1,
-    2024: 2,
-    2023: 3,
-    2022: 4,
-}
+
+
+def _batch_year_to_study_year(admission_year: int) -> int:
+    """
+    Compute current study year from admission year.
+    VFSTR academic year starts in July (month >= 7 → new academic year).
+    """
+    today = datetime.date.today()
+    # Academic year: July of current year to June of next year
+    academic_year_start = today.year if today.month >= 7 else today.year - 1
+    study_year = academic_year_start - admission_year + 1
+    return max(1, min(4, study_year))
 
 
 def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -82,14 +107,23 @@ def _canonicalize_section_id(section_id: str) -> str:
     if not parts:
         return section_id
 
-    department = _DEPARTMENT_ALIASES.get(parts[0].upper(), parts[0].upper())
+    department_raw = parts[0].upper()
+    department = _DEPARTMENT_ALIASES.get(department_raw, department_raw)
+    if department_raw not in _DEPARTMENT_ALIASES:
+        logger.warning(
+            "_canonicalize_section_id: unknown department code '%s' — passing through unchanged. "
+            "Add to _DEPARTMENT_ALIASES if this is a valid VFSTR department.",
+            department_raw,
+        )
 
     if len(parts) >= 3:
         year_token = parts[1]
         section = "-".join(parts[2:]).upper()
         if year_token.isdigit():
             year_value = int(year_token)
-            year_value = _BATCH_YEAR_TO_STUDY_YEAR.get(year_value, year_value)
+            # Check if this looks like an admission year (2020-2030) before converting
+            if 2020 <= year_value <= 2030:
+                year_value = _batch_year_to_study_year(year_value)
             return f"{department}-{year_value}-{section}"
         return f"{department}-{year_token.upper()}-{section}"
 

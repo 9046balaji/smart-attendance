@@ -19,6 +19,13 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# Q-1 fix: channel name must match what enrollment.py publishes.
+_FAISS_UPDATE_CHANNEL = "faiss_update"
+
+# Thread used by subscribe_to_faiss_updates() — kept for single-subscriber enforcement.
+_subscriber_thread: Optional[threading.Thread] = None
+_subscriber_lock = threading.Lock()
+
 # Project paths — handle both Docker (/app/app/...) and local (services/api/app/...) layouts
 _parents = Path(__file__).resolve().parents
 DATA_DIR = Path(os.environ["DATA_DIR"]) if "DATA_DIR" in os.environ else (
@@ -428,3 +435,112 @@ def delete_section_index(section_id: str) -> bool:
         except Exception as e:
             logger.error("Failed to delete section index for %s: %s", section_id, e)
             return False
+
+
+# ── Q-1 fix: Redis pub/sub subscriber ─────────────────────────────────────────
+
+def subscribe_to_faiss_updates(redis_url: str) -> None:
+    """
+    Q-1 fix: Start a background daemon thread that subscribes to the 'faiss_update'
+    Redis pub/sub channel published by enrollment.py after every successful enrollment.
+
+    Root cause (RC-4): Three FAISS stacks (master, section-scoped, edge) were updated
+    independently. The master was updated immediately by enrollment, but the section-scoped
+    stack had no invalidation trigger — it only updated when explicitly requested via API.
+    This function bridges that gap by rebuilding affected section indices immediately.
+
+    Usage in main.py lifespan:
+        from .section_faiss import subscribe_to_faiss_updates
+        subscribe_to_faiss_updates(settings.redis_url)
+    """
+    global _subscriber_thread
+
+    with _subscriber_lock:
+        if _subscriber_thread is not None and _subscriber_thread.is_alive():
+            logger.debug("section_faiss subscriber already running — skipping duplicate start")
+            return
+
+        def _loop() -> None:
+            try:
+                import redis as _redis
+            except ImportError:
+                logger.warning(
+                    "redis-py not installed — section_faiss subscriber disabled. "
+                    "Section indices will only update on explicit API call."
+                )
+                return
+
+            backoff = 5.0
+            max_backoff = 120.0
+
+            while True:
+                try:
+                    client = _redis.Redis.from_url(
+                        redis_url,
+                        decode_responses=True,
+                        socket_connect_timeout=5,
+                        socket_timeout=5,
+                    )
+                    pubsub = client.pubsub()
+                    pubsub.subscribe(_FAISS_UPDATE_CHANNEL)
+                    logger.info(
+                        "section_faiss: subscribed to '%s' channel",
+                        _FAISS_UPDATE_CHANNEL,
+                    )
+                    backoff = 5.0  # reset on successful connect
+
+                    for message in pubsub.listen():
+                        if message["type"] != "message":
+                            continue
+
+                        section_id: Optional[str] = None
+                        try:
+                            payload = json.loads(message["data"])
+                            section_id = payload.get("section_id") or payload.get("section")
+                            student_id = payload.get("student_id", "?")
+                            logger.info(
+                                "section_faiss: received faiss_update for student=%s section=%s",
+                                student_id, section_id,
+                            )
+                        except Exception:
+                            logger.debug("section_faiss: non-JSON pub/sub message — rebuilding all known sections")
+
+                        if section_id:
+                            # Rebuild only the affected section
+                            result = build_section_index_from_master(section_id)
+                            if result["success"]:
+                                logger.info(
+                                    "section_faiss: rebuilt '%s' index — %d students",
+                                    section_id, result["students_added"],
+                                )
+                            else:
+                                logger.warning(
+                                    "section_faiss: rebuild of '%s' failed: %s",
+                                    section_id, result.get("error", "unknown"),
+                                )
+                        else:
+                            # No section_id in payload — rebuild all known sections
+                            existing = list(SECTION_INDEX_DIR.glob("section_*_index.bin"))
+                            for idx_path in existing:
+                                # Extract section_id from filename: section_<id>_index.bin
+                                name = idx_path.stem  # "section_AIML-3-D_index"
+                                if name.startswith("section_") and name.endswith("_index"):
+                                    sid = name[len("section_"):-len("_index")]
+                                    build_section_index_from_master(sid)
+
+                except Exception as exc:
+                    logger.warning(
+                        "section_faiss subscriber error (%s) — retrying in %.0fs",
+                        exc, backoff,
+                    )
+                    import time
+                    time.sleep(backoff)
+                    backoff = min(backoff * 2, max_backoff)
+
+        _subscriber_thread = threading.Thread(
+            target=_loop,
+            daemon=True,
+            name="section-faiss-subscriber",
+        )
+        _subscriber_thread.start()
+        logger.info("section_faiss: Redis subscriber thread started")
