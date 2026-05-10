@@ -13,8 +13,10 @@ from ..auth import (
     write_audit_log,
 )
 from ..database import get_db
+from ..rate_limiter import limiter
 from ..report import generate_xlsx
 from ..runtime import get_redis
+from ..config import settings
 from ..schemas import (
     AttendanceEventIn,
     AttendanceEventOut,
@@ -39,7 +41,9 @@ def _build_event_hash(event: AttendanceEventIn) -> str:
 
 
 @router.post("/api/v1/attendance/event", status_code=201)
+@limiter.limit(settings.RATE_LIMIT_EVENTS)
 async def receive_event(
+    request: Request,          # required by slowapi for rate-limit key extraction
     event: AttendanceEventIn,
     edge_key=Depends(verify_edge_api_key),
     db: AsyncSession = Depends(get_db),
