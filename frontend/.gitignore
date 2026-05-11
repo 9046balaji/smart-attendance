@@ -3,3 +3,8 @@ docs
 scripts
 dist
 e2e
+
+# PII data files — must not be committed (DPDP compliance)
+*.csv
+*.xlsx
+data
