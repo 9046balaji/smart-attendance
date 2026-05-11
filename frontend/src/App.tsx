@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { Toaster } from 'react-hot-toast';
+import { Toaster, toast } from 'react-hot-toast';
 import { lazy, Suspense } from 'react';
 import { useEffect } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -9,7 +9,9 @@ import { PrivateRoute } from '@/components/common/PrivateRoute';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { useAuthStore } from '@/store/authStore';
 import { useNavigate } from 'react-router-dom';
+import { decodeTokenRole } from '@/utils/jwt';
 import type { AuthUser, Role } from '@/types/api';
+import axios from 'axios';
 
 // ─── auth ───────────────────────────────────────────────────────
 const Login = lazy(() => import('@/pages/auth').then(m => ({ default: m.Login })));
@@ -58,19 +60,7 @@ const LoadingFallback = () => (
 const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, role, token, hasHydrated } = useAuthStore();
 
-  const tokenRole = (() => {
-    if (!token) return null;
-    try {
-      const payloadPart = token.split('.')[1];
-      if (!payloadPart) return null;
-      const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
-      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-      const payload = JSON.parse(atob(padded)) as { role?: string };
-      return payload.role ?? null;
-    } catch {
-      return null;
-    }
-  })();
+  const tokenRole = token ? decodeTokenRole(token) : null;
 
   if (!hasHydrated && !token) {
     return null;
@@ -96,8 +86,9 @@ function AuthListener() {
 
   useEffect(() => {
     const handleLogout = () => {
-      logout();
       navigate('/login', { replace: true });
+      // logout() called after navigation so error toast won't show on login page
+      void logout();
     };
     window.addEventListener('auth:logout', handleLogout);
     return () => window.removeEventListener('auth:logout', handleLogout);
@@ -113,6 +104,14 @@ const queryClient = new QueryClient({
       retry: 1,
       refetchOnWindowFocus: false,
       refetchOnReconnect: true,
+    },
+    mutations: {
+      onError: (error) => {
+        if (axios.isAxiosError(error) && error.response?.status !== 404) {
+          const detail = (error.response?.data as { detail?: string })?.detail;
+          toast.error(detail || 'An error occurred. Please try again.');
+        }
+      },
     },
   },
 });
@@ -150,6 +149,9 @@ function App() {
     if (window.location.pathname.startsWith('/login')) {
       return;
     }
+
+    // Dev bypass: only runs in development builds; tree-shaken in production.
+    if (!import.meta.env.DEV) return;
     if (window.localStorage.getItem(DEV_BYPASS_KEY) !== 'on') {
       return;
     }
