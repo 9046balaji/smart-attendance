@@ -15,7 +15,6 @@ import {
 } from './utils'
 
 const ATTENDANCE_STATUS = ['present', 'absent', 'override', 'od_present', 'late'] as const
-const ATTENDANCE_SOURCE = ['face_recognition', 'manual', 'override', 'od'] as const
 
 export function adaptAttendanceEvent(raw: unknown, context = 'attendance event'): AttendanceEvent {
   const data = toObject(raw, context)
@@ -30,7 +29,8 @@ export function adaptAttendanceEvent(raw: unknown, context = 'attendance event')
     timestamp: requiredString(data, 'timestamp', context),
     confidence: optionalNumber(data, 'confidence') ?? requiredNumber(data, 'confidence', context),
     status: requiredEnum(data, 'status', ATTENDANCE_STATUS, context),
-    source: requiredEnum(data, 'source', ATTENDANCE_SOURCE, context),
+    source: (optionalString(data, 'source') as AttendanceEvent['source']) ??
+            (optionalString(data, 'marked_via') as AttendanceEvent['source']) ?? 'manual',
     override_reason: optionalString(data, 'override_reason'),
   }
 }
