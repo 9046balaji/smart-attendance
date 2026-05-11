@@ -62,7 +62,8 @@ export function useSessionAttendance(sessionId: string | null) {
     queryFn: async () => (await api.get(ENDPOINTS.SESSIONS.ATTENDANCE(sessionId as string))).data,
     select: (raw) => adaptAttendanceEvents(raw, 'sessions.attendance'),
     enabled: !!sessionId,
-    staleTime: 30000,
+    staleTime: 0,             // always refetch — live session data
+    refetchInterval: 10_000,  // poll every 10 seconds during active sessions
     refetchOnWindowFocus: false,
   });
 }
