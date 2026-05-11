@@ -6,7 +6,8 @@ import CameraCapture from './CameraCapture';
 import { Camera, CheckCircle2, AlertCircle, Loader2, User, RefreshCw, XCircle, MapPin, MapPinOff, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
-  isWithinCampus,
+  isWithinCampusPolygon,
+  isWithinCampusFallback,
   distanceToNearestCampusAnchor,
   GEOFENCE_RADIUS_METERS,
 } from '@/utils/geofence';
@@ -49,6 +50,8 @@ export default function SectionAttendanceScanner({
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [pendingManualStudentId, setPendingManualStudentId] = useState<string | null>(null);
 
   // Geolocation state
   type GeoStatus = 'idle' | 'checking' | 'allowed' | 'denied' | 'out_of_range' | 'unavailable';
@@ -69,7 +72,7 @@ export default function SectionAttendanceScanner({
         const dist = distanceToNearestCampusAnchor(lat, lon);
         setGeoCoords({ lat, lon });
         setGeoDistance(dist);
-        if (isWithinCampus(lat, lon)) {
+        if (isWithinCampusPolygon(lat, lon) || isWithinCampusFallback(lat, lon)) {
           setGeoStatus('allowed');
         } else {
           setGeoStatus('out_of_range');
@@ -87,6 +90,17 @@ export default function SectionAttendanceScanner({
   useEffect(() => {
     checkGeolocation();
   }, [checkGeolocation]);
+
+  // Cleanup all scheduled timers on unmount
+  useEffect(() => {
+    return () => { timerRef.current.forEach(clearTimeout); };
+  }, []);
+
+  // Helper: schedule a state reset and track it for cleanup
+  const scheduleReset = useCallback((ms: number, fn: () => void) => {
+    const id = setTimeout(fn, ms);
+    timerRef.current.push(id);
+  }, []);
 
   // A camera click first re-verifies location, then opens camera
   const handleStartCamera = useCallback(() => {
@@ -106,7 +120,7 @@ export default function SectionAttendanceScanner({
         const dist = distanceToNearestCampusAnchor(lat, lon);
         setGeoCoords({ lat, lon });
         setGeoDistance(dist);
-        if (isWithinCampus(lat, lon)) {
+        if (isWithinCampusPolygon(lat, lon) || isWithinCampusFallback(lat, lon)) {
           setGeoStatus('allowed');
           setShowCamera(true);
         } else {
@@ -132,6 +146,7 @@ export default function SectionAttendanceScanner({
       return response.data;
     },
     enabled: !!sectionId,
+    staleTime: 5 * 60 * 1000, // 5 minutes — enrollment list changes rarely during a session
   });
 
   const queryClient = useQueryClient();
@@ -186,18 +201,18 @@ export default function SectionAttendanceScanner({
       }
 
       // Auto-reset the result after 4 seconds to allow for continuous scanning
-      setTimeout(() => {
+      scheduleReset(4000, () => {
         setScanResult(null);
-      }, 4000);
+      });
 
     } catch (err) {
       console.error('Scan error:', err);
       const errorMessage = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Recognition failed. Please try again.';
       setError(errorMessage);
       
-      setTimeout(() => {
+      scheduleReset(3000, () => {
         setError(null);
-      }, 3000);
+      });
     } finally {
       setScanning(false);
     }
@@ -223,6 +238,18 @@ export default function SectionAttendanceScanner({
     // Validate file size (max 10MB)
     if (file.size > 10 * 1024 * 1024) {
       toast.error('Image size must be less than 10MB');
+      return;
+    }
+
+    // Geofence gate: upload path must also pass location check
+    if (geoStatus !== 'allowed') {
+      toast.error(
+        geoStatus === 'out_of_range'
+          ? `You are off campus (${geoDistance ? Math.round(geoDistance) + 'm' : 'unknown distance'}). Move on campus to mark attendance.`
+          : geoStatus === 'denied'
+          ? 'Location permission required for attendance marking.'
+          : 'Verifying your location. Please wait.'
+      );
       return;
     }
 
@@ -277,18 +304,18 @@ export default function SectionAttendanceScanner({
           }
 
           // Auto-reset the result after 6 seconds to allow for continuous scanning
-          setTimeout(() => {
+          scheduleReset(6000, () => {
             setScanResult(null);
-          }, 6000);
+          });
 
         } catch (err) {
           console.error('Scan error:', err);
           const errorMessage = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Recognition failed. Please try again.';
           setError(errorMessage);
           
-          setTimeout(() => {
+          scheduleReset(3000, () => {
             setError(null);
-          }, 3000);
+          });
         } finally {
           setUploadingImage(false);
           setUploadProgress('');
@@ -327,11 +354,15 @@ export default function SectionAttendanceScanner({
       if (onAttendanceMarked) {
         onAttendanceMarked(response.data);
       }
+      // Signal ManualEntryForm to clear only on success
+      return true;
     } catch (err) {
       console.error('Manual entry error:', err);
       setError('Failed to mark attendance. Check student ID and section.');
+      return false;
     } finally {
       setScanning(false);
+      setPendingManualStudentId(null);
     }
   };
 
@@ -464,7 +495,8 @@ export default function SectionAttendanceScanner({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              disabled={scanning || uploadingImage}
+              disabled={scanning || uploadingImage || geoStatus !== 'allowed'}
+              aria-label="Upload a group photo for attendance recognition"
               className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-600 p-6 text-left transition-all hover:scale-[1.02] hover:shadow-xl hover:shadow-violet-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-violet-600/20 to-purple-600/20 opacity-0 transition-opacity group-hover:opacity-100" />
@@ -492,6 +524,7 @@ export default function SectionAttendanceScanner({
               accept="image/*"
               onChange={handleImageUpload}
               className="hidden"
+              aria-label="Select image file for attendance recognition"
             />
 
             {/* Manual Entry */}
@@ -505,7 +538,10 @@ export default function SectionAttendanceScanner({
                 </h3>
               </div>
               <ManualEntryForm
-                onEnter={handleManualEntry}
+                onEnter={async (id) => {
+                  const ok = await handleManualEntry(id);
+                  return ok ?? false;
+                }}
                 disabled={scanning || uploadingImage}
               />
             </div>
@@ -650,9 +686,22 @@ export default function SectionAttendanceScanner({
                     <button
                       key={student.id}
                       type="button"
-                      onClick={() => handleManualEntry(student.id)}
+                      onClick={() => {
+                        if (pendingManualStudentId === student.id) {
+                          handleManualEntry(student.id);
+                        } else {
+                          setPendingManualStudentId(student.id);
+                          // Auto-dismiss the pending state after 3 seconds
+                          scheduleReset(3000, () => setPendingManualStudentId((prev) => prev === student.id ? null : prev));
+                        }
+                      }}
                       disabled={scanning}
-                      className="flex items-center gap-3 rounded-lg bg-white/5 p-3 text-left transition-all hover:bg-white/10 hover:scale-[1.02] disabled:opacity-50 border border-white/5 hover:border-cyan-500/30"
+                      aria-label={`Mark attendance for ${student.name} (${student.id})`}
+                      className={`flex items-center gap-3 rounded-lg p-3 text-left transition-all hover:scale-[1.02] disabled:opacity-50 border ${
+                        pendingManualStudentId === student.id
+                          ? 'bg-amber-500/20 border-amber-500/40 hover:bg-amber-500/30'
+                          : 'bg-white/5 border-white/5 hover:bg-white/10 hover:border-cyan-500/30'
+                      }`}
                     >
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500/30 to-blue-500/30 text-cyan-300 font-bold">
                         {student.name?.charAt(0).toUpperCase() || 'S'}
@@ -664,6 +713,9 @@ export default function SectionAttendanceScanner({
                         <p className="truncate text-xs text-slate-400 font-mono">
                           {student.id}
                         </p>
+                        {pendingManualStudentId === student.id && (
+                          <p className="text-xs text-amber-400 font-semibold mt-0.5">Tap again to confirm</p>
+                        )}
                       </div>
                     </button>
                   ))}
@@ -683,13 +735,16 @@ export default function SectionAttendanceScanner({
   );
 }
 
-function ManualEntryForm({ onEnter, disabled }: { onEnter: (id: string) => void; disabled: boolean }) {
+function ManualEntryForm({ onEnter, disabled }: { onEnter: (id: string) => Promise<boolean>; disabled: boolean }) {
   const [studentId, setStudentId] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onEnter(studentId);
-    setStudentId('');
+    const success = await onEnter(studentId);
+    // Only clear the input on success — user can retry on failure
+    if (success) {
+      setStudentId('');
+    }
   };
 
   return (
@@ -701,6 +756,7 @@ function ManualEntryForm({ onEnter, disabled }: { onEnter: (id: string) => void;
           onChange={(e) => setStudentId(e.target.value)}
           placeholder="Enter student ID"
           disabled={disabled}
+          aria-label="Student ID for manual attendance entry"
           className="w-full rounded-xl bg-white/10 border border-white/10 px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all disabled:opacity-50"
         />
       </div>

@@ -33,8 +33,17 @@ export default function CameraCapture({
 }: CameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [permissionGranted, setPermissionGranted] = useState(false);
+
+  // Map getUserMedia error codes to actionable messages
+  const cameraErrorMessages: Record<string, string> = {
+    NotAllowedError: 'Camera access denied. Enable camera permission in browser settings.',
+    NotReadableError: 'Camera is in use by another application.',
+    OverconstrainedError: 'Camera does not support the required resolution.',
+    AbortError: 'Camera access was interrupted. Please try again.',
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -45,13 +54,14 @@ export default function CameraCapture({
         const mediaStream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: 'user',
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
           },
         });
 
         if (mounted) {
           localStream = mediaStream;
+          streamRef.current = mediaStream;
           setPermissionGranted(true);
           setError(null);
 
@@ -62,7 +72,8 @@ export default function CameraCapture({
       } catch (err) {
         if (mounted) {
           console.error('Camera error:', err);
-          setError('Unable to access camera. Please check permissions.');
+          const errName = (err as DOMException)?.name || '';
+          setError(cameraErrorMessages[errName] || 'Unable to access camera. Please check permissions.');
           setPermissionGranted(false);
         }
       }
@@ -73,8 +84,17 @@ export default function CameraCapture({
     return () => {
       mounted = false;
       localStream?.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
     };
   }, []);
+
+  // Stop the camera stream when a result is displayed (saves battery/GPU)
+  useEffect(() => {
+    if (result && streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    }
+  }, [result]);
 
   const captureImage = useCallback(() => {
     if (!videoRef.current || !canvasRef.current || isProcessing) return;
@@ -87,7 +107,7 @@ export default function CameraCapture({
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const imageData = canvas.toDataURL('image/jpeg', 0.8);
+      const imageData = canvas.toDataURL('image/jpeg', 0.85);
       onCapture(imageData);
     }
   }, [onCapture, isProcessing]);
