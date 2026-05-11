@@ -54,20 +54,24 @@ export default function Login() {
 
   const [activeTab, setActiveTab] = useState<'staff' | 'student'>(inferInitialTab);
   const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [staffSubmitting, setStaffSubmitting] = useState(false);
+  const [studentSubmitting, setStudentSubmitting] = useState(false);
+  const [staffError, setStaffError] = useState<string | null>(null);
+  const [studentError, setStudentError] = useState<string | null>(null);
   const { login, studentLogin } = useAuthStore();
 
   useEffect(() => {
     // Keep login intent when redirected from protected student pages.
     setActiveTab(inferInitialTab());
-    setAuthError(null);
+    setStaffError(null);
+    setStudentError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
 
   const switchTab = (tab: 'staff' | 'student') => {
     setActiveTab(tab);
-    setAuthError(null);
+    setStaffError(null);
+    setStudentError(null);
   };
   
   const staffForm = useForm<StaffFormValues>({
@@ -81,8 +85,8 @@ export default function Login() {
   });
 
   const onStaffSubmit = async (data: StaffFormValues) => {
-    setIsSubmitting(true);
-    setAuthError(null);
+    setStaffSubmitting(true);
+    setStaffError(null);
     try {
       if (isDevBypassEnabled()) {
         useAuthStore.setState({
@@ -105,15 +109,15 @@ export default function Login() {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Login failed. Please check your credentials.';
       track('auth.login_failed', { reason: 'staff_auth_error' });
-      setAuthError(message);
+      setStaffError(message);
     } finally {
-      setIsSubmitting(false);
+      setStaffSubmitting(false);
     }
   };
 
   const onStudentSubmit = async (data: StudentFormValues) => {
-    setIsSubmitting(true);
-    setAuthError(null);
+    setStudentSubmitting(true);
+    setStudentError(null);
     try {
       if (isDevBypassEnabled()) {
         const normalizedRoll = data.rollNumber.trim().toUpperCase();
@@ -137,9 +141,9 @@ export default function Login() {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Student login failed. Please verify details.';
       track('auth.login_failed', { reason: 'student_auth_error' });
-      setAuthError(message);
+      setStudentError(message);
     } finally {
-      setIsSubmitting(false);
+      setStudentSubmitting(false);
     }
   };
 
@@ -177,7 +181,7 @@ export default function Login() {
         animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
         exit={{ opacity: 0, scale: 1.05, filter: "blur(20px)" }}
         transition={{ duration: 0.5, ease: "easeOut" }}
-        className="relative z-10 w-full max-w-md p-8 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xl shadow-2xl"
+        className="relative z-10 w-full max-w-md p-8 rounded-2xl bg-[#0a0f1e]/90 border border-white/10 backdrop-blur-xl shadow-2xl"
       >
         <div className="flex flex-col items-center mb-8 text-center">
           <div className="p-3 bg-[#00d4ff]/10 rounded-xl mb-4">
@@ -267,19 +271,19 @@ export default function Login() {
                 <a href="#" className="text-sm text-[#00d4ff] hover:underline">Forgot password?</a>
               </div>
 
-              {authError && (
+              {staffError && (
                 <div data-testid="auth-inline-error" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                  {authError}
+                  {staffError}
                 </div>
               )}
 
               <button 
                 type="submit" 
                 data-testid="staff-login-submit"
-                disabled={isSubmitting}
+                disabled={staffSubmitting}
                 className="w-full bg-[#00d4ff] hover:bg-[#00d4ff]/90 text-[#0a0f1e] font-semibold py-3 rounded-lg transition-all flex items-center justify-center disabled:opacity-70"
               >
-                {isSubmitting ? (
+                {staffSubmitting ? (
                   <div className="w-5 h-5 border-2 border-[#0a0f1e]/30 border-t-[#0a0f1e] rounded-full animate-spin" />
                 ) : "Sign In"}
               </button>
@@ -331,19 +335,19 @@ export default function Login() {
 
               <p className="text-xs text-center text-slate-500">Use your Roll Number + Date of Birth to access your attendance portal.</p>
 
-              {authError && (
+              {studentError && (
                 <div data-testid="auth-inline-error" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                  {authError}
+                  {studentError}
                 </div>
               )}
 
               <button 
                 type="submit" 
                 data-testid="student-login-submit"
-                disabled={isSubmitting}
+                disabled={studentSubmitting}
                 className="w-full bg-[#7c3aed] hover:bg-[#7c3aed]/90 text-white font-semibold py-3 rounded-lg transition-all flex items-center justify-center disabled:opacity-70"
               >
-                {isSubmitting ? (
+                {studentSubmitting ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : "Access Portal"}
               </button>

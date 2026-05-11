@@ -81,15 +81,21 @@ function toScannerSectionId(branch: string, batchYear: string, section: string):
   const branchAliases: Record<string, string> = {
     AIANDML: 'AIML',
   };
-  const studyYearByBatch: Record<string, string> = {
-    '2025': '1',
-    '2024': '2',
-    '2023': '3',
-    '2022': '4',
-  };
+
+  /**
+   * Dynamic study-year computation.
+   * Academic year starts in July (month index 6).
+   * Example: batchYear=2025, current date July 2026 → academicYear=2026 → study year = 2.
+   */
+  function batchYearToStudyYear(admissionYear: number): number {
+    const now = new Date();
+    const academicYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+    return Math.max(1, Math.min(4, academicYear - admissionYear + 1));
+  }
 
   const canonicalBranch = branchAliases[normalizedBranch] ?? branch.toUpperCase();
-  const canonicalYear = studyYearByBatch[batchYear] ?? batchYear;
+  const batchNum = parseInt(batchYear, 10);
+  const canonicalYear = isNaN(batchNum) ? batchYear : String(batchYearToStudyYear(batchNum));
 
   return `${canonicalBranch}-${canonicalYear}-${section}`;
 }
