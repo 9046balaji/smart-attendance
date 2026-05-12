@@ -177,7 +177,7 @@ async def mooc_summary_report(
     department_code: str = Query(...),
     year: int = Query(..., ge=1, le=4),
     semester: int = Query(..., ge=1, le=8),
-    export_format: str = Query("json", regex="^(json|xlsx)$"),
+    export_format: str = Query("json", pattern="^(json|xlsx)$"),
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):

@@ -479,7 +479,6 @@ def subscribe_to_faiss_updates(redis_url: str) -> None:
                         redis_url,
                         decode_responses=True,
                         socket_connect_timeout=5,
-                        socket_timeout=5,
                     )
                     pubsub = client.pubsub()
                     pubsub.subscribe(_FAISS_UPDATE_CHANNEL)

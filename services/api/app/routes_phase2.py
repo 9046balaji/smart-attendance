@@ -535,7 +535,7 @@ async def get_defaulters(
     section: Optional[str] = None,
     semester: Optional[int] = None,
     threshold: float = Query(75.0, ge=0, le=100),
-    export_format: str = Query("json", regex="^(json|xlsx)$"),
+    export_format: str = Query("json", pattern="^(json|xlsx)$"),
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -584,7 +584,7 @@ async def get_exam_eligibility(
     year: int = Query(..., ge=1, le=4),
     section: str = Query(...),
     semester: int = Query(..., ge=1, le=8),
-    export_format: str = Query("json", regex="^(json|xlsx)$"),
+    export_format: str = Query("json", pattern="^(json|xlsx)$"),
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
