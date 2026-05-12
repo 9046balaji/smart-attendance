@@ -48,7 +48,7 @@ export const useAuthStore = create<AuthState>()(
               headers: { 'Content-Type': 'multipart/form-data' },
             })
 
-            const access_token = adaptAccessToken(response.data, 'auth.login')
+            const access_token = adaptAccessToken(response.data)
             const refresh_token = response.data?.refresh_token
             set({ token: access_token })
             setToken(access_token)
@@ -59,7 +59,13 @@ export const useAuthStore = create<AuthState>()(
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
             const userResponse = await api.get(ENDPOINTS.AUTH.ME)
-            const user = adaptAuthUser(userResponse.data, 'auth.me')
+            let user;
+            try {
+              user = adaptAuthUser(userResponse.data)
+            } catch (err) {
+              console.error('[AuthStore] Failed to adapt user profile:', err, userResponse.data);
+              throw new Error('Incompatible user profile data received from server');
+            }
 
             set({
               user,
@@ -81,7 +87,7 @@ export const useAuthStore = create<AuthState>()(
               dob,
             })
 
-            const access_token = adaptAccessToken(response.data, 'student.login')
+            const access_token = adaptAccessToken(response.data)
             const refresh_token = response.data?.refresh_token as string | undefined
             set({ token: access_token })
             setToken(access_token)
@@ -92,7 +98,13 @@ export const useAuthStore = create<AuthState>()(
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
             const userResponse = await api.get(ENDPOINTS.STUDENT_PORTAL.ME)
-            const user = adaptStudentAuthUser(userResponse.data, 'student.me')
+            let user;
+            try {
+              user = adaptStudentAuthUser(userResponse.data)
+            } catch (err) {
+              console.error('[AuthStore] Failed to adapt student profile:', err, userResponse.data);
+              throw new Error('Incompatible student profile data received from server');
+            }
 
             set({
               user,
@@ -162,9 +174,16 @@ export const useAuthStore = create<AuthState>()(
               response = await api.get(ENDPOINTS.STUDENT_PORTAL.ME)
             }
 
-            const user = isStudentSession
-              ? adaptStudentAuthUser(response.data, 'checkAuth.student')
-              : adaptAuthUser(response.data, 'checkAuth.staff')
+            let user;
+            try {
+              user = isStudentSession
+                ? adaptStudentAuthUser(response.data)
+                : adaptAuthUser(response.data);
+            } catch (err) {
+              console.error('[AuthStore] Data adaptation failed during checkAuth:', err, response.data);
+              get().logout();
+              return;
+            }
             set({
               user,
               role: user.role,
