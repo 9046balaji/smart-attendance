@@ -1,121 +1,89 @@
+import { z } from 'zod';
 import type {
   AttendanceAlert,
   AttendanceEvent,
   AttendanceSummaryRow,
   PaginatedResponse,
-} from '@/types/api'
-import {
-  optionalNumber,
-  optionalString,
-  requiredArray,
-  requiredEnum,
-  requiredNumber,
-  requiredString,
-  toObject,
-} from './utils'
+} from '@/types/api';
 
-const ATTENDANCE_STATUS = ['present', 'absent', 'override', 'od_present', 'late'] as const
+const AttendanceEventSchema = z.object({
+  id: z.string(),
+  student_id: z.string(),
+  student_name: z.string().optional(),
+  session_id: z.string(),
+  room_id: z.string(),
+  room_name: z.string().optional(),
+  timestamp: z.string(),
+  confidence: z.number(),
+  status: z.enum(['present', 'absent', 'override', 'od_present', 'late']),
+  source: z.string().or(z.object({ marked_via: z.string() }).transform(v => v.marked_via)).catch('manual').transform(v => v as AttendanceEvent['source']),
+  override_reason: z.string().optional(),
+});
 
-export function adaptAttendanceEvent(raw: unknown, context = 'attendance event'): AttendanceEvent {
-  const data = toObject(raw, context)
+const PaginatedAttendanceEventsSchema = z.object({
+  items: z.array(AttendanceEventSchema),
+  total: z.number(),
+  page: z.number(),
+  page_size: z.number(),
+  total_pages: z.number(),
+});
 
-  return {
-    id: requiredString(data, 'id', context),
-    student_id: requiredString(data, 'student_id', context),
-    student_name: optionalString(data, 'student_name'),
-    session_id: requiredString(data, 'session_id', context),
-    room_id: requiredString(data, 'room_id', context),
-    room_name: optionalString(data, 'room_name'),
-    timestamp: requiredString(data, 'timestamp', context),
-    confidence: optionalNumber(data, 'confidence') ?? requiredNumber(data, 'confidence', context),
-    status: requiredEnum(data, 'status', ATTENDANCE_STATUS, context),
-    source: (optionalString(data, 'source') as AttendanceEvent['source']) ??
-            (optionalString(data, 'marked_via') as AttendanceEvent['source']) ?? 'manual',
-    override_reason: optionalString(data, 'override_reason'),
-  }
+const AttendanceSummarySubjectSchema = z.object({
+  subject_code: z.string(),
+  subject_name: z.string(),
+  session_type: z.enum(['L', 'T', 'P']),
+  attended: z.number(),
+  total: z.number(),
+  percentage: z.number(),
+  eligibility: z.enum(['eligible', 'conditional', 'barred']),
+});
+
+const AttendanceSummaryRowSchema = z.object({
+  student_id: z.string(),
+  student_name: z.string(),
+  roll_number: z.string().optional(),
+  subjects: z.array(AttendanceSummarySubjectSchema),
+  overall_percentage: z.number(),
+});
+
+const AttendanceAlertSchema = z.object({
+  student_id: z.string(),
+  student_name: z.string(),
+  roll_number: z.string().optional(),
+  department: z.string(),
+  year: z.number(),
+  section: z.string(),
+  subject_code: z.string(),
+  subject_name: z.string(),
+  attendance_rate: z.number(),
+  eligible_status: z.enum(['eligible', 'conditional', 'barred']),
+  threshold: z.record(z.any()), // Assuming threshold can be any object or specific type defined in AttendanceAlert
+});
+
+export function adaptAttendanceEvent(raw: unknown): AttendanceEvent {
+  return AttendanceEventSchema.parse(raw);
 }
 
-export function adaptAttendanceEvents(raw: unknown, context = 'attendance events'): AttendanceEvent[] {
-  if (!Array.isArray(raw)) {
-    throw new Error(`${context}: expected an array response`)
-  }
-  return raw.map((entry, index) => adaptAttendanceEvent(entry, `${context}[${index}]`))
+export function adaptAttendanceEvents(raw: unknown): AttendanceEvent[] {
+  return z.array(AttendanceEventSchema).parse(raw);
 }
 
-export function adaptPaginatedAttendanceEvents(
-  raw: unknown,
-  context = 'attendance events page'
-): PaginatedResponse<AttendanceEvent> {
-  const data = toObject(raw, context)
-
-  return {
-    items: requiredArray(data, 'items', context).map((entry, index) =>
-      adaptAttendanceEvent(entry, `${context}.items[${index}]`)
-    ),
-    total: requiredNumber(data, 'total', context),
-    page: requiredNumber(data, 'page', context),
-    page_size: requiredNumber(data, 'page_size', context),
-    total_pages: requiredNumber(data, 'total_pages', context),
-  }
+export function adaptPaginatedAttendanceEvents(raw: unknown): PaginatedResponse<AttendanceEvent> {
+  return PaginatedAttendanceEventsSchema.parse(raw);
 }
 
-export function adaptAttendanceSummaryRow(raw: unknown, context = 'attendance summary row'): AttendanceSummaryRow {
-  const data = toObject(raw, context)
-  const subjects = requiredArray(data, 'subjects', context).map((subjectRaw, index) => {
-    const subject = toObject(subjectRaw, `${context}.subjects[${index}]`)
-    return {
-      subject_code: requiredString(subject, 'subject_code', `${context}.subjects[${index}]`),
-      subject_name: requiredString(subject, 'subject_name', `${context}.subjects[${index}]`),
-      session_type: requiredEnum(subject, 'session_type', ['L', 'T', 'P'], `${context}.subjects[${index}]`),
-      attended: requiredNumber(subject, 'attended', `${context}.subjects[${index}]`),
-      total: requiredNumber(subject, 'total', `${context}.subjects[${index}]`),
-      percentage: requiredNumber(subject, 'percentage', `${context}.subjects[${index}]`),
-      eligibility: requiredEnum(
-        subject,
-        'eligibility',
-        ['eligible', 'conditional', 'barred'],
-        `${context}.subjects[${index}]`
-      ),
-    }
-  })
-
-  return {
-    student_id: requiredString(data, 'student_id', context),
-    student_name: requiredString(data, 'student_name', context),
-    roll_number: optionalString(data, 'roll_number'),
-    subjects,
-    overall_percentage: requiredNumber(data, 'overall_percentage', context),
-  }
+export function adaptAttendanceSummaryRow(raw: unknown): AttendanceSummaryRow {
+  return AttendanceSummaryRowSchema.parse(raw);
 }
 
-export function adaptAttendanceSummaryRows(raw: unknown, context = 'attendance summary'): AttendanceSummaryRow[] {
-  if (!Array.isArray(raw)) {
-    throw new Error(`${context}: expected an array response`)
-  }
-  return raw.map((entry, index) => adaptAttendanceSummaryRow(entry, `${context}[${index}]`))
+export function adaptAttendanceSummaryRows(raw: unknown): AttendanceSummaryRow[] {
+  return z.array(AttendanceSummaryRowSchema).parse(raw);
 }
 
-export function adaptAttendanceAlert(raw: unknown, context = 'attendance alert'): AttendanceAlert {
-  const data = toObject(raw, context)
-
-  return {
-    student_id: requiredString(data, 'student_id', context),
-    student_name: requiredString(data, 'student_name', context),
-    roll_number: optionalString(data, 'roll_number'),
-    department: requiredString(data, 'department', context),
-    year: requiredNumber(data, 'year', context),
-    section: requiredString(data, 'section', context),
-    subject_code: requiredString(data, 'subject_code', context),
-    subject_name: requiredString(data, 'subject_name', context),
-    attendance_rate: requiredNumber(data, 'attendance_rate', context),
-    eligible_status: requiredEnum(data, 'eligible_status', ['eligible', 'conditional', 'barred'], context),
-    threshold: toObject(data.threshold, `${context}.threshold`) as AttendanceAlert['threshold'],
-  }
+export function adaptAttendanceAlert(raw: unknown): AttendanceAlert {
+  return AttendanceAlertSchema.parse(raw) as AttendanceAlert;
 }
 
-export function adaptAttendanceAlerts(raw: unknown, context = 'attendance alerts'): AttendanceAlert[] {
-  if (!Array.isArray(raw)) {
-    throw new Error(`${context}: expected an array response`)
-  }
-  return raw.map((entry, index) => adaptAttendanceAlert(entry, `${context}[${index}]`))
+export function adaptAttendanceAlerts(raw: unknown): AttendanceAlert[] {
+  return z.array(AttendanceAlertSchema).parse(raw) as AttendanceAlert[];
 }
