@@ -307,12 +307,13 @@ const parseMarksWorkbook = async (studentMap: Map<string, StudentMapEntry>): Pro
   }
 };
 
-const average = (values: number[]): number | null => {
-  if (!values.length) {
+const average = (values: (number | null | undefined)[]): number | null => {
+  const validValues = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  if (!validValues.length) {
     return null;
   }
-  const total = values.reduce((sum, current) => sum + current, 0);
-  return Number((total / values.length).toFixed(2));
+  const total = validValues.reduce((sum, current) => sum + current, 0);
+  return Number((total / validValues.length).toFixed(2));
 };
 
 const buildSubjectRows = (
