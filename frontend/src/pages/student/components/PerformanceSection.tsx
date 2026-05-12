@@ -54,9 +54,11 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
   }));
 
   const performanceDistribution = [
-    { name: 'Attendance', value: academicData.overallAttendance || 0 },
-    { name: 'Marks', value: academicData.averageMarks || 0 },
+    { name: 'Attendance', value: Number.isFinite(academicData.overallAttendance) ? academicData.overallAttendance! : 0 },
+    { name: 'Marks', value: Number.isFinite(academicData.averageMarks) ? academicData.averageMarks! : 0 },
   ];
+
+  const hasDataForPie = performanceDistribution.some(item => item.value > 0);
 
   return (
     <div className="space-y-6">
@@ -102,39 +104,47 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
           <div className="p-6">
             <h3 className="font-sora font-semibold text-primary mb-2">Performance Overview</h3>
             <p className="text-xs text-muted mb-6">Your attendance vs marks comparison</p>
-            <div className="h-[280px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={performanceDistribution}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={100}
-                    innerRadius={60}
-                    paddingAngle={5}
-                  >
-                    {performanceDistribution.map((_entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Legend verticalAlign="bottom" align="center" iconType="circle" />
-                  <RechartsTooltip
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        return (
-                          <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                            <p className="text-xs font-semibold text-black mb-1">{payload[0].name}</p>
-                            <p className="text-sm font-bold text-slate-900">{payload[0].value}%</p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+            <div className="h-[280px] flex items-center justify-center">
+              {!hasDataForPie ? (
+                <div className="text-center">
+                  <div className="w-32 h-32 rounded-full border-4 border-dashed border-slate-200 flex items-center justify-center mx-auto mb-3">
+                    <span className="text-xs text-slate-400 font-medium">No Data</span>
+                  </div>
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={performanceDistribution}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={100}
+                      innerRadius={60}
+                      paddingAngle={5}
+                    >
+                      {performanceDistribution.map((_entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Legend verticalAlign="bottom" align="center" iconType="circle" />
+                    <RechartsTooltip
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          return (
+                            <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                              <p className="text-xs font-semibold text-black mb-1">{payload[0].name}</p>
+                              <p className="text-sm font-bold text-slate-900">{payload[0].value}%</p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </div>
         </GlassCard>
