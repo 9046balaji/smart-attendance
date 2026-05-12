@@ -26,6 +26,7 @@ import {
 import Modal from '@/components/ui/Modal';
 import GlassCard from '@/components/ui/GlassCard';
 import Badge from '@/components/ui/Badge';
+import { toSafeNumber } from '@/utils/number';
 import type { StudentAcademicRecord, StudentAcademicSubjectRow } from '@/types/studentAcademic';
 
 interface StudentDetailModalProps {
@@ -81,8 +82,8 @@ export default function StudentDetailModal({ isOpen, onClose, student }: Student
     .filter((row) => row.attendancePercentage !== null || row.marksPercentage !== null)
     .map((row) => ({
       subject: row.subjectCode ?? row.subject,
-      attendance: row.attendancePercentage ?? 0,
-      marks: row.marksPercentage ?? 0,
+      attendance: toSafeNumber(row.attendancePercentage),
+      marks: toSafeNumber(row.marksPercentage),
       fullMark: 100,
     }));
 

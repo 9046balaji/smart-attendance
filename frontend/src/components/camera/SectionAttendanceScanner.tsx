@@ -153,7 +153,7 @@ export default function SectionAttendanceScanner({
 
   const syncMutation = useMutation({
     mutationFn: async () => {
-      const response = await api.post(`/api/v1/sections/${sectionId}/sync-index`);
+      const response = await api.post(ENDPOINTS.SECTION_ENROLLMENT.SYNC_INDEX(sectionId));
       return response.data;
     },
     onSuccess: (data) => {

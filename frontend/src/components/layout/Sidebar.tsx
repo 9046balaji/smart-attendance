@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '@/store/authStore'
 import { useUIStore } from '@/store/uiStore'
 import { canAccess } from '@/utils/roleGuard'
+import { getRoleAccent } from '@/utils/roleAccent'
 import { cn } from '@/utils/cn'
 import {
   LayoutDashboard,
@@ -363,8 +364,22 @@ export const Sidebar = (): JSX.Element => {
         )}
       </nav>
       
-      {/* Collapse Toggle */}
-      <div className="p-3 border-t border-slate-200">
+      {/* UI-07: Role Badge + Collapse Toggle */}
+      <div className="p-3 border-t border-slate-200 space-y-2">
+        {/* Role-based accent badge */}
+        {!sidebarCollapsed && effectiveRole && (() => {
+          const accent = getRoleAccent(effectiveRole)
+          return (
+            <div className={`border-l-2 ${accent.border} pl-3`}>
+              <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${accent.bg} ${accent.text}`}>
+                {effectiveRole.toUpperCase()}
+              </span>
+              {user?.displayName && (
+                <p className="text-xs text-slate-500 mt-0.5 truncate">{user.displayName}</p>
+              )}
+            </div>
+          )
+        })()}
         <button
           onClick={toggleSidebar}
           className={cn(
