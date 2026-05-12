@@ -11,6 +11,7 @@ import {
 } from 'recharts'
 import Badge from '@/components/ui/Badge'
 import { SkeletonCard } from '@/components/ui/Skeleton'
+import { toSafeNumber } from '@/utils/number'
 
 export type LTPComplianceStatus = 'eligible' | 'conditional' | 'barred'
 
@@ -58,7 +59,7 @@ const SessionRow = ({
       <div className="flex items-center gap-2 min-w-0">
         <span className="text-xs font-semibold text-cyan w-5">{label}</span>
         <span className="text-xs text-slate-300 truncate">
-          {data.attended}/{data.total} classes ({data.percentage.toFixed(1)}%)
+          {toSafeNumber(data.attended)}/{toSafeNumber(data.total)} classes ({toSafeNumber(data.percentage).toFixed(1)}%)
           {data.pendingApiField ? ' (pending API field)' : ''}
         </span>
       </div>
@@ -187,10 +188,17 @@ export const LTPBreakdownChart = ({ data, loading }: LTPBreakdownChartProps): JS
     return <SkeletonCard height="300px" />
   }
 
+  const safeData = data.map(item => ({
+    ...item,
+    L: toSafeNumber(item.L),
+    T: toSafeNumber(item.T),
+    P: toSafeNumber(item.P),
+  }))
+
   return (
     <div className="h-[300px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 16, right: 16, bottom: 16, left: 8 }} barGap={4}>
+        <BarChart data={safeData} margin={{ top: 16, right: 16, bottom: 16, left: 8 }} barGap={4}>
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
           <XAxis
             dataKey="subject"

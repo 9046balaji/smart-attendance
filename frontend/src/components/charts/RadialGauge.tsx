@@ -5,6 +5,8 @@ import {
   PolarAngleAxis,
 } from 'recharts'
 
+import { toSafeNumber } from '@/utils/number'
+
 interface RadialGaugeProps {
   value: number
   label: string
@@ -29,7 +31,8 @@ const getStatusColor = (value: number): string => {
   return 'text-[#ef4444]'
 }
 
-export const RadialGauge = ({ value, label, size = 200 }: RadialGaugeProps): JSX.Element => {
+export const RadialGauge = ({ value: rawValue, label, size = 200 }: RadialGaugeProps): JSX.Element => {
+  const value = toSafeNumber(rawValue)
   const color = getColorByValue(value)
   const statusText = getStatusText(value)
   const statusColorClass = getStatusColor(value)
