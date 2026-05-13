@@ -8,3 +8,4 @@ e2e
 *.csv
 *.xlsx
 data
+test-results
