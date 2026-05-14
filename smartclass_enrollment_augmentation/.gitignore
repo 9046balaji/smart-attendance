@@ -9,7 +9,7 @@
 *.blg
 *.bak
 *.backup
-
+test_edge_compiler.py
 # Python cache
 __pycache__/
 *.py[cod]
