@@ -1,55 +1,37 @@
-import type { Session } from '@/types/api'
-import {
-  optionalNumber,
-  optionalString,
-  requiredString,
-  toObject,
-} from './utils'
+import { z } from 'zod';
+import type { Session } from '@/types/api';
 
-export function adaptSession(raw: unknown, context = 'session'): Session {
-  const data = toObject(raw, context)
-
-  const startTime = optionalString(data, 'start_time') ?? optionalString(data, 'started_at')
-  const endTime = optionalString(data, 'end_time') ?? optionalString(data, 'ended_at') ?? null
-
-  const rawStatus = optionalString(data, 'status')
-  const status: Session['status'] =
-    rawStatus === 'active' || rawStatus === 'ended' || rawStatus === 'scheduled'
-      ? rawStatus
-      : endTime
-        ? 'ended'
-        : 'active'
-
+const SessionSchema = z.object({
+  id: z.string(),
+  room_id: z.string(),
+  room_name: z.string().optional(),
+  subject_code: z.string().or(z.object({ subject: z.string() }).transform(v => v.subject)).catch('GENERAL'),
+  subject_name: z.string().or(z.object({ subject: z.string() }).transform(v => v.subject)).optional(),
+  section: z.string().catch('NA').transform(v => v || 'NA'),
+  department: z.string().catch('NA').transform(v => v || 'NA'),
+  year: z.number().catch(0).transform(v => v || 0),
+  faculty_id: z.string().optional(),
+  faculty_name: z.string().optional(),
+  session_type: z.enum(['L', 'T', 'P']).catch('L'),
+  start_time: z.string().or(z.object({ started_at: z.string() }).transform(v => v.started_at)).catch(''),
+  end_time: z.string().or(z.object({ ended_at: z.string() }).transform(v => v.ended_at)).optional().nullable().transform(v => v || null),
+  status: z.enum(['active', 'ended', 'scheduled']).optional(),
+  attendance_count: z.number().optional(),
+  total_students: z.number().optional(),
+  timetable_slot_id: z.string().optional(),
+}).transform((data) => {
+  // Compute status logic fallback
+  const status = data.status || (data.end_time ? 'ended' : 'active');
   return {
-    id: requiredString(data, 'id', context),
-    room_id: requiredString(data, 'room_id', context),
-    room_name: optionalString(data, 'room_name'),
-    subject_code:
-      optionalString(data, 'subject_code') ??
-      optionalString(data, 'subject') ??
-      'GENERAL',
-    subject_name: optionalString(data, 'subject_name') ?? optionalString(data, 'subject'),
-    section: optionalString(data, 'section') ?? 'NA',
-    department: optionalString(data, 'department') ?? 'NA',
-    year: optionalNumber(data, 'year') ?? 0,
-    faculty_id: optionalString(data, 'faculty_id'),
-    faculty_name: optionalString(data, 'faculty_name'),
-    session_type:
-      optionalString(data, 'session_type') === 'T' || optionalString(data, 'session_type') === 'P'
-        ? (optionalString(data, 'session_type') as 'T' | 'P')
-        : 'L',
-    start_time: startTime ?? '',
-    end_time: endTime,
-    status,
-    attendance_count: optionalNumber(data, 'attendance_count'),
-    total_students: optionalNumber(data, 'total_students'),
-    timetable_slot_id: optionalString(data, 'timetable_slot_id'),
-  }
+    ...data,
+    status: status as 'active' | 'ended' | 'scheduled',
+  };
+});
+
+export function adaptSession(raw: unknown): Session {
+  return SessionSchema.parse(raw);
 }
 
-export function adaptSessions(raw: unknown, context = 'sessions'): Session[] {
-  if (!Array.isArray(raw)) {
-    throw new Error(`${context}: expected an array response`)
-  }
-  return raw.map((entry, index) => adaptSession(entry, `${context}[${index}]`))
+export function adaptSessions(raw: unknown): Session[] {
+  return z.array(SessionSchema).parse(raw);
 }

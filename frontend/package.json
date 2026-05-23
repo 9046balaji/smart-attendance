@@ -7,6 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
+    "lint:endpoints": "node scripts/check-hardcoded-endpoints.js",
     "e2e": "playwright test",
     "e2e:headed": "playwright test --headed"
   },
@@ -33,9 +34,9 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
-    "@tanstack/react-query-devtools": "^5.56.2",
     "@playwright/test": "^1.58.2",
-    "@types/node": "^25.6.0",
+    "@tanstack/react-query-devtools": "^5.56.2",
+    "@types/node": "^25.6.2",
     "@types/react": "^18.3.8",
     "@types/react-dom": "^18.3.0",
     "@typescript-eslint/eslint-plugin": "^8.57.1",

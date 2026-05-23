@@ -6,6 +6,7 @@ import {
   Tooltip,
 } from 'recharts'
 import { SkeletonCard } from '@/components/ui/Skeleton'
+import { toSafeNumber } from '@/utils/number'
 
 interface AttendanceDonutProps {
   present: number
@@ -29,6 +30,8 @@ const SIZES = {
   md: { container: 200, innerRadius: 60, outerRadius: 80, fontSize: '1.75rem' },
   lg: { container: 280, innerRadius: 85, outerRadius: 110, fontSize: '2.25rem' },
 }
+
+/** Recharts Pie uses Decimal internally; NaN/Infinity/non-numeric values throw at runtime. */
 
 const CustomTooltip = ({ active, payload }: {
   active?: boolean
@@ -66,42 +69,55 @@ export const AttendanceDonut = ({
     return <SkeletonCard height="200px" />
   }
 
+  const safePresent = toSafeNumber(present);
+  const safeAbsent = toSafeNumber(absent);
+  const safeLate = toSafeNumber(late);
+  const safeOverride = toSafeNumber(override);
+
   const data = [
-    { name: 'Present', value: present, color: COLORS.present },
-    { name: 'Absent', value: absent, color: COLORS.absent },
-    ...(late > 0 ? [{ name: 'Late', value: late, color: COLORS.late }] : []),
-    ...(override > 0 ? [{ name: 'Override', value: override, color: COLORS.override }] : []),
+    { name: 'Present', value: safePresent, color: COLORS.present },
+    { name: 'Absent', value: safeAbsent, color: COLORS.absent },
+    ...(safeLate > 0 ? [{ name: 'Late', value: safeLate, color: COLORS.late }] : []),
+    ...(safeOverride > 0 ? [{ name: 'Override', value: safeOverride, color: COLORS.override }] : []),
   ].filter(item => item.value > 0)
 
-  const total = present + absent + late + override
-  const presentPercentage = total > 0 ? Math.round((present / total) * 100) : 0
+  const total = safePresent + safeAbsent + safeLate + safeOverride
+  const presentPercentage = total > 0 ? Math.round((safePresent / total) * 100) : 0
 
   const sizeConfig = SIZES[size]
 
   return (
     <div className="relative" style={{ height: sizeConfig.container }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={data}
-            cx="50%"
-            cy="50%"
-            innerRadius={sizeConfig.innerRadius}
-            outerRadius={sizeConfig.outerRadius}
-            paddingAngle={2}
-            dataKey="value"
-            stroke="none"
-            animationBegin={0}
-            animationDuration={1200}
-            animationEasing="ease-out"
-          >
-            {data.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={entry.color} />
-            ))}
-          </Pie>
-          <Tooltip content={<CustomTooltip />} />
-        </PieChart>
-      </ResponsiveContainer>
+      {!data.length ? (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="w-24 h-24 rounded-full border-2 border-dashed border-white/10 flex items-center justify-center">
+            <span className="text-[10px] text-slate-500 font-medium">No Data</span>
+          </div>
+        </div>
+      ) : (
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              cx="50%"
+              cy="50%"
+              innerRadius={sizeConfig.innerRadius}
+              outerRadius={sizeConfig.outerRadius}
+              paddingAngle={2}
+              dataKey="value"
+              stroke="none"
+              animationBegin={0}
+              animationDuration={1200}
+              animationEasing="ease-out"
+            >
+              {data.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={entry.color} />
+              ))}
+            </Pie>
+            <Tooltip content={<CustomTooltip />} />
+          </PieChart>
+        </ResponsiveContainer>
+      )}
       
       {/* Center Label */}
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">

@@ -14,6 +14,7 @@ import {
 import GlassCard from '@/components/ui/GlassCard';
 import MetricCard from '@/components/ui/MetricCard';
 import Badge from '@/components/ui/Badge';
+import { toSafeNumber } from '@/utils/number';
 import { AttendanceDonut } from '@/components/charts/AttendanceDonut';
 import { RadialGauge } from '@/components/charts/RadialGauge';
 import type { StudentProfile, StudentEligibility } from '@/api/adapters';
@@ -56,12 +57,12 @@ export function OverviewSection({
         { month: 'Aug', attendance: 78 },
         { month: 'Sep', attendance: 82 },
         { month: 'Oct', attendance: 85 },
-        { month: 'Nov', attendance: overall },
+        { month: 'Nov', attendance: toSafeNumber(overall) },
     ];
 
     const subjectComparison = eligibilityData?.subjects.slice(0, 5).map(s => ({
         subject: s.subject_name.substring(0, 15),
-        percentage: s.percentage,
+        percentage: Number.isFinite(s.percentage) ? s.percentage : 0,
     })) || [];
 
     return (
@@ -142,13 +143,32 @@ export function OverviewSection({
                     <RadialGauge value={overall} label="Overall" />
                 </GlassCard>
 
-                <GlassCard className={`p-4 xl:col-span-2 ${cardToneClass}`}>
+                <GlassCard className={`p-4 xl:col-span-1 ${cardToneClass}`}>
                     <h3 className="font-sora font-semibold text-primary mb-3">Attendance Breakdown</h3>
                     <AttendanceDonut
                         present={attendanceBreakdown.present}
                         absent={attendanceBreakdown.absent}
                         loading={isLoading}
                     />
+                </GlassCard>
+
+                {/* UI-08: 7-day trend sparkline */}
+                <GlassCard className={`p-4 xl:col-span-1 ${cardToneClass}`}>
+                    <h3 className="font-sora font-semibold text-primary mb-2 text-sm">7-Day Trend</h3>
+                    <div className="h-[80px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <LineChart data={attendanceTrend.slice(-7)}>
+                                <Line
+                                    type="monotone"
+                                    dataKey="attendance"
+                                    stroke="#06b6d4"
+                                    strokeWidth={2}
+                                    dot={false}
+                                />
+                            </LineChart>
+                        </ResponsiveContainer>
+                    </div>
+                    <p className="text-[11px] text-muted mt-1 text-center">Last {attendanceTrend.length} data points</p>
                 </GlassCard>
             </div>
 

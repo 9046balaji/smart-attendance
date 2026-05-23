@@ -18,6 +18,7 @@ import { useStudentAcademicAnalytics } from '@/hooks/useStudentAcademicAnalytics
 import type { StudentAcademicRecord } from '@/types/studentAcademic';
 import type { StudentPortalAttendanceRow } from '@/types/api';
 import type { LTPSubjectBreakdown } from '@/components/charts/LTPBreakdown';
+import { toSafeNumber } from '@/utils/number';
 import {
   OverviewSection,
   AttendanceSection,
@@ -36,6 +37,7 @@ import type {
 } from './types';
 import { SECTION_LABELS } from './types';
 import { normalizeDailyAttendance } from './utils';
+
 
 function QueryError({ message }: { message: string }) {
   return (
@@ -61,7 +63,7 @@ export default function StudentPortal() {
   const meQuery = useQuery<StudentProfile>({
     queryKey: ['student', 'me'],
     queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.ME)).data,
-    select: (raw) => adaptStudentProfile(raw, 'student.portal.me'),
+    select: (raw) => adaptStudentProfile(raw),
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
@@ -69,7 +71,7 @@ export default function StudentPortal() {
   const eligibilityQuery = useQuery<StudentEligibility>({
     queryKey: ['student', 'eligibility'],
     queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.ELIGIBILITY)).data,
-    select: (raw) => adaptStudentEligibility(raw, 'student.portal.eligibility'),
+    select: (raw) => adaptStudentEligibility(raw),
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
@@ -77,7 +79,7 @@ export default function StudentPortal() {
   const attendanceQuery = useQuery<StudentPortalAttendanceRow[]>({
     queryKey: ['student', 'attendance'],
     queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.ATTENDANCE)).data,
-    select: (raw) => adaptStudentPortalAttendanceRows(raw, 'student.portal.attendance'),
+    select: (raw) => adaptStudentPortalAttendanceRows(raw),
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
@@ -85,7 +87,7 @@ export default function StudentPortal() {
   const odQuery = useQuery<StudentODRequest[]>({
     queryKey: ['student', 'od-requests'],
     queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.OD_REQUESTS)).data,
-    select: (raw) => adaptStudentODRequests(raw, 'student.portal.od-requests'),
+    select: (raw) => adaptStudentODRequests(raw),
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
@@ -222,23 +224,26 @@ export default function StudentPortal() {
   };
 
   // Computed values
+  const sessionStats = useMemo(() => {
+    const rows = attendanceQuery.data ?? [];
+    const totalSessions = rows.reduce((sum, row) => sum + toSafeNumber(row.total), 0);
+    const attendedSessions = rows.reduce((sum, row) => sum + toSafeNumber(row.attended), 0);
+    const missedSessions = Math.max(totalSessions - attendedSessions, 0);
+    const atRiskSubjects = rows.filter((row) => toSafeNumber(row.percentage) < 75).length;
+    return { totalSessions, attendedSessions, missedSessions, atRiskSubjects };
+  }, [attendanceQuery.data]);
+
   const overall = useMemo(() => {
-    if (eligibilityQuery.data?.overall_percentage !== undefined) {
-      return Math.round(eligibilityQuery.data.overall_percentage);
+    const fromEligibility = eligibilityQuery.data?.overall_percentage;
+    if (fromEligibility !== undefined && Number.isFinite(fromEligibility)) {
+      return Math.round(fromEligibility);
     }
     const rows = attendanceQuery.data ?? [];
     if (!rows.length) return 0;
-    return Math.round(rows.reduce((sum, row) => sum + row.percentage, 0) / rows.length);
+    const sumPct = rows.reduce((sum, row) => sum + toSafeNumber(row.percentage), 0);
+    const avg = sumPct / rows.length;
+    return Number.isFinite(avg) ? Math.round(avg) : 0;
   }, [attendanceQuery.data, eligibilityQuery.data]);
-
-  const sessionStats = useMemo(() => {
-    const rows = attendanceQuery.data ?? [];
-    const totalSessions = rows.reduce((sum, row) => sum + row.total, 0);
-    const attendedSessions = rows.reduce((sum, row) => sum + row.attended, 0);
-    const missedSessions = Math.max(totalSessions - attendedSessions, 0);
-    const atRiskSubjects = rows.filter((row) => row.percentage < 75).length;
-    return { totalSessions, attendedSessions, missedSessions, atRiskSubjects };
-  }, [attendanceQuery.data]);
 
   const odSummary = useMemo(() => {
     const rows = odQuery.data ?? [];
@@ -254,7 +259,7 @@ export default function StudentPortal() {
     return rows
       .map((row) => ({
         subject_name: row.subject_name,
-        percentage: row.percentage,
+        percentage: toSafeNumber(row.percentage),
         session_type: 'L' as const,
       }))
       .sort((a, b) => a.percentage - b.percentage);
@@ -274,16 +279,16 @@ export default function StudentPortal() {
         row.practical_attended !== undefined;
 
       if (hasLtpFields) {
-        const lectureTotal = row.lecture_count ?? 0;
-        const lectureAttended = row.lecture_attended ?? 0;
-        const tutorialTotal = row.tutorial_count ?? 0;
-        const tutorialAttended = row.tutorial_attended ?? 0;
-        const practicalTotal = row.practical_count ?? 0;
-        const practicalAttended = row.practical_attended ?? 0;
+        const lectureTotal = toSafeNumber(row.lecture_count);
+        const lectureAttended = toSafeNumber(row.lecture_attended);
+        const tutorialTotal = toSafeNumber(row.tutorial_count);
+        const tutorialAttended = toSafeNumber(row.tutorial_attended);
+        const practicalTotal = toSafeNumber(row.practical_count);
+        const practicalAttended = toSafeNumber(row.practical_attended);
 
-        const lecturePercentage = lectureTotal > 0 ? (lectureAttended / lectureTotal) * 100 : 0;
-        const tutorialPercentage = tutorialTotal > 0 ? (tutorialAttended / tutorialTotal) * 100 : 0;
-        const practicalPercentage = practicalTotal > 0 ? (practicalAttended / practicalTotal) * 100 : 0;
+        const lecturePercentage = lectureTotal > 0 ? toSafeNumber((lectureAttended / lectureTotal) * 100) : 0;
+        const tutorialPercentage = tutorialTotal > 0 ? toSafeNumber((tutorialAttended / tutorialTotal) * 100) : 0;
+        const practicalPercentage = practicalTotal > 0 ? toSafeNumber((practicalAttended / practicalTotal) * 100) : 0;
 
         return {
           subject: row.subject_name,
@@ -384,6 +389,15 @@ export default function StudentPortal() {
     switch (activeSection) {
       case 'overview':
         if (meQuery.isError) return <QueryError message="Unable to load your profile. Please refresh the page." />;
+        if (meQuery.isLoading || attendanceQuery.isLoading) {
+          return (
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-20 rounded-xl bg-white/5 animate-pulse" />
+              ))}
+            </div>
+          );
+        }
         return (
           <OverviewSection
             meData={meQuery.data}
@@ -399,6 +413,15 @@ export default function StudentPortal() {
 
       case 'attendance':
         if (attendanceQuery.isError) return <QueryError message="Attendance data unavailable. Please try again later." />;
+        if (attendanceQuery.isLoading) {
+          return (
+            <div className="space-y-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-14 rounded-xl bg-white/5 animate-pulse" />
+              ))}
+            </div>
+          );
+        }
         return (
           <AttendanceSection
             attendanceData={(attendanceQuery.data ?? []) as AttendanceTableRow[]}
@@ -414,6 +437,15 @@ export default function StudentPortal() {
 
       case 'performance':
         if (academicDataQuery.isError) return <QueryError message="Performance data could not be loaded." />;
+        if (academicDataQuery.isLoading) {
+          return (
+            <div className="space-y-3">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-16 rounded-xl bg-white/5 animate-pulse" />
+              ))}
+            </div>
+          );
+        }
         return (
           <PerformanceSection
             academicData={myAcademicData}
@@ -437,6 +469,15 @@ export default function StudentPortal() {
 
       case 'od-requests':
         if (odQuery.isError) return <QueryError message="OD request data unavailable. Please try again." />;
+        if (odQuery.isLoading) {
+          return (
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-14 rounded-xl bg-white/5 animate-pulse" />
+              ))}
+            </div>
+          );
+        }
         return (
           <ODRequestsSection
             odRequests={odQuery.data ?? []}
@@ -512,6 +553,28 @@ export default function StudentPortal() {
             {renderSectionMenu()}
           </aside>
         </>
+      )}
+
+      {/* UI-03: Sticky mobile tab bar — always visible on small screens */}
+      {!isDesktopLayout && (
+        <nav className="flex gap-2 overflow-x-auto pb-2 sticky top-0 z-30 bg-[#0a0f1e]/80 backdrop-blur-sm -mx-3 px-3 scrollbar-hide">
+          {(Object.keys(SECTION_LABELS) as PortalSection[]).map((section) => (
+            <button
+              key={section}
+              type="button"
+              onClick={() => setActiveSection(section)}
+              className={`flex-none px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all
+                ${activeSection === section
+                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40'
+                  : isLightMode
+                    ? 'text-slate-600 border border-slate-300 bg-white'
+                    : 'text-slate-400 border border-white/10 bg-white/5'
+                }`}
+            >
+              {SECTION_LABELS[section]}
+            </button>
+          ))}
+        </nav>
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">

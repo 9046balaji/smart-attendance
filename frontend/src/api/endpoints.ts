@@ -74,6 +74,7 @@ export const ENDPOINTS = {
     REPORT: '/api/v1/student/attendance/report',
     OD_REQUESTS: '/api/v1/student/od-requests',
     ELIGIBILITY: '/api/v1/student/eligibility',
+    REFRESH: '/api/v1/student/refresh',   // IMP-03: student token refresh endpoint
   },
   DEVICES: '/api/v1/devices',
   AUDIT: '/api/v1/audit',
@@ -93,6 +94,7 @@ export const ENDPOINTS = {
   SECTION_ENROLLMENT: {
     LIST: (sectionId: string) => `/api/v1/sections/${sectionId}/students`,
     ENROLL: (sectionId: string, studentId: string) => `/api/v1/sections/${sectionId}/students/${studentId}/enroll-face`,
+    SYNC_INDEX: (sectionId: string) => `/api/v1/sections/${sectionId}/sync-index`,
   },
   SECTION_ATTENDANCE: {
     MARK: (sectionId: string) => `/api/v1/sections/${sectionId}/attendance/mark`,

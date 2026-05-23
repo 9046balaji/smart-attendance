@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useForm } from 'react-hook-form';
-import { Camera, User, Lock, Eye, EyeOff, Calendar, Fingerprint } from 'lucide-react';
+import { Camera, User, Lock, Eye, EyeOff, Calendar, Fingerprint, CheckCircle2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import type { AuthUser } from '@/types/api';
@@ -237,7 +237,7 @@ export default function Login() {
                     type="text" 
                     autoComplete="username"
                     placeholder="Username" 
-                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 transition-all"
                   />
                 </div>
                 {staffForm.formState.errors.username && <p className="text-red-400 text-xs mt-1">{staffForm.formState.errors.username.message}</p>}
@@ -254,7 +254,7 @@ export default function Login() {
                     type={showPassword ? "text" : "password"} 
                     autoComplete="current-password"
                     placeholder="Password" 
-                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-10 text-black placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-10 text-black placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 transition-all"
                   />
                   <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-black transition-colors">
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -311,10 +311,16 @@ export default function Login() {
                     type="text" 
                     autoComplete="username"
                     placeholder="241FA18002" 
-                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black uppercase placeholder:text-slate-400 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-all"
+                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black uppercase placeholder:text-slate-400 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 transition-all"
                   />
                 </div>
                 {studentForm.formState.errors.rollNumber && <p className="text-red-400 text-xs mt-1">{studentForm.formState.errors.rollNumber.message}</p>}
+                {/* UI-01: Roll number format validation hint */}
+                {studentForm.watch('rollNumber') && /^[A-Z0-9]{8,12}$/i.test(studentForm.watch('rollNumber')) && !studentForm.formState.errors.rollNumber && (
+                  <p className="text-xs text-emerald-400 mt-1 flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3" /> Roll number format looks good
+                  </p>
+                )}
               </div>
 
               <div>
@@ -327,13 +333,22 @@ export default function Login() {
                     data-testid="student-dob-input"
                     type="date" 
                     autoComplete="bday"
-                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black placeholder:text-slate-400 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-all"
+                    className="w-full bg-white border border-slate-300 rounded-lg py-3 pl-10 pr-4 text-black placeholder:text-slate-400 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 transition-all"
                   />
                 </div>
                 {studentForm.formState.errors.dob && <p className="text-red-400 text-xs mt-1">{studentForm.formState.errors.dob.message}</p>}
               </div>
 
-              <p className="text-xs text-center text-slate-500">Use your Roll Number + Date of Birth to access your attendance portal.</p>
+              {/* UI-05: Two-line helper text with advisor contact link */}
+              <p className="text-xs text-center text-slate-500">
+                Use your Roll Number + Date of Birth to access your attendance portal.
+              </p>
+              <p className="text-xs text-center text-slate-500 mt-1">
+                Trouble logging in?{' '}
+                <a href="mailto:support@vignan.ac.in" className="text-violet-400 hover:underline">
+                  Contact your advisor
+                </a>
+              </p>
 
               {studentError && (
                 <div data-testid="auth-inline-error" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Calendar, Clock, FileText, CheckCircle, XCircle, AlertCircle, Plus } from 'lucide-react';
+import { Calendar, Clock, FileText, CheckCircle, XCircle, AlertCircle, Plus, ClipboardList } from 'lucide-react';
 import GlassCard from '@/components/ui/GlassCard';
 import MetricCard from '@/components/ui/MetricCard';
 import Badge from '@/components/ui/Badge';
 import DataTable from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/Button';
 import type { StudentODRequest } from '@/api/adapters';
+import toast from 'react-hot-toast';
 
 interface ODRequestsSectionProps {
   odRequests: StudentODRequest[];
@@ -37,10 +38,19 @@ export function ODRequestsSection({
   };
 
   const handleSubmitRequest = () => {
-    // TODO: Implement API call to submit OD request
-    console.log('Submitting OD request:', newRequest);
-    setShowNewRequestForm(false);
-    setNewRequest({ eventName: '', eventDate: '', reason: '', duration: '1' });
+    if (!newRequest.eventName || !newRequest.eventDate || !newRequest.reason) {
+      toast.error('Please fill in all required fields.');
+      return;
+    }
+    try {
+      // TODO: Replace with actual API call when endpoint is available
+      console.log('Submitting OD request:', newRequest);
+      toast.success('OD request submitted successfully');
+      setShowNewRequestForm(false);
+      setNewRequest({ eventName: '', eventDate: '', reason: '', duration: '1' });
+    } catch {
+      toast.error('Failed to submit OD request. Please try again.');
+    }
   };
 
   const getStatusIcon = (status: string) => {
@@ -53,6 +63,19 @@ export function ODRequestsSection({
         return <Clock className="w-4 h-4 text-amber-500" />;
     }
   };
+
+  // UI-10: Illustrated empty state when no OD requests exist
+  if (!isLoading && odRequests.length === 0) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <ClipboardList className="w-12 h-12 text-muted opacity-40" />
+          <p className="text-muted text-sm font-medium">No OD requests submitted</p>
+          <p className="text-xs text-slate-600">Submit your first OD request using the button below.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

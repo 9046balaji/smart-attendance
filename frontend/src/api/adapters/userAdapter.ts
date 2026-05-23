@@ -1,114 +1,81 @@
+import { z } from 'zod';
 import type {
   AuthUser,
   Role,
-  StaffMeResponse,
-  StaffUserResponse,
-  StudentMeResponse,
   User,
-} from '@/types/api'
-import {
-  optionalBoolean,
-  optionalString,
-  optionalStringArray,
-  requiredString,
-  toObject,
-} from './utils'
+} from '@/types/api';
 
-const ROLE_VALUES = ['superadmin', 'admin', 'faculty', 'viewer', 'student'] as const satisfies readonly Role[]
+const ROLE_VALUES = ['superadmin', 'admin', 'faculty', 'viewer', 'student'] as const;
 
-function normalizeRole(rawRole: unknown): Role {
-  const value = rawRole == null ? '' : String(rawRole)
-  return (ROLE_VALUES.includes(value as Role) ? value : 'viewer') as Role
-}
-
-function normalizeDisplayName(raw: Record<string, unknown>): string {
-  const candidate =
-    optionalString(raw, 'displayName') ??
-    optionalString(raw, 'full_name') ??
-    optionalString(raw, 'name') ??
-    optionalString(raw, 'username')
-
-  return candidate || 'User'
-}
-
-export function adaptUser(raw: unknown, context = 'user'): User {
-  const data = toObject(raw, context)
-  const displayName = normalizeDisplayName(data)
-
-  // Accept student_id, user_id, or id — whichever the backend returns
-  const id =
-    optionalString(data, 'id') ??
-    optionalString(data, 'student_id') ??
-    optionalString(data, 'user_id') ??
-    requiredString(data, 'id', context) // still throw with a clear message if truly absent
+const UserSchema = z.object({
+  id: z.string().or(z.object({ id: z.string() }).transform(v => v.id)).or(z.object({ student_id: z.string() }).transform(v => v.student_id)).or(z.object({ user_id: z.string() }).transform(v => v.user_id)),
+  username: z.string().optional(),
+  email: z.string().optional().nullable().transform(v => v || undefined),
+  displayName: z.string().optional(),
+  full_name: z.string().optional(),
+  name: z.string().optional(),
+  role: z.string().optional(),
+  is_active: z.boolean().optional().default(true),
+  department: z.string().optional().nullable().transform(v => v || undefined),
+  permissions: z.array(z.string()).optional(),
+}).transform((data) => {
+  const displayName = data.displayName ?? data.full_name ?? data.name ?? data.username ?? 'User';
+  const roleValue = data.role ? String(data.role) : '';
+  const role: Role = ROLE_VALUES.includes(roleValue as Role) ? (roleValue as Role) : 'viewer';
 
   return {
-    id,
-    username: optionalString(data, 'username') ?? displayName,
-    email: optionalString(data, 'email'),
+    id: data.id,
+    username: data.username ?? displayName,
+    email: data.email,
     displayName,
-    role: normalizeRole(data.role),
-    is_active: optionalBoolean(data, 'is_active') ?? true,
-    department: optionalString(data, 'department'),
-    permissions: optionalStringArray(data, 'permissions'),
-  }
+    role,
+    is_active: data.is_active,
+    department: data.department,
+    permissions: data.permissions,
+  } as User;
+});
+
+export function adaptUser(raw: unknown): User {
+  return UserSchema.parse(raw);
 }
 
-export function adaptUsers(raw: unknown, context = 'users'): User[] {
-  if (!Array.isArray(raw)) {
-    throw new Error(`${context}: expected an array response`)
-  }
-  return raw.map((entry, index) => adaptUser(entry, `${context}[${index}]`))
+export function adaptUsers(raw: unknown): User[] {
+  return z.array(UserSchema).parse(raw);
 }
 
-export function adaptAuthUser(
-  raw: StaffMeResponse | StudentMeResponse | StaffUserResponse | unknown,
-  context = 'auth user'
-): AuthUser {
-  const user = adaptUser(raw, context)
-  return {
-    id: user.id,
-    username: user.username,
-    email: user.email,
-    displayName: user.displayName,
-    role: user.role,
-    is_active: user.is_active,
-    department: user.department,
-    permissions: user.permissions,
-  }
+export function adaptAuthUser(raw: unknown): AuthUser {
+  return adaptUser(raw);
 }
 
-export function adaptAccessToken(raw: unknown, context = 'auth token response'): string {
-  const data = toObject(raw, context)
-  return requiredString(data, 'access_token', context)
+export function adaptAccessToken(raw: unknown): string {
+  const schema = z.object({ access_token: z.string() });
+  return schema.parse(raw).access_token;
 }
 
-/**
- * Dedicated normaliser for student /me responses.
- * The student login endpoint uses different field names (student_id, full_name)
- * and the role is always 'student'.
- */
-export function adaptStudentAuthUser(
-  raw: unknown,
-  context = 'student auth user'
-): AuthUser {
-  const data = toObject(raw, context)
-  const id =
-    optionalString(data, 'student_id') ??
-    optionalString(data, 'id') ??
-    requiredString(data, 'student_id', context) // clear error message
-  const name =
-    optionalString(data, 'name') ??
-    optionalString(data, 'full_name') ??
-    optionalString(data, 'displayName') ??
-    'Student'
-  return {
-    id,
-    username: optionalString(data, 'username') ?? id,
-    displayName: name,
-    role: 'student', // trust the login endpoint, not the field
-    is_active: optionalBoolean(data, 'is_active') ?? true,
-    department: optionalString(data, 'department'),
-    permissions: [],
-  }
+export function adaptStudentAuthUser(raw: unknown): AuthUser {
+  const StudentAuthSchema = z.object({
+    id: z.string().optional(),
+    student_id: z.string().optional(),
+    name: z.string().optional(),
+    full_name: z.string().optional(),
+    displayName: z.string().optional(),
+    username: z.string().optional(),
+    is_active: z.boolean().optional().default(true),
+    department: z.string().optional().nullable().transform(v => v || undefined),
+  }).transform((data) => {
+    const id = data.student_id ?? data.id;
+    if (!id) throw new Error("student_id or id is required");
+    const name = data.name ?? data.full_name ?? data.displayName ?? 'Student';
+    return {
+      id,
+      username: data.username ?? id,
+      displayName: name,
+      role: 'student' as Role,
+      is_active: data.is_active,
+      department: data.department,
+      permissions: [],
+    } as AuthUser;
+  });
+
+  return StudentAuthSchema.parse(raw);
 }

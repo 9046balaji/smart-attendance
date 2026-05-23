@@ -1,182 +1,138 @@
+import { z } from 'zod';
 import type {
   PaginatedResponse,
   Student,
   StudentPortalAttendanceRow,
   StudentStats,
-} from '@/types/api'
-import {
-  optionalBoolean,
-  optionalNumber,
-  optionalString,
-  requiredArray,
-  requiredNumber,
-  requiredString,
-  toObject,
-} from './utils'
+} from '@/types/api';
 
 export interface StudentProfile {
-  id: string
-  name: string
-  department?: string
-  section?: string
-  year?: number
-  roll_number?: string
+  id: string;
+  name: string;
+  department?: string;
+  section?: string;
+  year?: number;
+  roll_number?: string;
 }
 
 export interface StudentODRequest {
-  id: string
-  event_name: string
-  status: 'pending' | 'approved' | 'rejected'
-  requested_at: string
+  id: string;
+  event_name: string;
+  status: 'pending' | 'approved' | 'rejected';
+  requested_at: string;
 }
 
 export interface StudentEligibility {
-  overall_percentage: number
-  overall_status: 'eligible' | 'conditional' | 'barred'
-  subjects: StudentPortalAttendanceRow[]
+  overall_percentage: number;
+  overall_status: 'eligible' | 'conditional' | 'barred';
+  subjects: StudentPortalAttendanceRow[];
 }
 
-export function adaptStudent(raw: unknown, context = 'student'): Student {
-  const data = toObject(raw, context)
+const StudentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  roll_number: z.string().optional(),
+  department: z.string(),
+  year: z.number(),
+  section: z.string(),
+  email: z.string().optional().nullable().transform(v => v || undefined),
+  phone: z.string().optional().nullable().transform(v => v || undefined),
+  face_enrolled: z.boolean().optional().default(false),
+  face_enrolled_at: z.string().optional().nullable().transform(v => v || undefined),
+  face_images_count: z.number().optional().default(0),
+  biometric_consent: z.boolean().optional().default(false),
+  dob: z.string().optional().nullable().transform(v => v || undefined),
+  student_portal_enabled: z.boolean().optional().default(false),
+  is_active: z.boolean().optional().default(true),
+  created_at: z.string(),
+});
 
-  return {
-    id: requiredString(data, 'id', context),
-    name: requiredString(data, 'name', context),
-    roll_number: optionalString(data, 'roll_number'),
-    department: requiredString(data, 'department', context),
-    year: requiredNumber(data, 'year', context),
-    section: requiredString(data, 'section', context),
-    email: optionalString(data, 'email'),
-    phone: optionalString(data, 'phone'),
-    face_enrolled: optionalBoolean(data, 'face_enrolled') ?? false,
-    face_enrolled_at: optionalString(data, 'face_enrolled_at'),
-    face_images_count: optionalNumber(data, 'face_images_count') ?? 0,
-    biometric_consent: optionalBoolean(data, 'biometric_consent') ?? false,
-    dob: optionalString(data, 'dob'),
-    student_portal_enabled: optionalBoolean(data, 'student_portal_enabled') ?? false,
-    is_active: optionalBoolean(data, 'is_active') ?? true,
-    created_at: requiredString(data, 'created_at', context),
-  }
+const PaginatedStudentsSchema = z.object({
+  items: z.array(StudentSchema),
+  total: z.number(),
+  page: z.number(),
+  page_size: z.number(),
+  total_pages: z.number(),
+});
+
+const StudentStatsSchema = z.object({
+  total: z.number(),
+  face_enrolled: z.number(),
+  pending_enrollment: z.number(),
+  by_department: z.record(z.string(), z.number()),
+});
+
+const StudentProfileSchema = z.object({
+  id: z.string().or(z.object({ id: z.string() }).transform(v => v.id)).or(z.object({ student_id: z.string() }).transform(v => v.student_id)),
+  name: z.string().or(z.object({ name: z.string() }).transform(v => v.name)).or(z.object({ full_name: z.string() }).transform(v => v.full_name)).or(z.object({ displayName: z.string() }).transform(v => v.displayName)).or(z.object({ username: z.string() }).transform(v => v.username)).catch('Student'),
+  department: z.string().optional(),
+  section: z.string().optional(),
+  year: z.number().optional(),
+  roll_number: z.string().or(z.object({ username: z.string() }).transform(v => v.username)).optional(),
+});
+
+/** JSON numbers may be Infinity; z.number() accepts Infinity and breaks charting libs. */
+const portalNonNegFinite = z.coerce.number().finite().nonnegative().catch(0)
+
+const StudentPortalAttendanceRowSchema = z.object({
+  subject_name: z.string(),
+  attended: portalNonNegFinite,
+  total: portalNonNegFinite,
+  percentage: portalNonNegFinite,
+  eligibility: z.enum(['eligible', 'conditional', 'barred']).optional().nullable().transform(v => v || undefined),
+  lecture_count: z.number().finite().nonnegative().optional().nullable().transform(v => (v === null || v === undefined || !Number.isFinite(v) ? undefined : v)),
+  lecture_attended: z.number().finite().nonnegative().optional().nullable().transform(v => (v === null || v === undefined || !Number.isFinite(v) ? undefined : v)),
+  tutorial_count: z.number().finite().nonnegative().optional().nullable().transform(v => (v === null || v === undefined || !Number.isFinite(v) ? undefined : v)),
+  tutorial_attended: z.number().finite().nonnegative().optional().nullable().transform(v => (v === null || v === undefined || !Number.isFinite(v) ? undefined : v)),
+  practical_count: z.number().finite().nonnegative().optional().nullable().transform(v => (v === null || v === undefined || !Number.isFinite(v) ? undefined : v)),
+  practical_attended: z.number().finite().nonnegative().optional().nullable().transform(v => (v === null || v === undefined || !Number.isFinite(v) ? undefined : v)),
+});
+
+const StudentODRequestSchema = z.object({
+  id: z.string().or(z.object({ id: z.string() }).transform(v => v.id)).or(z.object({ request_id: z.string() }).transform(v => v.request_id)).catch(() => String(Math.random())),
+  event_name: z.string().or(z.object({ event_name: z.string() }).transform(v => v.event_name)).or(z.object({ title: z.string() }).transform(v => v.title)).catch('OD Request'),
+  status: z.enum(['pending', 'approved', 'rejected']).catch('pending'),
+  requested_at: z.string().or(z.object({ requested_at: z.string() }).transform(v => v.requested_at)).or(z.object({ created_at: z.string() }).transform(v => v.created_at)).catch(''),
+});
+
+const StudentEligibilitySchema = z.object({
+  overall_percentage: portalNonNegFinite.optional().default(0),
+  overall_status: z.enum(['eligible', 'conditional', 'barred']).catch('eligible'),
+  subjects: z.array(StudentPortalAttendanceRowSchema).catch([]).default([]),
+});
+
+export function adaptStudent(raw: unknown): Student {
+  return StudentSchema.parse(raw);
 }
 
-export function adaptPaginatedStudents(raw: unknown, context = 'students page'): PaginatedResponse<Student> {
-  const data = toObject(raw, context)
-
-  return {
-    items: requiredArray(data, 'items', context).map((entry, index) =>
-      adaptStudent(entry, `${context}.items[${index}]`)
-    ),
-    total: requiredNumber(data, 'total', context),
-    page: requiredNumber(data, 'page', context),
-    page_size: requiredNumber(data, 'page_size', context),
-    total_pages: requiredNumber(data, 'total_pages', context),
-  }
+export function adaptPaginatedStudents(raw: unknown): PaginatedResponse<Student> {
+  return PaginatedStudentsSchema.parse(raw);
 }
 
-export function adaptStudentStats(raw: unknown, context = 'student stats'): StudentStats {
-  const data = toObject(raw, context)
-
-  return {
-    total: requiredNumber(data, 'total', context),
-    face_enrolled: requiredNumber(data, 'face_enrolled', context),
-    pending_enrollment: requiredNumber(data, 'pending_enrollment', context),
-    by_department: toObject(data.by_department, `${context}.by_department`) as Record<string, number>,
-  }
+export function adaptStudentStats(raw: unknown): StudentStats {
+  return StudentStatsSchema.parse(raw);
 }
 
-export function adaptStudentProfile(raw: unknown, context = 'student profile'): StudentProfile {
-  const data = toObject(raw, context)
-
-  const id =
-    optionalString(data, 'id') ??
-    optionalString(data, 'student_id') ??
-    requiredString(data, 'id', context)
-
-  const name =
-    optionalString(data, 'name') ??
-    optionalString(data, 'full_name') ??
-    optionalString(data, 'displayName') ??
-    optionalString(data, 'username') ??
-    'Student'
-
-  return {
-    id,
-    name,
-    department: optionalString(data, 'department'),
-    section: optionalString(data, 'section'),
-    year: optionalNumber(data, 'year'),
-    roll_number: optionalString(data, 'roll_number') ?? optionalString(data, 'username'),
-  }
+export function adaptStudentProfile(raw: unknown): StudentProfile {
+  return StudentProfileSchema.parse(raw);
 }
 
-export function adaptStudentPortalAttendanceRow(
-  raw: unknown,
-  context = 'student attendance row'
-): StudentPortalAttendanceRow {
-  const data = toObject(raw, context)
-
-  return {
-    subject_name: requiredString(data, 'subject_name', context),
-    attended: requiredNumber(data, 'attended', context),
-    total: requiredNumber(data, 'total', context),
-    percentage: requiredNumber(data, 'percentage', context),
-    eligibility: optionalString(data, 'eligibility') as StudentPortalAttendanceRow['eligibility'],
-    lecture_count: optionalNumber(data, 'lecture_count'),
-    lecture_attended: optionalNumber(data, 'lecture_attended'),
-    tutorial_count: optionalNumber(data, 'tutorial_count'),
-    tutorial_attended: optionalNumber(data, 'tutorial_attended'),
-    practical_count: optionalNumber(data, 'practical_count'),
-    practical_attended: optionalNumber(data, 'practical_attended'),
-  }
+export function adaptStudentPortalAttendanceRow(raw: unknown): StudentPortalAttendanceRow {
+  return StudentPortalAttendanceRowSchema.parse(raw);
 }
 
-export function adaptStudentPortalAttendanceRows(
-  raw: unknown,
-  context = 'student attendance rows'
-): StudentPortalAttendanceRow[] {
-  if (!Array.isArray(raw)) {
-    throw new Error(`${context}: expected an array response`)
-  }
-  return raw.map((entry, index) => adaptStudentPortalAttendanceRow(entry, `${context}[${index}]`))
+export function adaptStudentPortalAttendanceRows(raw: unknown): StudentPortalAttendanceRow[] {
+  return z.array(StudentPortalAttendanceRowSchema).parse(raw);
 }
 
-export function adaptStudentODRequest(raw: unknown, context = 'student od request'): StudentODRequest {
-  const data = toObject(raw, context)
-  const id = optionalString(data, 'id') ?? optionalString(data, 'request_id') ?? String(Math.random())
-  const event_name = optionalString(data, 'event_name') ?? optionalString(data, 'title') ?? 'OD Request'
-  const rawStatus = optionalString(data, 'status') ?? 'pending'
-  const status: StudentODRequest['status'] =
-    rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending'
-  return {
-    id,
-    event_name,
-    status,
-    requested_at: optionalString(data, 'requested_at') ?? optionalString(data, 'created_at') ?? '',
-  }
+export function adaptStudentODRequest(raw: unknown): StudentODRequest {
+  return StudentODRequestSchema.parse(raw);
 }
 
-export function adaptStudentODRequests(raw: unknown, context = 'student od requests'): StudentODRequest[] {
-  if (!Array.isArray(raw)) {
-    throw new Error(`${context}: expected an array response`)
-  }
-  return raw.map((entry, index) => adaptStudentODRequest(entry, `${context}[${index}]`))
+export function adaptStudentODRequests(raw: unknown): StudentODRequest[] {
+  return z.array(StudentODRequestSchema).parse(raw);
 }
 
-export function adaptStudentEligibility(raw: unknown, context = 'student eligibility'): StudentEligibility {
-  const data = toObject(raw, context)
-
-  // subjects may be null early in the semester — treat as empty, not a crash
-  const subjectsRaw = Array.isArray(data.subjects) ? data.subjects : []
-
-  return {
-    overall_percentage: optionalNumber(data, 'overall_percentage') ?? 0,
-    overall_status: (() => {
-      const s = optionalString(data, 'overall_status')
-      if (s === 'eligible' || s === 'conditional' || s === 'barred') return s
-      return 'eligible'
-    })(),
-    subjects: subjectsRaw.map((entry: unknown, index: number) =>
-      adaptStudentPortalAttendanceRow(entry, `${context}.subjects[${index}]`)
-    ),
-  }
+export function adaptStudentEligibility(raw: unknown): StudentEligibility {
+  return StudentEligibilitySchema.parse(raw);
 }
