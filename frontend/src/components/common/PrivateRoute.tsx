@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { getAllowedRolesForPage } from '@/utils/roleGuard';
+import { decodeTokenRole } from '@/utils/jwt';
 import type { Role } from '@/types/api';
 import { track } from '@/utils/telemetry';
 
@@ -16,19 +17,7 @@ export const PrivateRoute = ({ children, allowedRoles, pageId, redirectTo = '/lo
   const location = useLocation();
   const resolvedAllowedRoles = allowedRoles ?? (pageId ? getAllowedRolesForPage(pageId) : undefined);
 
-  const tokenRole = (() => {
-    if (!token) return null;
-    try {
-      const payloadPart = token.split('.')[1];
-      if (!payloadPart) return null;
-      const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
-      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-      const payload = JSON.parse(atob(padded)) as { role?: Role };
-      return payload.role ?? null;
-    } catch {
-      return null;
-    }
-  })();
+  const tokenRole = token ? (decodeTokenRole(token) as Role | null) : null;
 
   const effectiveAuthenticated = isAuthenticated || !!token;
   const effectiveRole = role ?? tokenRole;

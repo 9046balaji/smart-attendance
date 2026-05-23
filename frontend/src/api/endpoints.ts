@@ -14,7 +14,6 @@ export const ENDPOINTS = {
   ATTENDANCE: {
     EVENTS: '/api/v1/attendance/events',
     OVERRIDE: '/api/v1/attendance/override',
-    MARK: '/api/v1/attendance/mark',
     MARK_BULK: '/api/v1/attendance/mark-bulk',
     OVERRIDE_RECORD: (id: string | number) => `/api/v1/attendance/${id}/override`,
     SUMMARY: '/api/v1/attendance/summary',
@@ -96,9 +95,7 @@ export const ENDPOINTS = {
     ENROLL: (sectionId: string, studentId: string) => `/api/v1/sections/${sectionId}/students/${studentId}/enroll-face`,
   },
   SECTION_ATTENDANCE: {
-    MARK: (sectionId: string, studentId?: string) => studentId 
-      ? `/api/v1/sections/${sectionId}/attendance/mark` 
-      : `/api/v1/sections/${sectionId}/attendance/mark`,
+    MARK: (sectionId: string) => `/api/v1/sections/${sectionId}/attendance/mark`,
     VERIFY: (sectionId: string) => `/api/v1/sections/${sectionId}/attendance/verify`,
     RECOGNIZE: (sectionId: string) => `/api/v1/sections/${sectionId}/attendance/recognize`,
     TODAY: (sectionId: string) => `/api/v1/sections/${sectionId}/attendance/today`,

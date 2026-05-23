@@ -22,12 +22,11 @@ export function useOverrideHistory(filters: OverrideHistoryFilters = {}) {
   const params = {
     page: filters.page ?? 1,
     per_page: filters.per_page ?? 20,
-    status: 'override',
   };
 
   return useQuery<PaginatedResponse<AttendanceEvent>>({
     queryKey: [...OVERRIDE_HISTORY_QUERY_KEY, params],
-    queryFn: async () => (await api.get(ENDPOINTS.ATTENDANCE.EVENTS, { params })).data,
+    queryFn: async () => (await api.get(ENDPOINTS.ATTENDANCE.OVERRIDE, { params })).data,
     select: (raw) => adaptPaginatedAttendanceEvents(raw, 'attendance.override-history'),
     staleTime: 20000,
     refetchOnWindowFocus: false,

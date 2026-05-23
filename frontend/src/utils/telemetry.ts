@@ -1,3 +1,5 @@
+import { decodeJwtPayload } from '@/utils/jwt';
+
 type TelemetryProperties = Record<string, unknown>;
 
 const FRONTEND_EVENTS_ENDPOINT = '/api/v1/audit/frontend-events';
@@ -10,20 +12,6 @@ function readPersistedToken(): string | null {
     const parsed = JSON.parse(raw) as { state?: { token?: unknown } };
     const token = parsed?.state?.token;
     return typeof token === 'string' && token ? token : null;
-  } catch {
-    return null;
-  }
-}
-
-function decodeJwtPayload(token: string): Record<string, unknown> | null {
-  try {
-    const parts = token.split('.');
-    if (parts.length < 2) return null;
-
-    const payloadPart = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const normalized = payloadPart.padEnd(Math.ceil(payloadPart.length / 4) * 4, '=');
-    const json = window.atob(normalized);
-    return JSON.parse(json) as Record<string, unknown>;
   } catch {
     return null;
   }

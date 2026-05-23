@@ -35,8 +35,15 @@ export function adaptUser(raw: unknown, context = 'user'): User {
   const data = toObject(raw, context)
   const displayName = normalizeDisplayName(data)
 
+  // Accept student_id, user_id, or id — whichever the backend returns
+  const id =
+    optionalString(data, 'id') ??
+    optionalString(data, 'student_id') ??
+    optionalString(data, 'user_id') ??
+    requiredString(data, 'id', context) // still throw with a clear message if truly absent
+
   return {
-    id: requiredString(data, 'id', context),
+    id,
     username: optionalString(data, 'username') ?? displayName,
     email: optionalString(data, 'email'),
     displayName,
@@ -74,4 +81,34 @@ export function adaptAuthUser(
 export function adaptAccessToken(raw: unknown, context = 'auth token response'): string {
   const data = toObject(raw, context)
   return requiredString(data, 'access_token', context)
+}
+
+/**
+ * Dedicated normaliser for student /me responses.
+ * The student login endpoint uses different field names (student_id, full_name)
+ * and the role is always 'student'.
+ */
+export function adaptStudentAuthUser(
+  raw: unknown,
+  context = 'student auth user'
+): AuthUser {
+  const data = toObject(raw, context)
+  const id =
+    optionalString(data, 'student_id') ??
+    optionalString(data, 'id') ??
+    requiredString(data, 'student_id', context) // clear error message
+  const name =
+    optionalString(data, 'name') ??
+    optionalString(data, 'full_name') ??
+    optionalString(data, 'displayName') ??
+    'Student'
+  return {
+    id,
+    username: optionalString(data, 'username') ?? id,
+    displayName: name,
+    role: 'student', // trust the login endpoint, not the field
+    is_active: optionalBoolean(data, 'is_active') ?? true,
+    department: optionalString(data, 'department'),
+    permissions: [],
+  }
 }

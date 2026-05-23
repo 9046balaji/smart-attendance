@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ENDPOINTS } from '@/api/endpoints';
 import { api } from '@/api/client';
+import { useAuthStore } from '@/store/authStore';
 import {
   adaptStudentEligibility,
   adaptStudentODRequests,
@@ -35,6 +36,15 @@ import type {
 } from './types';
 import { SECTION_LABELS } from './types';
 import { normalizeDailyAttendance } from './utils';
+
+function QueryError({ message }: { message: string }) {
+  return (
+    <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-6 text-center text-sm text-red-300">
+      <p className="font-medium mb-1">Could not load data</p>
+      <p className="text-xs text-red-400/70">{message}</p>
+    </div>
+  );
+}
 
 export default function StudentPortal() {
   const [activeSection, setActiveSection] = useState<PortalSection>('overview');
@@ -359,10 +369,21 @@ export default function StudentPortal() {
     </GlassCard>
   );
 
+  // ── Auth guard: Student Portal bypasses AppLayout, so call checkAuth here ──
+  useEffect(() => {
+    const { token, role, checkAuth } = useAuthStore.getState();
+    if (token && (role === 'student' || !role)) {
+      checkAuth().catch(() => {
+        // AuthListener will handle redirect
+      });
+    }
+  }, []);
+
   // Render active section
   const renderSection = () => {
     switch (activeSection) {
       case 'overview':
+        if (meQuery.isError) return <QueryError message="Unable to load your profile. Please refresh the page." />;
         return (
           <OverviewSection
             meData={meQuery.data}
@@ -377,6 +398,7 @@ export default function StudentPortal() {
         );
 
       case 'attendance':
+        if (attendanceQuery.isError) return <QueryError message="Attendance data unavailable. Please try again later." />;
         return (
           <AttendanceSection
             attendanceData={(attendanceQuery.data ?? []) as AttendanceTableRow[]}
@@ -391,6 +413,7 @@ export default function StudentPortal() {
         );
 
       case 'performance':
+        if (academicDataQuery.isError) return <QueryError message="Performance data could not be loaded." />;
         return (
           <PerformanceSection
             academicData={myAcademicData}
@@ -413,6 +436,7 @@ export default function StudentPortal() {
         );
 
       case 'od-requests':
+        if (odQuery.isError) return <QueryError message="OD request data unavailable. Please try again." />;
         return (
           <ODRequestsSection
             odRequests={odQuery.data ?? []}

@@ -1,11 +1,12 @@
 import { create } from 'zustand'
 import { persist, devtools } from 'zustand/middleware'
 import { api } from '@/api/client'
-import { setToken, clearToken } from '@/api/client'
-import { adaptAccessToken, adaptAuthUser } from '@/api/adapters'
+import { setToken, clearToken, setRefreshToken, clearRefreshToken } from '@/api/client'
+import { adaptAccessToken, adaptAuthUser, adaptStudentAuthUser } from '@/api/adapters'
 import { ENDPOINTS } from '@/api/endpoints'
 import type { AuthUser, LoginCredentials } from '@/types/api'
 import { track } from '@/utils/telemetry'
+import { decodeTokenRole, isTokenExpired } from '@/utils/jwt'
 
 interface AuthState {
   user: AuthUser | null
@@ -18,26 +19,12 @@ interface AuthState {
   login: (credentials: LoginCredentials) => Promise<void>
   studentLogin: (studentId: string, dob: string) => Promise<void>
   logout: () => Promise<void>
-  refreshToken: () => Promise<void>
   checkAuth: () => Promise<void>
   setUser: (user: AuthUser) => void
   setHasHydrated: (value: boolean) => void
 }
 
 type Role = AuthUser['role']
-
-const decodeJwtRole = (token: string): Role | null => {
-  try {
-    const payloadPart = token.split('.')[1]
-    if (!payloadPart) return null
-    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/')
-    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4)
-    const parsed = JSON.parse(atob(padded)) as { role?: Role }
-    return parsed.role ?? null
-  } catch {
-    return null
-  }
-}
 
 export const useAuthStore = create<AuthState>()(
   devtools(
@@ -62,8 +49,12 @@ export const useAuthStore = create<AuthState>()(
             })
 
             const access_token = adaptAccessToken(response.data, 'auth.login')
+            const refresh_token = response.data?.refresh_token
             set({ token: access_token })
             setToken(access_token)
+            if (refresh_token) {
+              setRefreshToken(refresh_token)
+            }
 
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
@@ -85,19 +76,23 @@ export const useAuthStore = create<AuthState>()(
         studentLogin: async (studentId: string, dob: string) => {
           set({ isLoading: true })
           try {
-            const response = await api.post('/api/v1/student/login', {
+            const response = await api.post(ENDPOINTS.STUDENT_PORTAL.LOGIN, {
               student_id: studentId,
               dob,
             })
 
             const access_token = adaptAccessToken(response.data, 'student.login')
+            const refresh_token = response.data?.refresh_token as string | undefined
             set({ token: access_token })
             setToken(access_token)
+            if (refresh_token) {
+              setRefreshToken(refresh_token)
+            }
 
             api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
-            const userResponse = await api.get('/api/v1/student/me')
-            const user = adaptAuthUser(userResponse.data, 'student.me')
+            const userResponse = await api.get(ENDPOINTS.STUDENT_PORTAL.ME)
+            const user = adaptStudentAuthUser(userResponse.data, 'student.me')
 
             set({
               user,
@@ -113,10 +108,14 @@ export const useAuthStore = create<AuthState>()(
 
         logout: async () => {
           track('auth.logout')
+          const { role } = get()
           try {
-            await api.post('/auth/logout')
+            const logoutUrl = role === 'student'
+              ? '/api/v1/student/logout'
+              : ENDPOINTS.AUTH.LOGOUT
+            await api.post(logoutUrl)
           } catch {
-            // Ignore logout errors
+            // Ignore logout errors — clear state regardless
           } finally {
             api.defaults.headers.common.Authorization = ''
             set({
@@ -127,27 +126,45 @@ export const useAuthStore = create<AuthState>()(
               isLoading: false,
             })
             clearToken()
+            clearRefreshToken()
           }
         },
 
         checkAuth: async () => {
           const { token, role } = get()
           if (!token) return
+
+          // Check local token expiry before making network calls
+          if (isTokenExpired(token)) {
+            get().logout()
+            return
+          }
           
           try {
             api.defaults.headers.common.Authorization = `Bearer ${token}`
-            const tokenRole = role ?? decodeJwtRole(token)
-            const primaryEndpoint = tokenRole === 'student' ? '/api/v1/student/me' : ENDPOINTS.AUTH.ME
-            let response
+            const tokenRole = role ?? (decodeTokenRole(token) as Role | null)
+            const isStudentSession = tokenRole === 'student'
+            const primaryEndpoint = isStudentSession
+              ? ENDPOINTS.STUDENT_PORTAL.ME
+              : ENDPOINTS.AUTH.ME
 
+            let response
             try {
               response = await api.get(primaryEndpoint)
             } catch {
-              // Fallback endpoint helps when persisted role is stale or missing.
-              response = await api.get(primaryEndpoint === ENDPOINTS.AUTH.ME ? '/api/v1/student/me' : ENDPOINTS.AUTH.ME)
+              // Do not fall back to the wrong role's endpoint.
+              // Student hitting /auth/me => 401 => infinite logout loop.
+              if (isStudentSession) {
+                get().logout()
+                return
+              }
+              // Staff: try student endpoint only if role was genuinely ambiguous
+              response = await api.get(ENDPOINTS.STUDENT_PORTAL.ME)
             }
 
-            const user = adaptAuthUser(response.data, 'auth.me')
+            const user = isStudentSession
+              ? adaptStudentAuthUser(response.data, 'checkAuth.student')
+              : adaptAuthUser(response.data, 'checkAuth.staff')
             set({
               user,
               role: user.role,
@@ -158,17 +175,7 @@ export const useAuthStore = create<AuthState>()(
           }
         },
 
-        refreshToken: async () => {
-          try {
-            const response = await api.post(ENDPOINTS.AUTH.REFRESH)
-            const access_token = adaptAccessToken(response.data, 'auth.refresh')
-            set({ token: access_token })
-            setToken(access_token)
-            api.defaults.headers.common.Authorization = `Bearer ${access_token}`
-          } catch (error) {
-            throw error
-          }
-        },
+
 
         setUser: (user: AuthUser) => {
           set({ user, role: user.role, isAuthenticated: !!user })
@@ -193,7 +200,7 @@ export const useAuthStore = create<AuthState>()(
             api.defaults.headers.common.Authorization = `Bearer ${state.token}`
             useAuthStore.setState({
               token: state.token,
-              role: state.role ?? decodeJwtRole(state.token),
+              role: state.role ?? (decodeTokenRole(state.token) as Role | null),
               isAuthenticated: true,
             })
           }

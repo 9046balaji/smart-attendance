@@ -8,7 +8,6 @@ import {
   optionalBoolean,
   optionalNumber,
   optionalString,
-  requiredEnum,
   requiredArray,
   requiredNumber,
   requiredString,
@@ -88,13 +87,25 @@ export function adaptStudentStats(raw: unknown, context = 'student stats'): Stud
 export function adaptStudentProfile(raw: unknown, context = 'student profile'): StudentProfile {
   const data = toObject(raw, context)
 
+  const id =
+    optionalString(data, 'id') ??
+    optionalString(data, 'student_id') ??
+    requiredString(data, 'id', context)
+
+  const name =
+    optionalString(data, 'name') ??
+    optionalString(data, 'full_name') ??
+    optionalString(data, 'displayName') ??
+    optionalString(data, 'username') ??
+    'Student'
+
   return {
-    id: requiredString(data, 'id', context),
-    name: requiredString(data, 'name', context),
+    id,
+    name,
     department: optionalString(data, 'department'),
     section: optionalString(data, 'section'),
     year: optionalNumber(data, 'year'),
-    roll_number: optionalString(data, 'roll_number'),
+    roll_number: optionalString(data, 'roll_number') ?? optionalString(data, 'username'),
   }
 }
 
@@ -131,11 +142,16 @@ export function adaptStudentPortalAttendanceRows(
 
 export function adaptStudentODRequest(raw: unknown, context = 'student od request'): StudentODRequest {
   const data = toObject(raw, context)
+  const id = optionalString(data, 'id') ?? optionalString(data, 'request_id') ?? String(Math.random())
+  const event_name = optionalString(data, 'event_name') ?? optionalString(data, 'title') ?? 'OD Request'
+  const rawStatus = optionalString(data, 'status') ?? 'pending'
+  const status: StudentODRequest['status'] =
+    rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending'
   return {
-    id: requiredString(data, 'id', context),
-    event_name: requiredString(data, 'event_name', context),
-    status: requiredEnum(data, 'status', ['pending', 'approved', 'rejected'], context),
-    requested_at: requiredString(data, 'requested_at', context),
+    id,
+    event_name,
+    status,
+    requested_at: optionalString(data, 'requested_at') ?? optionalString(data, 'created_at') ?? '',
   }
 }
 
@@ -149,12 +165,17 @@ export function adaptStudentODRequests(raw: unknown, context = 'student od reque
 export function adaptStudentEligibility(raw: unknown, context = 'student eligibility'): StudentEligibility {
   const data = toObject(raw, context)
 
-  const subjectsRaw = requiredArray(data, 'subjects', context)
+  // subjects may be null early in the semester — treat as empty, not a crash
+  const subjectsRaw = Array.isArray(data.subjects) ? data.subjects : []
 
   return {
-    overall_percentage: requiredNumber(data, 'overall_percentage', context),
-    overall_status: requiredEnum(data, 'overall_status', ['eligible', 'conditional', 'barred'], context),
-    subjects: subjectsRaw.map((entry, index) =>
+    overall_percentage: optionalNumber(data, 'overall_percentage') ?? 0,
+    overall_status: (() => {
+      const s = optionalString(data, 'overall_status')
+      if (s === 'eligible' || s === 'conditional' || s === 'barred') return s
+      return 'eligible'
+    })(),
+    subjects: subjectsRaw.map((entry: unknown, index: number) =>
       adaptStudentPortalAttendanceRow(entry, `${context}.subjects[${index}]`)
     ),
   }

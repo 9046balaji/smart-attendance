@@ -1,10 +1,12 @@
 import axios, { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
 import { ENDPOINTS } from '@/api/endpoints';
+import { decodeTokenRole } from '@/utils/jwt';
 import { getApiBaseUrl } from '@/api/baseUrl';
 
 const BYPASS_LOGIN_KEY = 'SMARTCLASS_DEV_BYPASS_LOGIN';
 
 function isBypassModeEnabled(): boolean {
+  if (!import.meta.env.DEV) return false; // dead code in production builds
   return window.localStorage.getItem(BYPASS_LOGIN_KEY) === 'on';
 }
 
@@ -13,19 +15,11 @@ export const getToken = (): string | null => localStorage.getItem('access_token'
 export const setToken = (token: string): void => localStorage.setItem('access_token', token);
 export const clearToken = (): void => localStorage.removeItem('access_token');
 
-const decodeTokenRole = (token: string | null): string | null => {
-  if (!token) return null;
-  try {
-    const payloadPart = token.split('.')[1];
-    if (!payloadPart) return null;
-    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-    const parsed = JSON.parse(atob(padded)) as { role?: string };
-    return parsed.role ?? null;
-  } catch {
-    return null;
-  }
-};
+export const getRefreshToken = (): string | null => localStorage.getItem('refresh_token');
+export const setRefreshToken = (token: string): void => localStorage.setItem('refresh_token', token);
+export const clearRefreshToken = (): void => localStorage.removeItem('refresh_token');
+
+// JWT decoding now uses the shared utility from '@/utils/jwt'
 
 const baseURL = getApiBaseUrl();
 
@@ -119,9 +113,16 @@ apiClient.interceptors.response.use(
     isRefreshing = true;
 
     try {
+      const refreshToken = getRefreshToken();
+      if (!refreshToken) {
+        clearToken();
+        window.dispatchEvent(new Event('auth:logout'));
+        return Promise.reject(new Error('No refresh token available'));
+      }
+
       const { data } = await axios.post<{ access_token: string }>(
         `${baseURL}${ENDPOINTS.AUTH.REFRESH}`,
-        {},
+        { refresh_token: refreshToken },
         { withCredentials: true }
       );
 
@@ -135,6 +136,7 @@ apiClient.interceptors.response.use(
     } catch (refreshError) {
       processQueue(refreshError, null);
       clearToken();
+      clearRefreshToken();
       window.dispatchEvent(new Event('auth:logout'));
       return Promise.reject(refreshError);
     } finally {

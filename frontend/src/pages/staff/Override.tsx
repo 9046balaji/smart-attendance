@@ -231,7 +231,7 @@ export default function Override() {
                     <th className="pb-2">Time</th>
                   </tr>
                 </thead>
-                <tbody className="text-black">
+                <tbody className="text-slate-700">
                   {historyRows.map((row) => (
                     <tr key={row.id} className="border-b border-white/5">
                       <td className="py-3">{row.student_name ?? row.student_id}</td>
