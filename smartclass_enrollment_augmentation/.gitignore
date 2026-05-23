@@ -4,6 +4,7 @@
 *.toc
 *.lof
 *.lot
+tests
 *.out
 *.bbl
 *.blg
