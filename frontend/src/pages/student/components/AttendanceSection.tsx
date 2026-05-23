@@ -5,6 +5,8 @@ import Badge from '@/components/ui/Badge';
 import { SubjectBar } from '@/components/charts/SubjectBar';
 import { LTPBreakdown, type LTPSubjectBreakdown } from '@/components/charts/LTPBreakdown';
 import type { AttendanceTableRow, SubjectBarRow, DailyAttendanceRow } from '../types';
+import { EligibilityBadge } from './EligibilityBadge';
+import { BookOpen } from 'lucide-react';
 
 interface AttendanceSectionProps {
   attendanceData: AttendanceTableRow[];
@@ -32,6 +34,17 @@ export function AttendanceSection({
   const visibleDailyRows = selectedDailyDate
     ? dailyReportData.filter((row) => row.date === selectedDailyDate)
     : dailyReportData;
+
+  // UI-10: Empty state when there's no attendance data at all
+  if (!isLoading && attendanceData.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-16 text-center">
+        <BookOpen className="w-12 h-12 text-muted opacity-40" />
+        <p className="text-muted text-sm font-medium">No attendance records yet</p>
+        <p className="text-xs text-slate-600">Records will appear once classes begin this semester.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -93,7 +106,12 @@ export function AttendanceSection({
             {
               key: 'percentage',
               header: 'Attendance %',
-              render: (row: AttendanceTableRow) => `${row.percentage}%`,
+              render: (row: AttendanceTableRow) => (
+                <span className="flex items-center gap-2">
+                  <span>{row.percentage}%</span>
+                  <EligibilityBadge percentage={row.percentage} />
+                </span>
+              ),
             },
             {
               key: 'eligibility',

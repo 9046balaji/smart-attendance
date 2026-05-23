@@ -83,9 +83,35 @@ apiClient.interceptors.response.use(
     const isAuthTokenRequest = requestUrl.includes(ENDPOINTS.AUTH.LOGIN) || requestUrl.includes(ENDPOINTS.STUDENT_PORTAL.LOGIN);
     const isRefreshRequest = requestUrl.includes(ENDPOINTS.AUTH.REFRESH);
 
-    // Student flow does not use the staff refresh-token endpoint.
+    // Student flow: try student-specific refresh first, then logout.
     if ((isStudentSession || isStudentRequest) && error.response?.status === 401) {
-      return Promise.reject(error);
+      if (originalRequest._retry) {
+        window.dispatchEvent(new Event('auth:logout'));
+        return Promise.reject(error);
+      }
+      const studentRefreshToken = getRefreshToken();
+      if (!studentRefreshToken) {
+        window.dispatchEvent(new Event('auth:logout'));
+        return Promise.reject(error);
+      }
+      originalRequest._retry = true;
+      try {
+        const { data } = await axios.post<{ access_token: string }>(
+          `${baseURL}${ENDPOINTS.STUDENT_PORTAL.REFRESH}`,
+          { refresh_token: studentRefreshToken }
+        );
+        const newToken = data.access_token;
+        setToken(newToken);
+        apiClient.defaults.headers.common.Authorization = `Bearer ${newToken}`;
+        originalRequest.headers = originalRequest.headers ?? {};
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        return apiClient(originalRequest);
+      } catch {
+        clearToken();
+        clearRefreshToken();
+        window.dispatchEvent(new Event('auth:logout'));
+        return Promise.reject(error);
+      }
     }
 
     if (error.response?.status !== 401 || originalRequest?._retry || isAuthTokenRequest || isRefreshRequest) {

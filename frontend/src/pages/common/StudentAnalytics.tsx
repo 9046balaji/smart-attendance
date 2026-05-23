@@ -29,6 +29,7 @@ import FilterBar from '@/components/ui/FilterBar';
 import Badge from '@/components/ui/Badge';
 import StudentDetailModal from '@/components/analytics/StudentDetailModal';
 import { useStudentAcademicAnalytics } from '@/hooks/useStudentAcademicAnalytics';
+import { toSafeNumber } from '@/utils/number';
 import type { StudentAcademicRecord } from '@/types/studentAcademic';
 
 const COLORS = ['#0891b2', '#16a34a', '#f59e0b', '#ef4444', '#a855f7', '#0ea5e9'];
@@ -172,10 +173,10 @@ export default function StudentAnalytics() {
     return {
       total: filteredStudents.length,
       avgAttendance: attendanceValues.length
-        ? Number((attendanceValues.reduce((sum, value) => sum + value, 0) / attendanceValues.length).toFixed(2))
+        ? toSafeNumber(attendanceValues.reduce((sum, value) => sum + value, 0) / attendanceValues.length)
         : 0,
       avgMarks: marksValues.length
-        ? Number((marksValues.reduce((sum, value) => sum + value, 0) / marksValues.length).toFixed(2))
+        ? toSafeNumber(marksValues.reduce((sum, value) => sum + value, 0) / marksValues.length)
         : 0,
       atRiskCount: filteredStudents.filter((student) => getRiskLevel(student) !== 'safe').length,
     };
@@ -322,18 +323,26 @@ export default function StudentAnalytics() {
                   <h3 className="font-sora text-sm font-semibold text-slate-900 uppercase tracking-wider">Section Distribution</h3>
                   <LayoutGrid className="h-4 w-4 text-slate-400" />
                 </div>
-                <div className="h-[280px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={sectionDistribution} dataKey="value" nameKey="name" outerRadius={100} innerRadius={60} paddingAngle={5}>
-                        {sectionDistribution.map((item, index) => (
-                          <Cell key={item.name} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Legend verticalAlign="bottom" align="center" iconType="circle" />
-                      <RechartsTooltip content={<ChartTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
+                <div className="h-[280px] flex items-center justify-center">
+                  {!sectionDistribution.length ? (
+                    <div className="text-center">
+                      <div className="w-32 h-32 rounded-full border-4 border-dashed border-slate-100 flex items-center justify-center mx-auto mb-3">
+                        <span className="text-xs text-slate-400 font-medium text-center px-4">No students matching filters</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie data={sectionDistribution} dataKey="value" nameKey="name" outerRadius={100} innerRadius={60} paddingAngle={5}>
+                          {sectionDistribution.map((item, index) => (
+                            <Cell key={item.name} fill={COLORS[index % COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Legend verticalAlign="bottom" align="center" iconType="circle" />
+                        <RechartsTooltip content={<ChartTooltip />} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  )}
                 </div>
               </GlassCard>
 

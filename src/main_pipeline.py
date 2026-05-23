@@ -715,7 +715,8 @@ if __name__ == "__main__":
     )
 
     parser = argparse.ArgumentParser(description="SmartClass Edge Node")
-    parser.add_argument("--config", default="/opt/smartclass/config/edge_config.yaml", help="Path to edge_config.yaml")
+    default_config = os.environ.get("EDGE_CONFIG_PATH", "./config/edge_config.yaml")
+    parser.add_argument("--config", default=default_config, help="Path to edge_config.yaml")
     args = parser.parse_args()
 
     pipeline = EdgePipeline(args.config)

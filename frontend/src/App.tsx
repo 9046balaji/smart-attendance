@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryCache } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { Toaster, toast } from 'react-hot-toast';
 import { lazy, Suspense } from 'react';
@@ -98,6 +98,16 @@ function AuthListener() {
 }
 
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error) => {
+      if (axios.isAxiosError(error)) {
+        // Skip 401 (handled by auth interceptor) and 404 (expected/handled locally)
+        if (error.response?.status === 401 || error.response?.status === 404) return;
+        const detail = (error.response?.data as { detail?: string })?.detail;
+        toast.error(detail || 'Failed to load data. Please refresh.');
+      }
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 30 * 1000, // 30 seconds

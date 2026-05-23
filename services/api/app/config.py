@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_API: str = "60/minute"
     RATE_LIMIT_EVENTS: str = "1000/minute"
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"
+    DISABLE_BUILTIN_WORKER: bool = False
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 

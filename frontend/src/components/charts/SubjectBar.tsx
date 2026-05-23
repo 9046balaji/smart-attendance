@@ -9,6 +9,7 @@ import {
   Cell,
   ReferenceLine,
 } from 'recharts'
+import { toSafeNumber } from '@/utils/number'
 import { SkeletonCard } from '@/components/ui/Skeleton'
 
 interface SubjectBarData {
@@ -47,7 +48,7 @@ const CustomTooltip = ({ active, payload }: {
   if (active && payload && payload.length) {
     const data = payload[0].payload
     const sessionType = SESSION_TYPE_BADGES[data.session_type]
-    const color = getBarColor(data.percentage)
+    const color = getBarColor(toSafeNumber(data.percentage))
     
     return (
       <div className="glass p-3 rounded-xl border border-[#00d4ff]/30 backdrop-blur-xl min-w-[180px]">
@@ -59,7 +60,7 @@ const CustomTooltip = ({ active, payload }: {
               className="font-bold"
               style={{ color }}
             >
-              {data.percentage}%
+              {toSafeNumber(data.percentage)}%
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -88,6 +89,7 @@ export const SubjectBar = ({ data, loading }: SubjectBarProps): JSX.Element => {
 
   const formattedData = data.map(item => ({
     ...item,
+    percentage: toSafeNumber(item.percentage),
     displayName: truncateText(item.subject_name, 20),
   }))
 

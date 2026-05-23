@@ -26,6 +26,7 @@ LABEL description="Edge face-recognition pipeline - SCRFD + ByteTrack + MobileFa
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
+    PIP_DEFAULT_TIMEOUT=100 \
     PYTHONPATH=/opt/smartclass/src
 
 ARG REQUIREMENTS_FILE=requirements.txt

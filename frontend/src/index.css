@@ -282,3 +282,12 @@ h1, h2, h3, h4, h5, h6 {
 .student-portal-light [class*="text-slate-400"] {
   color: #334155 !important;
 }
+
+/* UI-03: Hide scrollbar for sticky mobile tab bar */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
