@@ -202,3 +202,10 @@ async def start_redis_consumer() -> None:
 async def stop_redis_consumer() -> None:
     global _running
     _running = False
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    try:
+        asyncio.run(start_redis_consumer())
+    except KeyboardInterrupt:
+        logger.info("Redis consumer stopped manually.")

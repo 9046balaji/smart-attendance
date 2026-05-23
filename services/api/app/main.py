@@ -88,10 +88,12 @@ async def lifespan(app: FastAPI):
     except Exception as _sub_exc:
         logger.warning("Section FAISS subscriber start failed (non-fatal): %s", _sub_exc)
 
-    _consumer_task = asyncio.create_task(start_redis_consumer())
+    if not settings.DISABLE_BUILTIN_WORKER:
+        _consumer_task = asyncio.create_task(start_redis_consumer())
     _scheduler_task = asyncio.create_task(session_scheduler())
     yield
-    await stop_redis_consumer()
+    if not settings.DISABLE_BUILTIN_WORKER:
+        await stop_redis_consumer()
     if _consumer_task:
         _consumer_task.cancel()
     if _scheduler_task:
