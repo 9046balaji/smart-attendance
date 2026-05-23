@@ -1,9 +1,14 @@
 *.mp4
 
 .env
+.env.*
+!.env.example
 # *.npz
 index.faiss
-test*
+# test* — REMOVED: was ignoring ALL test files across the entire repo!
+# Only ignore specific test output artifacts:
+test_output/
+test_results/
 # *.ipynb
 NOTE.md
 data-elastic-search
@@ -45,7 +50,7 @@ photos testing/
 
 data
 scripts
-tests
+# tests  # COMMENTED OUT - Allow agent test directories
 _backup
 image-search-engine/assets/uploaded_images/*
 !image-search-engine/assets/uploaded_images/.gitkeep
@@ -54,9 +59,19 @@ image-search-engine/assets/uploaded_images/*
 *.pth
 *.pt
 *.onnx
+.pytest_cache/
+**/.pytest_cache/
+test_output/
+test_results/
+htmlcov/
+.coverage
+.coverage.*
+.cache/
+**/.cache/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
+**/__pycache__/
 *.py[cod]
 *$py.class
 
@@ -154,9 +169,9 @@ celerybeat.pid
 # SageMath parsed files
 *.sage.py
 
-# Environment variable
+# Environment variable (covered at top of file)
 # .env
-# .env*
+# .env.*
 
 # Environments
 .venv/
@@ -296,3 +311,134 @@ migrations/
 
 # BBDD
 *.db
+
+# ============================================================================
+# AGENT-SPECIFIC & TEST IGNORES (REFINED)
+# ============================================================================
+
+# 1. Tests & Quality Control (Keep agent test source files, ignore test artifacts)
+# Allow agent test source files but ignore test artifacts and cache
+# **/tests/  # COMMENTED OUT - Allow agent test source files
+# **/test/   # COMMENTED OUT - Allow agent test source files  
+**/test_*/
+**/_tests/
+# test_*.py  # COMMENTED OUT - Allow agent test source files
+# *_test.py  # COMMENTED OUT - Allow agent test source files
+# **/test_*.py  # COMMENTED OUT - Allow agent test source files
+# **/*_test.py  # COMMENTED OUT - Allow agent test source files
+**/conftest.py
+pytest.ini
+**/pytest.ini
+.pytest_cache/
+**/.pytest_cache/
+test_output/
+**/test_output/
+test_results/
+**/test_results/
+htmlcov/
+**/htmlcov/
+.coverage
+**/.coverage
+.coverage.*
+**/.coverage.*
+.cache/
+**/.cache/
+.tox/
+.nox/
+.hypothesis/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+
+# Additional pytest cache patterns
+*pytest*.pyc
+**/*pytest*.pyc
+
+# Ignore test artifacts in root and other non-agent directories
+/tests/
+/test/
+/test_*/
+test_*.py
+*_test.py
+
+# 2. Python Bytecode & Cache
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+
+# 3. Virtual Environments
+.venv/
+**/.venv/
+venv/
+**/venv/
+env/
+**/env/
+ENV/
+**/ENV/
+bin/
+**/bin/
+Include/
+**/Include/
+Lib/
+**/Lib/
+Scripts/
+**/Scripts/
+pyvenv.cfg
+**/pyvenv.cfg
+
+# 4. Logs & Monitoring Runtime
+*.log
+**/*.log
+logs/
+**/logs/
+monitoring/prometheus_data/
+monitoring/grafana_data/
+
+# 5. Local/Runtime Artifacts
+backup/
+**/backup/
+_backup/
+**/_backup/
+*.bak
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 6. Project-Specific Local Data
+photos/
+**/photos/
+data/
+**/data/
+!frontend/src/data/
+!smartclass_common/data/
+index.faiss
+*.index
+*.npy
+*.npz
+
+# 7. Model Binary Files (Large Files)
+*.pth
+*.pt
+*.onnx
+*.weights
+*.h5
+*.pb
+
+# 8. User Documentation & Reports (Local)
+NOTE.md
+fixes_needed.md
+walkthrough.md
+HACKATHON_PROJECT_REPORT.md
+PROJECT_AUDIT_REPORT.md
+AGENT_IMPLEMENTATION_STATUS.md
+TODO_MASTER_LIST.md
+IMPLEMENTATION_MASTER_PLAN.md
+AUDIT_QUICK_REFERENCE.md
+HOW_TO_RUN_PROJECT_AUDIT.md
+TEST_CREDENTIALS.md
