@@ -47,8 +47,11 @@ class AttendanceEvent:
     session_id:  str            # from timetable: "CSE-A_DataStructures_2025-07-14T09:00"
     camera_id:   str
     student_name: Optional[str] = None
-    consent_verified: bool = True
-    processing_basis: str = "consent"  # DPDP Article 4
+    # DPDP Act 2023 — processing basis changed to legitimate_interest (Article 7).
+    # Institutional justification: mandatory attendance requirement (VFSTR R22 regulations).
+    # consent_verified removed: field was always True and never actually checked.
+    processing_basis: str = "legitimate_interest"
+    institutional_justification: str = "mandatory_attendance_vfstr_r22"
 
 
 class EventSender:
@@ -78,6 +81,10 @@ class EventSender:
         self._redis_client: Optional["redis.Redis"] = None
         self._redis_lock   = threading.Lock()
         self._ssl_ctx      = self._build_ssl_context()
+
+        # Persistent SQLite connection (Q-3) + WAL mode (M-1)
+        self._db_conn: Optional[sqlite3.Connection] = None
+        self._db_lock  = threading.Lock()
 
         self._init_sqlite()
         self._start_retry_thread()
@@ -116,7 +123,7 @@ class EventSender:
                 "session_id": event.session_id,
                 "room_id": event.room_id,
                 "delivery": delivery_method,
-                "consent": bool(event.consent_verified),
+                "processing_basis": event.processing_basis,
             }
             _dir = os.path.dirname(self._audit_log_path)
             if _dir:
@@ -129,9 +136,9 @@ class EventSender:
     def get_offline_queue_depth(self) -> int:
         """Return current pending SQLite queue size for health/metrics reporting."""
         try:
-            con = sqlite3.connect(self._db_path, check_same_thread=False)
-            count = int(con.execute("SELECT COUNT(*) FROM pending_events").fetchone()[0])
-            con.close()
+            with self._db_lock:
+                con = self._get_db_conn()
+                count = int(con.execute("SELECT COUNT(*) FROM pending_events").fetchone()[0])
             return count
         except Exception as exc:
             logger.debug("Queue depth read failed: %s", exc)
@@ -214,6 +221,10 @@ class EventSender:
         if _dir:
             os.makedirs(_dir, exist_ok=True)
         con = sqlite3.connect(self._db_path, check_same_thread=False)
+        # M-1: WAL mode allows concurrent readers + one writer without blocking.
+        con.execute("PRAGMA journal_mode=WAL")
+        # M-1: Wait up to 5 seconds before raising 'database is locked'.
+        con.execute("PRAGMA busy_timeout=5000")
         con.execute("""
             CREATE TABLE IF NOT EXISTS pending_events (
                 id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -222,21 +233,38 @@ class EventSender:
                 retries  INTEGER NOT NULL DEFAULT 0
             )
         """)
+        # MI-3: Dead-letter table for events that exceeded MAX_RETRIES.
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS dead_events (
+                id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                payload   TEXT    NOT NULL,
+                created   REAL    NOT NULL,
+                failed_at REAL    NOT NULL
+            )
+        """)
         con.commit()
         con.close()
+
+    def _get_db_conn(self) -> sqlite3.Connection:
+        """Return the persistent SQLite connection, creating it if needed (Q-3)."""
+        if self._db_conn is None:
+            self._db_conn = sqlite3.connect(self._db_path, check_same_thread=False)
+            self._db_conn.execute("PRAGMA journal_mode=WAL")
+            self._db_conn.execute("PRAGMA busy_timeout=5000")
+        return self._db_conn
 
     def _sqlite_enqueue(self, payload: str) -> None:
         max_pending = self._queue_cfg.get("max_pending", 50000)
         try:
-            con = sqlite3.connect(self._db_path, check_same_thread=False)
-            count = con.execute("SELECT COUNT(*) FROM pending_events").fetchone()[0]
-            if count < max_pending:
-                con.execute("INSERT INTO pending_events (payload, created) VALUES (?, ?)",
-                            (payload, time.time()))
-                con.commit()
-            else:
-                logger.warning("Offline queue full (%d). Event dropped.", max_pending)
-            con.close()
+            with self._db_lock:
+                con = self._get_db_conn()
+                count = con.execute("SELECT COUNT(*) FROM pending_events").fetchone()[0]
+                if count < max_pending:
+                    con.execute("INSERT INTO pending_events (payload, created) VALUES (?, ?)",
+                                (payload, time.time()))
+                    con.commit()
+                else:
+                    logger.warning("Offline queue full (%d). Event dropped.", max_pending)
         except Exception as exc:
             logger.error("SQLite enqueue failed: %s", exc)
 
@@ -253,32 +281,62 @@ class EventSender:
         base_interval = float(self._queue_cfg.get("retry_interval_sec", 30))
         max_interval  = float(self._queue_cfg.get("max_backoff_sec", 300))
         interval      = base_interval
+        MAX_RETRIES   = 10  # MI-3: dead-letter after 10 failed attempts
 
         while True:
             time.sleep(interval)
             try:
-                con    = sqlite3.connect(self._db_path, check_same_thread=False)
-                rows   = con.execute(
-                    "SELECT id, payload FROM pending_events ORDER BY id LIMIT 100"
-                ).fetchall()
-                con.close()
+                with self._db_lock:
+                    con = self._get_db_conn()
+                    rows = con.execute(
+                        "SELECT id, payload, retries FROM pending_events ORDER BY id LIMIT 100"
+                    ).fetchall()
 
-                if not rows:
-                    interval = base_interval
-                    continue
+                    if not rows:
+                        interval = base_interval
+                        continue
 
-                sent_ids = []
-                for row_id, payload in rows:
-                    if self._try_redis(payload) or self._try_http(payload):
-                        sent_ids.append(row_id)
+                    sent_ids  = []
+                    dead_ids  = []
+
+                    for row_id, payload, retries in rows:
+                        if self._try_redis(payload) or self._try_http(payload):
+                            sent_ids.append(row_id)
+                        else:
+                            if retries >= MAX_RETRIES:
+                                logger.error(
+                                    "Event id=%d exceeded max retries (%d) — moving to dead_events",
+                                    row_id, MAX_RETRIES,
+                                )
+                                dead_ids.append(row_id)
+
+                    if sent_ids:
+                        placeholders = ",".join("?" * len(sent_ids))
+                        con.execute(f"DELETE FROM pending_events WHERE id IN ({placeholders})",
+                                    sent_ids)
+
+                    if dead_ids:
+                        ph_d = ",".join("?" * len(dead_ids))
+                        con.execute(
+                            f"INSERT INTO dead_events (payload, created, failed_at) "
+                            f"SELECT payload, created, ? FROM pending_events WHERE id IN ({ph_d})",
+                            [time.time()] + dead_ids,
+                        )
+                        con.execute(f"DELETE FROM pending_events WHERE id IN ({ph_d})", dead_ids)
+
+                    # Increment retries for remaining rows (not sent, not dead-lettered)
+                    remaining_ids = [r for r, _, _ in rows
+                                     if r not in sent_ids and r not in dead_ids]
+                    if remaining_ids:
+                        ph_r = ",".join("?" * len(remaining_ids))
+                        con.execute(
+                            f"UPDATE pending_events SET retries = retries + 1 WHERE id IN ({ph_r})",
+                            remaining_ids,
+                        )
+
+                    con.commit()
 
                 if sent_ids:
-                    con = sqlite3.connect(self._db_path, check_same_thread=False)
-                    placeholders = ",".join("?" * len(sent_ids))
-                    con.execute(f"DELETE FROM pending_events WHERE id IN ({placeholders})",
-                                sent_ids)
-                    con.commit()
-                    con.close()
                     logger.info("Flushed %d queued events.", len(sent_ids))
                     interval = base_interval   # success → reset backoff
                 else:

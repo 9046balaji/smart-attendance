@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import threading
+import time
 from dataclasses import dataclass
 from typing import Optional
 
@@ -70,6 +71,45 @@ class FAISSIndex:
     script and hot-reloaded here without restarting the pipeline.
     """
 
+    # X-2 fix: erasure log filename derived from the index path.
+    # Persists _removed_student_ids across restarts so DPDP erasure requests survive crashes.
+    @staticmethod
+    def _erasure_log_path(index_path: str) -> str:
+        base = os.path.splitext(index_path)[0]
+        return base + "_erasure_log.json"
+
+    def _load_erasure_log(self) -> set[str]:
+        """Load persisted erasure log from disk. Returns empty set on any error."""
+        path = self._erasure_log_path(self._index_path)
+        if not os.path.exists(path):
+            return set()
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                return set(data)
+            return set(data.get("removed_ids", []))
+        except Exception as exc:
+            logger.warning("Failed to load erasure log from %s: %s", path, exc)
+            return set()
+
+    def _save_erasure_log(self) -> None:
+        """Atomically write erasure log to disk. Must be called under self._lock."""
+        path = self._erasure_log_path(self._index_path)
+        tmp = path + ".tmp"
+        try:
+            payload = {
+                "removed_ids": sorted(self._removed_student_ids),
+                "updated_at": time.time(),
+                "count": len(self._removed_student_ids),
+            }
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(payload, f, indent=2)
+            os.replace(tmp, path)
+            logger.info("Erasure log persisted: %d IDs at %s", len(self._removed_student_ids), path)
+        except Exception as exc:
+            logger.error("Failed to persist erasure log to %s: %s", path, exc)
+
     def __init__(self, index_path: str, student_map_path: str,
                  cosine_threshold: float = 0.65,
                  expected_model: Optional[str] = None,
@@ -88,7 +128,13 @@ class FAISSIndex:
         self._student_roll_numbers: list[str] = []
         self._student_branches: list[str] = []
         self._student_sections: list[str] = []
-        self._removed_student_ids: set[str] = set()
+        # X-2 fix: load persisted erasure log at startup so DPDP erasure survives restarts
+        self._removed_student_ids: set[str] = self._load_erasure_log()
+        if self._removed_student_ids:
+            logger.info(
+                "Loaded %d persisted erasure IDs from log",
+                len(self._removed_student_ids),
+            )
         self._section_index: Optional[faiss.Index] = None
         self._section_student_ids: list[str] = []
         self._section_student_names: list[str] = []
@@ -590,15 +636,26 @@ class FAISSIndex:
 
     def remove_student(self, student_id: str) -> bool:
         """
-        Right to erasure: mark one student as removed in-memory.
+        Right to erasure: mark one student as removed in-memory AND persist to disk.
 
-        Note: removing from persisted .faiss/.json requires a full rebuild.
+        X-2 fix: erasure now survives process restarts via _erasure_log.json.
+        Note: the student vector remains in the .faiss file until a full index rebuild;
+        however, _removed_student_ids is checked on every search and get_student_name()
+        call, so they will never be returned in results.
         """
         with self._lock:
-            if student_id not in self._student_ids:
-                return False
+            if student_id not in self._student_ids and student_id not in self._removed_student_ids:
+                logger.warning(
+                    "remove_student: student_id='%s' not found in index. Recording erasure anyway.",
+                    student_id,
+                )
             self._removed_student_ids.add(student_id)
-            logger.info("FAISS erase request applied for student_id=%s", student_id)
+            # X-2: persist immediately so erasure survives restarts
+            self._save_erasure_log()
+            logger.info(
+                "FAISS erase request applied and persisted for student_id=%s",
+                student_id,
+            )
             return True
 
     def is_enrolled(self, student_id: str) -> bool:

@@ -12,6 +12,21 @@ from ..database import get_db
 router = APIRouter(tags=["Student Portal"])
 
 
+# ── Browser Extension Stubs (Fatkun, etc.) ────────────────────────────────────
+
+@router.post("/api/ext/activate", include_in_schema=False)
+async def extension_stub_activate():
+    """Stub to suppress 404 logs from browser extensions like Fatkun."""
+    return {"status": "ok", "source": "SmartClass API Stub"}
+
+
+@router.post("/api/ext/auth-token", include_in_schema=False)
+async def extension_stub_auth_token():
+    """Stub to suppress 404 logs from browser extensions like Fatkun."""
+    return {"status": "ok", "token": "stub-token-for-extension"}
+
+
+
 class StudentLoginIn(BaseModel):
     student_id: str
     dob: str  # YYYY-MM-DD

@@ -197,7 +197,7 @@ class DatabaseManager:
         quality_score: float = 0.0,
         variant_count: int = 0,
         source_img_hash: str = "",
-        model_version: str = "w600k_mbf.onnx",
+        model_version: str = "",
         session_version: int = 1,
     ) -> int:
         """Insert face embedding rows for a student in a single transaction.
@@ -288,44 +288,45 @@ class DatabaseManager:
         Raises:
             ValueError: If the section path is not found in the database.
         """
-        with Session(self._engine) as session:
-            node_stmt = select(OrganizationNode).where(
-                OrganizationNode.full_path == section_path
-            )
-            node = session.execute(node_stmt).scalar_one_or_none()
-            if node is None:
-                raise ValueError(
-                    f"Section not found in database: '{section_path}'. "
-                    f"Run enrollment first with --target {section_path}"
+        with self._lock:
+            with Session(self._engine) as session:
+                node_stmt = select(OrganizationNode).where(
+                    OrganizationNode.full_path == section_path
                 )
+                node = session.execute(node_stmt).scalar_one_or_none()
+                if node is None:
+                    raise ValueError(
+                        f"Section not found in database: '{section_path}'. "
+                        f"Run enrollment first with --target {section_path}"
+                    )
 
-            # Get all active students in this section
-            student_stmt = select(Student).where(
-                and_(
-                    Student.section_id == node.id,
-                    Student.is_active == True,  # noqa: E712
-                )
-            )
-            students = session.execute(student_stmt).scalars().all()
-
-            result: list[tuple[Student, list[np.ndarray]]] = []
-            for student in students:
-                emb_stmt = select(FaceEmbedding).where(
+                # Get all active students in this section
+                student_stmt = select(Student).where(
                     and_(
-                        FaceEmbedding.student_id == student.student_id,
-                        FaceEmbedding.is_active == True,  # noqa: E712
+                        Student.section_id == node.id,
+                        Student.is_active == True,  # noqa: E712
                     )
                 )
-                emb_rows = session.execute(emb_stmt).scalars().all()
-                emb_arrays = [
-                    np.array(row.vector, dtype=np.float32) for row in emb_rows
-                ]
+                students = session.execute(student_stmt).scalars().all()
 
-                # Detach from session
-                session.expunge(student)
-                result.append((student, emb_arrays))
+                result: list[tuple[Student, list[np.ndarray]]] = []
+                for student in students:
+                    emb_stmt = select(FaceEmbedding).where(
+                        and_(
+                            FaceEmbedding.student_id == student.student_id,
+                            FaceEmbedding.is_active == True,  # noqa: E712
+                        )
+                    )
+                    emb_rows = session.execute(emb_stmt).scalars().all()
+                    emb_arrays = [
+                        np.array(row.vector, dtype=np.float32) for row in emb_rows
+                    ]
 
-            return result
+                    # Detach from session
+                    session.expunge(student)
+                    result.append((student, emb_arrays))
+
+                return result
 
     def get_student(self, student_id: str) -> Optional["Student"]:
         """Look up a student by institution ID.
@@ -333,12 +334,13 @@ class DatabaseManager:
         Returns the Student ORM object (detached) or None if not found.
         Useful for incremental enrollment checks (skip already-enrolled students).
         """
-        with Session(self._engine) as session:
-            stmt = select(Student).where(Student.student_id == student_id)
-            student = session.execute(stmt).scalar_one_or_none()
-            if student is not None:
-                session.expunge(student)
-            return student
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = select(Student).where(Student.student_id == student_id)
+                student = session.execute(stmt).scalar_one_or_none()
+                if student is not None:
+                    session.expunge(student)
+                return student
 
     def get_students_in_subtree(
         self, section_path: str
@@ -357,38 +359,39 @@ class DatabaseManager:
         Returns:
             List of detached Student objects.
         """
-        with Session(self._engine) as session:
-            if section_path.upper() == "ALL":
-                # All active students
-                node_ids_stmt = select(OrganizationNode.id)
-            else:
-                section_path = section_path.strip().strip("/")
-                # All nodes whose full_path starts with the given prefix
-                node_ids_stmt = select(OrganizationNode.id).where(
-                    or_(
-                        OrganizationNode.full_path == section_path,
-                        OrganizationNode.full_path.like(f"{section_path}/%"),
+        with self._lock:
+            with Session(self._engine) as session:
+                if section_path.upper() == "ALL":
+                    # All active students
+                    node_ids_stmt = select(OrganizationNode.id)
+                else:
+                    section_path = section_path.strip().strip("/")
+                    # All nodes whose full_path starts with the given prefix
+                    node_ids_stmt = select(OrganizationNode.id).where(
+                        or_(
+                            OrganizationNode.full_path == section_path,
+                            OrganizationNode.full_path.like(f"{section_path}/%"),
+                        )
+                    )
+
+                node_ids = [row[0] for row in session.execute(node_ids_stmt).all()]
+
+                if not node_ids:
+                    return []
+
+                student_stmt = select(Student).where(
+                    and_(
+                        Student.section_id.in_(node_ids),
+                        Student.is_active == True,  # noqa: E712
                     )
                 )
+                students = session.execute(student_stmt).scalars().all()
 
-            node_ids = [row[0] for row in session.execute(node_ids_stmt).all()]
-
-            if not node_ids:
-                return []
-
-            student_stmt = select(Student).where(
-                and_(
-                    Student.section_id.in_(node_ids),
-                    Student.is_active == True,  # noqa: E712
-                )
-            )
-            students = session.execute(student_stmt).scalars().all()
-
-            result = []
-            for s in students:
-                session.expunge(s)
-                result.append(s)
-            return result
+                result = []
+                for s in students:
+                    session.expunge(s)
+                    result.append(s)
+                return result
 
     def get_active_embedding_rows_for_target(
         self,
@@ -405,66 +408,68 @@ class DatabaseManager:
             - session_version: int
             - timestamp: ISO string
         """
-        with Session(self._engine) as session:
-            if section_path.upper() == "ALL":
-                node_ids_stmt = select(OrganizationNode.id)
-            else:
-                section_path = section_path.strip().strip("/")
-                node_ids_stmt = select(OrganizationNode.id).where(
-                    or_(
-                        OrganizationNode.full_path == section_path,
-                        OrganizationNode.full_path.like(f"{section_path}/%"),
+        with self._lock:
+            with Session(self._engine) as session:
+                if section_path.upper() == "ALL":
+                    node_ids_stmt = select(OrganizationNode.id)
+                else:
+                    section_path = section_path.strip().strip("/")
+                    node_ids_stmt = select(OrganizationNode.id).where(
+                        or_(
+                            OrganizationNode.full_path == section_path,
+                            OrganizationNode.full_path.like(f"{section_path}/%"),
+                        )
                     )
-                )
 
-            node_ids = [row[0] for row in session.execute(node_ids_stmt).all()]
-            if not node_ids:
-                return {}
+                node_ids = [row[0] for row in session.execute(node_ids_stmt).all()]
+                if not node_ids:
+                    return {}
 
-            stmt = (
-                select(FaceEmbedding)
-                .join(Student, Student.student_id == FaceEmbedding.student_id)
-                .where(
-                    and_(
-                        Student.section_id.in_(node_ids),
-                        Student.is_active == True,  # noqa: E712
-                        FaceEmbedding.is_active == True,  # noqa: E712
+                stmt = (
+                    select(FaceEmbedding)
+                    .join(Student, Student.student_id == FaceEmbedding.student_id)
+                    .where(
+                        and_(
+                            Student.section_id.in_(node_ids),
+                            Student.is_active == True,  # noqa: E712
+                            FaceEmbedding.is_active == True,  # noqa: E712
+                        )
                     )
+                    .order_by(FaceEmbedding.student_id, FaceEmbedding.session_version)
                 )
-                .order_by(FaceEmbedding.student_id, FaceEmbedding.session_version)
-            )
-            rows = session.execute(stmt).scalars().all()
+                rows = session.execute(stmt).scalars().all()
 
-            result: dict[str, list[dict]] = {}
-            for row in rows:
-                sid = row.student_id
-                if sid not in result:
-                    result[sid] = []
+                result: dict[str, list[dict]] = {}
+                for row in rows:
+                    sid = row.student_id
+                    if sid not in result:
+                        result[sid] = []
 
-                timestamp = ""
-                if row.session_timestamp is not None:
-                    timestamp = row.session_timestamp.isoformat()
+                    timestamp = ""
+                    if row.session_timestamp is not None:
+                        timestamp = row.session_timestamp.isoformat()
 
-                result[sid].append(
-                    {
-                        "vector": np.array(row.vector, dtype=np.float32),
-                        "session_version": int(row.session_version or 1),
-                        "timestamp": timestamp,
-                    }
-                )
-            return result
+                    result[sid].append(
+                        {
+                            "vector": np.array(row.vector, dtype=np.float32),
+                            "session_version": int(row.session_version or 1),
+                            "timestamp": timestamp,
+                        }
+                    )
+                return result
 
     def get_student_section_path(self, student_id: str) -> Optional[str]:
         """Return the current section full_path for a student, if any."""
-        with Session(self._engine) as session:
-            stmt = select(Student).where(Student.student_id == student_id)
-            student = session.execute(stmt).scalar_one_or_none()
-            if student is None or student.section_id is None:
-                return None
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = select(Student).where(Student.student_id == student_id)
+                student = session.execute(stmt).scalar_one_or_none()
+                if student is None or student.section_id is None:
+                    return None
 
-            node_stmt = select(OrganizationNode).where(OrganizationNode.id == student.section_id)
-            node = session.execute(node_stmt).scalar_one_or_none()
-            return node.full_path if node is not None else None
+                node_stmt = select(OrganizationNode).where(OrganizationNode.id == student.section_id)
+                node = session.execute(node_stmt).scalar_one_or_none()
+                return node.full_path if node is not None else None
 
     def move_student_to_section(
         self,
@@ -588,15 +593,28 @@ class DatabaseManager:
         self, student_id: str
     ) -> list[np.ndarray]:
         """Return all active embedding vectors for one student (all sessions)."""
-        with Session(self._engine) as session:
-            stmt = select(FaceEmbedding).where(
-                and_(
-                    FaceEmbedding.student_id == student_id,
-                    FaceEmbedding.is_active == True,  # noqa: E712
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = select(FaceEmbedding).where(
+                    and_(
+                        FaceEmbedding.student_id == student_id,
+                        FaceEmbedding.is_active == True,  # noqa: E712
+                    )
                 )
-            )
-            rows = session.execute(stmt).scalars().all()
-            return [np.array(row.vector, dtype=np.float32) for row in rows]
+                rows = session.execute(stmt).scalars().all()
+                return [np.array(row.vector, dtype=np.float32) for row in rows]
+
+    def get_enrolled_student_ids(self) -> set[str]:
+        """Return the set of all student_ids that have at least one record.
+
+        Used by enroll_batch_incremental() to skip already-enrolled students
+        in a single batch query instead of N individual lookups (Q-3).
+        """
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = select(Student.student_id)
+                rows = session.execute(stmt).scalars().all()
+                return set(rows)
 
     # ──────────────────────────────────────────────────────────────────────────
     # SESSION MANAGEMENT

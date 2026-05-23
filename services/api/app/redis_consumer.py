@@ -69,6 +69,7 @@ async def _consume(pool) -> None:
                             payload_str = fields.get("payload") or fields.get(b"payload")
                             if not payload_str:
                                 logger.warning("Skipping Redis event with empty payload: %s", msg_id)
+                                await pool.xack(stream, group, msg_id)
                                 continue
                             if isinstance(payload_str, bytes):
                                 payload_str = payload_str.decode()
@@ -76,6 +77,7 @@ async def _consume(pool) -> None:
                             evt = json.loads(payload_str)
                             if (evt.get("edge_sig_algo") or "HMAC-SHA256") != "HMAC-SHA256":
                                 logger.warning("Skipping event %s due to unsupported signature algo", msg_id)
+                                await pool.xack(stream, group, msg_id)
                                 continue
 
                             key_row = await db.execute(
@@ -97,6 +99,7 @@ async def _consume(pool) -> None:
                                     msg_id,
                                     evt.get("device_id"),
                                 )
+                                await pool.xack(stream, group, msg_id)
                                 continue
 
                             if not verify_event_signature(
@@ -108,6 +111,7 @@ async def _consume(pool) -> None:
                                     "Skipping event %s due to invalid HMAC signature",
                                     msg_id,
                                 )
+                                await pool.xack(stream, group, msg_id)
                                 continue
 
                             event_hash = evt.get("event_hash") or _build_event_hash(evt)
@@ -175,14 +179,33 @@ async def start_redis_consumer() -> None:
     if not _REDIS_AVAILABLE:
         logger.warning("redis.asyncio not available — skipping stream consumer")
         return
+    # M-7 fix: guard against double-start (e.g. lifespan re-entry or test re-init)
+    if _running:
+        logger.warning("Redis consumer already running — ignoring duplicate start call")
+        return
     _running = True
     try:
-        pool = aioredis.from_url(settings.redis_url, decode_responses=True)
+        pool = aioredis.from_url(
+            settings.redis_url,
+            decode_responses=True,
+            socket_connect_timeout=5,
+            socket_timeout=5,
+        )
         await _consume(pool)
     except Exception as exc:
         logger.error("Redis consumer failed to start: %s", exc)
+    finally:
+        _running = False
+
 
 
 async def stop_redis_consumer() -> None:
     global _running
     _running = False
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    try:
+        asyncio.run(start_redis_consumer())
+    except KeyboardInterrupt:
+        logger.info("Redis consumer stopped manually.")

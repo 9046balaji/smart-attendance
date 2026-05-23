@@ -65,46 +65,83 @@ class EnsembleFaceSystem:
 
     def reload_index(self):
         """Standard reload interface for edge node."""
-        if hasattr(self, 'variants_dir'):
-            self.indices, self.student_ids = self._build_dual_faiss(self.variants_dir)
+        # MI-5 fix: validate variants_dir before rebuilding to prevent accidentally
+        # clearing the active index when the path is empty or non-existent.
+        variants_dir = getattr(self, 'variants_dir', None)
+        if not variants_dir:
+            logger.warning("reload_index: variants_dir not set — skipping rebuild")
+            return
+        if not os.path.isdir(variants_dir):
+            logger.error(
+                "reload_index: variants_dir '%s' does not exist — skipping rebuild",
+                variants_dir,
+            )
+            return
+        npy_files = [f for f in os.listdir(variants_dir)
+                     if os.path.isdir(os.path.join(variants_dir, f))]
+        if not npy_files:
+            logger.warning(
+                "reload_index: variants_dir '%s' is empty — skipping rebuild to avoid clearing index",
+                variants_dir,
+            )
+            return
+        self.indices, self.student_ids = self._build_dual_faiss(variants_dir)
         if os.path.exists(self.student_csv):
             with open(self.student_csv, 'r', encoding='utf-8') as f:
                 for row in csv.DictReader(f):
                     sid = row.get("student_id", "")
                     if sid:
                         self.student_meta[sid] = row.get("name", row.get("student_name", sid))
-        logger.info("Ensemble FAISS reloaded.")
+        logger.info("Ensemble FAISS reloaded from %s.", variants_dir)
 
     def _load_adaface(self, model_dir: str):
         if not os.path.exists(model_dir):
             logger.warning(f"AdaFace dir {model_dir} not found. Running ONLY MFN.")
             return None
-            
-        model_dir = str(model_dir)
+
+        model_dir = os.path.abspath(str(model_dir))
         model_yaml = os.path.join(model_dir, "pretrained_model", "model.yaml")
         model_pt   = os.path.join(model_dir, "pretrained_model", "model.pt")
-        cwd = os.getcwd()
-        os.chdir(model_dir)
-        sys.path.insert(0, model_dir)
+
+        # Use importlib to load from explicit path — no CWD mutation
+        import importlib.util
         try:
+            # Load the models module from the adaface directory
+            models_init_path = os.path.join(model_dir, "models", "__init__.py")
+            if not os.path.exists(models_init_path):
+                logger.error(f"AdaFace models module not found at {models_init_path}")
+                return None
+
+            spec = importlib.util.spec_from_file_location("adaface_models", models_init_path)
+            adaface_models = importlib.util.module_from_spec(spec)
+
+            # Add the model directory to sys.path so submodules can be found
+            if model_dir not in sys.path:
+                sys.path.insert(0, model_dir)
+
+            # Execute the module
+            spec.loader.exec_module(adaface_models)
+
+            # Now import and use get_model
             from omegaconf import OmegaConf
-            from models import get_model
             cfg = OmegaConf.load(model_yaml)
-            model = get_model(cfg)
-            os.chdir(model_dir)
+            model = adaface_models.get_model(cfg)
             model.load_state_dict_from_path(model_pt)
             model.eval()
             if torch.cuda.is_available():
                 model = model.cuda()
-            logger.info(f"AdaFace loaded: {model.num_parameters()/1e6:.1f}M params")
+            logger.info("AdaFace loaded: %.1fM params", model.num_parameters() / 1e6)
+            return model
         except Exception as e:
             logger.error(f"Failed to load AdaFace: {e}")
-            model = None
+            return None
         finally:
-            os.chdir(cwd)
-            try: sys.path.remove(model_dir) 
-            except: pass
-        return model
+            # Clean up sys.path - remove the model_dir if we added it
+            try:
+                while model_dir in sys.path:
+                    sys.path.remove(model_dir)
+            except ValueError:
+                pass  # Already removed or not present
 
     def _embed_ada(self, crop_bgr: np.ndarray, kps=None) -> np.ndarray:
         if self.adaface is None: return None

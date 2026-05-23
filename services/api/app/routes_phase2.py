@@ -535,7 +535,7 @@ async def get_defaulters(
     section: Optional[str] = None,
     semester: Optional[int] = None,
     threshold: float = Query(75.0, ge=0, le=100),
-    export_format: str = Query("json", regex="^(json|xlsx)$"),
+    export_format: str = Query("json", pattern="^(json|xlsx)$"),
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -584,7 +584,7 @@ async def get_exam_eligibility(
     year: int = Query(..., ge=1, le=4),
     section: str = Query(...),
     semester: int = Query(..., ge=1, le=8),
-    export_format: str = Query("json", regex="^(json|xlsx)$"),
+    export_format: str = Query("json", pattern="^(json|xlsx)$"),
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -969,18 +969,26 @@ async def list_od_requests(
     db: AsyncSession = Depends(get_db),
 ):
     """List OD requests with optional filters."""
+    # Q-2 fix: build WHERE clause from a literal-only allow-list.
+    # Values are always bound as named parameters; no user input ever enters the SQL string.
     clauses = []
     params: dict = {"limit": limit, "offset": offset}
     if student_id:
         clauses.append("student_id = :student_id")
         params["student_id"] = student_id
     if status:
+        # Validate status against known values to prevent dirty data in the filter
+        _VALID_OD_STATUSES = {"pending", "faculty_approved", "hod_approved", "rejected"}
+        if status not in _VALID_OD_STATUSES:
+            raise HTTPException(400, f"Invalid status filter '{status}'. "
+                                     f"Must be one of: {sorted(_VALID_OD_STATUSES)}")
         clauses.append("status = :status")
         params["status"] = status
 
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    # Safe: 'where' contains only literal strings from the allow-list above, never user input.
     result = await db.execute(
-        text(f"SELECT * FROM od_requests{where} ORDER BY created_at DESC LIMIT :limit OFFSET :offset"),
+        text("SELECT * FROM od_requests" + where + " ORDER BY created_at DESC LIMIT :limit OFFSET :offset"),
         params,
     )
     return [_serialize_od_request(r) for r in result.mappings().all()]
@@ -1101,6 +1109,7 @@ async def list_condonation_requests(
     db: AsyncSession = Depends(get_db),
 ):
     """List condonation requests with optional filters."""
+    # Q-2 fix: clause names are all literal strings; values are always named parameters.
     clauses = []
     params: dict = {"limit": limit, "offset": offset}
     if student_id:
@@ -1110,12 +1119,17 @@ async def list_condonation_requests(
         clauses.append("subject_id = :subject_id")
         params["subject_id"] = subject_id
     if hod_decision:
+        _VALID_DECISIONS = {"pending", "approved", "rejected"}
+        if hod_decision not in _VALID_DECISIONS:
+            raise HTTPException(400, f"Invalid hod_decision filter '{hod_decision}'. "
+                                     f"Must be one of: {sorted(_VALID_DECISIONS)}")
         clauses.append("hod_decision = :hod_decision")
         params["hod_decision"] = hod_decision
 
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    # Safe: 'where' contains only literal strings from the allow-list above, never user input.
     result = await db.execute(
-        text(f"SELECT * FROM condonation_requests{where} ORDER BY created_at DESC LIMIT :limit OFFSET :offset"),
+        text("SELECT * FROM condonation_requests" + where + " ORDER BY created_at DESC LIMIT :limit OFFSET :offset"),
         params,
     )
     return [_serialize_condonation_request(r) for r in result.mappings().all()]

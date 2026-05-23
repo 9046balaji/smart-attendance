@@ -1,22 +1,7 @@
-# docker-compose.yml — SmartClass Local Test Stack
-# Ref: 02_IMPLEMENTATION_ROADMAP.md §Phase 0
-#      "Central server stack deployed (PostgreSQL + Redis + FastAPI)"
-#
-# Starts:
-#   - edge       : the RPi5 edge pipeline (uses test video instead of RTSP)
-#   - redis      : Redis 7 with Streams (VLAN 30 central broker)
-#   - postgres   : PostgreSQL 16 central database
-#   - api        : FastAPI central server (skeleton)
-#   - frontend   : React frontend (nginx static app)
-#   - prometheus : Prometheus scraping edge + api metrics
-#
-# Usage:
-#   docker compose up -d
-#   docker compose logs -f edge
+version: '3.8'
 
 services:
 
-  # ── Redis 7 (Streams) — central message broker ─────────────────────────────
   redis:
     image: redis:7-alpine
     container_name: sc_redis
@@ -27,7 +12,7 @@ services:
       - redis_data:/data
     command: >
       redis-server
-        --save 60 1
+        --appendonly yes
         --loglevel notice
         --maxmemory 512mb
         --maxmemory-policy noeviction
@@ -39,15 +24,14 @@ services:
     networks:
       - sc_net
 
-  # ── PostgreSQL 16 — central database ───────────────────────────────────────
   postgres:
     image: postgres:16-alpine
     container_name: sc_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB:       smartclass
-      POSTGRES_USER:     sc_user
-      POSTGRES_PASSWORD: sc_password_change_in_prod
+      POSTGRES_DB: smartclass
+      POSTGRES_USER: sc_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env or environment}
     ports:
       - "5433:5432"
     volumes:
@@ -61,7 +45,6 @@ services:
     networks:
       - sc_net
 
-  # ── FastAPI Central API skeleton ───────────────────────────────────────────
   api:
     build:
       context: ./services/api
@@ -71,19 +54,23 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./data:/app/data
+      - sc_data:/app/data
       - ./src:/app/src
       - ./services/api/app:/app/app
+      - ./models:/app/models:ro
     environment:
-      DATABASE_URL: postgresql+asyncpg://sc_user:sc_password_change_in_prod@postgres:5432/smartclass
-      REDIS_URL:    redis://redis:6379
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env file}
-      CORS_ORIGINS: '["http://localhost:5173","http://localhost:5174","http://127.0.0.1:5173","http://127.0.0.1:5174","http://frontend:3000"]'
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      REDIS_URL: redis://sc_redis:6379
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-'["*"]'}
+      DISABLE_BUILTIN_WORKER: "True"
     depends_on:
-      redis:    { condition: service_healthy }
-      postgres: { condition: service_healthy }
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -91,7 +78,30 @@ services:
     networks:
       - sc_net
 
-  # ── Edge Node (test mode — uses synthetic frames) ──────────────────────────
+  api_worker:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    container_name: sc_api_worker
+    restart: unless-stopped
+    command: python -m app.redis_consumer
+    volumes:
+      - sc_data:/app/data
+      - ./services/api/app:/app/app
+      - ./models:/app/models:ro
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      REDIS_URL: redis://sc_redis:6379
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env}
+      DISABLE_BUILTIN_WORKER: "True"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - sc_net
+
   edge:
     build:
       context: .
@@ -103,35 +113,37 @@ services:
     volumes:
       - ./config:/opt/smartclass/config:ro
       - ./models:/opt/smartclass/models:ro
-      - ./data:/opt/smartclass/data
+      - sc_data:/opt/smartclass/data
       - ./logs:/opt/smartclass/logs
     environment:
+      REDIS_URL: redis://sc_redis:6379
       REDIS_PASSWORD: ""
+      EDGE_CONFIG_PATH: /opt/smartclass/config/edge_config.yaml
     ports:
-      - "9100:9100"    # Prometheus metrics
+      - "9100:9100"
     depends_on:
-      redis: { condition: service_healthy }
+      redis:
+        condition: service_healthy
     networks:
       - sc_net
-    # Override CMD for testing without real cameras:
     command: >
       python src/benchmark.py
         --config /opt/smartclass/config/edge_config.yaml
         --frames 500
 
-  # ── React Frontend (nginx static build) ──────────────────────────────────
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-}
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     container_name: sc_frontend
     restart: unless-stopped
     ports:
-      - "5173:3000"    # Host 5173 -> nginx 3000 in container
+      - "5173:3000"
     depends_on:
-      api: { condition: service_healthy }
+      api:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"]
       interval: 15s
@@ -141,7 +153,6 @@ services:
     networks:
       - sc_net
 
-  # ── Prometheus ─────────────────────────────────────────────────────────────
   prometheus:
     image: prom/prometheus:latest
     container_name: sc_prometheus
@@ -156,6 +167,7 @@ services:
 volumes:
   redis_data:
   pg_data:
+  sc_data:
 
 networks:
   sc_net:

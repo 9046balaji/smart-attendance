@@ -21,6 +21,10 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
+# X-1: Channel name must match what enrollment.py publishes on.
+# enrollment.py publishes to "faiss_update" (the original channel name).
+_FAISS_UPDATE_CHANNEL = "faiss_update"
+
 
 def _volatile_key_path() -> str:
     # Linux edge target: /dev/shm is tmpfs (evaporates on power loss).
@@ -75,6 +79,22 @@ class SyncClient:
             t.start()
             logger.info("FAISS sync thread started (interval=%ds)",
                         self._faiss_sync_cfg.get("sync_interval_sec", 600))
+
+            # X-1 fix: also start pub/sub subscriber for immediate push-based updates.
+            # The poll loop above remains as a backstop for missed pub/sub messages.
+            redis_url = self._faiss_sync_cfg.get("redis_url", "")
+            if redis_url:
+                ps_thread = threading.Thread(
+                    target=self._faiss_pubsub_loop,
+                    args=(redis_url,),
+                    daemon=True,
+                    name="faiss-pubsub",
+                )
+                ps_thread.start()
+                logger.info(
+                    "FAISS pub/sub subscriber started (channel=%s)",
+                    _FAISS_UPDATE_CHANNEL,
+                )
 
     def stop(self):
         self._running = False
@@ -275,6 +295,171 @@ class SyncClient:
                 logger.warning("FAISS sync failed: %s", e)
 
             time.sleep(interval)
+
+    def _faiss_pubsub_loop(self, redis_url: str) -> None:
+        """
+        X-1 fix: Subscribe to the Redis 'faiss_update' channel published by enrollment.py.
+
+        When a new enrollment message arrives, immediately trigger a FAISS re-sync
+        instead of waiting up to 10 minutes for the poll cycle.
+
+        Root cause of the original gap (RC-4): enrollment.py published to 'faiss_update'
+        but no subscriber existed on the edge node, so the pub/sub was silently dropped.
+        The poll loop (600s) was the only mechanism — 10-minute lag after every enrollment.
+
+        Reconnects automatically with exponential backoff on connection failure.
+        """
+        try:
+            import redis as _redis
+        except ImportError:
+            logger.warning(
+                "redis-py not installed — FAISS pub/sub subscriber disabled. "
+                "Edge will rely on poll-based sync only."
+            )
+            return
+
+        backoff = 5.0
+        max_backoff = 120.0
+
+        while self._running:
+            try:
+                client = _redis.Redis.from_url(redis_url, decode_responses=True,
+                                               socket_connect_timeout=5,
+                                               socket_timeout=5)
+                pubsub = client.pubsub()
+                pubsub.subscribe(_FAISS_UPDATE_CHANNEL)
+                logger.info(
+                    "FAISS pub/sub: subscribed to channel '%s' at %s",
+                    _FAISS_UPDATE_CHANNEL, redis_url,
+                )
+                backoff = 5.0  # reset backoff on successful connect
+
+                for message in pubsub.listen():
+                    if not self._running:
+                        break
+                    if message["type"] != "message":
+                        continue
+
+                    try:
+                        payload = json.loads(message["data"])
+                        action = payload.get("action", "")
+                        student_id = payload.get("student_id", "?")
+                        logger.info(
+                            "FAISS pub/sub: received '%s' event for student=%s — triggering immediate re-sync",
+                            action, student_id,
+                        )
+                    except Exception:
+                        logger.debug("FAISS pub/sub: non-JSON message received, triggering re-sync anyway")
+
+                    # Trigger immediate FAISS re-sync (runs the same poll logic once)
+                    try:
+                        self._run_faiss_sync_once()
+                    except Exception as sync_exc:
+                        logger.warning("FAISS pub/sub triggered sync failed: %s", sync_exc)
+
+            except Exception as exc:
+                logger.warning(
+                    "FAISS pub/sub connection error (%s) — retrying in %.0fs",
+                    exc, backoff,
+                )
+                time.sleep(backoff)
+                backoff = min(backoff * 2, max_backoff)
+
+    def _run_faiss_sync_once(self) -> None:
+        """
+        X-1 helper: run one FAISS sync iteration (same logic as _faiss_loop body).
+        Called by pub/sub handler for immediate on-demand sync.
+        """
+        index_url = self._faiss_sync_cfg.get("sync_url", "")
+        map_url = self._faiss_sync_cfg.get("student_map_url", "")
+        key_url = self._faiss_sync_cfg.get("key_url", "")
+        encryption_enabled = bool(self._faiss_sync_cfg.get("encryption_enabled", False))
+        base_url = self._faiss_sync_cfg.get("section_index_base_url", "")
+        checksum_path = self._faiss_sync_cfg.get(
+            "sync_checksum_path", "data/faiss_checksum.sha256"
+        )
+        index_path = self._faiss_cfg.get("index_path", "data/faiss_index.bin")
+        map_path = self._faiss_cfg.get("student_map_path", "data/student_map.json")
+
+        section_key = self.get_section_key()
+        if section_key and base_url:
+            base = base_url.rstrip("/")
+            if encryption_enabled:
+                index_url = f"{base}/{section_key}.enc"
+                map_url = f"{base}/{section_key}_map.enc"
+            else:
+                index_url = f"{base}/{section_key}.faiss"
+                map_url = f"{base}/{section_key}_map.json"
+
+        if encryption_enabled and key_url:
+            self._fetch_and_store_faiss_key(key_url)
+
+        if not index_url:
+            logger.debug("_run_faiss_sync_once: no index_url configured, skipping")
+            return
+
+        # Download and validate (no checksum skip in immediate mode — always pull fresh)
+        req = urllib.request.Request(index_url, headers={
+            **self._headers(), "Accept": "application/octet-stream"
+        })
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            index_bytes = resp.read()
+
+        new_checksum = hashlib.sha256(index_bytes).hexdigest()
+        old_checksum = ""
+        if os.path.exists(checksum_path):
+            with open(checksum_path, "r") as f:
+                old_checksum = f.read().strip()
+
+        if new_checksum == old_checksum:
+            logger.debug("_run_faiss_sync_once: checksum unchanged, skipping write")
+            return
+
+        # Atomic write
+        _dir = os.path.dirname(index_path)
+        if _dir:
+            os.makedirs(_dir, exist_ok=True)
+        tmp_path = index_path + ".tmp"
+        with open(tmp_path, "wb") as f:
+            f.write(index_bytes)
+        os.replace(tmp_path, index_path)
+
+        req2 = urllib.request.Request(map_url, headers=self._headers())
+        with urllib.request.urlopen(req2, timeout=10) as resp2:
+            map_data = resp2.read()
+
+        if not encryption_enabled:
+            parsed_map = json.loads(map_data.decode("utf-8"))
+            self._validate_student_map_contract(parsed_map)
+
+        tmp_map = map_path + ".tmp"
+        _mdir = os.path.dirname(map_path)
+        if _mdir:
+            os.makedirs(_mdir, exist_ok=True)
+        with open(tmp_map, "wb") as f:
+            f.write(map_data)
+        os.replace(tmp_map, map_path)
+
+        if not encryption_enabled:
+            try:
+                import faiss
+                new_index = faiss.read_index(index_path)
+                self._faiss_index_ref.swap(new_index, json.loads(map_data.decode("utf-8")))
+                logger.info(
+                    "FAISS pub/sub sync complete: %d vectors, checksum=%s",
+                    new_index.ntotal, new_checksum[:12],
+                )
+            except ImportError:
+                logger.warning("faiss not installed — index saved to disk only")
+        else:
+            logger.info("FAISS pub/sub encrypted sync complete: checksum=%s", new_checksum[:12])
+
+        # Save new checksum
+        _cdir = os.path.dirname(checksum_path)
+        if _cdir:
+            os.makedirs(_cdir, exist_ok=True)
+        with open(checksum_path, "w") as f:
+            f.write(new_checksum)
 
     @staticmethod
     def _validate_student_map_contract(student_map) -> None:

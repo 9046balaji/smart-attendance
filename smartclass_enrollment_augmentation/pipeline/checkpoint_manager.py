@@ -82,7 +82,7 @@ class CheckpointManager:
 
         This is called after a full batch of N students completes.
         It writes the FAISS index, student map, and metadata atomically
-        (all-or-nothing by writing to temp files first).
+        using write-to-temp-then-rename to avoid corruption on crash (Q-4).
 
         Args:
             last_student_index: Index of the last processed student in the
@@ -94,27 +94,51 @@ class CheckpointManager:
         Raises:
             IOError: If checkpoint files cannot be written.
         """
+        import tempfile
+
         try:
             os.makedirs(self._checkpoint_dir, exist_ok=True)
 
-            # Write FAISS index
+            # Write FAISS index (write to temp, then rename)
             index_path = os.path.join(self._checkpoint_dir, self.INDEX_FILENAME)
-            faiss.write_index(faiss_index, index_path)
+            fd_idx, tmp_idx = tempfile.mkstemp(dir=self._checkpoint_dir, suffix=".tmp")
+            os.close(fd_idx)
+            try:
+                faiss.write_index(faiss_index, tmp_idx)
+                os.replace(tmp_idx, index_path)
+            except Exception:
+                if os.path.isfile(tmp_idx):
+                    os.unlink(tmp_idx)
+                raise
 
-            # Write student map
+            # Write student map (write to temp, then rename)
             map_path = os.path.join(self._checkpoint_dir, self.MAP_FILENAME)
-            with open(map_path, "w", encoding="utf-8") as f:
-                json.dump(student_map, f, ensure_ascii=False)
+            fd_map, tmp_map = tempfile.mkstemp(dir=self._checkpoint_dir, suffix=".tmp")
+            try:
+                with os.fdopen(fd_map, "w", encoding="utf-8") as f:
+                    json.dump(student_map, f, ensure_ascii=False)
+                os.replace(tmp_map, map_path)
+            except Exception:
+                if os.path.isfile(tmp_map):
+                    os.unlink(tmp_map)
+                raise
 
-            # Write metadata (written last — its presence signals a valid checkpoint)
+            # Write metadata LAST (its presence signals a valid checkpoint)
             meta = {
                 "last_student_index": last_student_index,
                 "stats": stats,
                 "students_in_index": faiss_index.ntotal,
             }
             meta_path = os.path.join(self._checkpoint_dir, self.META_FILENAME)
-            with open(meta_path, "w", encoding="utf-8") as f:
-                json.dump(meta, f, indent=2)
+            fd_meta, tmp_meta = tempfile.mkstemp(dir=self._checkpoint_dir, suffix=".tmp")
+            try:
+                with os.fdopen(fd_meta, "w", encoding="utf-8") as f:
+                    json.dump(meta, f, indent=2)
+                os.replace(tmp_meta, meta_path)
+            except Exception:
+                if os.path.isfile(tmp_meta):
+                    os.unlink(tmp_meta)
+                raise
 
             logger.info(
                 "Checkpoint saved: %d students processed, index has %d entries",

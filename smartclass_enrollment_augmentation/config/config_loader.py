@@ -96,6 +96,12 @@ _DEFAULTS: dict[str, Any] = {
         "log_level": "INFO",
         "audit_log_path": "./faiss_bundle/audit_log.jsonl",
     },
+    "compositor": {
+        "enabled": False,
+        "reference_dir": "",
+        "blend_mode": "poisson",
+        "max_variants": 3,
+    },
 }
 
 

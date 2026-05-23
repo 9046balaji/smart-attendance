@@ -14,8 +14,11 @@ import os
 from dataclasses import dataclass
 from typing import Optional
 
-# Workaround for OpenMP multiple runtime conflict caused by insightface on Windows
-os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+# Workaround for OpenMP multiple runtime conflict caused by insightface on Windows.
+# Only needed on Windows where NumPy and InsightFace may ship conflicting OpenMP runtimes.
+import platform
+if platform.system() == "Windows":
+    os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 import cv2
 import numpy as np
@@ -232,8 +235,9 @@ class FacePreprocessor:
                 f"Expected 3-channel BGR image, got shape {img.shape}"
             )
 
-        # 1. Run MediaPipe Quality Guardrail (if available)
-        self._run_mediapipe_guardrail(img)
+        # NOTE: MediaPipe guardrail is intentionally run AFTER SCRFD detection
+        # succeeds (see below). Running it on the raw image before detection
+        # caused premature rejections of images that SCRFD+CLAHE could handle.
 
         # 2. Detect face — select the largest/most-centered face (FR-01)
         bboxes, kpss = self._detector.detect(img, max_num=1)
@@ -257,6 +261,11 @@ class FacePreprocessor:
 
         if bboxes is None or len(bboxes) == 0:
             raise ValueError("No face detected in the source image (even after CLAHE enhancement)")
+
+        # Run MediaPipe guardrail AFTER successful detection (C-2 fix).
+        # This allows SCRFD+CLAHE to recover poor-quality images that MediaPipe
+        # would have rejected prematurely if run first.
+        self._run_mediapipe_guardrail(img)
 
         bbox = bboxes[0]  # [x1, y1, x2, y2, confidence]
         kps = kpss[0]  # 5-point: [left_eye, right_eye, nose, left_mouth, right_mouth]

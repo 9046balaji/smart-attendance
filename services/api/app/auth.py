@@ -110,13 +110,13 @@ async def blacklist_token(jti: str, ttl_seconds: int) -> None:
 
 
 async def is_token_blacklisted(jti: str) -> bool:
-    """Return True if a JWT JTI is blacklisted; fail open if Redis is unavailable."""
+    """Return True if a JWT JTI is blacklisted; fail closed if Redis is unavailable."""
     try:
         redis = await get_redis()
         return bool(await redis.exists(f"jwt:blacklist:{jti}"))
     except Exception as exc:
         logger.warning("JWT blacklist Redis check failed: %s", exc)
-        return False
+        return True
 
 
 # ── User dependencies ────────────────────────────────────────────────────────

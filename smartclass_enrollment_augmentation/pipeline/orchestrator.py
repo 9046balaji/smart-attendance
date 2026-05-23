@@ -24,6 +24,8 @@ import os
 import re
 import time
 from datetime import datetime, timezone
+import stat
+import tempfile as _tempfile
 from typing import Optional
 
 import cv2
@@ -56,6 +58,15 @@ logger = logging.getLogger(__name__)
 
 # Maximum length of the sanitised name segment in folder names
 _MAX_NAME_LEN = 30
+
+
+class QualityRejectionError(ValueError):
+    """Raised when a source image fails quality assessment.
+
+    Distinct from generic ValueError so the orchestrator can track
+    quality rejections separately from face-detection failures (M-3).
+    """
+    pass
 
 
 def _safe_folder_name(roll: str, name: str, student_id: str) -> str:
@@ -315,6 +326,21 @@ class EnrollmentOrchestrator:
 
         # Load all students into memory for indexing and checkpoint support
         students = list(load_student_csv(csv_path))
+
+        # M-5: Deduplicate student_ids — keep first occurrence only
+        seen_ids: set[str] = set()
+        unique_students: list[dict] = []
+        for student in students:
+            sid = student["student_id"]
+            if sid in seen_ids:
+                logger.warning(
+                    "Duplicate student_id '%s' in CSV — skipping second occurrence", sid
+                )
+                continue
+            seen_ids.add(sid)
+            unique_students.append(student)
+        students = unique_students
+
         total = len(students)
         logger.info("Starting enrollment: %d students from %s", total, csv_path)
 
@@ -338,6 +364,18 @@ class EnrollmentOrchestrator:
                 self.aggregator.student_map = checkpoint[2]
                 self.aggregator._current_idx = checkpoint[1].ntotal
                 self.stats.update(checkpoint[3])
+                # MI-7: Ensure newly-added stat keys exist when resuming
+                # from older checkpoints that may not contain them.
+                _stats_defaults = {
+                    "restoration_attempted": 0,
+                    "restoration_applied": 0,
+                    "restoration_rollback": 0,
+                    "source_quality_pass": 0,
+                    "source_quality_flag": 0,
+                    "source_quality_reject": 0,
+                }
+                for key, default in _stats_defaults.items():
+                    self.stats.setdefault(key, default)
                 self.stats["skipped_checkpoint"] = start_idx
                 logger.info(
                     "Resumed from checkpoint: skipping first %d students", start_idx
@@ -361,6 +399,12 @@ class EnrollmentOrchestrator:
                     min_variants,
                     save_variants_dir=save_variants_dir,
                 )
+            except QualityRejectionError as e:
+                # M-3: Track quality rejections separately
+                self.stats["failed_detection"] += 1
+                self.stats["source_quality_reject"] += 1
+                self.audit.log_enrollment_failed(student["student_id"], str(e))
+                logger.warning("Student %s quality-rejected: %s", student["student_id"], e)
             except ValueError as e:
                 self.stats["failed_detection"] += 1
                 self.audit.log_enrollment_failed(student["student_id"], str(e))
@@ -497,8 +541,10 @@ class EnrollmentOrchestrator:
             if rest_result.applied and rest_result.restored_face is not None:
                 # Identity guardrail: check if restoration preserves identity
                 restored_embedding = self.validator.get_embedding(rest_result.restored_face)
-                sim_drop = float(np.dot(source_embedding, restored_embedding))
-                identity_drop = 1.0 - sim_drop
+                # C-5: Renamed from 'sim_drop' to 'cosine_sim' to prevent
+                # semantic confusion — this is the raw similarity, not the drop.
+                cosine_sim = float(np.dot(source_embedding, restored_embedding))
+                identity_drop = 1.0 - cosine_sim
                 if identity_drop <= self._restoration_max_sim_drop:
                     # Restoration accepted — use restored face as source
                     aligned_face = rest_result.restored_face
@@ -506,15 +552,15 @@ class EnrollmentOrchestrator:
                     restoration_applied = True
                     self.stats["restoration_applied"] += 1
                     logger.debug(
-                        "Restoration applied for %s (sim=%.3f, drop=%.4f)",
-                        student_id, sim_drop, identity_drop,
+                        "Restoration applied for %s (cosine_sim=%.3f, drop=%.4f)",
+                        student_id, cosine_sim, identity_drop,
                     )
                 else:
                     # Rollback: identity degradation too high
                     self.stats["restoration_rollback"] += 1
                     logger.debug(
-                        "Restoration rolled back for %s (sim=%.3f, drop=%.4f > max %.4f)",
-                        student_id, sim_drop, identity_drop,
+                        "Restoration rolled back for %s (cosine_sim=%.3f, drop=%.4f > max %.4f)",
+                        student_id, cosine_sim, identity_drop,
                         self._restoration_max_sim_drop,
                     )
 
@@ -543,7 +589,8 @@ class EnrollmentOrchestrator:
                 )
 
         # Background Compositor — student face composited onto classroom reference photos
-        if hasattr(self, 'compositor') and self.compositor is not None and self.compositor.is_available():
+        # MI-3: Removed redundant hasattr — self.compositor is always set in __init__
+        if self.compositor is not None and self.compositor.is_available():
             try:
                 bg_variants = self.compositor.augment(aligned_face)
                 all_candidates.extend(bg_variants)
@@ -633,7 +680,7 @@ class EnrollmentOrchestrator:
             if not variant_name.startswith("source"):
                 embeddings.append(self.validator.get_embedding(img_variant))
                 external_weights.append(float(sim_score))
-            augmentation_used = True
+                augmentation_used = True  # C-3: moved inside if block
 
         # --- Stage 6: Add to FAISS (flat bundle) ---
         quality_score = result.quality.confidence
@@ -672,6 +719,7 @@ class EnrollmentOrchestrator:
                         },
                     )
 
+                # C-4: Pass the actual recognizer model name, not the DB default
                 count = self._db.add_face_embeddings(
                     student_id=student_id,
                     embeddings=embeddings,
@@ -679,6 +727,7 @@ class EnrollmentOrchestrator:
                     quality_score=float(quality_score),
                     variant_count=len(all_candidates),
                     source_img_hash=image_hash,
+                    model_version=os.path.basename(self.cfg["models"]["recognizer"]),
                     session_version=self._session_version,
                 )
                 logger.debug(
@@ -716,6 +765,7 @@ class EnrollmentOrchestrator:
         output_dir: str,
         save_variants_dir: Optional[str] = None,
         session_version: int = 1,
+        resume: bool = False,
     ) -> str:
         """Process only students NOT already in the Hub database.
 
@@ -735,6 +785,7 @@ class EnrollmentOrchestrator:
             output_dir:        Directory to write the FAISS bundle.
             save_variants_dir: Optional directory for per-student variant images.
             session_version:   Temporal session number for this enrollment run.
+            resume:            If True, resume from checkpoint (M-2 fix).
 
         Returns:
             Absolute path to output_dir.
@@ -746,17 +797,20 @@ class EnrollmentOrchestrator:
                 "Hub database not connected — incremental mode unavailable. "
                 "Falling back to full batch enrollment."
             )
+            # M-2: Forward resume flag to prevent silent data loss
             return self.enroll_batch(
-                csv_path, output_dir, save_variants_dir=save_variants_dir
+                csv_path, output_dir, resume=resume,
+                save_variants_dir=save_variants_dir,
             )
 
         students = list(load_student_csv(csv_path))
         total = len(students)
 
-        # Filter: only enroll students with no Hub record
+        # Q-3: Single batch query instead of N individual get_student() calls
+        enrolled_ids = self._db.get_enrolled_student_ids()
         new_students = [
             s for s in students
-            if self._db.get_student(s["student_id"]) is None
+            if s["student_id"] not in enrolled_ids
         ]
         skipped = total - len(new_students)
         logger.info(
@@ -774,20 +828,24 @@ class EnrollmentOrchestrator:
         import csv as _csv
         import tempfile as _tempfile
 
-        with _tempfile.NamedTemporaryFile(
-            mode="w", suffix=".csv", delete=False,
-            encoding="utf-8", newline="",
-        ) as tmp:
-            tmp_path = tmp.name
-            if new_students:
+        # M-4: Write temp CSV to output_dir (controlled location) with
+        # restrictive permissions to protect PII (student names, DOBs).
+        os.makedirs(output_dir, exist_ok=True)
+        fd, tmp_path = _tempfile.mkstemp(suffix=".csv", dir=output_dir)
+        try:
+            os.chmod(tmp_path, stat.S_IRUSR | stat.S_IWUSR)  # 0o600
+        except OSError:
+            pass  # Best-effort on Windows
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as tmp:
                 writer = _csv.DictWriter(tmp, fieldnames=new_students[0].keys())
                 writer.writeheader()
                 writer.writerows(new_students)
 
-        try:
             result = self.enroll_batch(
                 csv_path=tmp_path,
                 output_dir=output_dir,
+                resume=resume,
                 save_variants_dir=save_variants_dir,
             )
         finally:
@@ -839,6 +897,10 @@ class EnrollmentOrchestrator:
                 student_data["student_id"], e, exc_info=True,
             )
             raise
+        finally:
+            # M-7: Ensure Tier-2 resources are released after single-student updates
+            if self.tier2 is not None:
+                self.tier2.close()
 
     def _save_student_variants(
         self,
