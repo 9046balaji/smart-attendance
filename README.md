@@ -1,119 +1,116 @@
 # SmartClass Attendance System v3.0
 
-A production-grade, surveillance-level face recognition pipeline designed to handle severe real-world constraints: long-distance group photos, motion blur, partial occlusion, and poor lighting.
+A production-grade, distributed face recognition platform designed to automate attendance marking in real-world constraints such as long-distance group photos, motion blur, partial occlusion, and poor lighting. 
 
-## 🚀 Target Architecture (Real-World Ready)
-
-Unlike standard frame-inference models, V3 tracks and fuses identities globally, processing evidence *across time and cameras* to achieve maximum recognition recall. 
-
-```text
-Camera / Image Input
-        ↓
-Multi-Scale Face Detection (Tiny-face optimized SCRFD/RetinaFace)
-        ↓
-Face Tracking (ByteTrack temporal aggregation)
-        ↓
-Face Quality Assessment (blur, pose, occlusion)
-        ↓
-Face Alignment (112x112 warping)
-        ↓
-Adaptive Enhancement Pipeline
-   ├─ Real-ESRGAN (if tiny face)
-   ├─ MSRCR Retinex (if deep shadows)
-   └─ CLAHE (if low contrast)
-        ↓
-Dual-Model Embedding Engine (AdaFace + MobileFaceNet + TTA)
-        ↓
-FAISS Search (Top-K KNN Voting)
-        ↓
-Global Identity Evidence Engine (Track + Global Fusion)
-        ↓
-Adaptive Threshold Decision Engine
-        ↓
-Redis / SQLite Event Bus
-```
-
-## 🧠 High-Impact Capabilities (The V3 Engine)
-
-### 1. Global Identity Evidence Engine
-Moves away from frame-first inference to identity-first inference. Pools detection evidence across ALL tracks and frames for a single identity. Decisions are made using statistical consensus rather than a single perfect frame.
-
-### 2. Face Quality Weighted Recognition
-Final similarity scores are dynamically weighted by the face size and quality (`quality_score ∈ [0,1]`). Tiny faces (<60px) and blurry crops have reduced voting power to prevent false positives.
-
-### 3. Dynamic Enhancement Routing
-Faces are routed through specialized enhancement blocks based on image quality:
-* **Dark/Shadowed?** Apply Multi-Scale Retinex with Color Restoration (MSRCR)
-* **Low Contrast?** Apply Per-face CLAHE
-* **Tiny/Blurry?** Apply Identity-preserving Super Resolution
-* **Clear?** Process raw image directly
-
-### 4. KNN Identity Voting
-Instead of trusting the single Top-1 FAISS hit, embeddings are evaluated across the **Top-5 candidates** (k=5). Identity is established by accumulating similarity weight across multiple variants.
-
-### 5. Temporal Aggregation
-Aggregates similarity scores across a sliding window per track. Faces must be consistently verified across 3-5 stable frames without identity switching before Attendance is marked.
-
-### 6. Adaptive Thresholds
-Thresholds dynamically adjust based on accrued evidence stringency:
-* 1 frame evidence: `0.60` threshold
-* 2 frames evidence: `0.50` threshold
-* 4+ frames evidence: `0.40` threshold
-
-### 7. Offline Resilience Engine
-If network conditions fail, `event_sender.py` buffers encrypted records within a local `SQLite Offline Queue`. Ensures zero biometric data drops for Edge Nodes operating in inconsistent 5G/Wi-Fi environments.
+The system leverages edge AI nodes in classrooms communicating securely with a central orchestration server, providing an end-to-end solution with web dashboards and automated AI enrollment pipelines.
 
 ---
 
-## 🛠 Tech Stack
+## 🏗️ System Architecture
 
-| Component | Technology | Purpose |
-| --- | --- | --- |
-| **Edge Hardware** | RPi5 (8GB) / Intel NUC | Runs local inference pipeline in each room. |
-| **Detection Model** | `SCRFD-2.5G` (Multi-scale) | Tiny-face detection optimized for heavy crowds. |
-| **Recognition Model** | `AdaFace ViT-Base` + `MobileFaceNet` | State-of-the-art dual ensemble handling wild variations. |
-| **Tracking Model** | `ByteTrack` | Persistent spatial bounding box tracking. |
-| **Vector DB** | `FAISS` | Handles local multi-variant embedding indices. |
-| **Message Broker** | `Redis Streams` | Guarantees central delivery of attendance events. |
+The SmartClass architecture is split into four primary components:
+
+1. **Edge Inference Node**: A lightweight computer (e.g., Raspberry Pi 5, Intel NUC) running highly optimized ONNX face recognition pipelines inside classrooms. Processes video streams locally to preserve bandwidth and privacy.
+2. **Central Backend API**: A robust FastAPI application managing timetables, student records, enrollment vectors, and aggregating attendance events via a Redis message broker.
+3. **Web Dashboard**: A React/Vite-based modern web application for administrators and faculty to view attendance, manage sections, and monitor edge node health.
+4. **AI Enrollment Pipeline**: A dedicated AI agent pipeline for onboarding students. It performs automated Face Image Quality Assessment (FIQA), structural alignment, and data augmentation to generate highly robust FAISS vector indices.
 
 ---
 
-## 🚀 Running the Pipeline
+## ✨ Key Features
 
-**1. Install Dependencies**
+### Edge Engine Capabilities
+* **Global Identity Evidence Engine:** Shifts from frame-by-frame inference to tracking identities across time. Accrues statistical consensus across 3-5 frames before marking attendance.
+* **Multi-Scale Detection:** Uses optimized SCRFD/RetinaFace for tiny-face detection in dense classroom crowds.
+* **Face Quality Weighted Recognition:** Final similarity scores dynamically adjust based on face size and blur metrics. Low-quality crops lose voting power to prevent false positives.
+* **Dual-Model Embedding:** Fuses embeddings from AdaFace (ViT) and MobileFaceNet for robust verification.
+* **Offline Resilience:** If the central server is unreachable, attendance events are queued securely into an encrypted SQLite buffer.
+
+### Central Platform & Dashboard
+* **Real-time Monitoring:** WebSocket/Redis streams push live attendance events directly to the dashboard.
+* **Section Scanner:** Instructors can bypass edge nodes and capture live photos directly via the web app using geofenced mobile capabilities.
+* **Microservices Ready:** Built with Docker, utilizing PostgreSQL for persistence and Redis for asynchronous event queues.
+
+### AI Automated Enrollment
+* **Automated FIQA:** Rejects low-quality student enrollment photos automatically.
+* **Generative Augmentation:** Synthesizes variations of lighting, contrast, and minor pose shifts from a single photo to create dense multi-variant FAISS vector entries.
+* **Atomic Deployments:** Compiles FAISS indices and securely pushes them as deployable bundles to Edge nodes.
+
+---
+
+## 🛠️ Technology Stack
+
+| Domain | Technologies |
+| :--- | :--- |
+| **Backend API** | Python, FastAPI, SQLAlchemy (Async), PostgreSQL |
+| **Event / Message Bus** | Redis, Redis Streams |
+| **Edge AI / Vision** | ONNX Runtime, OpenCV, SCRFD, ByteTrack, FAISS |
+| **Frontend Web**| React, Vite, TailwindCSS, Zustand, Radix UI |
+| **Deployment / DevOps**| Docker, Docker Compose, Prometheus |
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+* **Docker** & **Docker Compose**
+* **Python 3.10+** (if running modules locally without Docker)
+* **Node.js 18+** (for local frontend development)
+
+### Quick Start (Docker Compose)
+
+The easiest way to spin up the entire platform (Database, Redis, API, Worker, Edge Node, Frontend, and Prometheus) is via Docker Compose.
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/your-org/smartclass.git
+   cd smartclass
+   ```
+
+2. **Set up environment variables:**
+   ```bash
+   cp .env.example .env
+   # Edit .env and set secure passwords and keys
+   ```
+
+3. **Start the infrastructure:**
+   ```bash
+   docker-compose up -d --build
+   ```
+
+4. **Access the Application:**
+   * **Web Dashboard:** [http://localhost:5173](http://localhost:5173)
+   * **Central API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
+   * **Prometheus Metrics:** [http://localhost:9090](http://localhost:9090)
+
+---
+
+## 🧠 AI Enrollment Pipeline Usage
+
+To enroll students into the FAISS index (generating vector bundles for the Edge Nodes):
+
 ```bash
-conda env create -f environment.yml
-conda activate attendance
+cd smartclass_enrollment_augmentation
+pip install -r requirements.txt
+
+# Run the enrollment agent/pipeline
+python pipeline/orchestrator.py --config config/pipeline_config.yaml
 ```
 
-**2. Deploy Local Master Bundle**
-```bash
-powershell -ExecutionPolicy Bypass -File scripts/apply_deploy_bundle.ps1 -BundleZip data/deploy/latest_bundle.zip -SectionKey AIML_Y3_D -DataDir data
-```
+*For more details on the AI pipelines, view the [Enrollment Pipeline Architecture](docs/ENROLLMENT_PIPELINE_ARCHITECTURE.md).*
 
-**3. Start the Inference Pipeline (Live / Webcam)**
-```bash
-python src/main_pipeline.py --config config/edge_config.yaml
-```
-
-**4. Run Automated Batch Testing**
-```bash
-python scripts/test_event_attendance.py --config config/edge_config.yaml
-```
-
-## Section Scanner Workflow
-
-The web application now supports section-scoped face attendance from the attendance page.
-
-1. Open the attendance screen and choose the target branch, year, and section.
-2. Launch the scanner from the camera shortcut.
-3. Allow location access so the client can validate the campus geofence.
-4. Capture a live frame or upload a group photo for section-aware attendance marking.
-
-If a section-specific FAISS index is missing, the API can fall back to the master index and faculty can trigger an index sync from the scanner UI.
+---
 
 ## 🔐 Compliance & Security
-**DPDP Act 2023 Compliant:**
-* **No Video Retention:** Raw frames are processed in `<15ms` and immediately purged from RAM.
-* **Biometric Irreversibility:** Extracts unidirectional 512-dimensional float arrays.
-* **Network Isolation:** mTLS + VLAN boundary to Central Server.
+
+The system is engineered for compliance with the **DPDP Act 2023**:
+* **No Video Retention:** Raw video frames are analyzed in memory (`<15ms`) and immediately purged.
+* **Biometric Irreversibility:** Faces are converted directly into unidirectional 512-dimensional float arrays (embeddings). Raw faces cannot be reverse-engineered from the vector index.
+* **Encrypted Transmission:** Edge nodes communicate with the central server via mTLS and encrypted payloads.
+* **Consent Management:** The API layers respect student consent flags; un-consented individuals are ignored by the edge matcher.
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE.md](LICENSE.md) file for details.
