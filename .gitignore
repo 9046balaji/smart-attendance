@@ -291,6 +291,7 @@ secring.*
 !frontend/ACSE TIMETABLE (V10)-  W.e.f 05-03-2026.xlsx
 !frontend/marks_module1.xlsx
 !frontend/timetable_acse.xlsx
+!frontend/attandance/*.xlsx
 ## PEM-encoded certificate data
 *.pem
 
