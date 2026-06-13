@@ -1,0 +1,86 @@
+# Monitoring Dashboard — Web-based metrics and health visualization
+# Production-grade with FastAPI and integration with monitoring system
+
+ARG PYTHON_VERSION=3.11
+ARG DEBIAN_FRONTEND=noninteractive
+
+# ============================================================================
+# Stage 1: Builder
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim as builder
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /build
+
+RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir --user \
+    -r requirements.txt \
+    fastapi==0.104.1 \
+    uvicorn[standard]==0.24.0 \
+    jinja2==3.1.2 \
+    aiofiles==23.2.1 \
+    python-multipart==0.0.6
+
+# ============================================================================
+# Stage 2: Runtime
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG BUILD_DATE
+ARG VCS_REF
+ARG VERSION=1.0.0
+
+LABEL org.opencontainers.image.created="${BUILD_DATE}" \
+      org.opencontainers.image.title="Monitoring Dashboard" \
+      org.opencontainers.image.description="Metrics and health visualization dashboard" \
+      org.opencontainers.image.version="${VERSION}" \
+      com.smartclass.service="monitoring-dashboard" \
+      com.smartclass.monitoring="true"
+
+WORKDIR /app
+
+RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /root/.local /root/.local
+
+ENV PATH=/root/.local/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONHASHSEED=random \
+    DASHBOARD_PORT=8001 \
+    DASHBOARD_HOST=0.0.0.0 \
+    METRICS_DIR=/data/metrics \
+    AUDIT_LOG_PATH=/data/metrics/audit_log.jsonl \
+    LOG_LEVEL=INFO \
+    WORKERS=2
+
+COPY . /app/
+
+# Create non-root user
+RUN useradd -m -u 1000 dashboard-user && \
+    chown -R dashboard-user:dashboard-user /app && \
+    mkdir -p /data/metrics /app/logs && \
+    chown -R dashboard-user:dashboard-user /data /app/logs
+
+USER dashboard-user
+
+# Create required directories
+RUN mkdir -p /data/metrics
+
+HEALTHCHECK --interval=20s --timeout=5s --start-period=25s --retries=3 \
+    CMD curl -f http://localhost:8001/health || exit 1
+
+EXPOSE 8001
+
+ENTRYPOINT ["python", "-m", "uvicorn"]
+CMD ["monitoring.api_server:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "2", "--log-level", "info"]
