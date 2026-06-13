@@ -1,0 +1,94 @@
+# Edge Bundle Server — REST API for FAISS bundle compilation and serving
+# Production-grade with FastAPI and monitoring
+
+ARG PYTHON_VERSION=3.11
+ARG DEBIAN_FRONTEND=noninteractive
+
+# ============================================================================
+# Stage 1: Builder
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim as builder
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /build
+
+RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    pkg-config \
+    libopencv-dev \
+    libsm6 \
+    libxext6 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+
+# Install with FastAPI/Uvicorn for edge server
+RUN pip install --no-cache-dir --user \
+    -r requirements.txt \
+    fastapi==0.104.1 \
+    uvicorn[standard]==0.24.0 \
+    python-multipart==0.0.6 \
+    pydantic==2.5.0 \
+    pydantic-settings==2.1.0 \
+    aiofiles==23.2.1
+
+# ============================================================================
+# Stage 2: Runtime
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG BUILD_DATE
+ARG VCS_REF
+ARG VERSION=1.0.0
+
+LABEL org.opencontainers.image.created="${BUILD_DATE}" \
+      org.opencontainers.image.title="Edge Bundle Server" \
+      org.opencontainers.image.description="REST API for FAISS bundle compilation" \
+      org.opencontainers.image.version="${VERSION}" \
+      com.smartclass.service="edge-bundle-server" \
+      com.smartclass.monitoring="true"
+
+WORKDIR /app
+
+RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
+    libopencv-core4.5 \
+    libsm6 \
+    libxext6 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /root/.local /root/.local
+
+ENV PATH=/root/.local/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONHASHSEED=random \
+    API_PORT=8000 \
+    API_HOST=0.0.0.0 \
+    BUNDLE_CACHE_DIR=/cache/bundles \
+    LOG_LEVEL=INFO \
+    WORKERS=4
+
+COPY . /app/
+
+# Create non-root user
+RUN useradd -m -u 1000 edge-user && \
+    chown -R edge-user:edge-user /app && \
+    mkdir -p /cache/bundles && \
+    chown -R edge-user:edge-user /cache
+
+USER edge-user
+
+# Create required directories
+RUN mkdir -p /cache/bundles /app/logs
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -f http://localhost:8000/api/v1/status || exit 1
+
+EXPOSE 8000
+
+ENTRYPOINT ["python", "-m", "uvicorn"]
+CMD ["edge.api_server:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--log-level", "info"]

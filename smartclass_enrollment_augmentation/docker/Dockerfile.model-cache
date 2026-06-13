@@ -1,0 +1,106 @@
+# Model Cache Server — Central ONNX model repository
+# Optimized for large file serving with compression
+
+ARG PYTHON_VERSION=3.11
+ARG DEBIAN_FRONTEND=noninteractive
+
+# ============================================================================
+# Stage 1: Builder with model downloads
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim as builder
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /build
+
+RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    libopencv-dev \
+    libsm6 \
+    libxext6 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir --user \
+    -r requirements.txt \
+    fastapi==0.104.1 \
+    uvicorn[standard]==0.24.0 \
+    aiofiles==23.2.1
+
+# ============================================================================
+# Stage 2: Model Download Layer (kept separate for caching)
+# ============================================================================
+FROM builder as model-downloader
+
+WORKDIR /models
+
+# Set model paths
+ENV ONNX_MODELS_DIR=/models/onnx \
+    HF_CACHE=/models/huggingface \
+    PYTHONUNBUFFERED=1
+
+# Create directories
+RUN mkdir -p /models/onnx /models/huggingface
+
+# Copy model download script
+COPY download_models.py /build/download_models.py
+
+# Pre-download models (optional—comment out to reduce build time)
+# RUN cd /build && python download_models.py || echo "Model download skipped or partially failed"
+
+# ============================================================================
+# Stage 3: Runtime
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG BUILD_DATE
+ARG VCS_REF
+ARG VERSION=1.0.0
+
+LABEL org.opencontainers.image.created="${BUILD_DATE}" \
+      org.opencontainers.image.title="Model Cache Server" \
+      org.opencontainers.image.description="Central ONNX model cache server" \
+      org.opencontainers.image.version="${VERSION}" \
+      com.smartclass.service="model-cache" \
+      com.smartclass.monitoring="true"
+
+WORKDIR /app
+
+RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /root/.local /root/.local
+COPY --from=model-downloader /models /models
+
+ENV PATH=/root/.local/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONHASHSEED=random \
+    MODEL_SERVER_PORT=7000 \
+    MODEL_SERVER_HOST=0.0.0.0 \
+    MODELS_DIR=/models \
+    ONNX_MODELS_DIR=/models/onnx \
+    HF_CACHE=/models/huggingface \
+    LOG_LEVEL=INFO
+
+COPY . /app/
+
+# Create non-root user
+RUN useradd -m -u 1000 model-user && \
+    chown -R model-user:model-user /app /models && \
+    mkdir -p /app/logs
+
+USER model-user
+
+HEALTHCHECK --interval=20s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:7000/health || exit 1
+
+EXPOSE 7000
+
+ENTRYPOINT ["python", "-m", "uvicorn"]
+CMD ["models.cache_server:app", "--host", "0.0.0.0", "--port", "7000", "--workers", "2", "--log-level", "info"]
