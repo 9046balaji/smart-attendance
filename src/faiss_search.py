@@ -547,33 +547,8 @@ class FAISSIndex:
                 smap = json.loads(map_bytes.decode("utf-8"))
                 return index, smap
 
-            # Rollout fallback: if encrypted files/key are missing, use plaintext pair.
-            plain_index = index_path[:-4] if index_path.endswith(".enc") else index_path
-            if plain_index.endswith(".faiss"):
-                plain_index = plain_index.rsplit(".", 1)[0] + ".bin"
-            elif not plain_index.endswith(".bin"):
-                if "." in os.path.basename(plain_index):
-                    plain_index = plain_index.rsplit(".", 1)[0] + ".bin"
-                else:
-                    plain_index = plain_index + ".bin"
-
-            plain_map = map_path[:-4] if map_path.endswith(".enc") else map_path
-            if plain_map.endswith("_map"):
-                plain_map = plain_map + ".json"
-            elif not plain_map.endswith(".json"):
-                plain_map = plain_map.rsplit(".", 1)[0] + ".json"
-
-            if os.path.exists(plain_index) and os.path.exists(plain_map):
-                logger.warning(
-                    "Encrypted artifacts unavailable; falling back to plaintext index/map (%s, %s)",
-                    plain_index,
-                    plain_map,
-                )
-                index = faiss.read_index(plain_index)
-                with open(plain_map, "r", encoding="utf-8") as f:
-                    smap = json.load(f)
-                return index, smap
-
+            # Issue #3: Do NOT silently fallback to plaintext if encryption was requested.
+            # If the user explicitly provided .enc paths, missing keys/files is a fatal security error.
             raise FileNotFoundError(
                 f"Encrypted artifacts or key missing: index={index_path}, map={map_path}, key={self._key_path}"
             )
@@ -585,7 +560,14 @@ class FAISSIndex:
 
     @staticmethod
     def _pick_candidate_path(base_path: str) -> str:
-        """Prefer `<base>.new` candidate file when present, else use active path."""
+        """
+        Prefer `<base>.new` candidate file when present, else use active path.
+
+        This `.new` suffix is an A/B deployment naming convention. It allows
+        the sync script to push a new index/map to the edge node without
+        overwriting the actively loaded file, ensuring atomic swaps and
+        preventing file corruption during active FAISS searches.
+        """
         candidate = base_path + ".new"
         return candidate if os.path.exists(candidate) else base_path
 
