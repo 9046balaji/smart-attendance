@@ -22,7 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy and install requirements
-COPY services/api/requirements.txt .
+COPY requirements.txt .
 RUN python -m venv /opt/venv && \
     /opt/venv/bin/pip install --upgrade pip && \
     /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
@@ -68,13 +68,15 @@ ENV PATH="/opt/venv/bin:$PATH" \
     ENABLE_PROFILING=${ENABLE_PROFILING}
 
 # Copy application code
-COPY services/api/app/ ./app/
-COPY services/api/alembic/ ./alembic/
-COPY services/api/alembic.ini ./
+COPY app/ ./app/
+COPY alembic/ ./alembic/
+COPY alembic.ini ./
+COPY docker-entrypoint.sh ./
 
 # Create non-root user
 RUN useradd -m -u 1001 -s /bin/bash appuser && \
-    chown -R appuser:appuser /app
+    chown -R appuser:appuser /app && \
+    chmod +x /app/docker-entrypoint.sh
 
 USER appuser
 
@@ -83,8 +85,7 @@ EXPOSE 8000 8001
 
 # Health check
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')" || exit 1
+    CMD sh -c "curl -sf http://127.0.0.1:8000/health || exit 1"
 
-# Determine command based on WORKER_MODE
-ENTRYPOINT ["sh", "-c"]
-CMD ["[ \"$WORKER_MODE\" = \"true\" ] && python -m app.redis_consumer || (alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4)"]
+# Use entrypoint script for conditional logic
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
