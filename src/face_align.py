@@ -75,6 +75,11 @@ def _estimate_norm(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
         b_vec[2*i]     = dst[i, 0]
         b_vec[2*i + 1] = dst[i, 1]
 
+    # Issue #9: Check condition number to avoid singular/unstable solves
+    cond = np.linalg.cond(A)
+    if cond > 1e4:
+        raise ValueError("Keypoints are nearly colinear, unstable affine solve")
+
     result, _, _, _ = np.linalg.lstsq(A, b_vec, rcond=None)
     a, b, c, d = result
     M = np.array([[a, -b, c],
