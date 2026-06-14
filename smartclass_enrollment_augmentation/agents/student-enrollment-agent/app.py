@@ -662,5 +662,6 @@ if __name__ == "__main__":
     os.makedirs("data/embeddings", exist_ok=True)
     os.makedirs("data/augmented", exist_ok=True)
     
+    port = int(os.environ.get("PORT", 7861))
     demo = build_ui()
-    demo.launch(server_name="0.0.0.0", server_port=7860, auth=auth)
+    demo.launch(server_name="0.0.0.0", server_port=port, auth=auth)
