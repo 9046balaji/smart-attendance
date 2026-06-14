@@ -48,7 +48,12 @@ class TemporalLivenessChecker:
         areas = []
 
         for item in track_history:
-            bbox = item.get("bbox")
+            # Issue #6: Handle both dict and object types from tracker
+            if hasattr(item, "get"):
+                bbox = item.get("bbox")
+            else:
+                bbox = getattr(item, "bbox", None)
+
             if bbox is not None:
                 x1, y1, x2, y2 = bbox
                 w = max(x2 - x1, 1)
