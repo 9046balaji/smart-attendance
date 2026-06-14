@@ -8,7 +8,6 @@ Create Date: 2026-03-12
 from typing import Sequence, Union
 
 from alembic import op
-import sqlalchemy as sa
 
 revision: str = "0001_phase1_vfstr"
 down_revision: Union[str, None] = "0000_core_schema"
