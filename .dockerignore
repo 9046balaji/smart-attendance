@@ -1,7 +1,64 @@
-# Keep Docker build context minimal for the canonical root edge image.
-**
+# Keep Docker build context clean while allowing required files
+# ==============================================================
 
-!Dockerfile
-!requirements.txt
-!requirements.docker.txt
-!src/**
+# Version control
+.git
+.gitignore
+
+# IDE and editor
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# Python artifacts
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.eggs
+dist
+*.egg
+
+# Virtual environments
+.venv
+venv
+env
+
+# Testing and CI artifacts
+.pytest_cache
+.coverage
+htmlcov
+coverage.xml
+.mypy_cache
+.tox
+.nox
+
+# Node artifacts (frontend has its own .dockerignore context)
+node_modules
+.next
+
+# Documentation (not needed in images)
+*.md
+!requirements*.txt
+docs/
+
+# Backup files
+backup/
+
+# Environment files (secrets should not be baked into images)
+.env
+.env.*
+!.env.example
+
+# Docker files (avoid recursive context)
+docker-compose*.yml
+
+# Logs
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
