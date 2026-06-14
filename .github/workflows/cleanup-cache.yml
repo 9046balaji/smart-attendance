@@ -2,7 +2,7 @@ name: Cleanup Actions Caches
 
 on:
   schedule:
-    - cron: '0 0 * * 0' # Run weekly on Sunday at midnight
+    - cron: '0 2 * * *' # Run daily at 02:00 AM UTC
   workflow_dispatch: # Allow manual trigger via GitHub UI
 
 permissions:
@@ -15,62 +15,85 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Fetch and delete old/PR caches
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-
-          echo "🔍 Fetching cache list for repository..."
-          # Get list of caches using GitHub API
-          caches_json=$(gh api -X GET /repos/${{ github.repository }}/actions/caches --paginate)
-          
-          # Count caches
-          count=$(echo "$caches_json" | jq '.total_count')
-          echo "📊 Total active caches found: $count"
-
-          if [ "$count" -eq 0 ]; then
-            echo "✅ No caches to clean up."
-            exit 0
-          fi
-
-          # Parse cache details: id, key, last accessed, size in MB
-          echo "$caches_json" | jq -c '.actions_caches[]' | while read -r cache; do
-            id=$(echo "$cache" | jq -r '.id')
-            key=$(echo "$cache" | jq -r '.key')
-            accessed=$(echo "$cache" | jq -r '.last_accessed_at')
-            size_bytes=$(echo "$cache" | jq -r '.size_in_bytes')
-            size_mb=$(( size_bytes / 1024 / 1024 ))
-
-            # Calculate age
-            current_time=$(date +%s)
-            accessed_time=$(date -d "$accessed" +%s 2>/dev/null || date -jf "%Y-%m-%dT%H:%M:%SZ" "$accessed" +%s || echo 0)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            console.log(`🔍 Fetching cache list for repository ${owner}/${repo}...`);
             
-            if [ "$accessed_time" -eq 0 ]; then
-              age_days=999
-            else
-              age_days=$(( (current_time - accessed_time) / 86400 ))
-            fi
+            // Fetch all caches using pagination
+            const caches = await github.paginate(
+              github.rest.actions.getActionsCacheList,
+              {
+                owner,
+                repo,
+                per_page: 100,
+              }
+            );
 
-            # Criteria for deletion:
-            # 1. Any cache associated with a Pull Request (often contains 'refs/pull/')
-            # 2. Any cache older than 7 days
-            should_delete=false
-            reason=""
+            console.log(`📊 Total active caches found: ${caches.length}`);
 
-            if [[ "$key" =~ "refs/pull/" || "$key" =~ "pr-" ]]; then
-              should_delete=true
-              reason="Pull Request cache"
-            elif [ "$age_days" -gt 7 ]; then
-              should_delete=true
-              reason="Older than 7 days (Age: ${age_days} days)"
-            fi
+            if (caches.length === 0) {
+              console.log("✅ No caches to clean up.");
+              return;
+            }
 
-            if [ "$should_delete" = true ]; then
-              echo "🗑️ Deleting Cache (ID: $id, Key: '$key', Size: ${size_mb}MB) - Reason: $reason"
-              gh api -X DELETE "/repos/${{ github.repository }}/actions/caches/$id" || true
-            else
-              echo "✅ Keeping Cache (ID: $id, Key: '$key', Size: ${size_mb}MB, Age: ${age_days} days)"
-            fi
-          done
+            let totalSize = 0;
+            const toDelete = [];
+            const remaining = [];
 
-          echo "🎉 Cache cleanup job complete."
+            // Categorize caches for deletion
+            for (const cache of caches) {
+              const key = cache.key || '';
+              const isPR = key.includes('refs/pull/') || key.includes('pr-') || key.includes('/merge') || key.includes('/head');
+              const accessedAt = cache.last_accessed_at || cache.created_at;
+              const ageDays = (Date.now() - Date.parse(accessedAt)) / (1000 * 60 * 60 * 24);
+              const sizeBytes = cache.size_in_bytes || 0;
+
+              if (isPR) {
+                toDelete.push({ cache, reason: 'Pull Request cache' });
+              } else if (ageDays > 7) {
+                toDelete.push({ cache, reason: `Older than 7 days (${ageDays.toFixed(1)} days)` });
+              } else {
+                remaining.push(cache);
+                totalSize += sizeBytes;
+              }
+            }
+
+            // Prune remaining if total size exceeds 7 GB
+            const SIZE_LIMIT = 7 * 1024 * 1024 * 1024; // 7 GB
+            if (totalSize > SIZE_LIMIT) {
+              console.log(`⚠️ Remaining caches size (${(totalSize / 1024 / 1024).toFixed(1)} MB) exceeds 7 GB limit. Pruning oldest caches...`);
+              
+              // Sort remaining by last_accessed_at ascending (oldest first)
+              remaining.sort((a, b) => {
+                const aTime = Date.parse(a.last_accessed_at || a.created_at);
+                const bTime = Date.parse(b.last_accessed_at || b.created_at);
+                return aTime - bTime;
+              });
+
+              while (totalSize > SIZE_LIMIT && remaining.length > 0) {
+                const cache = remaining.shift();
+                const sizeBytes = cache.size_in_bytes || 0;
+                toDelete.push({ cache, reason: `Space pruning (Accessed: ${cache.last_accessed_at || cache.created_at})` });
+                totalSize -= sizeBytes;
+              }
+            }
+
+            // Perform cache deletion
+            for (const item of toDelete) {
+              const sizeMB = ((item.cache.size_in_bytes || 0) / 1024 / 1024).toFixed(1);
+              console.log(`🗑️ Deleting Cache (ID: ${item.cache.id}, Key: '${item.cache.key}', Size: ${sizeMB} MB) - Reason: ${item.reason}`);
+              
+              try {
+                await github.rest.actions.deleteActionsCacheById({
+                  owner,
+                  repo,
+                  cache_id: item.cache.id,
+                });
+              } catch (error) {
+                console.error(`❌ Failed to delete cache ${item.cache.id}: ${error.message}`);
+              }
+            }
+
+            console.log(`🎉 Cache cleanup complete. Remaining size in use: ${(totalSize / 1024 / 1024).toFixed(1)} MB`);

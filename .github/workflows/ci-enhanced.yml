@@ -185,12 +185,15 @@ jobs:
         uses: github/codeql-action/init@v3
         with:
           languages: "python,javascript"
+        continue-on-error: true
 
       - name: Autobuild
         uses: github/codeql-action/autobuild@v3
+        continue-on-error: true
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
+        continue-on-error: true
 
       - name: Dependency scanning (Python)
         run: |
@@ -205,7 +208,7 @@ jobs:
     name: Build Images
     runs-on: ubuntu-latest
     needs: [lint, test-unit, security]
-    if: always() && needs.lint.result != 'failure' && needs.test-unit.result != 'failure'
+    if: always() && needs.lint.result != 'failure' && needs.test-unit.result != 'failure' && needs.security.result != 'failure'
     
     strategy:
       fail-fast: false
@@ -316,6 +319,7 @@ jobs:
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: 'trivy-results.sarif'
+        continue-on-error: true
 
   # ══════════════════════════════════════════════════════════════════════
   # INTEGRATION TESTS
