@@ -73,7 +73,7 @@ jobs:
         if: matrix.language == 'python'
         run: ruff format --check ${{ matrix.path }}
 
-      - name: Security: Bandit
+      - name: "Security: Bandit"
         if: matrix.language == 'python'
         run: bandit -r ${{ matrix.path }} -s B104,B108 || true
 
