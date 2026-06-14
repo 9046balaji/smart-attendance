@@ -1,0 +1,637 @@
+# docker-compose.integrated.yml
+# Full-Stack SmartClass with Enterprise Monitoring
+# Based on: Docker Compose 3.8+, Netflix/GitHub production patterns
+# Includes: Services + Monitoring + Logging + Tracing
+
+version: '3.8'
+
+# ════════════════════════════════════════════════════════════════════════════
+# NETWORKS
+# ════════════════════════════════════════════════════════════════════════════
+networks:
+  sc_main_net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.driver.mtu: 1450  # Optimize for cloud environments
+    labels:
+      app: smartclass
+      tier: main
+
+  sc_monitoring_net:
+    driver: bridge
+    labels:
+      app: smartclass
+      tier: monitoring
+
+# ════════════════════════════════════════════════════════════════════════════
+# VOLUMES
+# ════════════════════════════════════════════════════════════════════════════
+volumes:
+  redis_data:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+    labels:
+      backup: "false"
+
+  pg_data:
+    driver: local
+    labels:
+      backup: "true"
+      retention: "30d"
+
+  sc_data:
+    driver: local
+    labels:
+      backup: "false"
+
+  prometheus_data:
+    driver: local
+    labels:
+      backup: "true"
+      retention: "30d"
+
+  grafana_storage:
+    driver: local
+    labels:
+      backup: "true"
+      retention: "7d"
+
+  alertmanager_data:
+    driver: local
+    labels:
+      backup: "true"
+      retention: "7d"
+
+  loki_chunks:
+    driver: local
+    labels:
+      backup: "false"
+
+  loki_index:
+    driver: local
+    labels:
+      backup: "false"
+
+# ════════════════════════════════════════════════════════════════════════════
+# SERVICES - CORE INFRASTRUCTURE
+# ════════════════════════════════════════════════════════════════════════════
+
+services:
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Redis — Message Broker + Cache
+  # ──────────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: sc_redis
+    hostname: redis
+    restart: unless-stopped
+    
+    ports:
+      - "6379:6379"
+    
+    volumes:
+      - redis_data:/data
+      - ./monitoring/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    
+    command: redis-server /usr/local/etc/redis/redis.conf
+    
+    environment:
+      REDIS_APPENDONLY: "yes"
+      REDIS_MAXMEMORY: "512mb"
+      REDIS_MAXMEMORY_POLICY: "noeviction"
+    
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    
+    networks:
+      - sc_main_net
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "3"
+        labels: "service=redis,environment=${ENVIRONMENT:-development}"
+    
+    labels:
+      app: smartclass
+      service: redis
+      monitoring: "true"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # PostgreSQL — Primary Database
+  # ──────────────────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: sc_postgres
+    hostname: postgres
+    restart: unless-stopped
+    
+    ports:
+      - "5433:5432"
+    
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smartclass}
+      POSTGRES_USER: ${POSTGRES_USER:-sc_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_INITDB_ARGS: >-
+        -c shared_buffers=256MB
+        -c effective_cache_size=1GB
+        -c work_mem=16MB
+        -c maintenance_work_mem=64MB
+        -c random_page_cost=1.1
+        -c effective_io_concurrency=200
+        -c log_statement=all
+        -c log_duration=off
+        -c log_lock_waits=on
+        -c log_min_duration_statement=1000
+    
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./services/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./monitoring/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sc_user} -d ${POSTGRES_DB:-smartclass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    
+    networks:
+      - sc_main_net
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "3"
+        labels: "service=postgres,environment=${ENVIRONMENT:-development}"
+    
+    labels:
+      app: smartclass
+      service: postgres
+      monitoring: "true"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # FastAPI Central Server
+  # ──────────────────────────────────────────────────────────────────────────
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile.prod
+    container_name: sc_api
+    hostname: api
+    restart: unless-stopped
+    
+    ports:
+      - "8000:8000"
+    
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["*"]}
+      DISABLE_BUILTIN_WORKER: "True"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Observability
+      ENABLE_METRICS: "true"
+      METRICS_PORT: "8000"
+      METRICS_PATH: "/metrics"
+      ENABLE_TRACING: ${ENABLE_TRACING:-false}
+      JAEGER_AGENT_HOST: ${JAEGER_AGENT_HOST:-jaeger}
+    
+    volumes:
+      - sc_data:/app/data
+      - ./src:/app/src:ro
+      - ./services/api/app:/app/app:ro
+      - ./models:/app/models:ro
+    
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    
+    networks:
+      - sc_main_net
+      - sc_monitoring_net
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "3"
+        labels: "service=api,environment=${ENVIRONMENT:-development}"
+    
+    labels:
+      app: smartclass
+      service: api
+      monitoring: "true"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Background Worker — Redis Consumer
+  # ──────────────────────────────────────────────────────────────────────────
+  api_worker:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile.prod
+      args:
+        WORKER_MODE: "true"
+    container_name: sc_api_worker
+    hostname: api_worker
+    restart: unless-stopped
+    
+    command: python -m app.redis_consumer
+    
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Observability
+      ENABLE_METRICS: "true"
+      METRICS_PORT: "8001"
+    
+    volumes:
+      - sc_data:/app/data
+      - ./services/api/app:/app/app:ro
+      - ./models:/app/models:ro
+    
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    
+    networks:
+      - sc_main_net
+      - sc_monitoring_net
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "5"
+        labels: "service=api_worker,environment=${ENVIRONMENT:-development}"
+    
+    labels:
+      app: smartclass
+      service: api_worker
+      monitoring: "true"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Edge Node — Face Recognition Pipeline
+  # ──────────────────────────────────────────────────────────────────────────
+  edge:
+    build:
+      context: .
+      dockerfile: edge/Dockerfile.prod
+      args:
+        REQUIREMENTS_FILE: requirements.docker.txt
+    container_name: sc_edge
+    hostname: edge
+    restart: unless-stopped
+    
+    ports:
+      - "9100:9100"
+    
+    environment:
+      REDIS_URL: redis://redis:6379
+      REDIS_PASSWORD: ""
+      EDGE_CONFIG_PATH: /opt/smartclass/config/edge_config.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    
+    volumes:
+      - ./config:/opt/smartclass/config:ro
+      - ./models:/opt/smartclass/models:ro
+      - sc_data:/opt/smartclass/data
+      - ./logs:/opt/smartclass/logs
+    
+    depends_on:
+      redis:
+        condition: service_healthy
+    
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/metrics')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+    
+    networks:
+      - sc_main_net
+      - sc_monitoring_net
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "5"
+        labels: "service=edge,environment=${ENVIRONMENT:-development}"
+    
+    labels:
+      app: smartclass
+      service: edge
+      monitoring: "true"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Frontend — React + Nginx
+  # ──────────────────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+        VITE_ENVIRONMENT: ${ENVIRONMENT:-development}
+    container_name: sc_frontend
+    hostname: frontend
+    restart: unless-stopped
+    
+    ports:
+      - "5173:3000"
+    
+    depends_on:
+      api:
+        condition: service_healthy
+    
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    
+    networks:
+      - sc_main_net
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+        labels: "service=frontend,environment=${ENVIRONMENT:-development}"
+    
+    labels:
+      app: smartclass
+      service: frontend
+      monitoring: "false"
+
+# ════════════════════════════════════════════════════════════════════════════
+# MONITORING STACK
+# ════════════════════════════════════════════════════════════════════════════
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Redis Exporter — Redis Metrics Bridge
+  # ──────────────────────────────────────────────────────────────────────────
+  redis_exporter:
+    build:
+      context: ./monitoring
+      dockerfile: Dockerfile.exporters
+      args:
+        EXPORTER_TYPE: redis
+    container_name: sc_redis_exporter
+    hostname: redis_exporter
+    restart: unless-stopped
+    
+    environment:
+      REDIS_ADDR: redis://redis:6379
+      REDIS_PASSWORD: ""
+    
+    ports:
+      - "9121:9121"
+    
+    depends_on:
+      redis:
+        condition: service_healthy
+    
+    networks:
+      - sc_main_net
+      - sc_monitoring_net
+    
+    labels:
+      app: smartclass
+      service: redis_exporter
+      monitoring: "true"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # PostgreSQL Exporter — PostgreSQL Metrics Bridge
+  # ──────────────────────────────────────────────────────────────────────────
+  postgres_exporter:
+    build:
+      context: ./monitoring
+      dockerfile: Dockerfile.exporters
+      args:
+        EXPORTER_TYPE: postgres
+    container_name: sc_postgres_exporter
+    hostname: postgres_exporter
+    restart: unless-stopped
+    
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-sc_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-smartclass}?sslmode=disable"
+    
+    ports:
+      - "9187:9187"
+    
+    depends_on:
+      postgres:
+        condition: service_healthy
+    
+    networks:
+      - sc_main_net
+      - sc_monitoring_net
+    
+    labels:
+      app: smartclass
+      service: postgres_exporter
+      monitoring: "true"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Prometheus — Metrics TSDB
+  # ──────────────────────────────────────────────────────────────────────────
+  prometheus:
+    build:
+      context: ./monitoring
+      dockerfile: Dockerfile.prometheus
+    container_name: sc_prometheus
+    hostname: prometheus
+    restart: unless-stopped
+    
+    ports:
+      - "9090:9090"
+    
+    volumes:
+      - prometheus_data:/prometheus/data
+      - ./monitoring/prometheus.yml:/prometheus/config/prometheus.yml:ro
+      - ./monitoring/smartclass_alerts.yml:/prometheus/config/smartclass_alerts.yml:ro
+      - ./monitoring/prometheus_federation.yml:/prometheus/config/prometheus_federation.yml:ro
+    
+    environment:
+      PROMETHEUS_RETENTION: "30d"
+      PROMETHEUS_RETENTION_SIZE: "50GB"
+    
+    depends_on:
+      - api
+      - edge
+      - redis_exporter
+      - postgres_exporter
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9090/-/healthy"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    
+    networks:
+      - sc_monitoring_net
+    
+    labels:
+      app: smartclass
+      service: prometheus
+      monitoring: "true"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Grafana — Visualization & Dashboards
+  # ──────────────────────────────────────────────────────────────────────────
+  grafana:
+    build:
+      context: ./monitoring
+      dockerfile: Dockerfile.grafana
+    container_name: sc_grafana
+    hostname: grafana
+    restart: unless-stopped
+    
+    ports:
+      - "3000:3000"
+    
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-changeme}
+      GF_INSTALL_PLUGINS: "grafana-piechart-panel,grafana-clock-panel"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_COOKIE_SECURE: "true"
+    
+    volumes:
+      - grafana_storage:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    
+    networks:
+      - sc_monitoring_net
+    
+    labels:
+      app: smartclass
+      service: grafana
+      monitoring: "true"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # AlertManager — Alert Routing & Deduplication
+  # ──────────────────────────────────────────────────────────────────────────
+  alertmanager:
+    build:
+      context: ./monitoring
+      dockerfile: Dockerfile.alertmanager
+    container_name: sc_alertmanager
+    hostname: alertmanager
+    restart: unless-stopped
+    
+    ports:
+      - "9093:9093"
+    
+    volumes:
+      - alertmanager_data:/alertmanager/data
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/config/alertmanager.yml:ro
+      - ./monitoring/alertmanager/templates:/etc/alertmanager/templates:ro
+    
+    environment:
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      PAGERDUTY_INTEGRATION_KEY: ${PAGERDUTY_INTEGRATION_KEY:-}
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9093/-/healthy"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    
+    networks:
+      - sc_monitoring_net
+    
+    labels:
+      app: smartclass
+      service: alertmanager
+      monitoring: "true"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Loki — Log Aggregator (Optional)
+  # ──────────────────────────────────────────────────────────────────────────
+  loki:
+    build:
+      context: ./monitoring
+      dockerfile: Dockerfile.loki
+    container_name: sc_loki
+    hostname: loki
+    restart: unless-stopped
+    
+    ports:
+      - "3100:3100"
+      - "9096:9096"
+    
+    volumes:
+      - loki_chunks:/loki/chunks
+      - loki_index:/loki/index
+      - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+    
+    environment:
+      LOKI_LOG_LEVEL: "info"
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3100/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    
+    networks:
+      - sc_monitoring_net
+    
+    labels:
+      app: smartclass
+      service: loki
+      monitoring: "true"
+
+# ════════════════════════════════════════════════════════════════════════════
+# END OF SERVICES
+# ════════════════════════════════════════════════════════════════════════════
