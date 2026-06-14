@@ -2,10 +2,10 @@
 Pydantic v2 schemas for Phase 1 — Timetable, Student, Holiday endpoints.
 """
 
-from datetime import date, datetime, time
+from datetime import date, datetime
 from typing import Literal, Optional
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
