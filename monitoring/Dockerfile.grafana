@@ -1,0 +1,45 @@
+# monitoring/Dockerfile.grafana
+# Grafana with provisioned datasources and dashboards
+
+ARG GRAFANA_VERSION=11.0.1
+ARG DEBIAN_FRONTEND=noninteractive
+
+FROM grafana/grafana:${GRAFANA_VERSION}
+
+LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
+LABEL org.opencontainers.image.title="Grafana"
+LABEL org.opencontainers.image.description="Metrics visualization and alerting"
+LABEL org.opencontainers.image.version="${GRAFANA_VERSION}"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p \
+    /etc/grafana/provisioning/datasources \
+    /etc/grafana/provisioning/dashboards \
+    && chown -R grafana:grafana /etc/grafana
+
+COPY monitoring/grafana/datasources/ /etc/grafana/provisioning/datasources/
+COPY monitoring/grafana/dashboards/ /etc/grafana/provisioning/dashboards/
+COPY monitoring/grafana/dashboard-definitions/ /var/lib/grafana/dashboards/
+COPY monitoring/grafana/grafana.ini /etc/grafana/grafana.ini
+
+RUN chown grafana:grafana /etc/grafana/grafana.ini
+
+ENV GF_SECURITY_ADMIN_USER=admin
+ENV GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-changeme}
+ENV GF_INSTALL_PLUGINS="grafana-piechart-panel"
+ENV GF_USERS_ALLOW_SIGN_UP=false
+
+USER grafana
+
+EXPOSE 3000
+
+VOLUME ["/var/lib/grafana"]
+
+HEALTHCHECK --interval=15s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:3000/api/health || exit 1
+
+ENTRYPOINT ["/run.sh"]

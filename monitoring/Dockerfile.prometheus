@@ -1,0 +1,58 @@
+# monitoring/Dockerfile.prometheus
+# Prometheus metrics TSDB with config validation and federation support
+# Based on: Prometheus 2.51.0 LTS stable
+
+ARG PROMETHEUS_VERSION=2.51.0
+ARG DEBIAN_FRONTEND=noninteractive
+
+# ============================================================================
+# Stage 1: Builder
+# ============================================================================
+FROM prom/prometheus:v${PROMETHEUS_VERSION} AS builder
+
+WORKDIR /build
+
+COPY monitoring/scripts/validate_prometheus_config.sh /build/validate.sh
+RUN chmod +x /build/validate.sh
+
+# ============================================================================
+# Stage 2: Runtime
+# ============================================================================
+FROM prom/prometheus:v${PROMETHEUS_VERSION}
+
+LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
+LABEL org.opencontainers.image.title="Prometheus"
+LABEL org.opencontainers.image.description="Metrics scraping, storage, and query engine"
+LABEL org.opencontainers.image.version="${PROMETHEUS_VERSION}"
+
+RUN addgroup -S prometheus && adduser -S -G prometheus prometheus || true
+
+RUN mkdir -p \
+    /prometheus/config \
+    /prometheus/rules \
+    /prometheus/data \
+    && chown -R prometheus:prometheus /prometheus
+
+COPY monitoring/prometheus.yml /prometheus/config/prometheus.yml
+COPY monitoring/smartclass_alerts.yml /prometheus/config/smartclass_alerts.yml
+COPY monitoring/scripts/entrypoint_prometheus.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+USER prometheus
+
+EXPOSE 9090
+
+VOLUME ["/prometheus/data"]
+
+HEALTHCHECK --interval=15s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:9090/-/healthy || exit 1
+
+ENTRYPOINT ["/entrypoint.sh"]
+CMD [
+    "--config.file=/prometheus/config/prometheus.yml",
+    "--storage.tsdb.path=/prometheus/data",
+    "--storage.tsdb.retention.time=30d",
+    "--storage.tsdb.retention.size=50GB",
+    "--web.enable-lifecycle",
+    "--web.enable-admin-api"
+]

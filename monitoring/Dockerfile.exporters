@@ -1,0 +1,62 @@
+# monitoring/Dockerfile.exporters
+# Multi-exporter image: Redis + PostgreSQL exporters
+
+ARG EXPORTER_TYPE=redis
+ARG DEBIAN_FRONTEND=noninteractive
+
+FROM debian:bookworm-slim AS base
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# ============================================================================
+# Redis Exporter Builder
+# ============================================================================
+FROM base AS redis-builder
+
+WORKDIR /build
+
+RUN curl -L https://github.com/oliver006/redis_exporter/releases/download/v1.58.0/redis_exporter-v1.58.0.linux-amd64.tar.gz \
+    -o redis_exporter.tar.gz && \
+    tar -xzf redis_exporter.tar.gz && \
+    chmod +x redis_exporter
+
+# ============================================================================
+# PostgreSQL Exporter Builder
+# ============================================================================
+FROM base AS postgres-builder
+
+WORKDIR /build
+
+RUN curl -L https://github.com/prometheus-community/postgres_exporter/releases/download/v0.15.0/postgres_exporter-0.15.0.linux-amd64.tar.gz \
+    -o postgres_exporter.tar.gz && \
+    tar -xzf postgres_exporter.tar.gz && \
+    chmod +x postgres_exporter
+
+# ============================================================================
+# Runtime
+# ============================================================================
+FROM base
+
+LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
+LABEL org.opencontainers.image.title="Prometheus Exporters"
+LABEL org.opencontainers.image.description="Redis + PostgreSQL metric bridges"
+
+RUN addgroup -S exporter && adduser -S -G exporter exporter
+
+COPY --from=redis-builder /build/redis_exporter /usr/local/bin/
+COPY --from=postgres-builder /build/postgres_exporter /usr/local/bin/
+
+RUN chmod +x /usr/local/bin/redis_exporter /usr/local/bin/postgres_exporter
+
+USER exporter
+
+EXPOSE 9121 9187
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=2 \
+    CMD curl -f http://localhost:9121/metrics || curl -f http://localhost:9187/metrics || exit 1
+
+ENTRYPOINT ["sh", "-c"]
+CMD ["exec $([ \"$EXPORTER_TYPE\" = \"redis\" ] && echo 'redis_exporter' || echo 'postgres_exporter')"]
