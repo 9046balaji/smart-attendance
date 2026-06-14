@@ -58,6 +58,10 @@ class Track:
     temporal_student_name: Optional[str] = None
     temporal_confidence: float = 0.0
 
+    # Alignment cache (to avoid re-aligning same face)
+    last_aligned_face: Optional[np.ndarray] = None
+    last_aligned_ts: float = 0.0
+
     # Kalman state: [cx, cy, s, r, dcx, dcy, ds]
     # cx, cy = centre; s = area; r = aspect ratio; d* = velocities
     _kf_state: np.ndarray = field(default_factory=lambda: np.zeros(7))
@@ -166,17 +170,28 @@ class Track:
         h  = y2 - y1
         s  = w * h
         r  = w / max(h, 1e-6)
-        z  = np.array([cx, cy, s, r, 0, 0, 0])
+        # Issue #10: Use the observation vector that matches H
+        z  = np.array([cx, cy, s, r])
 
         H = np.eye(4, 7)
         R = np.eye(4) * 1.0
-        y_res = z[:4] - (H @ self._kf_state)
+        y_res = z - (H @ self._kf_state)
         S     = H @ self._kf_cov @ H.T + R
         K     = self._kf_cov @ H.T @ np.linalg.inv(S)
         self._kf_state = self._kf_state + K @ y_res
         self._kf_cov   = (np.eye(7) - K @ H) @ self._kf_cov
 
-        self.bbox  = face.bbox.copy()
+        # Issue #10: Use Kalman filtered state for bbox, not raw observation
+        fcx, fcy, fs, fr = self._kf_state[:4]
+        fw = np.sqrt(fs * fr)
+        fh = fs / max(fw, 1e-6)
+        
+        self.bbox = np.array([
+            fcx - fw / 2,
+            fcy - fh / 2,
+            fcx + fw / 2,
+            fcy + fh / 2
+        ], dtype=np.float32)
         self.kps   = face.kps.copy()
         self.score = face.score
         self.age   = 0
@@ -241,11 +256,10 @@ class ByteTracker:
         for d_idx, t_idx in matched:
             self._tracks[t_idx].update(detections[d_idx])
 
-        # Only tentative tracks are dropped immediately when unmatched.
-        # Confirmed tracks are allowed to coast via predict() until max_age pruning.
+        # All unmatched tracks are marked lost, but they are retained in self._tracks
+        # to allow coasting and potential matching in future frames until max_age pruning.
         for t_idx in unmatched_trk:
-            if self._tracks[t_idx].state == "tentative":
-                self._tracks[t_idx].state = "lost"
+            self._tracks[t_idx].state = "lost"
 
         # Create new tracks for unmatched detections
         for d_idx in unmatched_det:
