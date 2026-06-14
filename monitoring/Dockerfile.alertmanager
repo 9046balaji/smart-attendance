@@ -1,0 +1,38 @@
+# monitoring/Dockerfile.alertmanager
+# AlertManager with deduplication, grouping, and routing
+
+ARG ALERTMANAGER_VERSION=0.27.0
+
+FROM prom/alertmanager:v${ALERTMANAGER_VERSION}
+
+LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
+LABEL org.opencontainers.image.title="AlertManager"
+LABEL org.opencontainers.image.description="Alert routing and deduplication"
+LABEL org.opencontainers.image.version="${ALERTMANAGER_VERSION}"
+
+RUN addgroup -S alertmanager && adduser -S -G alertmanager alertmanager || true
+
+RUN mkdir -p \
+    /etc/alertmanager/config \
+    /etc/alertmanager/templates \
+    /alertmanager/data \
+    && chown -R alertmanager:alertmanager /alertmanager
+
+COPY monitoring/alertmanager/alertmanager.yml /etc/alertmanager/config/alertmanager.yml
+COPY monitoring/alertmanager/templates/ /etc/alertmanager/templates/
+
+USER alertmanager
+
+EXPOSE 9093
+
+VOLUME ["/alertmanager/data"]
+
+HEALTHCHECK --interval=15s --timeout=10s --start-period=20s --retries=3 \
+    CMD curl -f http://localhost:9093/-/healthy || exit 1
+
+ENTRYPOINT ["alertmanager"]
+CMD [
+    "--config.file=/etc/alertmanager/config/alertmanager.yml",
+    "--storage.path=/alertmanager/data",
+    "--log.level=info"
+]
