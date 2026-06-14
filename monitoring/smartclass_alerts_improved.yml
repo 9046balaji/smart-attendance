@@ -1,0 +1,286 @@
+# monitoring/smartclass_alerts_improved.yml — ENHANCED
+# Comprehensive alert rules with Tier 1-3, SLO violations, runbooks
+# Based on: Google SRE practices, Netflix monitoring
+
+groups:
+  # ══════════════════════════════════════════════════════════════════════════
+  # TIER 1: CRITICAL ALERTS (Page immediately, < 5m response)
+  # ══════════════════════════════════════════════════════════════════════════
+  - name: smartclass_critical_alerts
+    interval: 15s
+    rules:
+
+      # Core Service Down Alerts
+      - alert: SmartClassAPIDown
+        expr: up{job="smartclass_api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          slo_impact: high
+        annotations:
+          summary: "SmartClass API is DOWN"
+          description: "API server has been unreachable for > 2 minutes"
+          dashboard: "http://grafana:3000/d/api-health"
+          runbook: "https://docs.smartclass.io/runbooks/api-down"
+          action: "1. Check API logs: docker-compose logs api\n2. Check DB connection\n3. Restart service if needed"
+
+      - alert: SmartClassDatabaseDown
+        expr: up{job="postgres"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          slo_impact: high
+        annotations:
+          summary: "PostgreSQL Database is DOWN"
+          description: "Database server unreachable for > 2 minutes"
+          dashboard: "http://grafana:3000/d/database-performance"
+          runbook: "https://docs.smartclass.io/runbooks/database-down"
+          action: "1. Check DB status: docker-compose ps postgres\n2. Check logs\n3. Verify disk space"
+
+      - alert: SmartClassRedisDown
+        expr: up{job="redis"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          slo_impact: high
+        annotations:
+          summary: "Redis Cache is DOWN"
+          description: "Redis server unreachable for > 2 minutes"
+          dashboard: "http://grafana:3000/d/fleet-overview"
+          runbook: "https://docs.smartclass.io/runbooks/redis-down"
+          action: "1. Check Redis: docker-compose ps redis\n2. Check memory usage\n3. Restart if needed"
+
+      - alert: SmartClassEdgeNodeDown
+        expr: up{job="smartclass_edge"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          team: edge
+          slo_impact: high
+        annotations:
+          summary: "Edge Node DOWN: {{ $labels.room_id }}"
+          description: "Edge node in room {{ $labels.room_id }} unreachable for > 5 minutes"
+          dashboard: "http://grafana:3000/d/fleet-overview?var-room_id={{ $labels.room_id }}"
+          runbook: "https://docs.smartclass.io/runbooks/edge-node-down"
+          action: "1. SSH to edge: ssh smartclass@{{ $labels.room_id }}\n2. Check network\n3. Restart pipeline"
+
+      - alert: SmartClassHighErrorRate
+        expr: rate(smartclass_api_errors_total[5m]) > 0.001
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+          slo_impact: high
+        annotations:
+          summary: "API Error Rate HIGH: {{ $value | humanizePercentage }}"
+          description: "API error rate > 0.1% for > 5 minutes ({{ $value | humanizePercentage }})"
+          dashboard: "http://grafana:3000/d/api-health?refresh=5s"
+          runbook: "https://docs.smartclass.io/runbooks/high-error-rate"
+          action: "1. Check logs: docker-compose logs api | grep ERROR\n2. Check dependencies\n3. Consider rollback"
+
+      # ────────────────────────────────────────────────────────────────────
+      # Database Critical Alerts
+      # ────────────────────────────────────────────────────────────────────
+      - alert: SmartClassDatabaseConnectionPoolExhausted
+        expr: pg_stat_database_numbackends{job="postgres"} >= 190
+        for: 2m
+        labels:
+          severity: critical
+          team: backend
+          slo_impact: high
+        annotations:
+          summary: "Database Connection Pool EXHAUSTED"
+          description: "PostgreSQL has {{ $value }} active connections (max 200)"
+          runbook: "https://docs.smartclass.io/runbooks/db-connection-pool"
+          action: "1. Check slow queries\n2. Kill idle connections\n3. Increase pool size"
+
+      - alert: SmartClassSlowQueries
+        expr: rate(pg_stat_statements_mean_exec_time[5m]) > 5000
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+          slo_impact: high
+        annotations:
+          summary: "Database Slow Queries Detected"
+          description: "Average query time > 5 seconds"
+          runbook: "https://docs.smartclass.io/runbooks/slow-queries"
+          action: "1. Enable query logging\n2. Analyze slow query log\n3. Add missing indexes"
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # TIER 2: WARNING ALERTS (Page after 30m, auto-ticket)
+  # ══════════════════════════════════════════════════════════════════════════
+  - name: smartclass_warning_alerts
+    interval: 15s
+    rules:
+
+      # Edge Node Performance
+      - alert: SmartClassLowFPS
+        expr: smartclass_edge_fps < 5
+        for: 60s
+        labels:
+          severity: warning
+          team: edge
+          slo_impact: medium
+        annotations:
+          summary: "Low FPS on Edge: {{ $labels.room_id }}"
+          description: "FPS {{ $value }} < 5 for room {{ $labels.room_id }} (60s)"
+          dashboard: "http://grafana:3000/d/fleet-overview?var-room_id={{ $labels.room_id }}"
+          runbook: "https://docs.smartclass.io/runbooks/low-fps"
+
+      - alert: SmartClassHighCPUTemp
+        expr: smartclass_cpu_temp_celsius > 80
+        for: 60s
+        labels:
+          severity: warning
+          team: edge
+          slo_impact: medium
+        annotations:
+          summary: "High CPU Temp: {{ $labels.room_id }}"
+          description: "CPU {{ $value }}°C > 80 for room {{ $labels.room_id }}"
+          runbook: "https://docs.smartclass.io/runbooks/high-cpu-temp"
+
+      - alert: SmartClassHighMemoryUsage
+        expr: smartclass_memory_usage_percent > 85
+        for: 60s
+        labels:
+          severity: warning
+          team: edge
+          slo_impact: medium
+        annotations:
+          summary: "High Memory Usage: {{ $labels.room_id }}"
+          description: "Memory {{ $value }}% > 85 for room {{ $labels.room_id }}"
+          runbook: "https://docs.smartclass.io/runbooks/high-memory-usage"
+
+      - alert: SmartClassOfflineQueueBacklog
+        expr: smartclass_offline_queue_depth > 1000
+        for: 10m
+        labels:
+          severity: warning
+          team: edge
+          slo_impact: medium
+        annotations:
+          summary: "Offline Queue Backlog: {{ $labels.room_id }}"
+          description: "Queue depth {{ $value }} > 1000 for 10 minutes"
+          runbook: "https://docs.smartclass.io/runbooks/offline-queue"
+
+      - alert: SmartClassHighRecognitionLatency
+        expr: histogram_quantile(0.99, smartclass_recognition_latency_ms) > 50
+        for: 60s
+        labels:
+          severity: warning
+          team: edge
+          slo_impact: medium
+        annotations:
+          summary: "High Recognition Latency: {{ $labels.room_id }}"
+          description: "P99 latency {{ $value }}ms > 50ms"
+          runbook: "https://docs.smartclass.io/runbooks/high-latency"
+
+      # API Performance
+      - alert: SmartClassAPIHighLatency
+        expr: histogram_quantile(0.99, http_request_duration_seconds{job="smartclass_api"}) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+          slo_impact: medium
+        annotations:
+          summary: "API High Latency (P99 > 200ms)"
+          description: "API P99 latency {{ $value }}s for 5 minutes"
+          dashboard: "http://grafana:3000/d/api-health"
+          runbook: "https://docs.smartclass.io/runbooks/high-api-latency"
+
+      - alert: SmartClassAPIErrorRateWarning
+        expr: rate(smartclass_api_errors_total[5m]) > 0.0005
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+          slo_impact: medium
+        annotations:
+          summary: "API Error Rate ELEVATED"
+          description: "Error rate {{ $value | humanizePercentage }} for 5 minutes"
+          runbook: "https://docs.smartclass.io/runbooks/elevated-error-rate"
+
+      # Database Performance
+      - alert: SmartClassDatabaseCacheHitLow
+        expr: pg_stat_database_blks_hit / (pg_stat_database_blks_hit + pg_stat_database_blks_read) < 0.8
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+          slo_impact: low
+        annotations:
+          summary: "Low Database Cache Hit Ratio"
+          description: "Cache hit ratio {{ $value | humanizePercentage }} < 80%"
+
+      # Disk Space
+      - alert: SmartClassDiskSpaceLow
+        expr: node_filesystem_avail_bytes{device="/dev/sda1"} / node_filesystem_size_bytes{device="/dev/sda1"} < 0.15
+        for: 15m
+        labels:
+          severity: warning
+          team: infrastructure
+          slo_impact: low
+        annotations:
+          summary: "Low Disk Space"
+          description: "Disk {{ $value | humanizePercentage }} free space remaining"
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # TIER 3: SLO ALERTS (Error budget tracking)
+  # ══════════════════════════════════════════════════════════════════════════
+  - name: smartclass_slo_alerts
+    interval: 30s
+    rules:
+
+      - alert: SmartClassSLOBudgetBurnRateHigh
+        expr: |
+          (1 - (
+            (1 - (rate(smartclass_api_errors_total[5m]) / ignoring(job) (rate(smartclass_api_requests_total[5m])) + 0.001))
+            *
+            (1 - ((histogram_quantile(0.99, smartclass_api_duration_ms) - 200) / 200 > 0 ? 0.01 : 0))
+          )) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+          slo_impact: high
+        annotations:
+          summary: "SLO Error Budget Burn Rate HIGH"
+          description: "Monthly error budget being consumed at {{ $value | humanizePercentage }}/hour rate"
+          runbook: "https://docs.smartclass.io/runbooks/slo-burn-rate"
+          action: "1. Pause new feature deployments\n2. Focus on stability\n3. Track error budget"
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # TIER 4: INFORMATIONAL (Dashboards only, no alerting)
+  # ══════════════════════════════════════════════════════════════════════════
+  - name: smartclass_informational
+    interval: 60s
+    rules:
+
+      - alert: SmartClassRecognitionConfidenceDrift
+        expr: avg(smartclass_recognition_confidence_avg) < 0.85
+        for: 30m
+        labels:
+          severity: info
+          team: ml
+          slo_impact: low
+        annotations:
+          summary: "Recognition Confidence DRIFT"
+          description: "Average confidence {{ $value }} dropping below 0.85"
+          dashboard: "http://grafana:3000/d/fleet-overview"
+
+      - alert: SmartClassFIQARejectionSpike
+        expr: rate(smartclass_face_quality_rejected_total[5m]) > 0.2
+        for: 15m
+        labels:
+          severity: info
+          team: ml
+          slo_impact: low
+        annotations:
+          summary: "FIQA Rejection Rate SPIKE"
+          description: "Face rejection rate {{ $value | humanizePercentage }} > 20%"
+          action: "1. Check lighting conditions\n2. Verify camera calibration\n3. Review enrollment quality"
