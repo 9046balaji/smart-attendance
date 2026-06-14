@@ -16,6 +16,7 @@ qdrant-vector-database
 architectures
 *.csv
 !frontend/enrollment_*.csv
+!monitoring/
 data.csv
 .vscode
 docs
