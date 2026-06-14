@@ -92,10 +92,33 @@ class SCRFDDetector:
         Run SCRFD detection on a BGR image.
         Returns list of DetectedFace sorted by score descending.
         """
-        blob, scale = self._preprocess(image)
-        raw_outputs = self._session.run(self._output_names, {self._input_name: blob})
-        faces = self._postprocess(raw_outputs, scale, conf_threshold, nms_threshold)
-        return faces
+        h, w = image.shape[:2]
+        if max(h, w) < 160:
+            target_size = 256
+            top = (target_size - h) // 2
+            bottom = target_size - h - top
+            left = (target_size - w) // 2
+            right = target_size - w - left
+            padded_image = cv2.copyMakeBorder(image, top, bottom, left, right, cv2.BORDER_CONSTANT, value=[0, 0, 0])
+            
+            blob, scale = self._preprocess(padded_image)
+            raw_outputs = self._session.run(self._output_names, {self._input_name: blob})
+            faces = self._postprocess(raw_outputs, scale, conf_threshold, nms_threshold)
+            
+            for face in faces:
+                # Issue #5: Clamp coordinates to valid range after offset removal
+                face.bbox[0] = np.clip(face.bbox[0] - left, 0, w)
+                face.bbox[1] = np.clip(face.bbox[1] - top, 0, h)
+                face.bbox[2] = np.clip(face.bbox[2] - left, 0, w)
+                face.bbox[3] = np.clip(face.bbox[3] - top, 0, h)
+                face.kps[:, 0] = np.clip(face.kps[:, 0] - left, 0, w)
+                face.kps[:, 1] = np.clip(face.kps[:, 1] - top, 0, h)
+            return faces
+        else:
+            blob, scale = self._preprocess(image)
+            raw_outputs = self._session.run(self._output_names, {self._input_name: blob})
+            faces = self._postprocess(raw_outputs, scale, conf_threshold, nms_threshold)
+            return faces
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 
@@ -170,6 +193,9 @@ class SCRFDDetector:
         kps    = kps[mask]    / scale
 
         # NMS
+        # Performance Note: This NMS loop is O(n²) worst-case. For typical
+        # classrooms (<30 faces), this overhead is negligible. For extreme crowds
+        # (>500 faces), this may become a bottleneck.
         x1, y1, x2, y2 = bboxes[:, 0], bboxes[:, 1], bboxes[:, 2], bboxes[:, 3]
         areas = (x2 - x1) * (y2 - y1)
         order = scores.argsort()[::-1]
@@ -298,7 +324,14 @@ class SCRFDDetector:
     @staticmethod
     def _nms_merge(faces: list[DetectedFace],
                    nms_threshold: float) -> list[DetectedFace]:
-        """Apply NMS across a merged list of DetectedFace from multiple sources."""
+        """
+        Apply NMS across a merged list of DetectedFace from multiple sources.
+
+        Performance Note: This NMS implementation has O(n²) time complexity.
+        This is negligible for typical classrooms (<30 faces), but may become a
+        bottleneck for extremely crowded scenes (>500 faces). If scaling to massive
+        crowds, consider replacing this with an optimized spatial-partitioned NMS.
+        """
         if not faces:
             return []
 

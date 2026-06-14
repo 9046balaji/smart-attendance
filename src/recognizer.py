@@ -55,8 +55,10 @@ class MobileFaceNetRecognizer:
         raw  = self._session.run([self._output_name], {self._input_name: blob})[0]
         emb  = raw.flatten().astype(np.float32)
         # L2 normalize with epsilon floor to avoid NaN on degenerate vectors.
-        norm = np.linalg.norm(emb)
-        emb /= max(float(norm), 1e-6)
+        norm = float(np.linalg.norm(emb))
+        if norm < 1e-4:
+            return np.zeros(512, dtype=np.float32)
+        emb /= norm
         return emb
 
     def get_embeddings_batch(self, aligned_faces: list[np.ndarray]) -> np.ndarray:
@@ -71,8 +73,11 @@ class MobileFaceNetRecognizer:
         raw   = self._session.run([self._output_name], {self._input_name: blobs})[0]
         embs  = raw.astype(np.float32)
         norms = np.linalg.norm(embs, axis=1, keepdims=True)
-        norms = np.maximum(norms, 1e-6)
-        return embs / norms
+        # Handle zero/near-zero vectors without amplification
+        valid = (norms > 1e-4).flatten()
+        embs[valid] /= norms[valid]
+        embs[~valid] = 0.0
+        return embs
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 
