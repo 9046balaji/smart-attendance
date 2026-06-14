@@ -252,7 +252,7 @@ seed_staff.py
 logs/
 
 # Monitoring runtime data
-monitoring/
+# monitoring/
 
 # Test output artefacts
 test_output/
