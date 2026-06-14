@@ -8,8 +8,7 @@ on:
       - 'services/**'
       - 'frontend/**'
       - 'agents/**'
-      - 'monitoring/**'
-      - '.github/workflows/ci.yml'
+      - '.github/workflows/ci-enhanced.yml'
   push:
     branches: ["main", "develop"]
     tags:
@@ -212,15 +211,15 @@ jobs:
       matrix:
         include:
           # Edge Node
-          - name: edge-prod
+          - name: edge
             image: edge
             context: .
-            dockerfile: edge/Dockerfile.prod
+            dockerfile: ./Dockerfile
             platforms: linux/amd64,linux/arm64
             max_size_mb: 2000
             
           # API
-          - name: api-prod
+          - name: api
             image: api
             context: services/api
             dockerfile: services/api/Dockerfile.prod
@@ -228,35 +227,12 @@ jobs:
             max_size_mb: 600
             
           # Frontend
-          - name: frontend-prod
+          - name: frontend
             image: frontend
             context: frontend
             dockerfile: frontend/Dockerfile.prod
             platforms: linux/amd64
             max_size_mb: 50
-            
-          # Monitoring
-          - name: prometheus
-            image: monitoring-prometheus
-            context: monitoring
-            dockerfile: monitoring/Dockerfile.prometheus
-            platforms: linux/amd64
-            max_size_mb: 300
-            
-          - name: grafana
-            image: monitoring-grafana
-            context: monitoring
-            dockerfile: monitoring/Dockerfile.grafana
-            platforms: linux/amd64
-            max_size_mb: 300
-            
-          # Agents
-          - name: agents
-            image: agents
-            context: agents
-            dockerfile: agents/Dockerfile
-            platforms: linux/amd64
-            max_size_mb: 500
 
     steps:
       - name: Checkout
@@ -319,17 +295,20 @@ jobs:
             fi
           fi
 
-      - name: Container security scan
+      - name: Container security scan (Trivy)
         if: github.event_name != 'pull_request'
-        run: |
-          # Install Trivy
-          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | apt-key add -
-          echo "deb https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | tee -a /etc/apt/sources.list.d/trivy.list
-          apt-get update && apt-get install -y trivy
-          
-          # Scan image
-          first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
-          trivy image --severity HIGH,CRITICAL "$first_tag" || true
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ steps.meta.outputs.tags }}
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          severity: 'HIGH,CRITICAL'
+
+      - name: Upload Trivy results to GitHub Security
+        if: github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@v2
+        with:
+          sarif_file: 'trivy-results.sarif'
 
   # ══════════════════════════════════════════════════════════════════════
   # INTEGRATION TESTS
