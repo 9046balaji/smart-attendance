@@ -9,7 +9,7 @@ import os
 import sys
 import numpy as np
 from PIL import Image
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Dict
 import cv2
 
 # Add src to path to import SCRFD detector
@@ -425,9 +425,12 @@ class EmbeddingExtractor:
         """
         # Normalize to [-1, 1]
         img = image.astype(np.float32)
-        img = (img - 127.5) / 127.5
+        img = (img - 127.5) / 128.0
         
-        # Add batch dimension: (1, H, W, C)
+        # Transpose from HWC to CHW
+        img = np.transpose(img, (2, 0, 1))
+        
+        # Add batch dimension: (1, C, H, W)
         img = np.expand_dims(img, 0)
         
         return img
@@ -572,3 +575,146 @@ class FaceProcessor:
             result["variants"] = variant_embeddings
         
         return result
+
+    def detect_faces(self, image: np.ndarray) -> List[Dict]:
+        """
+        Detect faces in a BGR image.
+        
+        Args:
+            image: Input image (BGR)
+            
+        Returns:
+            List of dicts representing detected faces, sorted by score/size descending.
+            Each dict contains 'bbox' (numpy array of [x1, y1, x2, y2]) and other metadata.
+        """
+        if getattr(self.aligner, 'scrfd_detector', None) is not None:
+            # scrfd_detector.detect expects BGR
+            detected = self.aligner.scrfd_detector.detect(image, conf_threshold=0.5, nms_threshold=0.4)
+            faces = []
+            for f in detected:
+                faces.append({
+                    "bbox": f.bbox,
+                    "kps": f.kps,
+                    "score": f.score,
+                    "detector_type": "scrfd"
+                })
+            return faces
+        else:
+            # Fallback to Haar cascade
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            detected = self.aligner.face_cascade.detectMultiScale(
+                gray, scaleFactor=1.05, minNeighbors=6, minSize=(80, 80)
+            )
+            faces = []
+            for (x, y, w, h) in detected:
+                faces.append({
+                    "bbox": np.array([x, y, x + w, y + h], dtype=np.float32),
+                    "haar_box": (x, y, w, h),
+                    "score": float(w * h),
+                    "detector_type": "haar"
+                })
+            faces = sorted(faces, key=lambda x: x["score"], reverse=True)
+            return faces
+
+    def align_face(self, image: np.ndarray, face: Dict) -> Optional[np.ndarray]:
+        """
+        Align a detected face from a BGR image.
+        
+        Args:
+            image: Input BGR image
+            face: Face dictionary containing bbox and keypoints
+            
+        Returns:
+            Aligned RGB face image (112x112), or None if alignment fails
+        """
+        detector_type = face.get("detector_type", "haar")
+        if detector_type == "scrfd":
+            landmarks = face["kps"]
+            rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            try:
+                from skimage import transform as trans
+                tform = trans.SimilarityTransform()
+                tform.estimate(landmarks, self.aligner.CANONICAL_LANDMARKS)
+                aligned = cv2.warpAffine(
+                    rgb_image, 
+                    tform.params[0:2, :], 
+                    (self.aligner.output_size, self.aligner.output_size),
+                    flags=cv2.INTER_LINEAR
+                )
+            except ImportError:
+                src_points = landmarks[:3].astype(np.float32)
+                dst_points = self.aligner.CANONICAL_LANDMARKS[:3].astype(np.float32)
+                M = cv2.getAffineTransform(src_points, dst_points)
+                aligned = cv2.warpAffine(
+                    rgb_image, M, (self.aligner.output_size, self.aligner.output_size),
+                    flags=cv2.INTER_LINEAR
+                )
+            return aligned
+        else:
+            # Haar alignment
+            rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            x, y, fw, fh = face["haar_box"]
+            h, w = rgb_image.shape[:2]
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            face_roi = gray[y:y+fh, x:x+fw]
+            
+            eyes = self.aligner.eye_cascade.detectMultiScale(
+                face_roi, scaleFactor=1.1, minNeighbors=5, minSize=(20, 20)
+            )
+            
+            if len(eyes) >= 2:
+                eyes_sorted = sorted(eyes[:2], key=lambda e: e[0])
+                le = eyes_sorted[0]
+                re = eyes_sorted[1]
+                
+                le_cx = x + le[0] + le[2] / 2
+                le_cy = y + le[1] + le[3] / 2
+                re_cx = x + re[0] + re[2] / 2
+                re_cy = y + re[1] + re[3] / 2
+                
+                angle = np.degrees(np.arctan2(re_cy - le_cy, re_cx - le_cx))
+                eye_distance = np.sqrt((re_cx - le_cx)**2 + (re_cy - le_cy)**2)
+                desired_eye_distance = self.aligner.CANONICAL_LANDMARKS[1][0] - self.aligner.CANONICAL_LANDMARKS[0][0]
+                scale = desired_eye_distance / eye_distance
+                
+                center = ((le_cx + re_cx) / 2, (le_cy + re_cy) / 2)
+                M = cv2.getRotationMatrix2D(center, angle, scale)
+                
+                target_eye_center_y = (self.aligner.CANONICAL_LANDMARKS[0][1] + self.aligner.CANONICAL_LANDMARKS[1][1]) / 2
+                target_eye_center_x = (self.aligner.CANONICAL_LANDMARKS[0][0] + self.aligner.CANONICAL_LANDMARKS[1][0]) / 2
+                
+                M[0, 2] += target_eye_center_x - center[0]
+                M[1, 2] += target_eye_center_y - center[1]
+                
+                aligned = cv2.warpAffine(
+                    rgb_image, M, (self.aligner.output_size, self.aligner.output_size),
+                    flags=cv2.INTER_LINEAR
+                )
+                return aligned
+            else:
+                cx, cy = x + fw / 2, y + fh / 2
+                crop_size = max(fw, fh) * 1.2
+                x1 = max(0, int(cx - crop_size / 2))
+                y1 = max(0, int(cy - crop_size / 2))
+                x2 = min(w, int(cx + crop_size / 2))
+                y2 = min(h, int(cy + crop_size / 2))
+                
+                face_crop = rgb_image[y1:y2, x1:x2]
+                aligned = cv2.resize(face_crop, (self.aligner.output_size, self.aligner.output_size))
+                return aligned
+
+    def extract_embedding(self, aligned_image: np.ndarray) -> Optional[np.ndarray]:
+        """
+        Extract face embedding from an aligned face image (RGB).
+        
+        Args:
+            aligned_image: Aligned face image (RGB, 112x112)
+            
+        Returns:
+            Embedding vector (512-dim) or None if extraction fails
+        """
+        try:
+            return self.extractor.extract(aligned_image, normalize=True)
+        except Exception as e:
+            print(f"Failed to extract embedding: {e}")
+            return None
