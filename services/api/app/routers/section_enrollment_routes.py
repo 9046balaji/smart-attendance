@@ -4,12 +4,10 @@ Section-specific Student Enrollment Routes
 Provides endpoints for section-scoped face enrollment and attendance.
 """
 
-from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import require_role, write_audit_log
 from ..database import get_db
@@ -133,10 +131,13 @@ async def enroll_face_section(
     h, w = image.shape[:2]
     if max(h, w) > max_dim:
         scale = max_dim / max(h, w)
+        import cv2
         image = cv2.resize(image, (int(w * scale), int(h * scale)))
     
     photo_filename = f"{student_id}.jpg"
     photo_path = PHOTOS_DIR / photo_filename
+    relative_photo_path = f"photos/{photo_filename}"
+    
     import cv2
     cv2.imwrite(str(photo_path), image, [cv2.IMWRITE_JPEG_QUALITY, 90])
     
