@@ -169,7 +169,6 @@ def search_in_section(section_id: str, embedding: np.ndarray, top_k: int = 5) ->
                     section_id,
                 )
                 # Release the lock before calling fallback (which re-acquires it)
-                pass
             else:
                 index = faiss.read_index(str(index_path))
                 smap = _load_section_student_map(section_id)
