@@ -2,7 +2,9 @@
 **
 
 !Dockerfile
+!Dockerfile.prod
 !requirements.txt
 !alembic.ini
 !app/**
 !alembic/**
+!docker-entrypoint.sh
