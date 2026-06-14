@@ -68,11 +68,24 @@ class EmbeddingAggregator:
 
     EMBEDDING_DIM = 512
 
-    def __init__(self, embedding_dim: int = 512, model_name: str = "w600k_mbf.onnx") -> None:
+    def __init__(
+        self,
+        embedding_dim: int = 512,
+        model_name: str = "w600k_mbf.onnx",
+        hnsw_M: int = 32,
+        hnsw_efConstruction: int = 200,
+        hnsw_efSearch: int = 64,
+        use_hnsw: bool = True,
+    ) -> None:
         """Initialize the embedding aggregator and FAISS index.
 
         Args:
             embedding_dim: Dimensionality of face embeddings (default 512).
+            model_name: Model identifier for bundle metadata.
+            hnsw_M: HNSW graph connectivity (P0-3). Default 32.
+            hnsw_efConstruction: Build-time search depth. Default 200.
+            hnsw_efSearch: Query-time search depth. Default 64.
+            use_hnsw: If True, use IndexHNSWFlat; else IndexFlatIP.
 
         Raises:
             ImportError: If faiss is not installed.
@@ -85,14 +98,27 @@ class EmbeddingAggregator:
 
         self.dim = embedding_dim
         self.model_name = model_name
-        self.index = faiss.IndexFlatIP(embedding_dim)
+
+        # P0-3: Use IndexHNSWFlat for O(log N) approximate nearest-neighbor search
+        if use_hnsw:
+            self.index = faiss.IndexHNSWFlat(embedding_dim, hnsw_M, faiss.METRIC_INNER_PRODUCT)
+            self.index.hnsw.efConstruction = hnsw_efConstruction
+            self.index.hnsw.efSearch = hnsw_efSearch
+            self._index_type = "IndexHNSWFlat"
+            logger.info(
+                "EmbeddingAggregator initialized: dim=%d, IndexHNSWFlat (M=%d, efC=%d, efS=%d)",
+                embedding_dim, hnsw_M, hnsw_efConstruction, hnsw_efSearch,
+            )
+        else:
+            self.index = faiss.IndexFlatIP(embedding_dim)
+            self._index_type = "IndexFlatIP"
+            logger.info(
+                "EmbeddingAggregator initialized: dim=%d, IndexFlatIP", embedding_dim
+            )
+
         self.student_map: dict[str, dict] = {}
         self._current_idx = 0
         self._student_stats: list[dict] = []  # For enrollment report
-
-        logger.info(
-            "EmbeddingAggregator initialized: dim=%d, IndexFlatIP", embedding_dim
-        )
 
     def add_student(
         self,
