@@ -1,0 +1,276 @@
+# Default values for smartclass-eap
+# This is a YAML-formatted file.
+
+replicaCount:
+  hubDb: 1
+  modelCache: 2
+  edgeApi: 3
+  monitoring: 1
+  enrollment: 0  # On-demand
+
+image:
+  registry: docker.io
+  repository: smartclass
+  pullPolicy: IfNotPresent
+  tag: "1.0.0"
+
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: "smartclass-eap"
+
+serviceAccount:
+  create: true
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT:role/smartclass-eap-role
+  name: smartclass-eap
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "8000"
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+
+# Hub Database (PostgreSQL)
+hubDb:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: smartclass/eap-hub-db
+    tag: "1.0.0"
+  
+  resources:
+    limits:
+      cpu: "4"
+      memory: "8Gi"
+    requests:
+      cpu: "2"
+      memory: "4Gi"
+  
+  persistence:
+    enabled: true
+    size: 100Gi
+    storageClassName: "ebs-gp3"
+  
+  env:
+    POSTGRES_DB: eap_hub
+    POSTGRES_USER: eap_admin
+    # POSTGRES_PASSWORD: set via secrets
+  
+  livenessProbe:
+    exec:
+      command:
+        - /bin/bash
+        - -c
+        - pg_isready -U eap_admin
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  
+  readinessProbe:
+    exec:
+      command:
+        - /bin/bash
+        - -c
+        - pg_isready -U eap_admin
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+# Model Cache Server
+modelCache:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: smartclass/eap-model-cache
+    tag: "1.0.0"
+  
+  resources:
+    limits:
+      cpu: "2"
+      memory: "4Gi"
+    requests:
+      cpu: "1"
+      memory: "2Gi"
+  
+  persistence:
+    enabled: true
+    size: 50Gi
+    storageClassName: "ebs-gp3"
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+
+# Edge Bundle Server (API)
+edgeApi:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: smartclass/eap-edge-server
+    tag: "1.0.0"
+  
+  resources:
+    limits:
+      cpu: "2"
+      memory: "2Gi"
+    requests:
+      cpu: "1"
+      memory: "1Gi"
+  
+  service:
+    type: ClusterIP
+    port: 8000
+  
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      nginx.ingress.kubernetes.io/rate-limit: "100"
+      nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    hosts:
+      - host: api.smartclass.io
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: smartclass-api-tls
+        hosts:
+          - api.smartclass.io
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+
+# Monitoring Dashboard
+monitoring:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: smartclass/eap-monitoring
+    tag: "1.0.0"
+  
+  resources:
+    limits:
+      cpu: "1"
+      memory: "1Gi"
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+  
+  service:
+    type: ClusterIP
+    port: 8001
+  
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      nginx.ingress.kubernetes.io/ssl-redirect: "true"
+      nginx.ingress.kubernetes.io/auth-type: basic
+      nginx.ingress.kubernetes.io/auth-secret: basic-auth
+    hosts:
+      - host: dashboard.smartclass.io
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: smartclass-dashboard-tls
+        hosts:
+          - dashboard.smartclass.io
+
+# Enrollment Service
+enrollment:
+  enabled: false  # On-demand
+  image:
+    repository: smartclass/eap-enrollment
+    tag: "1.0.0"
+  
+  resources:
+    limits:
+      cpu: "8"
+      memory: "16Gi"
+    requests:
+      cpu: "4"
+      memory: "8Gi"
+
+# Network Policy
+networkPolicy:
+  enabled: true
+  ingress:
+    - from:
+      - podSelector:
+          matchLabels:
+            app: edge-api
+      ports:
+      - protocol: TCP
+        port: 5432
+
+# Pod Disruption Budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Horizontal Pod Autoscaler
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+# Monitoring & Observability
+prometheus:
+  enabled: true
+  interval: 30s
+
+grafana:
+  enabled: true
+  dashboards:
+    - enrollment-metrics
+    - system-health
+
+# Logging
+logging:
+  enabled: true
+  driver: "awslogs"  # or "splunk", "elasticsearch"
+  options:
+    awslogs-group: /smartclass/eap
+    awslogs-region: us-east-1
+    awslogs-stream-prefix: k8s
+
+# Secrets
+secrets:
+  database:
+    name: smartclass-eap-db
+    # Create with: kubectl create secret generic smartclass-eap-db --from-literal=password=...
+  
+  apiKeys:
+    name: smartclass-eap-keys
+    # Create with: kubectl create secret generic smartclass-eap-keys --from-literal=nvidia_api_key=...
+
+# Feature Flags
+features:
+  tier2: true
+  tier3: false
+  restoration: false
+  blueGreen: true
+  canaryDeployment: true
