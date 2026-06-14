@@ -16,6 +16,7 @@ qdrant-vector-database
 architectures
 *.csv
 !frontend/enrollment_*.csv
+!monitoring/
 data.csv
 .vscode
 docs
@@ -251,7 +252,7 @@ seed_staff.py
 logs/
 
 # Monitoring runtime data
-monitoring/
+# monitoring/
 
 # Test output artefacts
 test_output/

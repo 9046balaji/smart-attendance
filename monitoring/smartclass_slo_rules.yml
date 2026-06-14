@@ -1,0 +1,114 @@
+# monitoring/smartclass_slo_rules.yml
+# SLO definitions and error budget tracking
+# Based on: Google SRE Book, Prometheus best practices
+
+groups:
+  - name: smartclass_slo_definitions
+    interval: 30s
+    rules:
+
+      # ────────────────────────────────────────────────────────────────────
+      # API AVAILABILITY SLO: 99.9% (4.38 hours downtime/month)
+      # ────────────────────────────────────────────────────────────────────
+      - record: slo:api:availability_percent
+        expr: 100 * (1 - (rate(smartclass_api_errors_total{status=~"5.."}[5m]) / ignoring(status) (rate(smartclass_api_requests_total[5m]))))
+
+      - record: slo:api:error_budget_remaining
+        expr: |
+          (1 - 0.001) - (1 - (rate(smartclass_api_errors_total{status=~"5.."}[30d]) / ignoring(status) (rate(smartclass_api_requests_total[30d]))))
+
+      # ────────────────────────────────────────────────────────────────────
+      # API LATENCY SLO: P99 < 200ms
+      # ────────────────────────────────────────────────────────────────────
+      - record: slo:api:latency_p99_ms
+        expr: histogram_quantile(0.99, rate(smartclass_api_duration_ms_bucket[5m]))
+
+      - record: slo:api:latency_sli
+        expr: |
+          100 * (
+            1 - (
+              rate(smartclass_api_duration_ms_bucket{le="+Inf"}[5m])
+              -
+              rate(smartclass_api_duration_ms_bucket{le="200"}[5m])
+            ) / rate(smartclass_api_duration_ms_bucket{le="+Inf"}[5m])
+          )
+
+      # ────────────────────────────────────────────────────────────────────
+      # EDGE AVAILABILITY SLO: 99% (7.2 hours downtime/month)
+      # ────────────────────────────────────────────────────────────────────
+      - record: slo:edge:availability_percent
+        expr: 100 * avg(up{job="smartclass_edge"})
+
+      - record: slo:edge:downtime_minutes_per_month
+        expr: (1 - 0.99) * 30 * 24 * 60
+
+      # ────────────────────────────────────────────────────────────────────
+      # RECOGNITION ACCURACY SLO: >= 95% match rate
+      # ────────────────────────────────────────────────────────────────────
+      - record: slo:edge:recognition_rate
+        expr: |
+          100 * (
+            rate(smartclass_faces_recognized_total[5m])
+            /
+            clamp_min(rate(smartclass_faces_detected_total[5m]), 1)
+          )
+
+      # ────────────────────────────────────────────────────────────────────
+      # DATABASE AVAILABILITY SLO: 99.5% (3.6 hours downtime/month)
+      # ────────────────────────────────────────────────────────────────────
+      - record: slo:database:availability_percent
+        expr: 100 * avg(up{job="postgres"})
+
+      # ────────────────────────────────────────────────────────────────────
+      # Composite SLO: System-wide availability
+      # ────────────────────────────────────────────────────────────────────
+      - record: slo:system:composite_availability
+        expr: |
+          100 * (
+            avg(up{job="smartclass_api"})
+            * avg(up{job="postgres"})
+            * avg(up{job="redis"})
+            * avg(up{job="smartclass_edge"})
+          )
+
+      # ────────────────────────────────────────────────────────────────────
+      # Error Budget Consumption Rate (per hour)
+      # ────────────────────────────────────────────────────────────────────
+      - record: slo:error_budget:burn_rate_1h
+        expr: |
+          (
+            rate(smartclass_api_errors_total{status=~"5.."}[1h])
+            /
+            (
+              rate(smartclass_api_requests_total[1h])
+              * 0.001  # 99.9% SLO = 0.1% error budget
+            )
+          )
+
+      - record: slo:error_budget:burn_rate_5m
+        expr: |
+          (
+            rate(smartclass_api_errors_total{status=~"5.."}[5m])
+            /
+            (
+              rate(smartclass_api_requests_total[5m])
+              * 0.001  # 99.9% SLO = 0.1% error budget
+            )
+          )
+
+      # ────────────────────────────────────────────────────────────────────
+      # Monthly error budget tracking
+      # ────────────────────────────────────────────────────────────────────
+      - record: slo:error_budget:used_percent
+        expr: |
+          100 * (
+            (rate(smartclass_api_errors_total{status=~"5.."}[30d]))
+            /
+            (
+              rate(smartclass_api_requests_total[30d])
+              * 0.001
+            )
+          )
+
+      - record: slo:error_budget:remaining_percent
+        expr: 100 - slo:error_budget:used_percent

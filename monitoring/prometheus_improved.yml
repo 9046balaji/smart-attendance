@@ -1,0 +1,239 @@
+# monitoring/prometheus.yml — IMPROVED
+# Enterprise-grade Prometheus configuration
+# Enhancements: All service scraping, metric relabeling, cardinality control
+
+global:
+  scrape_interval: 15s              # Scrape interval for most jobs
+  evaluation_interval: 15s          # Alert evaluation interval
+  scrape_timeout: 10s               # Timeout per scrape (was implicit 10s)
+  external_labels:
+    cluster: 'smartclass'
+    environment: '${ENVIRONMENT:-development}'
+    region: '${REGION:-local}'
+
+# Load alert rules
+rule_files:
+  - '/prometheus/config/smartclass_alerts.yml'
+  - '/prometheus/config/smartclass_slo_rules.yml'
+  - '/prometheus/config/smartclass_recording_rules.yml'
+
+# ============================================================================
+# SCRAPE CONFIGURATIONS
+# ============================================================================
+
+scrape_configs:
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Prometheus self-metrics (required for monitoring Prometheus itself)
+  # ──────────────────────────────────────────────────────────────────────────
+  - job_name: 'prometheus'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['localhost:9090']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'prometheus'
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Edge Node — Face Recognition Pipeline
+  # ──────────────────────────────────────────────────────────────────────────
+  - job_name: 'smartclass_edge'
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['edge:9100']
+        labels:
+          service: 'edge'
+          tier: 'inference'
+          room_id: 'A101'              # Override per deployment
+          building: 'MainBlock'
+          device_type: 'nuc'           # 'nuc' or 'rpi5'
+    
+    # Metric relabeling for cardinality control
+    metric_relabel_configs:
+      # Keep only important metrics (drop histogram buckets > 1s)
+      - source_labels: [__name__, le]
+        regex: 'smartclass_.*_seconds_bucket;[1-9].*'
+        action: drop
+      
+      # Rename room label to room_id for consistency
+      - source_labels: [room]
+        target_label: room_id
+        regex: '(.*)'
+        replacement: '${1}'
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Central FastAPI Server
+  # ──────────────────────────────────────────────────────────────────────────
+  - job_name: 'smartclass_api'
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['api:8000']
+        labels:
+          service: 'api'
+          tier: 'backend'
+          component: 'server'
+    
+    metric_relabel_configs:
+      # Keep only prometheus_fastapi_instrumentator metrics
+      - source_labels: [__name__]
+        regex: 'http_request_duration_seconds|http_requests_total|http_request_size_bytes|http_response_size_bytes'
+        action: keep
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Background Worker — Redis Consumer
+  # ──────────────────────────────────────────────────────────────────────────
+  - job_name: 'smartclass_api_worker'
+    scrape_interval: 30s              # Less frequent (background job)
+    scrape_timeout: 10s
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['api_worker:8001']  # Assuming worker exposes metrics on 8001
+        labels:
+          service: 'api_worker'
+          tier: 'backend'
+          component: 'worker'
+    
+    relabel_configs:
+      # Add job label for consistency
+      - target_label: job
+        replacement: 'smartclass_api_worker'
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Redis — Message Broker & Cache
+  # ──────────────────────────────────────────────────────────────────────────
+  - job_name: 'redis'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['redis_exporter:9121']
+        labels:
+          service: 'redis'
+          tier: 'infrastructure'
+          component: 'cache'
+    
+    metric_relabel_configs:
+      # Keep only key metrics (drop less important ones)
+      - source_labels: [__name__]
+        regex: 'redis_connected_clients|redis_used_memory_bytes|redis_keys_total|redis_commands_processed_total|redis_instantaneous_ops_per_sec'
+        action: keep
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # PostgreSQL — Primary Database
+  # ──────────────────────────────────────────────────────────────────────────
+  - job_name: 'postgres'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['postgres_exporter:9187']
+        labels:
+          service: 'postgres'
+          tier: 'infrastructure'
+          component: 'database'
+    
+    metric_relabel_configs:
+      # Keep database performance metrics
+      - source_labels: [__name__]
+        regex: 'pg_stat_database_.*|pg_connections.*|pg_slow_queries|pg_cache_hit_ratio'
+        action: keep
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Grafana — Dashboard & Visualization
+  # ──────────────────────────────────────────────────────────────────────────
+  - job_name: 'grafana'
+    scrape_interval: 60s              # Less frequent (UI metrics)
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['grafana:3000']
+        labels:
+          service: 'grafana'
+          tier: 'monitoring'
+          component: 'visualization'
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # AlertManager — Alert Routing & Deduplication
+  # ──────────────────────────────────────────────────────────────────────────
+  - job_name: 'alertmanager'
+    scrape_interval: 60s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['alertmanager:9093']
+        labels:
+          service: 'alertmanager'
+          tier: 'monitoring'
+          component: 'alerting'
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Loki — Log Aggregator
+  # ──────────────────────────────────────────────────────────────────────────
+  - job_name: 'loki'
+    scrape_interval: 60s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['loki:3100']
+        labels:
+          service: 'loki'
+          tier: 'monitoring'
+          component: 'logging'
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Node Exporter — Host System Metrics (Optional)
+  # ──────────────────────────────────────────────────────────────────────────
+  # Uncomment if running node_exporter on Docker host or edge nodes
+  # - job_name: 'node'
+  #   static_configs:
+  #     - targets: ['node-exporter:9100']
+  #       labels:
+  #         service: 'node'
+  #         tier: 'infrastructure'
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Docker Stats via cAdvisor (Optional)
+  # ──────────────────────────────────────────────────────────────────────────
+  # Uncomment if running cAdvisor for container metrics
+  # - job_name: 'cadvisor'
+  #   static_configs:
+  #     - targets: ['cadvisor:8080']
+  #       labels:
+  #         service: 'cadvisor'
+  #         tier: 'infrastructure'
+
+# ============================================================================
+# REMOTE STORAGE (Optional — Uncomment for long-term storage)
+# ============================================================================
+# remote_write:
+#   - url: 'http://mimir:9009/api/prom/push'
+#     queue_config:
+#       capacity: 10000
+#       max_shards: 200
+#       min_shards: 1
+#       max_samples_per_send: 500
+#       batch_send_wait: 5s
+#       min_backoff: 30ms
+#       max_backoff: 100ms
+
+# ============================================================================
+# ALERTING (Notification routing to AlertManager)
+# ============================================================================
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+      scheme: 'http'
+      timeout: '10s'
+      api_version: 'v1'
+
+# ============================================================================
+# SERVICE DISCOVERY (Uncomment for dynamic discovery)
+# ============================================================================
+# Prepare for Kubernetes ServiceMonitor or Consul service discovery
+# Example for Kubernetes:
+# kubernetes_sd_configs:
+#   - role: pod
+#   relabel_configs:
+#     - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+#       action: keep
+#       regex: true

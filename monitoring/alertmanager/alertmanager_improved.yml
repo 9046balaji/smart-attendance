@@ -1,0 +1,155 @@
+# monitoring/alertmanager/alertmanager_improved.yml
+# AlertManager configuration with tiered routing
+# Routes: Critical → PagerDuty, Warning → Slack, Info → Dashboard only
+
+global:
+  resolve_timeout: 5m
+  slack_api_url: '${SLACK_WEBHOOK_URL}'
+  pagerduty_url: 'https://events.pagerduty.com/v2/enqueue'
+
+# ════════════════════════════════════════════════════════════════════════════
+# ALERT ROUTING
+# ════════════════════════════════════════════════════════════════════════════
+
+route:
+  receiver: 'default'
+  group_by: ['alertname', 'instance', 'severity']
+  group_wait: 10s               # Wait before sending first notification
+  group_interval: 10s           # Re-group interval
+  repeat_interval: 12h          # Repeat resolved alerts
+
+  # ROUTE 1: Critical Alerts → PagerDuty (immediate) + Slack
+  routes:
+    - match:
+        severity: critical
+      receiver: 'pagerduty-critical'
+      continue: true            # Also send to default
+      group_wait: 0s            # No wait - page immediately
+      repeat_interval: 30m      # Repeat every 30 minutes
+
+    # ROUTE 2: Warning Alerts → Slack (with delay)
+    - match:
+        severity: warning
+      receiver: 'slack-warnings'
+      group_wait: 5m            # Batch warnings for 5 min
+      repeat_interval: 4h       # Re-send every 4 hours
+
+    # ROUTE 3: Info Alerts → Dashboard only (no notifications)
+    - match:
+        severity: info
+      receiver: 'null'
+      group_wait: 1h            # Very late notification
+
+# ════════════════════════════════════════════════════════════════════════════
+# RECEIVERS (Notification Channels)
+# ════════════════════════════════════════════════════════════════════════════
+
+receivers:
+  # Default receiver (null sink)
+  - name: 'default'
+
+  # Null receiver (black hole)
+  - name: 'null'
+
+  # ────────────────────────────────────────────────────────────────────────
+  # PagerDuty: Critical Alerts
+  # ────────────────────────────────────────────────────────────────────────
+  - name: 'pagerduty-critical'
+    pagerduty_configs:
+      - service_key: '${PAGERDUTY_SERVICE_KEY}'
+        description: '{{ .GroupLabels.alertname }} - {{ .CommonLabels.instance }}'
+        details:
+          firing: '{{ range .Alerts.Firing }}{{ .Labels.alertname }} ({{ .Labels.severity }})
+{{ end }}'
+          runbook: '{{ (index .Alerts 0).Annotations.runbook }}'
+
+  # ────────────────────────────────────────────────────────────────────────
+  # Slack: Warning Alerts
+  # ────────────────────────────────────────────────────────────────────────
+  - name: 'slack-warnings'
+    slack_configs:
+      - channel: '${SLACK_ALERT_CHANNEL:-#smartclass-alerts}'
+        title: '⚠️  {{ .GroupLabels.alertname }}'
+        text: '{{ .CommonAnnotations.description }}'
+        send_resolved: true
+        color: '{{ if eq .Status "firing" }}warning{{ else }}good{{ end }}'
+        actions:
+          - type: button
+            text: 'View Grafana'
+            url: '{{ .CommonAnnotations.dashboard }}'
+          - type: button
+            text: 'Runbook'
+            url: '{{ .CommonAnnotations.runbook }}'
+          - type: button
+            text: 'Silence'
+            url: 'http://alertmanager:9093'
+
+  # ────────────────────────────────────────────────────────────────────────
+  # Email: Escalation (on-call after 15 min no ack)
+  # ────────────────────────────────────────────────────────────────────────
+  - name: 'email-escalation'
+    email_configs:
+      - to: '${ALERT_EMAIL_TO}'
+        from: '${ALERT_EMAIL_FROM}'
+        smarthost: '${ALERT_SMTP_HOST}:${ALERT_SMTP_PORT}'
+        auth_username: '${ALERT_SMTP_USER}'
+        auth_password: '${ALERT_SMTP_PASSWORD}'
+        require_tls: true
+        headers:
+          Subject: '🚨 SmartClass Alert: {{ .GroupLabels.alertname }}'
+        html: |
+          <h2>{{ .GroupLabels.alertname }}</h2>
+          <p><strong>Severity:</strong> {{ .CommonLabels.severity }}</p>
+          <p><strong>Description:</strong> {{ .CommonAnnotations.description }}</p>
+          <p><strong>Runbook:</strong> <a href="{{ .CommonAnnotations.runbook }}">{{ .CommonAnnotations.runbook }}</a></p>
+          <p><strong>Action:</strong> {{ .CommonAnnotations.action }}</p>
+
+  # ────────────────────────────────────────────────────────────────────────
+  # Webhook: Custom integrations (Datadog, New Relic, custom systems)
+  # ────────────────────────────────────────────────────────────────────────
+  - name: 'webhook-custom'
+    webhook_configs:
+      - url: '${WEBHOOK_URL}'
+        send_resolved: true
+
+# ════════════════════════════════════════════════════════════════════════════
+# INHIBIT RULES (Suppress certain alerts when others fire)
+# ════════════════════════════════════════════════════════════════════════════
+
+inhibit_rules:
+  # Don't alert on high API latency if API is already down
+  - source_match:
+      alertname: 'SmartClassAPIDown'
+    target_match:
+      alertname: 'SmartClassAPIHighLatency'
+    equal: ['instance']
+
+  # Don't alert on database query latency if database is down
+  - source_match:
+      alertname: 'SmartClassDatabaseDown'
+    target_match:
+      alertname: 'SmartClassSlowQueries'
+    equal: ['instance']
+
+  # Don't alert on edge performance if edge is down
+  - source_match:
+      alertname: 'SmartClassEdgeNodeDown'
+    target_match_re:
+      alertname: 'SmartClass(LowFPS|HighCPUTemp|HighMemoryUsage|OfflineQueueBacklog)'
+    equal: ['room_id']
+
+  # Don't alert on Redis queue backlog if Redis is down
+  - source_match:
+      alertname: 'SmartClassRedisDown'
+    target_match:
+      alertname: 'SmartClassOfflineQueueBacklog'
+    equal: ['instance']
+
+# ════════════════════════════════════════════════════════════════════════════
+# TEMPLATES (Alert message formatting)
+# ════════════════════════════════════════════════════════════════════════════
+
+templates:
+  - '/etc/alertmanager/templates/slack.tmpl'
+  - '/etc/alertmanager/templates/pagerduty.tmpl'
+  - '/etc/alertmanager/templates/email.tmpl'
