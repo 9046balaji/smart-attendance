@@ -1,9 +1,7 @@
 # docker-compose.integrated.yml
 # Full-Stack SmartClass with Enterprise Monitoring
-# Based on: Docker Compose 3.8+, Netflix/GitHub production patterns
+# Based on: Docker Compose v2+, Netflix/GitHub production patterns
 # Includes: Services + Monitoring + Logging + Tracing
-
-version: '3.8'
 
 # ════════════════════════════════════════════════════════════════════════════
 # NETWORKS
@@ -94,9 +92,13 @@ services:
     
     volumes:
       - redis_data:/data
-      - ./monitoring/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
     
-    command: redis-server /usr/local/etc/redis/redis.conf
+    command: >-
+      redis-server
+        --appendonly yes
+        --loglevel notice
+        --maxmemory 512mb
+        --maxmemory-policy noeviction
     
     environment:
       REDIS_APPENDONLY: "yes"
@@ -156,7 +158,6 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./services/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-      - ./monitoring/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
     
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sc_user} -d ${POSTGRES_DB:-smartclass}"]
@@ -534,8 +535,7 @@ services:
     
     volumes:
       - grafana_storage:/var/lib/grafana
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./monitoring/grafana_dashboard.json:/var/lib/grafana/dashboards/smartclass.json:ro
     
     depends_on:
       prometheus:
@@ -612,7 +612,6 @@ services:
     volumes:
       - loki_chunks:/loki/chunks
       - loki_index:/loki/index
-      - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
     
     environment:
       LOKI_LOG_LEVEL: "info"

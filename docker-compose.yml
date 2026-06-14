@@ -1,4 +1,3 @@
-version: '3.8'
 
 services:
 
@@ -48,7 +47,7 @@ services:
   api:
     build:
       context: ./services/api
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.prod
     container_name: sc_api
     restart: unless-stopped
     ports:
@@ -105,7 +104,7 @@ services:
   edge:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: edge/Dockerfile.prod
       args:
         REQUIREMENTS_FILE: requirements.docker.txt
     container_name: sc_edge
@@ -134,7 +133,7 @@ services:
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.prod
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     container_name: sc_frontend
