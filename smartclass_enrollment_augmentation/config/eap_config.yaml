@@ -7,7 +7,7 @@ pipeline:
   enable_tier2: true                    # Tier-2 pose/geometry synthesis
   enable_tier3: false                   # Keep false by default; enable only when needed
   min_valid_variants: 10                # Alert if a student gets fewer valid variants
-  identity_check_threshold: 0.35        # Cosine similarity floor for identity preservation
+  identity_check_threshold: 0.48        # Cosine similarity floor for identity preservation (FAR=10^-5 calibrated)
   random_seed: 42                       # For reproducible output across runs
   checkpoint_every: 500                 # Save checkpoint every N students
   use_gpu: false                        # Use GPU for ONNX inference if available
@@ -54,25 +54,31 @@ tier3:
   # Number of classroom prompt variants to generate (max 14)
   num_variants: 8
 
-  # CRITICAL: Always use img2img mode.
-  # t2i (text-to-image only) generates random faces → identity check fails
-  # img2img passes the student's face as init_image → identity preserved
+  # Mode selection:
+  #   "img2img"          → Cloud FLUX API (original, ~33s/student, requires API key)
+  #   "t2i"              → Cloud FLUX text-only (NOT recommended, identity fails)
+  #   "local_instantid"  → P1-4: Local GPU InstantID (~5s/student, $0 cost)
   mode: "img2img"
 
-  # Noise strength: 0.55 = conservative (more face), 0.65 = more variation
-  # Recommended: 0.60 — best trade-off between identity and context injection
+  # Cloud FLUX settings (only when mode = img2img/t2i)
   strength: 0.60
-
-  # FLUX.2-klein-4B is a 4-step distilled model — do not increase steps
   steps: 4
   seed: 42
   width: 512
   height: 512
-
-  # API reliability settings
   timeout_s: 45
   retry_count: 2
   retry_delay_s: 3.0
+
+  # Local InstantID settings (only when mode = local_instantid)
+  local_instantid:
+    device: "cuda"                        # "cuda" or "cpu"
+    model_cache_dir: "./models/instantid/"
+    num_inference_steps: 5                # 5 with LCM scheduler, 30 with default
+    guidance_scale: 0.0                   # 0.0 with LCM, 5.0 with default
+    ip_adapter_scale: 0.8                 # Identity conditioning (0.0–1.0)
+    controlnet_conditioning_scale: 0.8    # Face keypoint guidance
+    half_precision: true                  # float16 for GPU memory efficiency
 
 output:
   bundle_dir: "./faiss_bundle/"
@@ -81,10 +87,13 @@ logging:
   log_level: "INFO"
   audit_log_path: "./faiss_bundle/audit_log.jsonl"
 
-# CVLFace secondary validator configuration
+# CVLFace secondary validator configuration (P1-1: promoted to required)
 cvlface:
   model_cache_dir: "./models/cvlface_adaface_vit_base_kprpe_webface12m/"
-  threshold: 0.25
+  threshold: 0.40  # Raised to match primary validator FAR calibration
+  required: true   # P1-1: CVLFace is now REQUIRED for enrollment
+                    # AdaFace IR-18 alone has blind spots on multi-angle faces (report §5 Flaw 3)
+                    # Set to false only for local testing without torch/transformers
 
 # --------------------------------------------------------------------------
 # Restoration — optional face quality enhancement for FLAG-status sources
@@ -125,3 +134,52 @@ compositor:
   refs_dir: "assets/classroom_refs/"
   seat_config: "assets/seat_configs.json"
   max_variants: 12      # Adjust: 6 for speed, 12 for coverage, 18 for maximum
+
+# --------------------------------------------------------------------------
+# Sub-Center Configuration (P0-2: K-Means clustering for yaw invariance)
+# --------------------------------------------------------------------------
+# Stores K sub-centers per student instead of single collapsed centroid.
+# Enables max-sim lookup across profile poses (±60° yaw).
+# See Report §5 Flaw 1 for mathematical justification.
+#
+# Architecture:
+#   - Sub-center 0: Frontal cluster (low yaw variance)
+#   - Sub-center 1: Left profile cluster (yaw < -30°)
+#   - Sub-center 2: Right profile cluster (yaw > +30°)
+#
+# At edge inference: max(sim(probe, sub_0), sim(probe, sub_1), sim(probe, sub_2))
+sub_center:
+  enabled: true                         # Enable K-Means sub-centers
+  k: 3                                  # Number of sub-centers per student
+  kmeans_algorithm: "spherical"         # Geodesic distance on unit sphere
+  max_iterations: 20                    # K-Means convergence iterations
+  random_state: 42                      # Reproducible clustering
+
+# --------------------------------------------------------------------------
+# HNSW Index Configuration (P0-3: O(log N) approximate nearest-neighbor search)
+# --------------------------------------------------------------------------
+# Replaces brute-force IndexFlatIP with IndexHNSWFlat for scalable search.
+# At 5000+ students × K sub-centers, HNSW achieves ~10× speedup with >99% recall.
+#
+# Parameters:
+#   M:                Graph connectivity (higher = more accurate, more RAM)
+#   efConstruction:   Search depth during index build (higher = slower build, better graph)
+#   efSearch:         Search depth during query (higher = more accurate, slower query)
+hnsw:
+  enabled: true                         # Use IndexHNSWFlat instead of IndexFlatIP
+  M: 32                                 # Graph connectivity (default: 32)
+  efConstruction: 200                   # Build-time search depth (default: 200)
+  efSearch: 64                          # Query-time search depth (default: 64)
+
+# --------------------------------------------------------------------------
+# Drift Healing Configuration (P1-3: DBSCAN self-healing worker)
+# --------------------------------------------------------------------------
+# Detects and removes drifted face embeddings from the Hub database.
+# Run via: python -m hub.drift_healer --target 2026/CSE/A
+drift_healing:
+  eps: 0.30                             # DBSCAN radius (cosine distance; 0.30 = sim > 0.70)
+  min_samples: 3                        # Min core cluster size
+  max_drift_ratio: 0.40                 # Flag for re-enrollment if > 40% outlier
+  auto_heal: false                      # Set true for cron-based auto deactivation
+  min_embeddings: 5                     # Skip students with < 5 embeddings
+  report_dir: "./faiss_bundle/healing_reports/"
