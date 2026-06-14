@@ -7,7 +7,6 @@ CRUD endpoints for holidays + CSV/XLSX bulk import.
 import io
 import logging
 from datetime import date, datetime
-from typing import Optional
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
