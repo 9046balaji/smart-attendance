@@ -359,5 +359,6 @@ if __name__ == "__main__":
     health_thread.start()
     logger.info("Health check endpoint available at http://0.0.0.0:8862/health")
     
+    port = int(os.environ.get("PORT", 7860))
     demo = build_ui()
-    demo.launch(server_name="0.0.0.0", server_port=7860, auth=auth)
+    demo.launch(server_name="0.0.0.0", server_port=port, auth=auth)
