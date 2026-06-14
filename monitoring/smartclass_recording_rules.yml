@@ -1,0 +1,148 @@
+# monitoring/smartclass_recording_rules.yml
+# Prometheus recording rules for performance optimization
+# Pre-compute complex queries for faster dashboards
+
+groups:
+  - name: smartclass_recording_rules
+    interval: 30s
+    rules:
+
+      # ════════════════════════════════════════════════════════════════════
+      # API METRICS AGGREGATIONS
+      # ════════════════════════════════════════════════════════════════════
+
+      - record: job:smartclass_api:requests:rate5m
+        expr: rate(smartclass_api_requests_total[5m])
+
+      - record: job:smartclass_api:errors:rate5m
+        expr: rate(smartclass_api_errors_total[5m])
+
+      - record: job:smartclass_api:error_rate_percent:5m
+        expr: |
+          100 * (
+            rate(smartclass_api_errors_total[5m])
+            /
+            rate(smartclass_api_requests_total[5m])
+          )
+
+      - record: job:smartclass_api:latency:p50
+        expr: histogram_quantile(0.5, rate(smartclass_api_duration_ms_bucket[5m]))
+
+      - record: job:smartclass_api:latency:p95
+        expr: histogram_quantile(0.95, rate(smartclass_api_duration_ms_bucket[5m]))
+
+      - record: job:smartclass_api:latency:p99
+        expr: histogram_quantile(0.99, rate(smartclass_api_duration_ms_bucket[5m]))
+
+      # ════════════════════════════════════════════════════════════════════
+      # EDGE METRICS AGGREGATIONS (by room)
+      # ════════════════════════════════════════════════════════════════════
+
+      - record: room:smartclass_edge:fps:avg
+        expr: avg by (room_id) (smartclass_edge_fps)
+
+      - record: room:smartclass_edge:cpu_temp:max
+        expr: max by (room_id) (smartclass_cpu_temp_celsius)
+
+      - record: room:smartclass_edge:memory_usage:max
+        expr: max by (room_id) (smartclass_memory_usage_percent)
+
+      - record: room:smartclass_edge:detection_latency:p99
+        expr: histogram_quantile(0.99, sum by (room_id) (rate(smartclass_detection_latency_ms_bucket[5m])))
+
+      - record: room:smartclass_edge:recognition_latency:p99
+        expr: histogram_quantile(0.99, sum by (room_id) (rate(smartclass_recognition_latency_ms_bucket[5m])))
+
+      - record: room:smartclass_edge:recognition_rate
+        expr: |
+          100 * (
+            sum by (room_id) (rate(smartclass_faces_recognized_total[5m]))
+            /
+            clamp_min(sum by (room_id) (rate(smartclass_faces_detected_total[5m])), 1)
+          )
+
+      - record: room:smartclass_edge:offline_queue_depth
+        expr: max by (room_id) (smartclass_offline_queue_depth)
+
+      # ════════════════════════════════════════════════════════════════════
+      # DATABASE METRICS AGGREGATIONS
+      # ════════════════════════════════════════════════════════════════════
+
+      - record: job:postgres:connections:active
+        expr: pg_stat_database_numbackends{job="postgres"}
+
+      - record: job:postgres:cache_hit_ratio
+        expr: |
+          100 * (
+            pg_stat_database_blks_hit{job="postgres"}
+            /
+            (pg_stat_database_blks_hit{job="postgres"} + pg_stat_database_blks_read{job="postgres"})
+          )
+
+      - record: job:postgres:tps
+        expr: rate(pg_stat_database_tup_returned{job="postgres"}[1m])
+
+      # ════════════════════════════════════════════════════════════════════
+      # REDIS METRICS AGGREGATIONS
+      # ════════════════════════════════════════════════════════════════════
+
+      - record: job:redis:connections:active
+        expr: redis_connected_clients{job="redis"}
+
+      - record: job:redis:memory_usage_percent
+        expr: |
+          100 * (
+            redis_memory_used_bytes{job="redis"}
+            /
+            redis_memory_max_bytes{job="redis"}
+          )
+
+      - record: job:redis:ops_per_sec
+        expr: rate(redis_commands_processed_total{job="redis"}[1m])
+
+      - record: job:redis:keys_total
+        expr: redis_db_keys{job="redis"}
+
+      # ════════════════════════════════════════════════════════════════════
+      # SYSTEM-WIDE AGGREGATIONS
+      # ════════════════════════════════════════════════════════════════════
+
+      - record: smartclass:system:up_count
+        expr: count(up{job=~"smartclass_.*|postgres|redis"} == 1)
+
+      - record: smartclass:system:down_count
+        expr: count(up{job=~"smartclass_.*|postgres|redis"} == 0)
+
+      - record: smartclass:system:health_percent
+        expr: |
+          100 * (
+            smartclass:system:up_count
+            /
+            (smartclass:system:up_count + smartclass:system:down_count)
+          )
+
+      # ════════════════════════════════════════════════════════════════════
+      # COST METRICS (for chargeback/optimization)
+      # ════════════════════════════════════════════════════════════════════
+
+      - record: smartclass:cost:api_calls_per_hour
+        expr: rate(smartclass_api_requests_total[1h])
+
+      - record: smartclass:cost:database_queries_per_hour
+        expr: rate(pg_stat_database_tup_returned{job="postgres"}[1h])
+
+      - record: smartclass:cost:edge_processing_hours
+        expr: count(smartclass_edge_fps) * 60  # Assuming 1 edge per minute
+
+      # ════════════════════════════════════════════════════════════════════
+      # OPERATIONAL METRICS
+      # ════════════════════════════════════════════════════════════════════
+
+      - record: smartclass:operational:events_processed_total
+        expr: rate(smartclass_attendance_events_total[1h])
+
+      - record: smartclass:operational:duplicates_detected
+        expr: rate(smartclass_attendance_duplicates_detected[1h])
+
+      - record: smartclass:operational:enrollment_rate
+        expr: rate(smartclass_student_enrollments_total[1d])
