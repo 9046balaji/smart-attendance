@@ -1,0 +1,101 @@
+# edge/Dockerfile.prod — Production Edge Node
+# Multi-stage build optimized for Raspberry Pi 5 and Intel NUC
+# Includes: ONNX Runtime, OpenCV, ByteTrack, FAISS, Prometheus metrics
+
+ARG PYTHON_VERSION=3.11
+ARG DEBIAN_FRONTEND=noninteractive
+
+# ============================================================================
+# Stage 1: Builder — Compile dependencies
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim-bookworm AS builder
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /build
+
+# Install build tools and system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    pkg-config \
+    libopencv-dev \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+# Copy requirements based on environment
+ARG REQUIREMENTS_FILE=requirements.docker.txt
+COPY ${REQUIREMENTS_FILE} ./requirements.txt
+
+# Install Python dependencies to user site-packages
+RUN pip install --no-cache-dir --user \
+    --no-warn-script-location \
+    -r requirements.txt
+
+# ============================================================================
+# Stage 2: Runtime — Minimal production image
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim-bookworm
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG BUILD_DATE
+ARG VCS_REF
+ARG VERSION=2.0.0
+
+LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
+LABEL org.opencontainers.image.created="${BUILD_DATE}"
+LABEL org.opencontainers.image.title="SmartClass Edge Node"
+LABEL org.opencontainers.image.description="Face recognition inference pipeline"
+LABEL org.opencontainers.image.version="${VERSION}"
+LABEL org.opencontainers.image.revision="${VCS_REF}"
+LABEL com.smartclass.service="edge-node"
+LABEL com.smartclass.monitoring="true"
+
+WORKDIR /opt/smartclass
+
+# Install runtime dependencies only (no build tools)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libopencv-core4.5 \
+    libsm6 \
+    libxext6 \
+    libxrender1 \
+    libgomp1 \
+    ffmpeg \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+# Copy Python packages from builder
+COPY --from=builder /root/.local /root/.local
+
+# Set PATH to use local Python packages
+ENV PATH=/root/.local/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONHASHSEED=random \
+    PYTHONPATH=/opt/smartclass/src
+
+# Copy application code
+COPY src/ ./src/
+
+# Create non-root user
+RUN useradd -m -u 1001 -s /bin/bash smartclass && \
+    mkdir -p config models data logs certs && \
+    chown -R smartclass:smartclass /opt/smartclass
+
+# Security: Run as non-root
+USER smartclass
+
+# Expose Prometheus metrics port
+EXPOSE 9100
+
+# Health check — verify metrics endpoint
+HEALTHCHECK --interval=30s --timeout=10s --start-period=45s --retries=3 \
+    CMD curl -f http://localhost:9100/metrics || exit 1
+
+# Entrypoint and default command
+ENTRYPOINT ["python"]
+CMD ["src/main_pipeline.py", "--config", "/opt/smartclass/config/edge_config.yaml"]
