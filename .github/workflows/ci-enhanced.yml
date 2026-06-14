@@ -214,7 +214,7 @@ jobs:
           - name: edge
             image: edge
             context: .
-            dockerfile: ./Dockerfile
+            dockerfile: edge/Dockerfile.prod
             platforms: linux/amd64,linux/arm64
             max_size_mb: 2000
             
