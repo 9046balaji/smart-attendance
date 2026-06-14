@@ -11,9 +11,6 @@ LABEL org.opencontainers.image.title="Grafana"
 LABEL org.opencontainers.image.description="Metrics visualization and alerting"
 LABEL org.opencontainers.image.version="${GRAFANA_VERSION}"
 
-RUN apk add --no-cache \
-    curl \
-    ca-certificates
 
 RUN mkdir -p \
     /etc/grafana/provisioning/datasources \
@@ -39,6 +36,6 @@ EXPOSE 3000
 VOLUME ["/var/lib/grafana"]
 
 HEALTHCHECK --interval=15s --timeout=10s --start-period=30s --retries=3 \
-    CMD curl -f http://localhost:3000/api/health || exit 1
+    CMD wget -qO- http://localhost:3000/api/health || exit 1
 
 ENTRYPOINT ["/run.sh"]

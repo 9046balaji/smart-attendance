@@ -163,52 +163,6 @@ jobs:
           echo "❌ Services failed to become healthy"
           exit 1
 
-      - name: Smoke tests
-        run: |
-          set -euo pipefail
-          
-          echo "Running smoke tests..."
-          
-          # Test API
-          curl -sf http://localhost:8000/docs > /dev/null
-          echo "✅ API Swagger docs available"
-          
-          # Test Prometheus
-          curl -sf http://localhost:9090/targets > /dev/null
-          echo "✅ Prometheus available"
-          
-          # Test Grafana
-          curl -sf http://localhost:3000 > /dev/null
-          echo "✅ Grafana available"
-
-      - name: Notify deployment
-        if: always()
-        uses: 8398a7/action-slack@v3
-        with:
-          status: ${{ job.status }}
-          text: |
-            Staging deployment ${{ job.status }}
-            Branch: ${{ github.ref_name }}
-            Commit: ${{ github.sha }}
-            Author: ${{ github.actor }}
-          fields: repo,message,commit,author
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        continue-on-error: true
-
-  # ══════════════════════════════════════════════════════════════════════
-  # POST-DEPLOY VALIDATION
-  # ══════════════════════════════════════════════════════════════════════
-  validate:
-    name: Post-Deploy Validation
-    runs-on: ubuntu-latest
-    needs: [deploy-staging]
-    if: success()
-    
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -217,7 +171,7 @@ jobs:
       - name: Install testing tools
         run: pip install httpx pytest
 
-      - name: Run smoke tests
+      - name: Run validation tests
         run: |
           echo "Testing API endpoints..."
           python3 -c "
@@ -243,11 +197,32 @@ jobs:
             --data-urlencode 'query=rate(smartclass_api_errors_total[5m])' | \
             grep -q 'result' && echo "✅ Metrics available"
 
+      - name: Generate deployment log
+        run: |
+          echo "Staging deployment report for ${{ github.sha }} at $(date)" > deployment.log
+          docker compose -f docker-compose.integrated.yml ps >> deployment.log
+          docker compose -f docker-compose.integrated.yml logs --tail=50 >> deployment.log
+
       - name: Report
         if: always()
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: deployment-report
           path: |
-            ${{ github.workspace }}/deployment.log
+            deployment.log
           retention-days: 7
+
+      - name: Notify deployment
+        if: always()
+        uses: 8398a7/action-slack@v3
+        with:
+          status: ${{ job.status }}
+          text: |
+            Staging deployment ${{ job.status }}
+            Branch: ${{ github.ref_name }}
+            Commit: ${{ github.sha }}
+            Author: ${{ github.actor }}
+          fields: repo,message,commit,author
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true

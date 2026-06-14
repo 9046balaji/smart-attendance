@@ -28,11 +28,8 @@ EXPOSE 9093
 VOLUME ["/alertmanager/data"]
 
 HEALTHCHECK --interval=15s --timeout=10s --start-period=20s --retries=3 \
-    CMD curl -f http://localhost:9093/-/healthy || exit 1
+    CMD wget -qO- http://localhost:9093/-/healthy || exit 1
 
 ENTRYPOINT ["alertmanager"]
-CMD [
-    "--config.file=/etc/alertmanager/config/alertmanager.yml",
-    "--storage.path=/alertmanager/data",
-    "--log.level=info"
-]
+CMD ["--config.file=/etc/alertmanager/config/alertmanager.yml", "--storage.path=/alertmanager/data", "--log.level=info"]
+

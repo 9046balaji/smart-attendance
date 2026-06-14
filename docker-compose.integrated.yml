@@ -406,8 +406,8 @@ services:
   # ──────────────────────────────────────────────────────────────────────────
   redis_exporter:
     build:
-      context: ./monitoring
-      dockerfile: Dockerfile.exporters
+      context: .
+      dockerfile: monitoring/Dockerfile.exporters
       args:
         EXPORTER_TYPE: redis
     container_name: sc_redis_exporter
@@ -439,8 +439,8 @@ services:
   # ──────────────────────────────────────────────────────────────────────────
   postgres_exporter:
     build:
-      context: ./monitoring
-      dockerfile: Dockerfile.exporters
+      context: .
+      dockerfile: monitoring/Dockerfile.exporters
       args:
         EXPORTER_TYPE: postgres
     container_name: sc_postgres_exporter
@@ -471,8 +471,8 @@ services:
   # ──────────────────────────────────────────────────────────────────────────
   prometheus:
     build:
-      context: ./monitoring
-      dockerfile: Dockerfile.prometheus
+      context: .
+      dockerfile: monitoring/Dockerfile.prometheus
     container_name: sc_prometheus
     hostname: prometheus
     restart: unless-stopped
@@ -497,7 +497,7 @@ services:
       - postgres_exporter
     
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9090/-/healthy"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/healthy"]
       interval: 15s
       timeout: 10s
       retries: 3
@@ -516,8 +516,8 @@ services:
   # ──────────────────────────────────────────────────────────────────────────
   grafana:
     build:
-      context: ./monitoring
-      dockerfile: Dockerfile.grafana
+      context: .
+      dockerfile: monitoring/Dockerfile.grafana
     container_name: sc_grafana
     hostname: grafana
     restart: unless-stopped
@@ -542,7 +542,7 @@ services:
         condition: service_healthy
     
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
       interval: 15s
       timeout: 10s
       retries: 3
@@ -561,8 +561,8 @@ services:
   # ──────────────────────────────────────────────────────────────────────────
   alertmanager:
     build:
-      context: ./monitoring
-      dockerfile: Dockerfile.alertmanager
+      context: .
+      dockerfile: monitoring/Dockerfile.alertmanager
     container_name: sc_alertmanager
     hostname: alertmanager
     restart: unless-stopped
@@ -580,7 +580,7 @@ services:
       PAGERDUTY_INTEGRATION_KEY: ${PAGERDUTY_INTEGRATION_KEY:-}
     
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9093/-/healthy"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:9093/-/healthy"]
       interval: 15s
       timeout: 10s
       retries: 3
@@ -599,8 +599,8 @@ services:
   # ──────────────────────────────────────────────────────────────────────────
   loki:
     build:
-      context: ./monitoring
-      dockerfile: Dockerfile.loki
+      context: .
+      dockerfile: monitoring/Dockerfile.loki
     container_name: sc_loki
     hostname: loki
     restart: unless-stopped
@@ -617,7 +617,7 @@ services:
       LOKI_LOG_LEVEL: "info"
     
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3100/ready"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:3100/ready"]
       interval: 30s
       timeout: 10s
       retries: 3

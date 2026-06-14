@@ -3,17 +3,20 @@ name: Agent CI/CD
 on:
   push:
     paths:
-      - '*-agent/**'
-      - 'api-route-navigator/**'
+      - 'agents/*-agent/**'
+      - 'agents/api-route-navigator/**'
       - '.github/workflows/agent-tests.yml'
   pull_request:
     paths:
-      - '*-agent/**'
-      - 'api-route-navigator/**'
+      - 'agents/*-agent/**'
+      - 'agents/api-route-navigator/**'
 
 jobs:
   test-and-lint:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agents
     strategy:
       fail-fast: false
       matrix:
@@ -54,3 +57,4 @@ jobs:
           if [ -d ${{ matrix.agent }}/tests ]; then
             PYTHONPATH=.:${{ matrix.agent }} pytest ${{ matrix.agent }}/tests/ || echo "Pytest failed"
           fi
+

@@ -1,10 +1,12 @@
 # Keep API image build context minimal.
-**
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.venv/
+venv/
+env/
+smartclass.sqlite
+scripts/
 
-!Dockerfile
-!Dockerfile.prod
-!requirements.txt
-!alembic.ini
-!app/**
-!alembic/**
-!docker-entrypoint.sh
