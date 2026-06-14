@@ -9,7 +9,6 @@ from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth import get_current_user, require_role, write_audit_log
