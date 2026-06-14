@@ -1,0 +1,33 @@
+# monitoring/Dockerfile.loki
+# Loki log aggregator with label-based filtering
+
+ARG LOKI_VERSION=3.0.0
+
+FROM grafana/loki:${LOKI_VERSION}
+
+LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
+LABEL org.opencontainers.image.title="Loki"
+LABEL org.opencontainers.image.description="Log aggregation and querying"
+LABEL org.opencontainers.image.version="${LOKI_VERSION}"
+
+RUN addgroup -S loki && adduser -S -G loki loki || true
+
+RUN mkdir -p \
+    /etc/loki \
+    /loki/chunks \
+    /loki/index \
+    && chown -R loki:loki /loki
+
+COPY monitoring/loki/loki-config.yml /etc/loki/loki-config.yml
+
+USER loki
+
+EXPOSE 3100 9096
+
+VOLUME ["/loki/chunks", "/loki/index"]
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:3100/ready || exit 1
+
+ENTRYPOINT ["loki"]
+CMD ["-config.file=/etc/loki/loki-config.yml", "-target=all"]
