@@ -9,7 +9,7 @@ scheduler that opens / closes sessions in real time.
 import asyncio
 import logging
 import re
-from datetime import date, datetime, time
+from datetime import date, datetime
 from io import BytesIO
 from typing import Optional
 
@@ -19,7 +19,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .schemas import (
     SyncSessionsResponse,
     TimetableSlotCreate,
-    TimetableSlotOut,
     TodayScheduleResponse,
     TodayScheduleSlot,
 )
