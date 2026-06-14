@@ -9,6 +9,7 @@ LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="AlertManager"
 LABEL org.opencontainers.image.description="Alert routing and deduplication"
 LABEL org.opencontainers.image.version="${ALERTMANAGER_VERSION}"
+USER root
 
 RUN addgroup -S alertmanager && adduser -S -G alertmanager alertmanager || true
 

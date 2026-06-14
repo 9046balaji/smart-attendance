@@ -24,6 +24,7 @@ LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="Prometheus"
 LABEL org.opencontainers.image.description="Metrics scraping, storage, and query engine"
 LABEL org.opencontainers.image.version="${PROMETHEUS_VERSION}"
+USER root
 
 RUN addgroup -S prometheus && adduser -S -G prometheus prometheus || true
 

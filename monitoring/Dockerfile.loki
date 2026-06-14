@@ -9,6 +9,7 @@ LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="Loki"
 LABEL org.opencontainers.image.description="Log aggregation and querying"
 LABEL org.opencontainers.image.version="${LOKI_VERSION}"
+USER root
 
 RUN addgroup -S loki && adduser -S -G loki loki || true
 

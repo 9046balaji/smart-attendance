@@ -11,6 +11,7 @@ LABEL org.opencontainers.image.title="Grafana"
 LABEL org.opencontainers.image.description="Metrics visualization and alerting"
 LABEL org.opencontainers.image.version="${GRAFANA_VERSION}"
 
+USER root
 
 RUN mkdir -p \
     /etc/grafana/provisioning/datasources \
