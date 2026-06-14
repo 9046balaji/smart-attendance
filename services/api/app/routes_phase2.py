@@ -52,7 +52,6 @@ from .schemas_phase2 import (
     CondonationRequestCreate,
     CondonationRequestOut,
     DefaulterListResponse,
-    DefaulterRecord,
     EligibilityResult,
     EligibilityStatus,
     ExamEligibilityResponse,
@@ -62,7 +61,6 @@ from .schemas_phase2 import (
     SectionSummaryResponse,
     StudentEligibilityRow,
     StudentFullSummaryResponse,
-    StudentSectionRow,
 )
 from .rate_limiter import limiter
 
