@@ -1,0 +1,34 @@
+apiVersion: v2
+name: smartclass-eap
+description: SmartClass Enrollment Augmentation Pipeline Helm Chart
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+
+keywords:
+  - smartclass
+  - eap
+  - face-recognition
+  - enrollment
+
+maintainers:
+  - name: SmartClass Team
+    email: team@smartclass.io
+
+home: https://smartclass.io
+sources:
+  - https://github.com/smartclass/eap
+  
+dependencies:
+  - name: postgresql
+    version: "12.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled
+  - name: redis
+    version: "17.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: redis.enabled
+
+annotations:
+  category: Integration
+  licenses: MIT

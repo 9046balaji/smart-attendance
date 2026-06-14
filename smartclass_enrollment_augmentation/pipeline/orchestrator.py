@@ -168,17 +168,29 @@ class EnrollmentOrchestrator:
             backend_name=embedding_backend,
         )
 
-        # Initialize CVLFace secondary validator (optional)
+        # Initialize CVLFace secondary validator
+        # P1-1: CVLFace promoted to REQUIRED — dual-model validation prevents
+        # AdaFace IR-18 blind spots on multi-angle faces (report §5 Flaw 3)
         cvlface_config = config.get("cvlface", {})
         self.cvlface_validator = CVLFaceValidator(
             model_cache_dir=cvlface_config.get("model_cache_dir", "./models/cvlface/"),
             threshold=cvlface_config.get("threshold", 0.25),
             device="cuda" if use_gpu else "cpu",
         )
+        cvlface_required = cvlface_config.get("required", True)
         if self.cvlface_validator.is_available():
-            logger.info("CVLFace secondary validator enabled")
+            logger.info("CVLFace secondary validator enabled (required=%s)", cvlface_required)
+        elif cvlface_required:
+            raise RuntimeError(
+                "CVLFace ViT-Base KP-RPE is REQUIRED for enrollment but not available. "
+                "Install with: pip install torch transformers\n"
+                "Or set cvlface.required: false in eap_config.yaml for local testing."
+            )
         else:
-            logger.info("CVLFace secondary validator disabled (not available)")
+            logger.warning(
+                "CVLFace secondary validator disabled (not available). "
+                "Production enrollment requires cvlface.required: true."
+            )
 
         # Initialize Tier-1 augmentor
         tier1_cfg = Tier1Config(**{
@@ -221,23 +233,86 @@ class EnrollmentOrchestrator:
             self.compositor = None
 
         # Initialize Tier-3 augmentor (optional, GPU required)
+        # P1-4: Supports both cloud FLUX and local InstantID based on tier3.mode
         self.tier3 = None
         if pipeline_cfg.get("enable_tier3", False):
-            try:
-                from pipeline.tier3_generative import Tier3GenerativeAugmentor, Tier3Config
-                tier3_cfg = Tier3Config(**{
-                    k: v for k, v in config.get("tier3", {}).items()
-                    if k in Tier3Config.__dataclass_fields__
-                })
-                self.tier3 = Tier3GenerativeAugmentor(config=tier3_cfg)
-            except (ImportError, NotImplementedError) as e:
-                logger.warning("Tier-3 unavailable: %s", e)
-                self.tier3 = None
+            tier3_raw = config.get("tier3", {})
+            tier3_mode = tier3_raw.get("mode", "img2img")
+
+            if tier3_mode == "local_instantid":
+                # P1-4: Local GPU-based InstantID (~5s/student, $0 cost)
+                try:
+                    from pipeline.tier3_local_instantid import (
+                        Tier3LocalInstantID, LocalInstantIDConfig,
+                    )
+                    local_cfg_dict = tier3_raw.get("local_instantid", {})
+                    local_cfg = LocalInstantIDConfig(**{
+                        k: v for k, v in local_cfg_dict.items()
+                        if k in LocalInstantIDConfig.__dataclass_fields__
+                    })
+                    # Forward shared settings
+                    if "num_variants" in tier3_raw:
+                        local_cfg.num_variants = tier3_raw["num_variants"]
+                    if "seed" in tier3_raw:
+                        local_cfg.seed = tier3_raw["seed"]
+                    self.tier3 = Tier3LocalInstantID(config=local_cfg)
+                    logger.info("Tier-3 mode: local_instantid (GPU)")
+                except (ImportError, Exception) as e:
+                    logger.warning("Tier-3 local InstantID unavailable: %s", e)
+                    self.tier3 = None
+            else:
+                # Cloud FLUX API (original mode: 'img2img' or 't2i')
+                try:
+                    from pipeline.tier3_generative import Tier3GenerativeAugmentor, Tier3Config
+                    tier3_cfg = Tier3Config(**{
+                        k: v for k, v in tier3_raw.items()
+                        if k in Tier3Config.__dataclass_fields__
+                    })
+                    self.tier3 = Tier3GenerativeAugmentor(config=tier3_cfg)
+                    logger.info("Tier-3 mode: cloud FLUX (%s)", tier3_mode)
+                except (ImportError, NotImplementedError) as e:
+                    logger.warning("Tier-3 cloud FLUX unavailable: %s", e)
+                    self.tier3 = None
 
         # Initialize embedding aggregator
-        self.aggregator = EmbeddingAggregator(
-            model_name=os.path.basename(config["models"]["recognizer"]),
-        )
+        # P0-2: Use SubCenterEmbeddingAggregator when sub_center.enabled is true
+        # P0-3: Pass HNSW index configuration for O(log N) search
+        sub_center_cfg = config.get("sub_center", {})
+        hnsw_cfg = config.get("hnsw", {})
+        _hnsw_kwargs = {
+            "use_hnsw": hnsw_cfg.get("enabled", True),
+            "hnsw_M": hnsw_cfg.get("M", 32),
+            "hnsw_efConstruction": hnsw_cfg.get("efConstruction", 200),
+            "hnsw_efSearch": hnsw_cfg.get("efSearch", 64),
+        }
+        if sub_center_cfg.get("enabled", True):
+            try:
+                from pipeline.embedding_aggregator_v2_subcenter import SubCenterEmbeddingAggregator
+                self.aggregator = SubCenterEmbeddingAggregator(
+                    model_name=os.path.basename(config["models"]["recognizer"]),
+                    k_sub_centers=sub_center_cfg.get("k", 3),
+                    kmeans_max_iter=sub_center_cfg.get("max_iterations", 20),
+                    kmeans_random_state=sub_center_cfg.get("random_state", 42),
+                    **_hnsw_kwargs,
+                )
+                logger.info(
+                    "P0-2: SubCenterEmbeddingAggregator enabled (k=%d)",
+                    sub_center_cfg.get("k", 3),
+                )
+            except ImportError as e:
+                logger.warning(
+                    "SubCenterEmbeddingAggregator unavailable (%s) — "
+                    "falling back to single-centroid EmbeddingAggregator", e,
+                )
+                self.aggregator = EmbeddingAggregator(
+                    model_name=os.path.basename(config["models"]["recognizer"]),
+                    **_hnsw_kwargs,
+                )
+        else:
+            self.aggregator = EmbeddingAggregator(
+                model_name=os.path.basename(config["models"]["recognizer"]),
+                **_hnsw_kwargs,
+            )
 
         # Initialize optional face restorer (feature-flagged)
         restoration_cfg = config.get("restoration", {})

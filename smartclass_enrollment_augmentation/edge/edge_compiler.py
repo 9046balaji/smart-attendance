@@ -52,13 +52,19 @@ def compile_edge_bundle(
     db: Any,                      # hub.database_manager.DatabaseManager
     include_inactive: bool = False,
     aggregation_mode: str = "session-centroid",
+    hnsw_M: int = 32,
+    hnsw_efConstruction: int = 200,
+    hnsw_efSearch: int = 64,
+    use_hnsw: bool = True,
 ) -> str:
     """Compile a FAISS edge bundle from the Hub database.
 
     Reads all active embeddings for the given target_path and produces:
-      faiss_index.bin      — FAISS IndexFlatIP with 512-dim L2-normalised vectors
+      faiss_index.bin      — FAISS index with 512-dim L2-normalised vectors
       student_map.json     — Schema v2: embedding_indices list per student
       bundle_manifest.json — SHA-256 checksums + metadata
+
+    P0-3: Uses IndexHNSWFlat by default for O(log N) search at edge nodes.
 
     SCHEMA v2 student_map.json:
       {
@@ -85,6 +91,10 @@ def compile_edge_bundle(
         include_inactive: If True, include inactive embeddings too (default False).
         aggregation_mode: "all" to add every active embedding row, or
                           "session-centroid" to add one centroid per session.
+        hnsw_M:           HNSW graph connectivity (P0-3). Default 32.
+        hnsw_efConstruction: Build-time search depth. Default 200.
+        hnsw_efSearch:    Query-time search depth. Default 64.
+        use_hnsw:         If True, use IndexHNSWFlat; else IndexFlatIP.
 
     Returns:
         Absolute path to output_dir.
@@ -109,7 +119,19 @@ def compile_edge_bundle(
     all_embedding_rows = db.get_active_embedding_rows_for_target(target_path)
 
     # ── 2. Build FAISS index and student_map ─────────────────────────────────
-    index = faiss.IndexFlatIP(512)
+    # P0-3: Use IndexHNSWFlat for O(log N) search at edge nodes
+    if use_hnsw:
+        index = faiss.IndexHNSWFlat(512, hnsw_M, faiss.METRIC_INNER_PRODUCT)
+        index.hnsw.efConstruction = hnsw_efConstruction
+        index.hnsw.efSearch = hnsw_efSearch
+        index_type = "IndexHNSWFlat"
+        logger.info(
+            "HNSW index: M=%d, efConstruction=%d, efSearch=%d",
+            hnsw_M, hnsw_efConstruction, hnsw_efSearch,
+        )
+    else:
+        index = faiss.IndexFlatIP(512)
+        index_type = "IndexFlatIP"
     student_records: list[dict] = []
     faiss_pos = 0
     enrolled_count = 0

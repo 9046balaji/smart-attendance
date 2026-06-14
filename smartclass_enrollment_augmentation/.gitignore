@@ -16,7 +16,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
-
+!smartclass_enrollment_augmentation/docker/scripts/
 # IDE
 .vscode/
 .idea/

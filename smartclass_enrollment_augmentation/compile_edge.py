@@ -91,7 +91,7 @@ Examples:
     try:
         from edge.edge_compiler import compile_edge_bundle
         out_path = compile_edge_bundle(args.target, args.output, db)
-        print(f"[EAP] Edge bundle compiled → {out_path}")
+        print(f"[EAP] Edge bundle compiled -> {out_path}")
     except Exception as e:
         logging.error("Edge compilation failed: %s", e, exc_info=True)
         print(f"[ERROR] Compilation failed: {e}", file=sys.stderr)

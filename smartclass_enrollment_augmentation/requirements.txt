@@ -18,11 +18,19 @@ mediapipe==0.10.14
 # FAISS Vector Search
 faiss-cpu==1.7.4
 
+# Machine Learning — Clustering (P0-2: K-Means, P1-3: DBSCAN)
+scikit-learn==1.5.1
+
 # Configuration
 PyYAML==6.0.1
 
 # Progress Bars
 tqdm==4.66.2
+
+# Database — Hub storage (P1-2: PostgreSQL migration)
+SQLAlchemy==2.0.30
+psycopg2-binary==2.9.9
+pgvector==0.3.2
 
 # Testing
 pytest==8.1.1
@@ -35,9 +43,18 @@ pytest-cov==5.0.0
 # Tier-3 generative augmentation (optional, GPU only):
 #   torch==2.2.0 torchvision==0.17.0
 #   diffusers==0.27.0 transformers==4.40.0 accelerate==0.29.0
+#   insightface==0.7.3 (shared with face detection)
 #
 # Face Restoration — CodeFormer (optional — restoration disabled when absent):
 #   codeformer-pytorch==0.1.1
 #   basicsr==1.4.2
 #   facexlib==0.3.0
 #   torch==2.2.0  (shared with Tier-3 if both enabled)
+#
+# P2 Research Dependencies (optional):
+#   # P2-2: GhostFaceNetV2 edge backbone
+#   torch==2.2.0  (shared)
+#
+#   # P2-3: 3DDFA_V2 extreme pose synthesis
+#   # pip install -e git+https://github.com/cleardusk/3DDFA_V2.git
+
