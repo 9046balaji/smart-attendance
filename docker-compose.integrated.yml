@@ -497,7 +497,7 @@ services:
       - postgres_exporter
     
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/healthy"]
+      test: ["CMD", "/bin/promtool", "check", "ready"]
       interval: 15s
       timeout: 10s
       retries: 3

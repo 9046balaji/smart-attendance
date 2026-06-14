@@ -1,30 +1,46 @@
+#!/bin/sh
+
 # monitoring/entrypoint_prometheus.sh
 # Entrypoint for Prometheus with config validation
 # Based on: Production patterns from Google Cloud Monitoring
 
-#!/bin/bash
-
 set -e
 
-CONFIG_FILE="${1:-/prometheus/config/prometheus.yml}"
-ACTION="${2:-start}"
+CONFIG_FILE="/prometheus/config/prometheus.yml"
+ACTION="start"
+
+# Parse arguments without consuming them, supporting --config.file=path and --config.file path
+next_is_config=0
+for arg in "$@"; do
+    if [ "$next_is_config" -eq 1 ]; then
+        CONFIG_FILE="$arg"
+        next_is_config=0
+        continue
+    fi
+    case "$arg" in
+        --config.file=*)
+            CONFIG_FILE="${arg#*=}"
+            ;;
+        --config.file)
+            next_is_config=1
+            ;;
+        validate|verify-targets|rotate-data)
+            ACTION="$arg"
+            ;;
+    esac
+done
 
 # Color output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
-
 log_info() {
-    echo -e "${GREEN}[INFO]${NC} $1"
+    printf "[INFO] %s\n" "$1"
 }
 
 log_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
+    printf "[ERROR] %s\n" "$1"
 }
 
 log_warn() {
-    echo -e "${YELLOW}[WARN]${NC} $1"
+    printf "[WARN] %s\n" "$1"
 }
 
 # Validate Prometheus configuration
@@ -37,7 +53,7 @@ validate_config() {
     log_info "Validating Prometheus configuration..."
     
     # Use promtool if available (Prometheus 2.51.0+ includes it)
-    if command -v promtool &> /dev/null; then
+    if command -v promtool >/dev/null 2>&1; then
         if promtool check config "$CONFIG_FILE" > /tmp/promtool_output.txt 2>&1; then
             log_info "Configuration validation: PASSED"
             cat /tmp/promtool_output.txt
@@ -57,7 +73,7 @@ validate_config() {
 check_yaml_syntax() {
     log_info "Checking YAML syntax..."
     
-    if command -v python3 &> /dev/null; then
+    if command -v python3 >/dev/null 2>&1; then
         python3 -c "
 import sys, yaml
 try:
@@ -75,8 +91,8 @@ except Exception as e:
 verify_targets() {
     log_info "Verifying scrape targets connectivity (timeout: 5s per target)..."
     
-    # Extract target hostnames from config
-    TARGETS=$(grep -oP 'targets:\s*\[\s*"\K[^"]+' "$CONFIG_FILE" || true)
+    # Extract target hostnames from config robustly
+    TARGETS=$(tr -d '[]",\'\'' ' < "$CONFIG_FILE" | grep -oE '[a-zA-Z0-9._-]+:[0-9]+' || true)
     
     if [ -z "$TARGETS" ]; then
         log_warn "No static targets found in config"
@@ -84,10 +100,11 @@ verify_targets() {
     fi
     
     for target in $TARGETS; do
-        host=$(echo $target | cut -d: -f1)
-        port=$(echo $target | cut -d: -f2)
+        host=$(echo "$target" | cut -d: -f1)
+        port=$(echo "$target" | cut -d: -f2)
         
-        if timeout 5 bash -c "cat < /dev/null > /dev/tcp/$host/$port" 2>/dev/null; then
+        # POSIX netcat check (replaces timeout /dev/tcp bash-ism)
+        if nc -w 5 "$host" "$port" < /dev/null >/dev/null 2>&1; then
             log_info "Target reachable: $target"
         else
             log_warn "Target unreachable: $target (may be starting up)"
@@ -99,7 +116,7 @@ verify_targets() {
 rotate_data() {
     log_warn "Rotating Prometheus data directory..."
     if [ -d "/prometheus/data" ]; then
-        mv /prometheus/data /prometheus/data.backup.$(date +%s)
+        mv /prometheus/data "/prometheus/data.backup.$(date +%s)"
         mkdir -p /prometheus/data
         log_info "Data rotated: /prometheus/data.backup.* (keep last 3)"
         find /prometheus -maxdepth 1 -name "data.backup.*" -type d | sort -r | tail -n +4 | xargs rm -rf

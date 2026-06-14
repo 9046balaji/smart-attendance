@@ -13,7 +13,7 @@ global:
   evaluation_interval: 15s
 
 rule_files:
-  - "smartclass_alerts.yml"
+  - "/prometheus/config/smartclass_alerts.yml"
 
 scrape_configs:
 

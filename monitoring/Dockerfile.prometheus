@@ -5,20 +5,8 @@
 ARG PROMETHEUS_VERSION=2.51.0
 ARG DEBIAN_FRONTEND=noninteractive
 
-# ============================================================================
-# Stage 1: Builder
-# ============================================================================
-FROM prom/prometheus:v${PROMETHEUS_VERSION} AS builder
-
-WORKDIR /build
-
-COPY monitoring/scripts/validate_prometheus_config.sh /build/validate.sh
-RUN chmod +x /build/validate.sh
-
-# ============================================================================
-# Stage 2: Runtime
-# ============================================================================
 FROM prom/prometheus:v${PROMETHEUS_VERSION}
+ARG PROMETHEUS_VERSION
 
 LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="Prometheus"
@@ -46,7 +34,7 @@ EXPOSE 9090
 VOLUME ["/prometheus/data"]
 
 HEALTHCHECK --interval=15s --timeout=10s --start-period=30s --retries=3 \
-    CMD wget -qO- http://localhost:9090/-/healthy || exit 1
+    CMD ["/bin/promtool", "check", "ready"]
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["--config.file=/prometheus/config/prometheus.yml", "--storage.tsdb.path=/prometheus/data", "--storage.tsdb.retention.time=30d", "--storage.tsdb.retention.size=50GB", "--web.enable-lifecycle", "--web.enable-admin-api"]
