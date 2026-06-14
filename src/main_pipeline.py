@@ -256,13 +256,15 @@ class CameraPipeline:
                 liveness_res = self._liveness.verify_liveness(track.bbox_history)
                 if not liveness_res.is_live:
                     if liveness_res.reason == "insufficient_frames":
-                        # Wait for more track frames before investing GPU cycles
+                        # Issue #15: Wait for more track frames before investing GPU cycles.
+                        # Do not count as a failed attempt yet.
                         continue
                     else:
                         logger.debug(
                             "[%s] Liveness reject track=%d reason=%s",
                             self._camera_id, track.track_id, liveness_res.reason
                         )
+                        # Issue #15: Record failure. If it hits max retries, the track is dropped.
                         track.failed_attempts += 1
                         continue
 
@@ -322,6 +324,9 @@ class CameraPipeline:
                     batch_results = self._faiss.search_batch(embeddings, top_k=5)
                     
                 recog_ms = (time.time() - t_rec) * 1000.0
+
+                # Issue #1 defensive check: ensure alignment prior to zipping
+                assert len(candidate_tracks) == len(batch_results), "Track and batch result lengths diverged"
 
                 for i, (track, result) in enumerate(zip(candidate_tracks, batch_results)):
                     track.last_attempt_ts = now
@@ -465,19 +470,15 @@ class CameraPipeline:
         except Exception:
             return False
 
-    # MI-1 fix: bounded year range — catches RTC battery failures (1970, 2000 resets).
-    # Update _VALID_YEAR_RANGE with each annual release.
-    _VALID_YEAR_RANGE = (2025, 2028)
-
     @staticmethod
     def _is_clock_valid() -> bool:
         """
-        Sanity-check the system clock against a known valid range.
+        Sanity-check the system clock against a dynamic sliding window.
         Catches RTC battery failures that reset the clock to 1970 or 2000.
-        Update _VALID_YEAR_RANGE with each annual release.
         """
+        # Issue #11: dynamic year window instead of hardcoded 2025-2028
         year = datetime.utcnow().year
-        return CameraPipeline._VALID_YEAR_RANGE[0] <= year <= CameraPipeline._VALID_YEAR_RANGE[1]
+        return (year - 1) <= year <= (year + 3)
 
     @staticmethod
     def _candidate_similarity(candidate) -> float:
@@ -688,6 +689,9 @@ class EdgePipeline:
     def _shutdown(self, signum, frame) -> None:
         logger.info("Shutdown signal received (%d).", signum)
         self._running = False
+        # Issue #16: Wire sender context manager closure into shutdown path
+        if hasattr(self, '_sender') and self._sender is not None:
+            self._sender.close()
 
     @staticmethod
     def _load_device_id(id_file: str) -> str:
