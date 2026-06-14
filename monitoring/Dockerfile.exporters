@@ -21,6 +21,7 @@ WORKDIR /build
 RUN curl -L https://github.com/oliver006/redis_exporter/releases/download/v1.58.0/redis_exporter-v1.58.0.linux-amd64.tar.gz \
     -o redis_exporter.tar.gz && \
     tar -xzf redis_exporter.tar.gz && \
+    cp redis_exporter-v1.58.0.linux-amd64/redis_exporter . && \
     chmod +x redis_exporter
 
 # ============================================================================
@@ -33,6 +34,7 @@ WORKDIR /build
 RUN curl -L https://github.com/prometheus-community/postgres_exporter/releases/download/v0.15.0/postgres_exporter-0.15.0.linux-amd64.tar.gz \
     -o postgres_exporter.tar.gz && \
     tar -xzf postgres_exporter.tar.gz && \
+    cp postgres_exporter-0.15.0.linux-amd64/postgres_exporter . && \
     chmod +x postgres_exporter
 
 # ============================================================================
@@ -44,12 +46,16 @@ LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="Prometheus Exporters"
 LABEL org.opencontainers.image.description="Redis + PostgreSQL metric bridges"
 
-RUN addgroup -S exporter && adduser -S -G exporter exporter
+RUN groupadd -r exporter && useradd -r -g exporter exporter
 
 COPY --from=redis-builder /build/redis_exporter /usr/local/bin/
 COPY --from=postgres-builder /build/postgres_exporter /usr/local/bin/
 
 RUN chmod +x /usr/local/bin/redis_exporter /usr/local/bin/postgres_exporter
+
+# Copy safe entrypoint script
+COPY monitoring/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
 USER exporter
 
@@ -58,5 +64,4 @@ EXPOSE 9121 9187
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=2 \
     CMD curl -f http://localhost:9121/metrics || curl -f http://localhost:9187/metrics || exit 1
 
-ENTRYPOINT ["sh", "-c"]
-CMD ["exec $([ \"$EXPORTER_TYPE\" = \"redis\" ] && echo 'redis_exporter' || echo 'postgres_exporter')"]
+ENTRYPOINT ["/entrypoint.sh"]

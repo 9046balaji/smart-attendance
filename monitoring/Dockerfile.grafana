@@ -11,10 +11,9 @@ LABEL org.opencontainers.image.title="Grafana"
 LABEL org.opencontainers.image.description="Metrics visualization and alerting"
 LABEL org.opencontainers.image.version="${GRAFANA_VERSION}"
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apk add --no-cache \
     curl \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+    ca-certificates
 
 RUN mkdir -p \
     /etc/grafana/provisioning/datasources \
