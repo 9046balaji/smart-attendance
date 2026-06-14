@@ -85,6 +85,7 @@ class EventSender:
         # Persistent SQLite connection (Q-3) + WAL mode (M-1)
         self._db_conn: Optional[sqlite3.Connection] = None
         self._db_lock  = threading.Lock()
+        self._stop_event = threading.Event()
 
         self._init_sqlite()
         self._start_retry_thread()
@@ -144,9 +145,29 @@ class EventSender:
             logger.debug("Queue depth read failed: %s", exc)
             return 0
 
+    def close(self) -> None:
+        """Gracefully shut down the background retry thread and close database connections."""
+        self._stop_event.set()
+        if hasattr(self, "_retry_thread") and self._retry_thread.is_alive():
+            self._retry_thread.join(timeout=1.0)
+        with self._db_lock:
+            if self._db_conn is not None:
+                try:
+                    self._db_conn.close()
+                except Exception:
+                    pass
+                self._db_conn = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
+
     def _sign_payload(self, payload_dict: dict) -> str:
         """HMAC signature over canonical JSON with API-key hash as shared key material."""
-        key_material = hashlib.sha256(self._api_key.encode("utf-8")).hexdigest()
+        # Issue #12: Use API key bytes directly for HMAC
+        key_material = self._api_key.encode("utf-8")
         canonical = json.dumps(
             {
                 k: v
@@ -157,7 +178,7 @@ class EventSender:
             separators=(",", ":"),
             sort_keys=True,
         ).encode("utf-8")
-        return hmac.new(key_material.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
+        return hmac.new(key_material, canonical, hashlib.sha256).hexdigest()
 
     # ── Redis Streams ─────────────────────────────────────────────────────────
 
@@ -269,8 +290,8 @@ class EventSender:
             logger.error("SQLite enqueue failed: %s", exc)
 
     def _start_retry_thread(self) -> None:
-        t = threading.Thread(target=self._retry_loop, daemon=True, name="event-retry")
-        t.start()
+        self._retry_thread = threading.Thread(target=self._retry_loop, daemon=True, name="event-retry")
+        self._retry_thread.start()
 
     def _retry_loop(self) -> None:
         """
@@ -283,33 +304,46 @@ class EventSender:
         interval      = base_interval
         MAX_RETRIES   = 10  # MI-3: dead-letter after 10 failed attempts
 
-        while True:
-            time.sleep(interval)
+        while not self._stop_event.is_set():
+            if self._stop_event.wait(interval):
+                break
             try:
+                # PHASE 1: Fetch pending rows under lock
                 with self._db_lock:
+                    if self._stop_event.is_set():
+                        break
                     con = self._get_db_conn()
                     rows = con.execute(
                         "SELECT id, payload, retries FROM pending_events ORDER BY id LIMIT 100"
                     ).fetchall()
 
-                    if not rows:
-                        interval = base_interval
-                        continue
+                if not rows:
+                    interval = base_interval
+                    continue
 
-                    sent_ids  = []
-                    dead_ids  = []
+                sent_ids  = []
+                dead_ids  = []
 
-                    for row_id, payload, retries in rows:
-                        if self._try_redis(payload) or self._try_http(payload):
-                            sent_ids.append(row_id)
-                        else:
-                            if retries >= MAX_RETRIES:
-                                logger.error(
-                                    "Event id=%d exceeded max retries (%d) — moving to dead_events",
-                                    row_id, MAX_RETRIES,
-                                )
-                                dead_ids.append(row_id)
+                # PHASE 2: Network I/O WITHOUT holding the lock
+                for row_id, payload, retries in rows:
+                    if self._stop_event.is_set():
+                        break
+                    if self._try_redis(payload) or self._try_http(payload):
+                        sent_ids.append(row_id)
+                    else:
+                        if retries >= MAX_RETRIES:
+                            logger.error(
+                                "Event id=%d exceeded max retries (%d) — moving to dead_events",
+                                row_id, MAX_RETRIES,
+                            )
+                            dead_ids.append(row_id)
 
+                if self._stop_event.is_set() and not sent_ids and not dead_ids:
+                    break
+
+                # PHASE 3: Update DB under lock
+                with self._db_lock:
+                    con = self._get_db_conn()
                     if sent_ids:
                         placeholders = ",".join("?" * len(sent_ids))
                         con.execute(f"DELETE FROM pending_events WHERE id IN ({placeholders})",
