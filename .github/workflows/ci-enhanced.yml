@@ -8,7 +8,9 @@ on:
       - 'services/**'
       - 'frontend/**'
       - 'agents/**'
+      - 'smartclass_enrollment_augmentation/**'
       - '.github/workflows/ci-enhanced.yml'
+      - '.github/workflows/smartclass-enrollment-augmentation.yml'
   push:
     branches: ["main", "develop"]
     tags:
@@ -374,13 +376,21 @@ jobs:
           pytest tests/integration/ -v || true
 
   # ══════════════════════════════════════════════════════════════════════
+  # ENROLLMENT AUGMENTATION CI/CD
+  # ══════════════════════════════════════════════════════════════════════
+  enrollment-augmentation-ci:
+    name: Enrollment Augmentation
+    uses: ./.github/workflows/smartclass-enrollment-augmentation.yml
+    secrets: inherit
+
+  # ══════════════════════════════════════════════════════════════════════
   # REPORT
   # ══════════════════════════════════════════════════════════════════════
   report:
     name: CI Report
     runs-on: ubuntu-latest
     if: always()
-    needs: [lint, test-unit, build, security]
+    needs: [lint, test-unit, build, security, enrollment-augmentation-ci]
     
     steps:
       - name: Generate report
@@ -392,5 +402,6 @@ jobs:
           echo "- Unit Tests: ${{ needs.test-unit.result }}" >> $GITHUB_STEP_SUMMARY
           echo "- Build: ${{ needs.build.result }}" >> $GITHUB_STEP_SUMMARY
           echo "- Security: ${{ needs.security.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Enrollment Augmentation: ${{ needs.enrollment-augmentation-ci.result }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "✅ CI workflow completed"
