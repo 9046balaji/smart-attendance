@@ -1,0 +1,90 @@
+# services/api/Dockerfile.prod — Production Central API
+# Multi-stage: builder (compile deps) → runtime (minimal)
+# Includes: FastAPI, Uvicorn, async SQLAlchemy, Prometheus instrumentation
+
+ARG PYTHON_VERSION=3.11
+ARG DEBIAN_FRONTEND=noninteractive
+
+# ============================================================================
+# Stage 1: Builder
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim-bookworm AS builder
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /build
+
+# Install build tools
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy and install requirements
+COPY services/api/requirements.txt .
+RUN python -m venv /opt/venv && \
+    /opt/venv/bin/pip install --upgrade pip && \
+    /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+
+# ============================================================================
+# Stage 2: Runtime
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim-bookworm
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG BUILD_DATE
+ARG VCS_REF
+ARG VERSION=1.0.0
+ARG WORKER_MODE=false
+ARG ENABLE_PROFILING=false
+
+LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
+LABEL org.opencontainers.image.created="${BUILD_DATE}"
+LABEL org.opencontainers.image.title="SmartClass Central API"
+LABEL org.opencontainers.image.description="FastAPI server with async database"
+LABEL org.opencontainers.image.version="${VERSION}"
+LABEL com.smartclass.service="api"
+LABEL com.smartclass.worker_mode="${WORKER_MODE}"
+LABEL com.smartclass.monitoring="true"
+
+WORKDIR /app
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy venv from builder
+COPY --from=builder /opt/venv /opt/venv
+
+# Set PATH and environment
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONHASHSEED=random \
+    WORKER_MODE=${WORKER_MODE} \
+    ENABLE_PROFILING=${ENABLE_PROFILING}
+
+# Copy application code
+COPY services/api/app/ ./app/
+COPY services/api/alembic/ ./alembic/
+COPY services/api/alembic.ini ./
+
+# Create non-root user
+RUN useradd -m -u 1001 -s /bin/bash appuser && \
+    chown -R appuser:appuser /app
+
+USER appuser
+
+# Expose port
+EXPOSE 8000 8001
+
+# Health check
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')" || exit 1
+
+# Determine command based on WORKER_MODE
+ENTRYPOINT ["sh", "-c"]
+CMD ["[ \"$WORKER_MODE\" = \"true\" ] && python -m app.redis_consumer || (alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4)"]
