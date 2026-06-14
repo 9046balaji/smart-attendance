@@ -54,7 +54,6 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
 WORKDIR /app
 
 RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
-    libopencv-core4.5 \
     libsm6 \
     libxext6 \
     curl \

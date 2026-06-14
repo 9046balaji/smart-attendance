@@ -75,7 +75,6 @@ WORKDIR /app
 
 # Install runtime dependencies only (no build tools)
 RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
-    libopencv-core4.5 \
     libsm6 \
     libxext6 \
     libxrender1 \
