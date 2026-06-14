@@ -8,7 +8,7 @@ and generates sessions for date ranges (skipping Sundays & holidays).
 
 import logging
 import re
-from datetime import date, time, timedelta
+from datetime import date, timedelta
 from io import BytesIO
 from typing import Optional
 

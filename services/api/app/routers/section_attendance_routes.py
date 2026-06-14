@@ -6,14 +6,12 @@ attendance is only marked for students in the current section.
 """
 
 import math
-from datetime import date as date_type, datetime
+from datetime import datetime
 from typing import Optional
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import require_role, write_audit_log
 from ..database import get_db

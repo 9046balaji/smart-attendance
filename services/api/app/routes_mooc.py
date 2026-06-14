@@ -26,7 +26,6 @@ from .auth import get_current_user, require_role, write_audit_log
 from .database import get_db
 from .rate_limiter import limiter
 from .schemas_phase2 import (
-    MOOCCompleteRequest,
     MOOCEnrollmentOut,
     MOOCEnrollRequest,
     MOOCSummaryResponse,
@@ -258,7 +257,6 @@ async def mooc_summary_report(
 def _generate_mooc_xlsx(data: MOOCSummaryResponse) -> bytes:
     """Generate MOOC summary XLSX with VFSTR header."""
     from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
     from .report_phase2 import (
         _BORDER,

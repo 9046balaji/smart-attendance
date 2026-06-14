@@ -20,7 +20,6 @@ import logging
 import os
 import re
 import struct
-import tempfile
 # MI-2 fix: duplicate 'import threading' removed
 from pathlib import Path
 from typing import Optional

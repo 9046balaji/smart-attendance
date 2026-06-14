@@ -11,12 +11,11 @@ import asyncio
 import logging
 from datetime import date, datetime
 from pathlib import Path
-from typing import Optional
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .constants import BRANCH_CODES, BRANCH_CODE_ALIASES, parse_student_id
+from .constants import BRANCH_CODES, parse_student_id
 
 logger = logging.getLogger(__name__)
 
