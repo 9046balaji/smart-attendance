@@ -296,18 +296,24 @@ jobs:
             fi
           fi
 
+      - name: Extract first image tag
+        id: first_tag
+        run: |
+          first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
+          echo "tag=$first_tag" >> $GITHUB_OUTPUT
+
       - name: Container security scan (Trivy)
         if: github.event_name != 'pull_request'
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ steps.meta.outputs.tags }}
+          image-ref: ${{ steps.first_tag.outputs.tag }}
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'HIGH,CRITICAL'
 
       - name: Upload Trivy results to GitHub Security
         if: github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v2
+        uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: 'trivy-results.sarif'
 
