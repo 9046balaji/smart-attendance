@@ -130,10 +130,10 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login -u ${{ github.actor }} --password-stdin ${{ env.REGISTRY }}
           
           # Pull images
-          docker-compose -f docker-compose.integrated.yml pull
+          docker compose -f docker-compose.integrated.yml pull
           
           # Deploy with environment
-          docker-compose -f docker-compose.integrated.yml up -d
+          docker compose -f docker-compose.integrated.yml up -d
           
           echo "✅ Deployment complete. Waiting for health checks..."
 
@@ -188,8 +188,9 @@ jobs:
             Branch: ${{ github.ref_name }}
             Commit: ${{ github.sha }}
             Author: ${{ github.actor }}
-          webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
           fields: repo,message,commit,author
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         continue-on-error: true
 
   # ══════════════════════════════════════════════════════════════════════

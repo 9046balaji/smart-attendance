@@ -258,7 +258,8 @@ jobs:
             ✅ 10% - 10 minutes
             ✅ 50% - 10 minutes
             ✅ 100% - Full rollout
-          webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         continue-on-error: true
 
       - name: Create release
@@ -339,5 +340,6 @@ jobs:
             Rolled back to: Previous stable version
             
             Action required: Review logs and metrics
-          webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         continue-on-error: true

@@ -1,0 +1,76 @@
+name: Cleanup Actions Caches
+
+on:
+  schedule:
+    - cron: '0 0 * * 0' # Run weekly on Sunday at midnight
+  workflow_dispatch: # Allow manual trigger via GitHub UI
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    name: Cleanup Caches
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and delete old/PR caches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          echo "🔍 Fetching cache list for repository..."
+          # Get list of caches using GitHub API
+          caches_json=$(gh api -X GET /repos/${{ github.repository }}/actions/caches --paginate)
+          
+          # Count caches
+          count=$(echo "$caches_json" | jq '.total_count')
+          echo "📊 Total active caches found: $count"
+
+          if [ "$count" -eq 0 ]; then
+            echo "✅ No caches to clean up."
+            exit 0
+          fi
+
+          # Parse cache details: id, key, last accessed, size in MB
+          echo "$caches_json" | jq -c '.actions_caches[]' | while read -r cache; do
+            id=$(echo "$cache" | jq -r '.id')
+            key=$(echo "$cache" | jq -r '.key')
+            accessed=$(echo "$cache" | jq -r '.last_accessed_at')
+            size_bytes=$(echo "$cache" | jq -r '.size_in_bytes')
+            size_mb=$(( size_bytes / 1024 / 1024 ))
+
+            # Calculate age
+            current_time=$(date +%s)
+            accessed_time=$(date -d "$accessed" +%s 2>/dev/null || date -jf "%Y-%m-%dT%H:%M:%SZ" "$accessed" +%s || echo 0)
+            
+            if [ "$accessed_time" -eq 0 ]; then
+              age_days=999
+            else
+              age_days=$(( (current_time - accessed_time) / 86400 ))
+            fi
+
+            # Criteria for deletion:
+            # 1. Any cache associated with a Pull Request (often contains 'refs/pull/')
+            # 2. Any cache older than 7 days
+            should_delete=false
+            reason=""
+
+            if [[ "$key" =~ "refs/pull/" || "$key" =~ "pr-" ]]; then
+              should_delete=true
+              reason="Pull Request cache"
+            elif [ "$age_days" -gt 7 ]; then
+              should_delete=true
+              reason="Older than 7 days (Age: ${age_days} days)"
+            fi
+
+            if [ "$should_delete" = true ]; then
+              echo "🗑️ Deleting Cache (ID: $id, Key: '$key', Size: ${size_mb}MB) - Reason: $reason"
+              gh api -X DELETE "/repos/${{ github.repository }}/actions/caches/$id" || true
+            else
+              echo "✅ Keeping Cache (ID: $id, Key: '$key', Size: ${size_mb}MB, Age: ${age_days} days)"
+            fi
+          done
+
+          echo "🎉 Cache cleanup job complete."
