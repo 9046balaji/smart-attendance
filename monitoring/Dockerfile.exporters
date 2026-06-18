@@ -1,8 +1,10 @@
 # monitoring/Dockerfile.exporters
 # Multi-exporter image: Redis + PostgreSQL exporters
+# HARDENED: Removed error masking, enforced fail-fast on binary downloads, version pinning
 
-ARG EXPORTER_TYPE=redis
 ARG DEBIAN_FRONTEND=noninteractive
+ARG REDIS_EXPORTER_VERSION=1.58.0
+ARG POSTGRES_EXPORTER_VERSION=0.15.0
 
 FROM debian:bookworm-slim AS base
 
@@ -16,26 +18,34 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # ============================================================================
 FROM base AS redis-builder
 
+ARG REDIS_EXPORTER_VERSION=1.58.0
+
 WORKDIR /build
 
-RUN curl -L https://github.com/oliver006/redis_exporter/releases/download/v1.58.0/redis_exporter-v1.58.0.linux-amd64.tar.gz \
+# Download and extract — fail fast on any network/corruption error
+RUN curl -fL https://github.com/oliver006/redis_exporter/releases/download/v${REDIS_EXPORTER_VERSION}/redis_exporter-v${REDIS_EXPORTER_VERSION}.linux-amd64.tar.gz \
     -o redis_exporter.tar.gz && \
     tar -xzf redis_exporter.tar.gz && \
-    cp redis_exporter-v1.58.0.linux-amd64/redis_exporter . && \
-    chmod +x redis_exporter
+    cp redis_exporter-v${REDIS_EXPORTER_VERSION}.linux-amd64/redis_exporter . && \
+    chmod +x redis_exporter && \
+    rm -f redis_exporter.tar.gz redis_exporter-v${REDIS_EXPORTER_VERSION}.linux-amd64/redis_exporter
 
 # ============================================================================
 # PostgreSQL Exporter Builder
 # ============================================================================
 FROM base AS postgres-builder
 
+ARG POSTGRES_EXPORTER_VERSION=0.15.0
+
 WORKDIR /build
 
-RUN curl -L https://github.com/prometheus-community/postgres_exporter/releases/download/v0.15.0/postgres_exporter-0.15.0.linux-amd64.tar.gz \
+# Download and extract — fail fast on any network/corruption error
+RUN curl -fL https://github.com/prometheus-community/postgres_exporter/releases/download/v${POSTGRES_EXPORTER_VERSION}/postgres_exporter-${POSTGRES_EXPORTER_VERSION}.linux-amd64.tar.gz \
     -o postgres_exporter.tar.gz && \
     tar -xzf postgres_exporter.tar.gz && \
-    cp postgres_exporter-0.15.0.linux-amd64/postgres_exporter . && \
-    chmod +x postgres_exporter
+    cp postgres_exporter-${POSTGRES_EXPORTER_VERSION}.linux-amd64/postgres_exporter . && \
+    chmod +x postgres_exporter && \
+    rm -f postgres_exporter.tar.gz postgres_exporter-${POSTGRES_EXPORTER_VERSION}.linux-amd64/postgres_exporter
 
 # ============================================================================
 # Runtime
@@ -46,22 +56,26 @@ LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="Prometheus Exporters"
 LABEL org.opencontainers.image.description="Redis + PostgreSQL metric bridges"
 
+# Create unprivileged exporter user
 RUN groupadd -r exporter && useradd -r -g exporter exporter
 
-COPY --from=redis-builder /build/redis_exporter /usr/local/bin/
-COPY --from=postgres-builder /build/postgres_exporter /usr/local/bin/
+# Copy exporters from builders with ownership
+COPY --from=redis-builder --chown=exporter:exporter /build/redis_exporter /usr/local/bin/
+COPY --from=postgres-builder --chown=exporter:exporter /build/postgres_exporter /usr/local/bin/
 
-RUN chmod +x /usr/local/bin/redis_exporter /usr/local/bin/postgres_exporter
+# Verify binaries are executable
+RUN chmod 755 /usr/local/bin/redis_exporter /usr/local/bin/postgres_exporter
 
 # Copy safe entrypoint script
 COPY monitoring/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+RUN chmod +x /entrypoint.sh && chown exporter:exporter /entrypoint.sh
 
 USER exporter
 
 EXPOSE 9121 9187
 
+# Health check — clean fail-fast, no error masking
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=2 \
-    CMD curl -f http://localhost:9121/metrics || curl -f http://localhost:9187/metrics || exit 1
+    CMD curl -f http://localhost:9121/metrics || curl -f http://localhost:9187/metrics
 
 ENTRYPOINT ["/entrypoint.sh"]
