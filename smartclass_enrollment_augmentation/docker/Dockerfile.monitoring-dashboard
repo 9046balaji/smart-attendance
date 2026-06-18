@@ -1,5 +1,6 @@
 # Monitoring Dashboard — Web-based metrics and health visualization
 # Production-grade with FastAPI and integration with monitoring system
+# HARDENED: Non-root path fix, loopback binding, fail-fast healthcheck
 
 ARG PYTHON_VERSION=3.11
 ARG DEBIAN_FRONTEND=noninteractive
@@ -51,14 +52,18 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /root/.local /root/.local
+# Create non-root user first to establish home directory
+RUN useradd -m -u 1000 dashboard-user
 
-ENV PATH=/root/.local/bin:$PATH \
+# Copy Python packages to unprivileged user's directory
+COPY --from=builder --chown=dashboard-user:dashboard-user /root/.local /home/dashboard-user/.local
+
+ENV PATH=/home/dashboard-user/.local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
     DASHBOARD_PORT=8001 \
-    DASHBOARD_HOST=0.0.0.0 \
+    DASHBOARD_HOST=127.0.0.1 \
     METRICS_DIR=/data/metrics \
     AUDIT_LOG_PATH=/data/metrics/audit_log.jsonl \
     LOG_LEVEL=INFO \
@@ -66,21 +71,17 @@ ENV PATH=/root/.local/bin:$PATH \
 
 COPY . /app/
 
-# Create non-root user
-RUN useradd -m -u 1000 dashboard-user && \
-    chown -R dashboard-user:dashboard-user /app && \
-    mkdir -p /data/metrics /app/logs && \
-    chown -R dashboard-user:dashboard-user /data /app/logs
+# Setup directories and permissions while still root (before USER switch)
+RUN mkdir -p /data/metrics /app/logs && \
+    chown -R dashboard-user:dashboard-user /data /app
 
 USER dashboard-user
 
-# Create required directories
-RUN mkdir -p /data/metrics
-
+# Health check — clean fail-fast, no error masking
 HEALTHCHECK --interval=20s --timeout=5s --start-period=25s --retries=3 \
-    CMD curl -f http://localhost:8001/health || exit 1
+    CMD curl -f http://127.0.0.1:8001/health
 
 EXPOSE 8001
 
 ENTRYPOINT ["python", "-m", "uvicorn"]
-CMD ["monitoring.api_server:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "2", "--log-level", "info"]
+CMD ["monitoring.api_server:app", "--host", "127.0.0.1", "--port", "8001", "--workers", "2", "--log-level", "info"]

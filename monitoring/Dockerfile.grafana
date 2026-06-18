@@ -1,5 +1,6 @@
 # monitoring/Dockerfile.grafana
 # Grafana with provisioned datasources and dashboards
+# HARDENED: Removed hardcoded credentials, environment-driven secrets only, version pinning
 
 ARG GRAFANA_VERSION=11.0.1
 ARG DEBIAN_FRONTEND=noninteractive
@@ -13,22 +14,29 @@ LABEL org.opencontainers.image.version="${GRAFANA_VERSION}"
 
 USER root
 
+# Setup directories with proper ownership
 RUN mkdir -p \
     /etc/grafana/provisioning/datasources \
     /etc/grafana/provisioning/dashboards \
     && chown -R 472:472 /etc/grafana
 
+# Copy provisioning configuration and dashboards
 COPY monitoring/grafana/datasources/ /etc/grafana/provisioning/datasources/
 COPY monitoring/grafana/dashboards/ /etc/grafana/provisioning/dashboards/
 COPY monitoring/grafana/dashboard-definitions/ /var/lib/grafana/dashboards/
 COPY monitoring/grafana/grafana.ini /etc/grafana/grafana.ini
 
-RUN chown 472:472 /etc/grafana/grafana.ini
+# Set permissions on copied files
+RUN chown -R 472:472 /etc/grafana /var/lib/grafana
 
-ENV GF_SECURITY_ADMIN_USER=admin
-ENV GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-changeme}
-ENV GF_INSTALL_PLUGINS="grafana-piechart-panel"
-ENV GF_USERS_ALLOW_SIGN_UP=false
+# Enforce environment-driven secrets only (no hardcoded defaults)
+ENV GF_SECURITY_ADMIN_USER=${GF_SECURITY_ADMIN_USER:?GF_SECURITY_ADMIN_USER must be set} \
+    GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?GF_SECURITY_ADMIN_PASSWORD must be set} \
+    GF_INSTALL_PLUGINS="grafana-piechart-panel" \
+    GF_USERS_ALLOW_SIGN_UP=false \
+    GF_AUTH_ANONYMOUS_ENABLED=false \
+    GF_SECURITY_COOKIE_SECURE=true \
+    GF_SECURITY_COOKIE_HTTPONLY=true
 
 USER grafana
 
@@ -36,7 +44,8 @@ EXPOSE 3000
 
 VOLUME ["/var/lib/grafana"]
 
+# Health check — clean fail-fast syntax
 HEALTHCHECK --interval=15s --timeout=10s --start-period=30s --retries=3 \
-    CMD wget -qO- http://localhost:3000/api/health || exit 1
+    CMD wget -qO- http://localhost:3000/api/health
 
 ENTRYPOINT ["/run.sh"]

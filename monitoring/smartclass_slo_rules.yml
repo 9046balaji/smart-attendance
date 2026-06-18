@@ -1,4 +1,5 @@
 # monitoring/smartclass_slo_rules.yml
+# HARDENED: Safe division guards, burn-rate thresholds, error budget tracking
 # SLO definitions and error budget tracking
 # Based on: Google SRE Book, Prometheus best practices
 
@@ -11,11 +12,22 @@ groups:
       # API AVAILABILITY SLO: 99.9% (4.38 hours downtime/month)
       # ────────────────────────────────────────────────────────────────────
       - record: slo:api:availability_percent
-        expr: 100 * (1 - (rate(smartclass_api_errors_total{status=~"5.."}[5m]) / ignoring(status) (rate(smartclass_api_requests_total[5m]))))
+        expr: |
+          100 * (1 - (
+            rate(smartclass_api_errors_total{status=~"5.."}[5m])
+            /
+            clamp_min(rate(smartclass_api_requests_total[5m]), 0.00001)
+          ))
 
       - record: slo:api:error_budget_remaining
         expr: |
-          (1 - 0.001) - (1 - (rate(smartclass_api_errors_total{status=~"5.."}[30d]) / ignoring(status) (rate(smartclass_api_requests_total[30d]))))
+          (1 - 0.001) - (
+            1 - (
+              rate(smartclass_api_errors_total{status=~"5.."}[30d])
+              /
+              clamp_min(rate(smartclass_api_requests_total[30d]), 0.00001)
+            )
+          )
 
       # ────────────────────────────────────────────────────────────────────
       # API LATENCY SLO: P99 < 200ms
@@ -23,14 +35,20 @@ groups:
       - record: slo:api:latency_p99_ms
         expr: histogram_quantile(0.99, rate(smartclass_api_duration_ms_bucket[5m]))
 
+      # HARDENED: Safe division for latency SLI
       - record: slo:api:latency_sli
         expr: |
           100 * (
             1 - (
-              rate(smartclass_api_duration_ms_bucket{le="+Inf"}[5m])
-              -
-              rate(smartclass_api_duration_ms_bucket{le="200"}[5m])
-            ) / rate(smartclass_api_duration_ms_bucket{le="+Inf"}[5m])
+              clamp_min(
+                rate(smartclass_api_duration_ms_bucket{le="+Inf"}[5m])
+                -
+                rate(smartclass_api_duration_ms_bucket{le="200"}[5m]),
+                0
+              )
+              /
+              clamp_min(rate(smartclass_api_duration_ms_bucket{le="+Inf"}[5m]), 0.00001)
+            )
           )
 
       # ────────────────────────────────────────────────────────────────────
@@ -50,7 +68,7 @@ groups:
           100 * (
             rate(smartclass_faces_recognized_total[5m])
             /
-            clamp_min(rate(smartclass_faces_detected_total[5m]), 1)
+            clamp_min(rate(smartclass_faces_detected_total[5m]), 0.00001)
           )
 
       # ────────────────────────────────────────────────────────────────────
@@ -72,43 +90,71 @@ groups:
           )
 
       # ────────────────────────────────────────────────────────────────────
-      # Error Budget Consumption Rate (per hour)
+      # Error Budget Burn Rate — Fast burn (5 min window)
+      # ────────────────────────────────────────────────────────────────────
+      - record: slo:error_budget:burn_rate_5m
+        expr: |
+          (
+            rate(smartclass_api_errors_total{status=~"5.."}[5m])
+            /
+            clamp_min(
+              rate(smartclass_api_requests_total[5m]) * 0.001,
+              0.00001
+            )
+          )
+
+      # ────────────────────────────────────────────────────────────────────
+      # Error Budget Burn Rate — Medium burn (1 hour window)
       # ────────────────────────────────────────────────────────────────────
       - record: slo:error_budget:burn_rate_1h
         expr: |
           (
             rate(smartclass_api_errors_total{status=~"5.."}[1h])
             /
-            (
-              rate(smartclass_api_requests_total[1h])
-              * 0.001  # 99.9% SLO = 0.1% error budget
-            )
-          )
-
-      - record: slo:error_budget:burn_rate_5m
-        expr: |
-          (
-            rate(smartclass_api_errors_total{status=~"5.."}[5m])
-            /
-            (
-              rate(smartclass_api_requests_total[5m])
-              * 0.001  # 99.9% SLO = 0.1% error budget
+            clamp_min(
+              rate(smartclass_api_requests_total[1h]) * 0.001,
+              0.00001
             )
           )
 
       # ────────────────────────────────────────────────────────────────────
-      # Monthly error budget tracking
+      # Error Budget Burn Rate — Slow burn (30 day window)
+      # ────────────────────────────────────────────────────────────────────
+      - record: slo:error_budget:burn_rate_30d
+        expr: |
+          (
+            rate(smartclass_api_errors_total{status=~"5.."}[30d])
+            /
+            clamp_min(
+              rate(smartclass_api_requests_total[30d]) * 0.001,
+              0.00001
+            )
+          )
+
+      # ────────────────────────────────────────────────────────────────────
+      # Monthly error budget tracking (30-day window)
       # ────────────────────────────────────────────────────────────────────
       - record: slo:error_budget:used_percent
         expr: |
           100 * (
-            (rate(smartclass_api_errors_total{status=~"5.."}[30d]))
+            rate(smartclass_api_errors_total{status=~"5.."}[30d])
             /
-            (
-              rate(smartclass_api_requests_total[30d])
-              * 0.001
+            clamp_min(
+              rate(smartclass_api_requests_total[30d]) * 0.001,
+              0.00001
             )
           )
 
       - record: slo:error_budget:remaining_percent
         expr: 100 - slo:error_budget:used_percent
+
+      # ────────────────────────────────────────────────────────────────────
+      # Alert thresholds for burn rate (when to page on-call)
+      # ────────────────────────────────────────────────────────────────────
+      # Fast burn: 36x the normal burn rate for 5 minutes = page immediately
+      - record: slo:error_budget:alert_fast_burn
+        expr: slo:error_budget:burn_rate_5m > 36
+
+      # Slow burn: 3x the normal burn rate for 6 hours = page after investigation
+      - record: slo:error_budget:alert_slow_burn
+        expr: slo:error_budget:burn_rate_1h > 3

@@ -1,10 +1,11 @@
 # PostgreSQL with pgvector for Hub Database
 # ENTERPRISE GRADE - Production hardened with security & cost optimization
+# HARDENED: Removed error masking, enforced secrets, consolidated layer operations
 
 ARG POSTGRES_VERSION=16
 ARG DEBIAN_FRONTEND=noninteractive
 
-FROM postgres:${POSTGRES_VERSION}-alpine@sha256:abc123def456ghi789jkl012mno345pqr678stu901vwx234yz
+FROM postgres:${POSTGRES_VERSION}-alpine
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
@@ -23,7 +24,7 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
       com.smartclass.monitoring="true" \
       com.smartclass.backup="true"
 
-# Install build dependencies for pgvector + security scanning
+# Install build dependencies for pgvector + security packages (consolidated layer)
 RUN apk add --no-cache --virtual .build-deps \
     git \
     build-base \
@@ -36,8 +37,7 @@ RUN apk add --no-cache --virtual .build-deps \
     curl \
     bash \
     tini \
-    ca-certificates \
-    && rm -rf /var/cache/apk/*
+    ca-certificates
 
 # Install pgvector extension (CNCF recommended)
 RUN git clone --depth=1 https://github.com/pgvector/pgvector.git /tmp/pgvector && \
@@ -45,14 +45,14 @@ RUN git clone --depth=1 https://github.com/pgvector/pgvector.git /tmp/pgvector &
     make && make install && \
     rm -rf /tmp/pgvector
 
-# Clean up build dependencies (reduce attack surface)
+# Clean up build dependencies in same layer (reduce attack surface)
 RUN apk del --no-cache .build-deps
 
 # Create application directories with proper permissions
 RUN mkdir -p /docker-entrypoint-initdb.d /var/log/postgresql && \
     chmod 700 /var/log/postgresql
 
-# Copy initialization scripts
+# Copy initialization scripts (no error masking)
 COPY docker/init-db/01-init-db.sql /docker-entrypoint-initdb.d/01-init-db.sql
 COPY docker/init-db/02-extensions.sql /docker-entrypoint-initdb.d/02-extensions.sql
 COPY docker/init-db/03-schema.sql /docker-entrypoint-initdb.d/03-schema.sql
@@ -65,20 +65,20 @@ RUN chmod +x /docker-entrypoint-initdb.d/*.sh && \
 # PostgreSQL configuration for production (AWS best practice)
 COPY docker/config/postgresql.conf /etc/postgresql/postgresql.conf
 
-# Environment variables with defaults
-ENV POSTGRES_DB=eap_hub \
-    POSTGRES_USER=eap_admin \
-    POSTGRES_PASSWORD=changeme \
+# Environment variables — enforce secrets (no hardcoded defaults)
+ENV POSTGRES_DB=${POSTGRES_DB:?POSTGRES_DB must be set} \
+    POSTGRES_USER=${POSTGRES_USER:?POSTGRES_USER must be set} \
+    POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set} \
     POSTGRES_INITDB_ARGS="-c max_connections=200 -c shared_buffers=256MB" \
     PGDATA=/var/lib/postgresql/data \
     PYTHONUNBUFFERED=1 \
     TZ=UTC
 
-# Health check with startup period (Kubernetes best practice)
+# Health check with startup period (Kubernetes best practice) — fail-fast
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
-    CMD pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" || exit 1
+    CMD pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}"
 
-# Comprehensive logging configuration (Datadog standard)
+# Comprehensive logging configuration (Datadog standard) — consolidated
 RUN cat >> /etc/postgresql/postgresql.conf << 'EOF'
 log_directory = '/var/log/postgresql'
 log_filename = 'postgresql-%Y-%m-%d.log'

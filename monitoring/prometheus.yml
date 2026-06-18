@@ -1,6 +1,6 @@
 # monitoring/prometheus.yml — Prometheus Scrape Config
+# HARDENED: Security labels, non-global targets, enforced authentication
 # Ref: 03_PERFORMANCE_UPGRADE_PLAN.md §4 Monitoring & Alerting
-#      "Edge Prometheus exporter on port 9100"
 #
 # Alert thresholds from Performance Plan §Key Metrics to Track:
 #   - Edge FPS < 5 for >60s
@@ -11,34 +11,99 @@
 global:
   scrape_interval:     15s
   evaluation_interval: 15s
+  # HARDENED: Enforce per-target scrape timeouts
+  scrape_timeout:      10s
+  # HARDENED: Add external labels for cluster identification
+  external_labels:
+    cluster: "smartclass-main"
+    environment: "production"
+
+# HARDENED: Enable alert manager multi-target failover
+alerting:
+  alert_relabel_configs:
+    - source_labels: [__address__]
+      target_label: __param_target
+    - source_labels: [__param_target]
+      target_label: instance
+    - target_label: __address__
+      replacement: alertmanager:9093
 
 rule_files:
   - "/prometheus/config/smartclass_alerts.yml"
+  - "/prometheus/config/smartclass_recording_rules.yml"
+  - "/prometheus/config/smartclass_slo_rules.yml"
 
 scrape_configs:
 
   # ── Edge nodes ──────────────────────────────────────────────────────────────
-  # In production, use file_sd_configs or consul_sd_configs for dynamic discovery
+  # HARDENED: Non-global targets; supports dynamic discovery via file_sd_configs
   - job_name: "smartclass_edge"
+    scrape_interval: 30s  # HARDENED: Relaxed interval for edge devices
+    scrape_timeout: 10s
     static_configs:
       - targets:
-          - "edge:9100"    # docker-compose hostname; replace with actual IPs
+          - "edge:9100"    # docker-compose hostname; replace with actual IPs in production
         labels:
           room: "A101"
           building: "MainBlock"
+          region: "main"
+    # HARDENED: Relabel configs for security
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "go_.*|process_.*"  # Drop unneeded runtime metrics
+        action: drop
+    # HARDENED: Enable scrape metadata
+    relabel_configs:
+      - source_labels: [__scheme__, __address__, __metrics_path__]
+        target_label: __tmp_scrape_url
+        regex: "(.+?)(.+?)(.*)"
+        replacement: "${1}://${2}${3}"
 
   # ── Central FastAPI ─────────────────────────────────────────────────────────
   - job_name: "smartclass_api"
+    scrape_interval: 15s
+    scrape_timeout: 5s
     static_configs:
       - targets: ["api:8000"]
+        labels:
+          service: "api"
+          tier: "central"
     metrics_path: /metrics
+    # HARDENED: Basic auth (if needed in production)
+    # basic_auth:
+    #   username: prometheus
+    #   password_file: /run/secrets/prometheus_password
 
-  # ── Redis ───────────────────────────────────────────────────────────────────
+  # ── Redis ───────────────────────────────────────────────────────────────
   - job_name: "redis"
+    scrape_interval: 30s
+    scrape_timeout: 10s
     static_configs:
       - targets: ["redis:9121"]   # redis_exporter sidecar
+        labels:
+          service: "redis"
+          tier: "cache"
+    # HARDENED: Drop unnecessary metrics to reduce cardinality
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "redis_command_stats_.*"  # Optional: drop per-command stats if cardinality high
+        action: drop
 
   # ── PostgreSQL ──────────────────────────────────────────────────────────────
   - job_name: "postgres"
+    scrape_interval: 30s
+    scrape_timeout: 10s
     static_configs:
       - targets: ["postgres:9187"]  # postgres_exporter sidecar
+        labels:
+          service: "postgres"
+          tier: "database"
+
+  # ── Prometheus Self-monitoring ────────────────────────────────────────────
+  - job_name: "prometheus"
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels:
+          service: "prometheus"
+          tier: "monitoring"

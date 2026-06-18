@@ -1,41 +1,38 @@
 # monitoring/Dockerfile.prometheus
 # Prometheus metrics TSDB with config validation and federation support
 # Based on: Prometheus 2.51.0 LTS stable
+# HARDENED: Removed error masking, clean user initialization, version pinning
 
 ARG PROMETHEUS_VERSION=2.51.0
 ARG DEBIAN_FRONTEND=noninteractive
 
 FROM prom/prometheus:v${PROMETHEUS_VERSION}
-ARG PROMETHEUS_VERSION
 
 LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="Prometheus"
 LABEL org.opencontainers.image.description="Metrics scraping, storage, and query engine"
 LABEL org.opencontainers.image.version="${PROMETHEUS_VERSION}"
-USER root
 
-RUN addgroup -S prometheus && adduser -S -G prometheus prometheus || true
-
+# All directory and permission setup as root before user switch
 RUN mkdir -p \
     /prometheus/config \
     /prometheus/rules \
     /prometheus/data \
     && chown -R prometheus:prometheus /prometheus
 
+# Copy configuration files
 COPY monitoring/prometheus.yml /prometheus/config/prometheus.yml
 COPY monitoring/smartclass_alerts.yml /prometheus/config/smartclass_alerts.yml
-COPY monitoring/scripts/entrypoint_prometheus.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
 
+# Switch to unprivileged prometheus user (pre-existing in base image)
 USER prometheus
 
 EXPOSE 9090
 
 VOLUME ["/prometheus/data"]
 
+# Health check — clean fail-fast, no error masking
 HEALTHCHECK --interval=15s --timeout=10s --start-period=30s --retries=3 \
     CMD ["/bin/promtool", "check", "ready"]
 
-ENTRYPOINT ["/entrypoint.sh"]
 CMD ["--config.file=/prometheus/config/prometheus.yml", "--storage.tsdb.path=/prometheus/data", "--storage.tsdb.retention.time=30d", "--storage.tsdb.retention.size=50GB", "--web.enable-lifecycle", "--web.enable-admin-api"]
-

@@ -1,6 +1,7 @@
 # edge/Dockerfile.prod — Production Edge Node
 # Multi-stage build optimized for Raspberry Pi 5 and Intel NUC
 # Includes: ONNX Runtime, OpenCV, ByteTrack, FAISS, Prometheus metrics
+# HARDENED: Non-root path fix, fail-fast healthcheck
 
 ARG PYTHON_VERSION=3.11
 ARG DEBIAN_FRONTEND=noninteractive
@@ -67,11 +68,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-# Copy Python packages from builder
-COPY --from=builder /root/.local /root/.local
+# Create non-root user first to establish home directory
+RUN useradd -m -u 1001 -s /bin/bash smartclass
 
-# Set PATH to use local Python packages
-ENV PATH=/root/.local/bin:$PATH \
+# Copy Python packages from builder to unprivileged user's directory
+COPY --from=builder --chown=smartclass:smartclass /root/.local /home/smartclass/.local
+
+# Set PATH to use unprivileged user's Python packages
+ENV PATH=/home/smartclass/.local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
@@ -80,9 +84,8 @@ ENV PATH=/root/.local/bin:$PATH \
 # Copy application code
 COPY src/ ./src/
 
-# Create non-root user
-RUN useradd -m -u 1001 -s /bin/bash smartclass && \
-    mkdir -p config models data logs certs && \
+# Setup directories with proper ownership (while still root)
+RUN mkdir -p config models data logs certs && \
     chown -R smartclass:smartclass /opt/smartclass
 
 # Security: Run as non-root
@@ -91,9 +94,9 @@ USER smartclass
 # Expose Prometheus metrics port
 EXPOSE 9100
 
-# Health check — verify metrics endpoint
+# Health check — verify metrics endpoint (fail-fast, no error masking)
 HEALTHCHECK --interval=30s --timeout=10s --start-period=45s --retries=3 \
-    CMD curl -f http://localhost:9100/metrics || exit 1
+    CMD curl -f http://localhost:9100/metrics
 
 # Entrypoint and default command
 ENTRYPOINT ["python"]

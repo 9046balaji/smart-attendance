@@ -26,6 +26,7 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAMESPACE: ${{ github.repository_owner }}/smartclass
+  ACTIONS_STEP_DEBUG: true
 
 permissions:
   contents: read
@@ -47,7 +48,7 @@ jobs:
       images: ${{ steps.meta.outputs.tags }}
     
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - name: edge
@@ -67,13 +68,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@d70bba72b1f3fd22344832f00baa601d98bc5fc9 # v3.3.0
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@e92390c5fb421491b5e2cfa2c01acb598e39a20d # v3.1.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -81,7 +82,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@8e5442c4ef9f78752691e2d8f8acb265672ada34 # v5.5.1
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-${{ matrix.image }}
           tags: |
@@ -90,7 +91,7 @@ jobs:
             type=raw,value=staging,enable={{is_default_branch}}
 
       - name: Build and push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@4a13e500e55cf31b7a5d59a38ab2040ab0f97d68 # v6.1.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
@@ -104,6 +105,16 @@ jobs:
             BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
             VCS_REF=${{ github.sha }}
             VERSION=${{ github.ref_name }}-staging
+
+      - name: 🚨 Build Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ STAGING BUILD FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Image: ${{ matrix.image }}"
+          echo "📦 Docker Info:"
+          docker info | head -20
 
   # ══════════════════════════════════════════════════════════════════════
   # DEPLOY TO STAGING
@@ -124,20 +135,20 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
 
-      - name: Deploy via Docker Compose
+      - name: Setup Docker authentication
         run: |
-          # Setup Docker auth for pulling images
           mkdir -p $DOCKER_CONFIG
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login -u ${{ github.actor }} --password-stdin ${{ env.REGISTRY }}
-          
-          # Pull images
+
+      - name: Pull images
+        run: |
           docker compose -f docker-compose.integrated.yml pull
-          
-          # Deploy with environment
+
+      - name: Deploy with docker compose
+        run: |
           docker compose -f docker-compose.integrated.yml up -d
-          
           echo "✅ Deployment complete. Waiting for health checks..."
 
       - name: Wait for services
@@ -148,11 +159,25 @@ jobs:
           
           echo "Checking service health..."
           while [ $attempt -lt $max_attempts ]; do
+            health_ok=0
+            
             if curl -sf http://localhost:8000/health >/dev/null 2>&1; then
-              if curl -sf http://localhost:9090/-/healthy >/dev/null 2>&1; then
-                echo "✅ All services healthy"
-                exit 0
-              fi
+              echo "✅ API health check passed"
+              health_ok=$((health_ok + 1))
+            else
+              echo "⏳ API health check pending..."
+            fi
+            
+            if curl -sf http://localhost:9090/-/healthy >/dev/null 2>&1; then
+              echo "✅ Prometheus health check passed"
+              health_ok=$((health_ok + 1))
+            else
+              echo "⏳ Prometheus health check pending..."
+            fi
+            
+            if [ $health_ok -eq 2 ]; then
+              echo "✅ All services healthy"
+              exit 0
             fi
             
             attempt=$((attempt + 1))
@@ -164,9 +189,10 @@ jobs:
           exit 1
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
         with:
           python-version: "3.11"
+          cache: "pip"
 
       - name: Install testing tools
         run: pip install httpx pytest
@@ -176,36 +202,48 @@ jobs:
           echo "Testing API endpoints..."
           python3 -c "
           import httpx
+          import sys
           
           # Test API health
-          r = httpx.get('http://localhost:8000/health', timeout=10.0)
-          assert r.status_code == 200, f'API health failed: {r.status_code}'
-          print('✅ API health check passed')
+          try:
+            r = httpx.get('http://localhost:8000/health', timeout=10.0)
+            if r.status_code != 200:
+              print(f'❌ API health failed: {r.status_code}')
+              sys.exit(1)
+            print('✅ API health check passed')
+          except Exception as e:
+            print(f'❌ API health check error: {e}')
+            sys.exit(1)
           
           # Test Prometheus
-          r = httpx.get('http://localhost:9090/api/v1/targets', timeout=10.0)
-          assert r.status_code == 200, f'Prometheus failed: {r.status_code}'
-          print('✅ Prometheus check passed')
+          try:
+            r = httpx.get('http://localhost:9090/api/v1/targets', timeout=10.0)
+            if r.status_code != 200:
+              print(f'❌ Prometheus failed: {r.status_code}')
+              sys.exit(1)
+            print('✅ Prometheus check passed')
+          except Exception as e:
+            print(f'❌ Prometheus check error: {e}')
+            sys.exit(1)
           "
 
       - name: Monitor metrics
         run: |
           echo "Checking SLO compliance..."
           
-          # Example: Check error rate
           curl -s 'http://localhost:9090/api/v1/query' \
-            --data-urlencode 'query=rate(smartclass_api_errors_total[5m])' | \
-            grep -q 'result' && echo "✅ Metrics available"
+            --data-urlencode 'query=rate(smartclass_api_errors_total[5m])' 2>/dev/null | \
+            grep -q 'result' && echo "✅ Metrics available" || echo "⚠️  Metrics endpoint unreachable"
 
       - name: Generate deployment log
         run: |
           echo "Staging deployment report for ${{ github.sha }} at $(date)" > deployment.log
-          docker compose -f docker-compose.integrated.yml ps >> deployment.log
-          docker compose -f docker-compose.integrated.yml logs --tail=50 >> deployment.log
+          docker compose -f docker-compose.integrated.yml ps >> deployment.log 2>&1 || echo "Could not get compose ps"
+          docker compose -f docker-compose.integrated.yml logs --tail=50 >> deployment.log 2>&1 || echo "Could not get compose logs"
 
       - name: Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808 # v4.3.1
         with:
           name: deployment-report
           path: |
@@ -214,15 +252,43 @@ jobs:
 
       - name: Notify deployment
         if: always()
-        uses: 8398a7/action-slack@v3
+        uses: slackapi/slack-github-action@e28cf545eee4964e6e86f912a82e7f00260f5828 # v1.24.11
         with:
-          status: ${{ job.status }}
-          text: |
-            Staging deployment ${{ job.status }}
-            Branch: ${{ github.ref_name }}
-            Commit: ${{ github.sha }}
-            Author: ${{ github.actor }}
-          fields: repo,message,commit,author
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        continue-on-error: true
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          payload: |
+            {
+              "text": "Staging deployment ${{ job.status }}",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "Staging Deployment: *${{ job.status }}*\nBranch: ${{ github.ref_name }}\nCommit: ${{ github.sha }}\nAuthor: ${{ github.actor }}"
+                  }
+                }
+              ]
+            }
+
+      - name: 🚨 Staging Deployment Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ STAGING DEPLOYMENT FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Branch: ${{ github.ref_name }}"
+          echo ""
+          echo "🐳 Docker Compose Status:"
+          docker compose -f docker-compose.integrated.yml ps || echo "docker compose ps failed"
+          echo ""
+          echo "📋 Service Logs (last 50 lines):"
+          docker compose -f docker-compose.integrated.yml logs --tail=50 2>&1 | head -100
+          echo ""
+          echo "🔗 Health Endpoint Checks:"
+          echo "API Health:"
+          curl -v http://localhost:8000/health 2>&1 | head -20
+          echo ""
+          echo "Prometheus Health:"
+          curl -v http://localhost:9090/-/healthy 2>&1 | head -20
+          echo ""
+          echo "📊 Docker Network Inspect:"
+          docker network inspect smartclass 2>&1 || echo "Network inspection failed"

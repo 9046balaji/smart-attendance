@@ -1,5 +1,6 @@
 # monitoring/Dockerfile.loki
 # Loki log aggregator with label-based filtering
+# HARDENED: Removed error masking, clean user initialization, version pinning
 
 ARG LOKI_VERSION=3.0.0
 
@@ -9,26 +10,27 @@ LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="Loki"
 LABEL org.opencontainers.image.description="Log aggregation and querying"
 LABEL org.opencontainers.image.version="${LOKI_VERSION}"
-USER root
 
-RUN addgroup -S loki && adduser -S -G loki loki || true
-
+# All setup as root before user switch
 RUN mkdir -p \
     /etc/loki \
     /loki/chunks \
     /loki/index \
     && chown -R loki:loki /loki
 
+# Copy configuration
 COPY monitoring/loki/loki-config.yml /etc/loki/loki-config.yml
+RUN chown loki:loki /etc/loki/loki-config.yml
 
+# Switch to unprivileged loki user (pre-existing in base image)
 USER loki
 
 EXPOSE 3100 9096
 
 VOLUME ["/loki/chunks", "/loki/index"]
 
+# Health check — clean fail-fast, no error masking
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD wget -qO- http://localhost:3100/ready || exit 1
+    CMD wget -qO- http://localhost:3100/ready
 
-ENTRYPOINT ["loki"]
 CMD ["-config.file=/etc/loki/loki-config.yml", "-target=all"]

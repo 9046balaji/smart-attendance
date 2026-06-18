@@ -1,5 +1,6 @@
 # Model Cache Server — Central ONNX model repository
 # Optimized for large file serving with compression
+# HARDENED: Non-root path fix, enforced fail-fast on downloads, no error masking
 
 ARG PYTHON_VERSION=3.11
 ARG DEBIAN_FRONTEND=noninteractive
@@ -47,8 +48,9 @@ RUN mkdir -p /models/onnx /models/huggingface
 # Copy model download script
 COPY download_models.py /build/download_models.py
 
-# Pre-download models (optional—comment out to reduce build time)
-# RUN cd /build && python download_models.py || echo "Model download skipped or partially failed"
+# Pre-download models (fail-fast if network/corruption errors occur)
+# Note: Uncomment to enable; commented by default to reduce build time
+# RUN cd /build && python download_models.py
 
 # ============================================================================
 # Stage 3: Runtime
@@ -74,15 +76,19 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /root/.local /root/.local
-COPY --from=model-downloader /models /models
+# Create non-root user first to establish home directory
+RUN useradd -m -u 1000 model-user
 
-ENV PATH=/root/.local/bin:$PATH \
+# Copy Python packages to unprivileged user's directory
+COPY --from=builder --chown=model-user:model-user /root/.local /home/model-user/.local
+COPY --from=model-downloader --chown=model-user:model-user /models /models
+
+ENV PATH=/home/model-user/.local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
     MODEL_SERVER_PORT=7000 \
-    MODEL_SERVER_HOST=0.0.0.0 \
+    MODEL_SERVER_HOST=127.0.0.1 \
     MODELS_DIR=/models \
     ONNX_MODELS_DIR=/models/onnx \
     HF_CACHE=/models/huggingface \
@@ -90,17 +96,17 @@ ENV PATH=/root/.local/bin:$PATH \
 
 COPY . /app/
 
-# Create non-root user
-RUN useradd -m -u 1000 model-user && \
-    chown -R model-user:model-user /app /models && \
-    mkdir -p /app/logs
+# Setup directories and permissions while still root
+RUN mkdir -p /app/logs && \
+    chown -R model-user:model-user /app /models
 
 USER model-user
 
+# Health check — clean fail-fast, no error masking
 HEALTHCHECK --interval=20s --timeout=10s --start-period=30s --retries=3 \
-    CMD curl -f http://localhost:7000/health || exit 1
+    CMD curl -f http://127.0.0.1:7000/health
 
 EXPOSE 7000
 
 ENTRYPOINT ["python", "-m", "uvicorn"]
-CMD ["models.cache_server:app", "--host", "0.0.0.0", "--port", "7000", "--workers", "2", "--log-level", "info"]
+CMD ["models.cache_server:app", "--host", "127.0.0.1", "--port", "7000", "--workers", "2", "--log-level", "info"]

@@ -1,5 +1,6 @@
 # monitoring/Dockerfile.alertmanager
 # AlertManager with deduplication, grouping, and routing
+# HARDENED: Removed error masking, clean user initialization, version pinning
 
 ARG ALERTMANAGER_VERSION=0.27.0
 
@@ -9,28 +10,30 @@ LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="AlertManager"
 LABEL org.opencontainers.image.description="Alert routing and deduplication"
 LABEL org.opencontainers.image.version="${ALERTMANAGER_VERSION}"
-USER root
 
-RUN addgroup -S alertmanager && adduser -S -G alertmanager alertmanager || true
-
+# All setup as root before user switch
 RUN mkdir -p \
     /etc/alertmanager/config \
     /etc/alertmanager/templates \
     /alertmanager/data \
     && chown -R alertmanager:alertmanager /alertmanager
 
+# Copy configuration and templates
 COPY monitoring/alertmanager/alertmanager.yml /etc/alertmanager/config/alertmanager.yml
 COPY monitoring/alertmanager/templates/ /etc/alertmanager/templates/
 
+# Set proper permissions
+RUN chown -R alertmanager:alertmanager /etc/alertmanager
+
+# Switch to unprivileged alertmanager user (pre-existing in base image)
 USER alertmanager
 
 EXPOSE 9093
 
 VOLUME ["/alertmanager/data"]
 
+# Health check — clean fail-fast, no error masking
 HEALTHCHECK --interval=15s --timeout=10s --start-period=20s --retries=3 \
-    CMD wget -qO- http://localhost:9093/-/healthy || exit 1
+    CMD wget -qO- http://localhost:9093/-/healthy
 
-ENTRYPOINT ["alertmanager"]
 CMD ["--config.file=/etc/alertmanager/config/alertmanager.yml", "--storage.path=/alertmanager/data", "--log.level=info"]
-

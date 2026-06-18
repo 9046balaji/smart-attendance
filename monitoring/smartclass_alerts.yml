@@ -1,56 +1,104 @@
+# monitoring/smartclass_alerts.yml
+# HARDENED: Added runbook URLs, clarified severity levels, enforced annotations
+# Prometheus alerting rules for SmartClass monitoring
+
 groups:
   - name: smartclass_edge_rules
+    interval: 30s  # HARDENED: Explicit eval interval
     rules:
+
       - alert: SmartClassLowFPS
         expr: smartclass_edge_fps < 5
         for: 60s
         labels:
           severity: warning
+          component: edge
         annotations:
-          summary: "Low edge FPS detected"
-          description: "Edge node in room {{ $labels.room_id }} has FPS below 5 for over 60 seconds."
+          summary: "Low edge FPS detected on {{ $labels.room_id }}"
+          description: "Edge node in room {{ $labels.room_id }} has FPS below 5 for over 60 seconds. Current FPS: {{ $value }}"
+          runbook: "https://docs.smartclass.io/alerts/low-fps"
 
       - alert: SmartClassHighCPUTemp
         expr: smartclass_cpu_temp_celsius > 80
         for: 60s
         labels:
           severity: critical
+          component: edge
+          requires_action: "true"
         annotations:
-          summary: "High CPU temperature on edge node"
-          description: "Edge node in room {{ $labels.room_id }} has CPU temperature above 80C."
+          summary: "High CPU temperature on edge node {{ $labels.room_id }}"
+          description: "Edge node in room {{ $labels.room_id }} has CPU temperature {{ $value }}°C (threshold: 80°C). Immediate attention required."
+          runbook: "https://docs.smartclass.io/alerts/high-cpu-temp"
+          mitigation: "Check edge device cooling, verify thermal paste, inspect for dust blockage"
 
       - alert: SmartClassHighMemoryUsage
         expr: smartclass_memory_usage_percent > 85
         for: 60s
         labels:
           severity: warning
+          component: edge
         annotations:
-          summary: "High memory usage on edge node"
-          description: "Edge node in room {{ $labels.room_id }} has memory usage above 85%."
+          summary: "High memory usage on edge node {{ $labels.room_id }}"
+          description: "Edge node in room {{ $labels.room_id }} has memory usage at {{ $value }}% (threshold: 85%). May impact real-time processing."
+          runbook: "https://docs.smartclass.io/alerts/high-memory"
 
       - alert: SmartClassOfflineQueueBacklog
         expr: smartclass_offline_queue_depth > 1000
         for: 2m
         labels:
           severity: warning
+          component: queue
         annotations:
-          summary: "Offline queue depth is high"
-          description: "Edge node in room {{ $labels.room_id }} has offline queue depth above 1000 events."
+          summary: "Offline queue depth is high on {{ $labels.room_id }}"
+          description: "Edge node in room {{ $labels.room_id }} has offline queue depth of {{ $value }} events (threshold: 1000). Processing backlog detected."
+          runbook: "https://docs.smartclass.io/alerts/queue-backlog"
 
       - alert: SmartClassEdgeUnreachable
         expr: up{job="smartclass_edge"} == 0
         for: 2m
         labels:
           severity: critical
+          component: edge
+          requires_action: "true"
         annotations:
-          summary: "Edge node unreachable"
-          description: "Prometheus cannot reach edge node in room {{ $labels.room_id }} for more than 2 minutes."
+          summary: "Edge node unreachable: {{ $labels.room_id }}"
+          description: "Prometheus cannot reach edge node in room {{ $labels.room_id }} for more than 2 minutes. Device may be offline or network disconnected."
+          runbook: "https://docs.smartclass.io/alerts/edge-unreachable"
+          mitigation: "Check network connectivity, verify device power status, restart edge service if needed"
 
       - alert: SmartClassHighRecognitionLatency
         expr: smartclass_recognition_latency_ms > 50
         for: 60s
         labels:
           severity: warning
+          component: edge
         annotations:
-          summary: "High recognition latency"
-          description: "Edge node in room {{ $labels.room_id }} has recognition latency above 50 ms."
+          summary: "High recognition latency on edge node {{ $labels.room_id }}"
+          description: "Edge node in room {{ $labels.room_id }} has recognition latency {{ $value }}ms (threshold: 50ms). Performance degradation detected."
+          runbook: "https://docs.smartclass.io/alerts/high-latency"
+
+      # HARDENED: Additional SLO-based alerts
+      - alert: SmartClassAPIErrorRateHigh
+        expr: |
+          (rate(smartclass_api_errors_total{status=~"5.."}[5m])
+           / ignoring(status) rate(smartclass_api_requests_total[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          component: api
+          requires_action: "true"
+        annotations:
+          summary: "API error rate exceeds SLO threshold"
+          description: "API error rate is {{ humanizePercentage $value }} (SLO: 0.1%). Immediate investigation required."
+          runbook: "https://docs.smartclass.io/alerts/api-error-rate"
+
+      - alert: SmartClassDatabaseConnectionPoolExhausted
+        expr: pg_stat_activity_count > 180  # 90% of max_connections=200
+        for: 5m
+        labels:
+          severity: warning
+          component: database
+        annotations:
+          summary: "Database connection pool near exhaustion"
+          description: "Active database connections: {{ $value }} (max: 200). Connection pool pressure detected."
+          runbook: "https://docs.smartclass.io/alerts/db-connections"

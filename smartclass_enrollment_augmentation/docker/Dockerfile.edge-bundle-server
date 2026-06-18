@@ -1,5 +1,6 @@
 # Edge Bundle Server — REST API for FAISS bundle compilation and serving
 # Production-grade with FastAPI and monitoring
+# HARDENED: Non-root path fix, fail-fast healthcheck, loopback binding enforcement
 
 ARG PYTHON_VERSION=3.11
 ARG DEBIAN_FRONTEND=noninteractive
@@ -59,35 +60,35 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /root/.local /root/.local
+# Create non-root user first to establish home directory
+RUN useradd -m -u 1000 edge-user
 
-ENV PATH=/root/.local/bin:$PATH \
+# Copy Python packages to unprivileged user's directory
+COPY --from=builder --chown=edge-user:edge-user /root/.local /home/edge-user/.local
+
+ENV PATH=/home/edge-user/.local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
     API_PORT=8000 \
-    API_HOST=0.0.0.0 \
+    API_HOST=127.0.0.1 \
     BUNDLE_CACHE_DIR=/cache/bundles \
     LOG_LEVEL=INFO \
     WORKERS=4
 
 COPY . /app/
 
-# Create non-root user
-RUN useradd -m -u 1000 edge-user && \
-    chown -R edge-user:edge-user /app && \
-    mkdir -p /cache/bundles && \
-    chown -R edge-user:edge-user /cache
+# Setup directories and permissions while still root
+RUN mkdir -p /cache/bundles /app/logs && \
+    chown -R edge-user:edge-user /app /cache
 
 USER edge-user
 
-# Create required directories
-RUN mkdir -p /cache/bundles /app/logs
-
+# Health check — clean fail-fast, no error masking
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -f http://localhost:8000/api/v1/status || exit 1
+    CMD curl -f http://127.0.0.1:8000/api/v1/status
 
 EXPOSE 8000
 
 ENTRYPOINT ["python", "-m", "uvicorn"]
-CMD ["edge.api_server:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--log-level", "info"]
+CMD ["edge.api_server:app", "--host", "127.0.0.1", "--port", "8000", "--workers", "4", "--log-level", "info"]
