@@ -40,12 +40,12 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       
       - name: Set up Python
-        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -105,10 +105,10 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
       
       - name: Run Trivy vulnerability scan (CRITICAL only)
-        uses: aquasecurity/trivy-action@6e7b7d1fd3e1f5f0dab41dd21418cbb34de5b37d # master (pinned)
+        uses: aquasecurity/trivy-action@master
         with:
           scan-type: 'fs'
           scan-ref: 'smartclass_enrollment_augmentation'
@@ -117,12 +117,12 @@ jobs:
           severity: 'CRITICAL'
       
       - name: Upload Trivy results to GitHub Security
-        uses: github/codeql-action/upload-sarif@8a8cb54b1e5c7a0518ef6b46b2796efc1e43f8e3 # v3.1.0
+        uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: 'smartclass_enrollment_augmentation/trivy-results.sarif'
       
       - name: Run Snyk security scan
-        uses: snyk/actions/python-3.11@b98d26ca3c5c50dd4a2287b4165e916f4f49d4d8 # main (pinned)
+        uses: snyk/actions/python-3.11@master
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
@@ -130,7 +130,7 @@ jobs:
         continue-on-error: false
       
       - name: Check for secrets with TruffleHog
-        uses: trufflesecurity/trufflehog@9b86c5b34ac9f025e3a08ba6f93d67507ef31d0d # main (pinned)
+        uses: trufflesecurity/trufflehog@main
         with:
           path: ./smartclass_enrollment_augmentation
           base: ${{ github.event.repository.default_branch }}
@@ -194,10 +194,10 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
       
       - name: Set up Python
-        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -224,7 +224,7 @@ jobs:
           DATABASE_URL: postgresql://test:test@localhost:5432/eap_test
       
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@5ecb98a3c6b747ed38dc09f064f8b6cda1e51232 # v4.3.1
+        uses: codecov/codecov-action@v4
         with:
           file: smartclass_enrollment_augmentation/coverage.xml
           flags: unittests
@@ -279,14 +279,14 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
       
       - name: Set up Docker Buildx (multi-platform build)
-        uses: docker/setup-buildx-action@d70bba72b1f3fd22344832f00baa601d98bc5fc9 # v3.3.0
+        uses: docker/setup-buildx-action@v3
       
       - name: Generate image metadata
         id: meta
-        uses: docker/metadata-action@8e5442c4ef9f78752691e2d8f8acb265672ada34 # v5.5.1
+        uses: docker/metadata-action@v5
         with:
           images: |
             ${{ env.REGISTRY_DOCKER_HUB }}/${{ env.IMAGE_NAME }}-${{ matrix.dockerfile.name }}
@@ -301,27 +301,27 @@ jobs:
       
       - name: Log in to Docker Hub
         if: github.event_name != 'pull_request' && secrets.DOCKER_HUB_USERNAME != ''
-        uses: docker/login-action@e92390c5fb421491b5e2cfa2c01acb598e39a20d # v3.1.0
+        uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_HUB_USERNAME }}
           password: ${{ secrets.DOCKER_HUB_TOKEN }}
       
       - name: Log in to Amazon ECR
         if: github.event_name != 'pull_request' && secrets.AWS_ACCOUNT_ID != ''
-        uses: aws-actions/amazon-ecr-login@062f18b68f7c114ee29fca5bae4b4208278c56e0 # v2.0.1
+        uses: aws-actions/amazon-ecr-login@v2
         with:
           aws-region: us-east-1
       
       - name: Log in to Google Cloud Registry
         if: github.event_name != 'pull_request' && secrets.GCP_SA_KEY != ''
-        uses: docker/login-action@e92390c5fb421491b5e2cfa2c01acb598e39a20d # v3.1.0
+        uses: docker/login-action@v3
         with:
           registry: gcr.io
           username: _json_key
           password: ${{ secrets.GCP_SA_KEY }}
       
       - name: Build and push Docker image
-        uses: docker/build-push-action@4a13e500e55cf31b7a5d59a38ab2040ab0f97d68 # v6.1.0
+        uses: docker/build-push-action@v6
         with:
           context: smartclass_enrollment_augmentation
           file: smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}
@@ -377,7 +377,7 @@ jobs:
     
     steps:
       - name: Run Trivy scan on image
-        uses: aquasecurity/trivy-action@6e7b7d1fd3e1f5f0dab41dd21418cbb34de5b37d # master (pinned)
+        uses: aquasecurity/trivy-action@master
         with:
           image-ref: ${{ env.REGISTRY_DOCKER_HUB }}/${{ matrix.image.ref }}:latest
           format: 'sarif'
@@ -385,7 +385,7 @@ jobs:
           severity: 'HIGH,CRITICAL'
       
       - name: Upload Trivy results
-        uses: github/codeql-action/upload-sarif@8a8cb54b1e5c7a0518ef6b46b2796efc1e43f8e3 # v3.1.0
+        uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-${{ matrix.image.name }}.sarif
       
@@ -429,10 +429,10 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
       
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6708e9d5db3cf2525694210c2 # v4.0.2
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -449,14 +449,14 @@ jobs:
       
       - name: Update ECS task definition
         id: task-def
-        uses: aws-actions/amazon-ecs-render-task-definition@e3dd6a429d7300a6708e9d5db3cf2525694210c2 # v1.2.0
+        uses: aws-actions/amazon-ecs-render-task-definition@v2
         with:
           task-definition: smartclass_enrollment_augmentation/deployment/ecs-task-definition-dev.json
           container-name: eap-enrollment
           image: ${{ env.REGISTRY_ECR }}/smartclass/eap-enrollment:${{ github.sha }}
       
       - name: Deploy to ECS
-        uses: aws-actions/amazon-ecs-deploy-task-definition@e3dd6a429d7300a6708e9d5db3cf2525694210c2 # v1.2.0
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
         with:
           task-definition: ${{ steps.task-def.outputs.task-definition }}
           service: smartclass-eap-dev
@@ -465,7 +465,7 @@ jobs:
       
       - name: Notify deployment to Slack
         if: always()
-        uses: slackapi/slack-github-action@e28cf545eee4964e6e86f912a82e7f00260f5828 # v1.24.11
+        uses: slackapi/slack-github-action@v1
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
           payload: |
@@ -521,10 +521,10 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
       
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6708e9d5db3cf2525694210c2 # v4.0.2
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -605,14 +605,14 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
       
       - name: Extract version from tag
         id: version
         run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
       
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6708e9d5db3cf2525694210c2 # v4.0.2
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.PROD_AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.PROD_AWS_SECRET_ACCESS_KEY }}
@@ -742,7 +742,7 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
       
       - name: Run E2E tests against deployed environment
         run: |
@@ -797,7 +797,7 @@ jobs:
       
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@69032c996d0dbe352f7b42ec8ac58f98a45f2711 # v2.0.4
+        uses: softprops/action-gh-release@v2
         with:
           files: smartclass_enrollment_augmentation/deployment-report.md
           body_path: smartclass_enrollment_augmentation/deployment-report.md
@@ -830,7 +830,7 @@ jobs:
       
       - name: Notify Slack
         if: always() && secrets.SLACK_WEBHOOK_URL != ''
-        uses: slackapi/slack-github-action@e28cf545eee4964e6e86f912a82e7f00260f5828 # v1.24.11
+        uses: slackapi/slack-github-action@v1
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
           payload: |
@@ -849,7 +849,7 @@ jobs:
       
       - name: Notify PagerDuty on critical failure
         if: failure() && secrets.PAGERDUTY_INTEGRATION_KEY != ''
-        uses: morrissimo/pagerduty-action@5a05f4787e86e30a2f97f1c2dd7a85e66c61a94d # v2.4.1
+        uses: morrissimo/pagerduty-action@v2
         with:
           integration_key: ${{ secrets.PAGERDUTY_INTEGRATION_KEY }}
           description: 'CI/CD Pipeline Failed: ${{ github.ref }}'

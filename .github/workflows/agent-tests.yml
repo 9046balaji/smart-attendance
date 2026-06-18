@@ -28,12 +28,12 @@ jobs:
           - api-route-navigator
     
     steps:
-      - uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       
       - name: Set up Python
-        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: 'pip'

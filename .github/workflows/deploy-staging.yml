@@ -68,13 +68,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@d70bba72b1f3fd22344832f00baa601d98bc5fc9 # v3.3.0
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
-        uses: docker/login-action@e92390c5fb421491b5e2cfa2c01acb598e39a20d # v3.1.0
+        uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -82,7 +82,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@8e5442c4ef9f78752691e2d8f8acb265672ada34 # v5.5.1
+        uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-${{ matrix.image }}
           tags: |
@@ -91,7 +91,7 @@ jobs:
             type=raw,value=staging,enable={{is_default_branch}}
 
       - name: Build and push
-        uses: docker/build-push-action@4a13e500e55cf31b7a5d59a38ab2040ab0f97d68 # v6.1.0
+        uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
@@ -135,7 +135,7 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
 
       - name: Setup Docker authentication
         run: |
@@ -189,7 +189,7 @@ jobs:
           exit 1
 
       - name: Setup Python
-        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
@@ -243,7 +243,7 @@ jobs:
 
       - name: Report
         if: always()
-        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808 # v4.3.1
+        uses: actions/upload-artifact@v4
         with:
           name: deployment-report
           path: |
@@ -252,7 +252,7 @@ jobs:
 
       - name: Notify deployment
         if: always()
-        uses: slackapi/slack-github-action@e28cf545eee4964e6e86f912a82e7f00260f5828 # v1.24.11
+        uses: slackapi/slack-github-action@v1
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
           payload: |

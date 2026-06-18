@@ -54,12 +54,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
 
       # Python Linting
       - name: Setup Python (${{ matrix.language }})
         if: matrix.language == 'python'
-        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
@@ -88,7 +88,7 @@ jobs:
       # JavaScript Linting
       - name: Setup Node (${{ matrix.language }})
         if: matrix.language == 'javascript'
-        uses: actions/setup-node@60edb5dd545a775178fbb8726915e8124e39b337 # v4.0.2
+        uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: "npm"
@@ -145,12 +145,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
 
       # Python Tests
       - name: Setup Python
         if: matrix.language == 'python'
-        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
@@ -177,7 +177,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: matrix.language == 'python'
-        uses: codecov/codecov-action@5ecb98a3c6b747ed38dc09f064f8b6cda1e51232 # v4.3.1
+        uses: codecov/codecov-action@v4
         with:
           files: ./coverage.xml
           flags: python
@@ -186,7 +186,7 @@ jobs:
       # JavaScript Tests
       - name: Setup Node
         if: matrix.language == 'javascript'
-        uses: actions/setup-node@60edb5dd545a775178fbb8726915e8124e39b337 # v4.0.2
+        uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: "npm"
@@ -231,18 +231,18 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@8a8cb54b1e5c7a0518ef6b46b2796efc1e43f8e3 # v3.1.0
+        uses: github/codeql-action/init@v3
         with:
           languages: "python,javascript"
 
       - name: Autobuild
-        uses: github/codeql-action/autobuild@8a8cb54b1e5c7a0518ef6b46b2796efc1e43f8e3 # v3.1.0
+        uses: github/codeql-action/autobuild@v3
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@8a8cb54b1e5c7a0518ef6b46b2796efc1e43f8e3 # v3.1.0
+        uses: github/codeql-action/analyze@v3
 
       - name: Dependency scanning (Python)
         run: |
@@ -305,14 +305,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@d70bba72b1f3fd22344832f00baa601d98bc5fc9 # v3.3.0
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@e92390c5fb421491b5e2cfa2c01acb598e39a20d # v3.1.0
+        uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -320,7 +320,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@8e5442c4ef9f78752691e2d8f8acb265672ada34 # v5.5.1
+        uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-${{ matrix.image }}
           tags: |
@@ -332,7 +332,7 @@ jobs:
 
       - name: Build and push
         id: docker_build
-        uses: docker/build-push-action@4a13e500e55cf31b7a5d59a38ab2040ab0f97d68 # v6.1.0
+        uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
@@ -372,7 +372,7 @@ jobs:
 
       - name: Container security scan (Trivy)
         if: github.event_name != 'pull_request'
-        uses: aquasecurity/trivy-action@6e7b7d1fd3e1f5f0dab41dd21418cbb34de5b37d # master (pinned to recent commit)
+        uses: aquasecurity/trivy-action@master
         with:
           image-ref: ${{ steps.first_tag.outputs.tag }}
           format: 'sarif'
@@ -381,7 +381,7 @@ jobs:
 
       - name: Upload Trivy results to GitHub Security
         if: github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@8a8cb54b1e5c7a0518ef6b46b2796efc1e43f8e3 # v3.1.0
+        uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: 'trivy-results.sarif'
 
@@ -437,10 +437,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4
 
       - name: Setup Python
-        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
