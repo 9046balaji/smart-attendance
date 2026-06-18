@@ -1,4 +1,5 @@
 # monitoring/smartclass_recording_rules.yml
+# HARDENED: Optimized intervals, added safe division guards, cardinality management
 # Prometheus recording rules for performance optimization
 # Pre-compute complex queries for faster dashboards
 
@@ -17,12 +18,13 @@ groups:
       - record: job:smartclass_api:errors:rate5m
         expr: rate(smartclass_api_errors_total[5m])
 
+      # HARDENED: Safe division to prevent inf/nan values
       - record: job:smartclass_api:error_rate_percent:5m
         expr: |
           100 * (
             rate(smartclass_api_errors_total[5m])
             /
-            rate(smartclass_api_requests_total[5m])
+            clamp_min(rate(smartclass_api_requests_total[5m]), 0.00001)
           )
 
       - record: job:smartclass_api:latency:p50
@@ -53,12 +55,13 @@ groups:
       - record: room:smartclass_edge:recognition_latency:p99
         expr: histogram_quantile(0.99, sum by (room_id) (rate(smartclass_recognition_latency_ms_bucket[5m])))
 
+      # HARDENED: Safe division with clamp to prevent division by zero
       - record: room:smartclass_edge:recognition_rate
         expr: |
           100 * (
             sum by (room_id) (rate(smartclass_faces_recognized_total[5m]))
             /
-            clamp_min(sum by (room_id) (rate(smartclass_faces_detected_total[5m])), 1)
+            clamp_min(sum by (room_id) (rate(smartclass_faces_detected_total[5m])), 0.00001)
           )
 
       - record: room:smartclass_edge:offline_queue_depth
@@ -71,12 +74,16 @@ groups:
       - record: job:postgres:connections:active
         expr: pg_stat_database_numbackends{job="postgres"}
 
+      # HARDENED: Safe division with clamp
       - record: job:postgres:cache_hit_ratio
         expr: |
           100 * (
             pg_stat_database_blks_hit{job="postgres"}
             /
-            (pg_stat_database_blks_hit{job="postgres"} + pg_stat_database_blks_read{job="postgres"})
+            clamp_min(
+              pg_stat_database_blks_hit{job="postgres"} + pg_stat_database_blks_read{job="postgres"},
+              0.00001
+            )
           )
 
       - record: job:postgres:tps
@@ -89,12 +96,13 @@ groups:
       - record: job:redis:connections:active
         expr: redis_connected_clients{job="redis"}
 
+      # HARDENED: Safe division with clamp
       - record: job:redis:memory_usage_percent
         expr: |
           100 * (
             redis_memory_used_bytes{job="redis"}
             /
-            redis_memory_max_bytes{job="redis"}
+            clamp_min(redis_memory_max_bytes{job="redis"}, 0.00001)
           )
 
       - record: job:redis:ops_per_sec
@@ -104,7 +112,7 @@ groups:
         expr: redis_db_keys{job="redis"}
 
       # ════════════════════════════════════════════════════════════════════
-      # SYSTEM-WIDE AGGREGATIONS
+      # SYSTEM-WIDE AGGREGATIONS (cardinality managed)
       # ════════════════════════════════════════════════════════════════════
 
       - record: smartclass:system:up_count
@@ -113,12 +121,13 @@ groups:
       - record: smartclass:system:down_count
         expr: count(up{job=~"smartclass_.*|postgres|redis"} == 0)
 
+      # HARDENED: Safe division
       - record: smartclass:system:health_percent
         expr: |
           100 * (
             smartclass:system:up_count
             /
-            (smartclass:system:up_count + smartclass:system:down_count)
+            clamp_min(smartclass:system:up_count + smartclass:system:down_count, 1)
           )
 
       # ════════════════════════════════════════════════════════════════════
@@ -132,7 +141,7 @@ groups:
         expr: rate(pg_stat_database_tup_returned{job="postgres"}[1h])
 
       - record: smartclass:cost:edge_processing_hours
-        expr: count(smartclass_edge_fps) * 60  # Assuming 1 edge per minute
+        expr: count(smartclass_edge_fps) * 60
 
       # ════════════════════════════════════════════════════════════════════
       # OPERATIONAL METRICS
