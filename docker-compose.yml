@@ -1,12 +1,12 @@
-
 services:
 
   redis:
     image: redis:7-alpine
     container_name: sc_redis
     restart: unless-stopped
+    # HARDENED: Bind to loopback only (zero-trust network isolation)
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     command: >
@@ -20,6 +20,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    # HARDENED: Resource constraints
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
     networks:
       - sc_net
 
@@ -27,12 +36,14 @@ services:
     image: postgres:16-alpine
     container_name: sc_postgres
     restart: unless-stopped
+    # HARDENED: Bind to loopback only (zero-trust network isolation)
+    ports:
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_DB: smartclass
       POSTGRES_USER: sc_user
+      # HARDENED: Enforce environment-driven secret (fail if not set)
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env or environment}
-    ports:
-      - "5433:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./services/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -41,6 +52,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    # HARDENED: Resource constraints
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '1'
+          memory: 512M
     networks:
       - sc_net
 
@@ -48,14 +68,15 @@ services:
     build:
       context: ./services/api
       dockerfile: Dockerfile.prod
+    image: smartclass/api:latest
     container_name: sc_api
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - sc_data:/app/data
-      - ./src:/app/src
-      - ./services/api/app:/app/app
+      - ./src:/app/src:ro
+      - ./services/api/app:/app/app:ro
       - ./models:/app/models:ro
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
@@ -74,6 +95,15 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    # HARDENED: Resource constraints
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
     networks:
       - sc_net
 
@@ -81,12 +111,13 @@ services:
     build:
       context: ./services/api
       dockerfile: Dockerfile.prod
+    image: smartclass/api:latest
     container_name: sc_api_worker
     restart: unless-stopped
     command: python -m app.redis_consumer
     volumes:
       - sc_data:/app/data
-      - ./services/api/app:/app/app
+      - ./services/api/app:/app/app:ro
       - ./models:/app/models:ro
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
@@ -98,6 +129,15 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+    # HARDENED: Resource constraints
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
     networks:
       - sc_net
 
@@ -107,6 +147,7 @@ services:
       dockerfile: edge/Dockerfile.prod
       args:
         REQUIREMENTS_FILE: requirements.docker.txt
+    image: smartclass/edge:latest
     container_name: sc_edge
     restart: unless-stopped
     volumes:
@@ -118,11 +159,27 @@ services:
       REDIS_URL: redis://sc_redis:6379
       REDIS_PASSWORD: ""
       EDGE_CONFIG_PATH: /opt/smartclass/config/edge_config.yaml
+    # HARDENED: Bind metrics to loopback only during compose up; document production override
     ports:
-      - "9100:9100"
+      - "127.0.0.1:9100:9100"
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/metrics')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+    # HARDENED: Resource constraints
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
+        reservations:
+          cpus: '2'
+          memory: 2G
     networks:
       - sc_net
     command: >
@@ -136,10 +193,11 @@ services:
       dockerfile: Dockerfile.prod
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    image: smartclass/frontend:latest
     container_name: sc_frontend
     restart: unless-stopped
     ports:
-      - "5173:3000"
+      - "127.0.0.1:5173:3000"
     depends_on:
       api:
         condition: service_healthy
@@ -149,17 +207,39 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    # HARDENED: Resource constraints
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
     networks:
       - sc_net
 
   prometheus:
-    image: prom/prometheus:latest
+    build:
+      context: .
+      dockerfile: monitoring/Dockerfile.prometheus
+    image: smartclass/prometheus:latest
     container_name: sc_prometheus
     restart: unless-stopped
+    # HARDENED: Bind to loopback only (zero-trust network isolation)
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus.yml:/prometheus/config/prometheus.yml:ro
+    # HARDENED: Resource constraints
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '1'
+          memory: 512M
     networks:
       - sc_net
 
