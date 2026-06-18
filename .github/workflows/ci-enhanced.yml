@@ -21,6 +21,8 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAMESPACE: ${{ github.repository_owner }}/smartclass
   BUILDKIT_PROGRESS: plain
+  ACTIONS_STEP_DEBUG: true
+  ACTIONS_RUNNER_DEBUG: true
 
 permissions:
   contents: read
@@ -52,15 +54,19 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
 
       # Python Linting
       - name: Setup Python (${{ matrix.language }})
         if: matrix.language == 'python'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
         with:
           python-version: "3.11"
           cache: "pip"
+          cache-dependency-path: |
+            src/requirements.txt
+            services/api/requirements.txt
+            agents/*/requirements.txt
 
       - name: Install Python linters
         if: matrix.language == 'python'
@@ -69,20 +75,20 @@ jobs:
 
       - name: Run Ruff lint
         if: matrix.language == 'python'
-        run: ruff check --exit-zero ${{ matrix.path }}
+        run: ruff check ${{ matrix.path }}
 
       - name: Run Ruff format check
         if: matrix.language == 'python'
-        run: ruff format --check ${{ matrix.path }} || true
+        run: ruff format --check ${{ matrix.path }}
 
       - name: "Security: Bandit"
         if: matrix.language == 'python'
-        run: bandit -r ${{ matrix.path }} -s B104,B108 || true
+        run: bandit -r ${{ matrix.path }} -s B104,B108
 
       # JavaScript Linting
       - name: Setup Node (${{ matrix.language }})
         if: matrix.language == 'javascript'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@60edb5dd545a775178fbb8726915e8124e39b337 # v4.0.2
         with:
           node-version: "20"
           cache: "npm"
@@ -96,7 +102,28 @@ jobs:
       - name: Run ESLint
         if: matrix.language == 'javascript'
         working-directory: ${{ matrix.path }}
-        run: npm run lint || true
+        run: npm run lint
+
+      - name: 🚨 Lint Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ LINTING FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Working Directory: $(pwd)"
+          echo "📂 Path: ${{ matrix.path }}"
+          echo ""
+          echo "🐍 Python Info (if Python job):"
+          if command -v python &> /dev/null; then
+            python --version
+            pip list | grep -E "ruff|bandit|black|isort" || echo "No linters found"
+          fi
+          echo ""
+          echo "📦 Node Info (if JavaScript job):"
+          if command -v node &> /dev/null; then
+            node --version
+            npm --version
+          fi
 
   # ══════════════════════════════════════════════════════════════════════
   # UNIT TESTING
@@ -118,15 +145,18 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
 
       # Python Tests
       - name: Setup Python
         if: matrix.language == 'python'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
         with:
           python-version: "3.11"
           cache: "pip"
+          cache-dependency-path: |
+            services/api/requirements.txt
+            requirements.docker.txt
 
       - name: Install Python test dependencies
         if: matrix.language == 'python'
@@ -143,20 +173,20 @@ jobs:
           pytest ${{ matrix.test-path }} \
             --cov=src --cov=services/api \
             --cov-report=xml --cov-report=term \
-            -v || true
+            -v
 
       - name: Upload coverage to Codecov
         if: matrix.language == 'python'
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@5ecb98a3c6b747ed38dc09f064f8b6cda1e51232 # v4.3.1
         with:
           files: ./coverage.xml
           flags: python
-          fail_ci_if_error: false
+          fail_ci_if_error: true
 
       # JavaScript Tests
       - name: Setup Node
         if: matrix.language == 'javascript'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@60edb5dd545a775178fbb8726915e8124e39b337 # v4.0.2
         with:
           node-version: "20"
           cache: "npm"
@@ -170,7 +200,27 @@ jobs:
       - name: Run JavaScript tests
         if: matrix.language == 'javascript'
         working-directory: frontend
-        run: npm test -- --coverage || true
+        run: npm test -- --coverage
+
+      - name: 🚨 Test Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ TESTS FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Working Directory: $(pwd)"
+          echo "📂 Test Path: ${{ matrix.test-path }}"
+          echo ""
+          echo "🧪 Test Files Found:"
+          find ${{ matrix.test-path }} -name "*.py" -o -name "*.js" | head -20
+          echo ""
+          echo "📊 Coverage Report (if exists):"
+          if [ -f coverage.xml ]; then
+            head -20 coverage.xml
+          fi
+          echo ""
+          echo "🐍 Python Packages:"
+          pip list | grep -E "pytest|coverage" || true
 
   # ══════════════════════════════════════════════════════════════════════
   # SECURITY SCANNING
@@ -181,27 +231,40 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@8a8cb54b1e5c7a0518ef6b46b2796efc1e43f8e3 # v3.1.0
         with:
           languages: "python,javascript"
-        continue-on-error: true
 
       - name: Autobuild
-        uses: github/codeql-action/autobuild@v3
-        continue-on-error: true
+        uses: github/codeql-action/autobuild@8a8cb54b1e5c7a0518ef6b46b2796efc1e43f8e3 # v3.1.0
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
-        continue-on-error: true
+        uses: github/codeql-action/analyze@8a8cb54b1e5c7a0518ef6b46b2796efc1e43f8e3 # v3.1.0
 
       - name: Dependency scanning (Python)
         run: |
           pip install safety
-          safety check --json > /tmp/safety-report.json || true
+          safety check --json > /tmp/safety-report.json
           cat /tmp/safety-report.json
+
+      - name: 🚨 Security Scan Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ SECURITY SCAN FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Working Directory: $(pwd)"
+          echo ""
+          echo "🔐 Security Tools Installed:"
+          pip list | grep -E "safety|bandit" || echo "No security tools"
+          echo ""
+          echo "📋 Safety Report (if generated):"
+          if [ -f /tmp/safety-report.json ]; then
+            cat /tmp/safety-report.json
+          fi
 
   # ══════════════════════════════════════════════════════════════════════
   # BUILD DOCKER IMAGES
@@ -242,14 +305,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@d70bba72b1f3fd22344832f00baa601d98bc5fc9 # v3.3.0
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+        uses: docker/login-action@e92390c5fb421491b5e2cfa2c01acb598e39a20d # v3.1.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -257,7 +320,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@8e5442c4ef9f78752691e2d8f8acb265672ada34 # v5.5.1
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-${{ matrix.image }}
           tags: |
@@ -269,7 +332,7 @@ jobs:
 
       - name: Build and push
         id: docker_build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@4a13e500e55cf31b7a5d59a38ab2040ab0f97d68 # v6.1.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
@@ -309,7 +372,7 @@ jobs:
 
       - name: Container security scan (Trivy)
         if: github.event_name != 'pull_request'
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@6e7b7d1fd3e1f5f0dab41dd21418cbb34de5b37d # master (pinned to recent commit)
         with:
           image-ref: ${{ steps.first_tag.outputs.tag }}
           format: 'sarif'
@@ -318,10 +381,29 @@ jobs:
 
       - name: Upload Trivy results to GitHub Security
         if: github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@8a8cb54b1e5c7a0518ef6b46b2796efc1e43f8e3 # v3.1.0
         with:
           sarif_file: 'trivy-results.sarif'
-        continue-on-error: true
+
+      - name: 🚨 Build Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ BUILD FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Working Directory: $(pwd)"
+          echo "📦 Docker Info:"
+          docker info | grep -E "Storage|Kernel|OS" || true
+          echo ""
+          echo "🖼️  Docker Images:"
+          docker images | head -20
+          echo ""
+          echo "🔗 Network Check:"
+          curl -I https://ghcr.io 2>&1 | head -5 || echo "GHCR unreachable"
+          echo ""
+          echo "📋 Build Args:"
+          echo "Context: ${{ matrix.context }}"
+          echo "Dockerfile: ${{ matrix.dockerfile }}"
 
   # ══════════════════════════════════════════════════════════════════════
   # INTEGRATION TESTS
@@ -355,12 +437,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
         with:
           python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: services/api/requirements.txt
 
       - name: Install dependencies
         run: |
@@ -373,7 +457,33 @@ jobs:
           REDIS_URL: redis://localhost:6379
           JWT_SECRET_KEY: test-ci-secret-key-012345678901234567890123456789
         run: |
-          pytest tests/integration/ -v || true
+          pytest tests/integration/ -v
+
+      - name: 🚨 Integration Test Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ INTEGRATION TESTS FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Working Directory: $(pwd)"
+          echo ""
+          echo "🗄️  Database Connection Check:"
+          python -c "
+          import os
+          print('DATABASE_URL:', os.getenv('DATABASE_URL', 'NOT SET'))
+          try:
+            import asyncpg
+            print('asyncpg installed')
+          except:
+            print('asyncpg NOT installed')
+          " || true
+          echo ""
+          echo "📋 Integration Tests Directory:"
+          find tests/integration -name "*.py" | head -10 || echo "No integration tests found"
+          echo ""
+          echo "🔗 Service Connectivity:"
+          nc -zv localhost 5432 2>&1 || echo "PostgreSQL not accessible"
+          nc -zv localhost 6379 2>&1 || echo "Redis not accessible"
 
   # ══════════════════════════════════════════════════════════════════════
   # ENROLLMENT AUGMENTATION CI/CD
@@ -405,3 +515,13 @@ jobs:
           echo "- Enrollment Augmentation: ${{ needs.enrollment-augmentation-ci.result }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "✅ CI workflow completed"
+
+      - name: Fail if critical jobs failed
+        if: |
+          needs.lint.result == 'failure' ||
+          needs.test-unit.result == 'failure' ||
+          needs.build.result == 'failure' ||
+          needs.security.result == 'failure'
+        run: |
+          echo "❌ Critical CI jobs failed. Review logs above."
+          exit 1
