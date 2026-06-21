@@ -52,6 +52,7 @@ jobs:
       - name: Install linting tools
         run: |
           pip install --upgrade pip
+          pip install -r requirements.txt
           pip install pylint black flake8 isort mypy
       
       - name: Lint with Pylint
@@ -217,6 +218,10 @@ jobs:
           fi
           echo "✅ Dockerfile verified"
       
+      - name: Get build date
+        id: build_meta
+        run: echo "date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_OUTPUT
+
       - name: Build Docker image
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v6.2.0
         with:
@@ -229,7 +234,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
-            BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+            BUILD_DATE=${{ steps.build_meta.outputs.date }}
             VCS_REF=${{ github.sha }}
             VERSION=${{ steps.meta.outputs.version }}
 
@@ -261,6 +266,7 @@ jobs:
         run: |
           if [[ "${{ needs.validate.result }}" == "failure" || 
                 "${{ needs.test.result }}" == "failure" || 
+                "${{ needs.security-scan.result }}" == "failure" ||
                 "${{ needs.build.result }}" == "failure" ]]; then
             echo "status=failure" >> $GITHUB_OUTPUT
             exit 1
