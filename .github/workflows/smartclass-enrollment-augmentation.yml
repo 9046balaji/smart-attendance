@@ -17,6 +17,7 @@ on:
     paths:
       - 'smartclass_enrollment_augmentation/**'
   workflow_dispatch:
+  workflow_call:
 
 env:
   REGISTRY_DOCKER_HUB: docker.io
