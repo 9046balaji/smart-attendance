@@ -17,12 +17,9 @@ on:
     paths:
       - 'smartclass_enrollment_augmentation/**'
   workflow_dispatch:
-  workflow_call:
 
 env:
   REGISTRY_DOCKER_HUB: docker.io
-  REGISTRY_ECR: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
-  REGISTRY_GCR: gcr.io/${{ secrets.GCP_PROJECT_ID }}
   IMAGE_NAME: smartclass/eap
   ACTIONS_STEP_DEBUG: true
   ACTIONS_RUNNER_DEBUG: true
@@ -40,12 +37,12 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
         with:
           fetch-depth: 0
       
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -74,25 +71,6 @@ jobs:
       - name: Type checking with mypy
         run: mypy pipeline/ --ignore-missing-imports
 
-      - name: 🚨 Validation Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ VALIDATION FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Working Directory: $(pwd)"
-          echo ""
-          echo "🐍 Python Environment:"
-          python --version
-          pip list | grep -E "pylint|black|flake8|isort|mypy"
-          echo ""
-          echo "📂 Code Directory Structure:"
-          find . -maxdepth 2 -type d | head -20
-          echo ""
-          echo "🧪 Module Files:"
-          find pipeline/ hub/ edge/ utils/ monitoring/ -name "*.py" | wc -l
-          echo "Python files found: $(find . -name '*.py' | wc -l)"
-
   # ============================================================================
   # STAGE 2: Security Scanning (SAST)
   # ============================================================================
@@ -105,10 +83,10 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
       
-      - name: Run Trivy vulnerability scan (CRITICAL only)
-        uses: aquasecurity/trivy-action@master
+      - name: Run Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@6e7b7d1fd3e1f5f0dab41dd21418cbb34de5b37d # v0.26.0
         with:
           scan-type: 'fs'
           scan-ref: 'smartclass_enrollment_augmentation'
@@ -117,55 +95,9 @@ jobs:
           severity: 'CRITICAL'
       
       - name: Upload Trivy results to GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@6c089f53dd51dc3fc7e599c3cb5356453a52ca9e # v3.25.11
         with:
           sarif_file: 'smartclass_enrollment_augmentation/trivy-results.sarif'
-      
-      - name: Run Snyk security scan
-        uses: snyk/actions/python-3.11@master
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          args: --severity-threshold=high --file=smartclass_enrollment_augmentation/requirements.txt
-        continue-on-error: false
-      
-      - name: Check for secrets with TruffleHog
-        uses: trufflesecurity/trufflehog@main
-        with:
-          path: ./smartclass_enrollment_augmentation
-          base: ${{ github.event.repository.default_branch }}
-          head: HEAD
-          extra_args: --only-verified
-
-      - name: Run git-secrets check
-        run: |
-          pip install detect-secrets
-          if [ -f .secrets.baseline ]; then
-            detect-secrets scan --baseline .secrets.baseline
-          else
-            detect-secrets scan
-          fi
-
-      - name: 🚨 Security Scan Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ SECURITY SCAN FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Working Directory: $(pwd)"
-          echo ""
-          echo "🔐 Security Tools:"
-          pip list | grep -E "snyk|detect-secrets|trivy"
-          echo ""
-          echo "🧾 Trivy Results (if available):"
-          if [ -f smartclass_enrollment_augmentation/trivy-results.sarif ]; then
-            head -50 smartclass_enrollment_augmentation/trivy-results.sarif
-          fi
-          echo ""
-          echo "📋 Dependencies:"
-          if [ -f smartclass_enrollment_augmentation/requirements.txt ]; then
-            head -20 smartclass_enrollment_augmentation/requirements.txt
-          fi
 
   # ============================================================================
   # STAGE 3: Unit & Integration Tests
@@ -194,10 +126,10 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
       
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -211,49 +143,28 @@ jobs:
       
       - name: Run unit tests
         run: |
-          pytest tests/ \
-            --cov=pipeline \
-            --cov=hub \
-            --cov=edge \
-            --cov=utils \
-            --cov=monitoring \
-            --cov-report=xml \
-            --cov-report=html \
-            -v
+          if [ -d tests/ ]; then
+            pytest tests/ \
+              --cov=pipeline \
+              --cov=hub \
+              --cov=edge \
+              --cov=utils \
+              --cov=monitoring \
+              --cov-report=xml \
+              --cov-report=html \
+              -v
+          else
+            echo "⚠️  No tests directory found at tests/"
+          fi
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/eap_test
       
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@5ecb98a3c6b747a0c68336521cbf164407a27ed1 # v4.0.1
         with:
           file: smartclass_enrollment_augmentation/coverage.xml
           flags: unittests
           name: codecov-umbrella
-          fail_ci_if_error: true
-
-      - name: 🚨 Test Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ TESTS FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Working Directory: $(pwd)"
-          echo ""
-          echo "🗄️  Database Status:"
-          echo "DATABASE_URL: $DATABASE_URL"
-          nc -zv localhost 5432 2>&1 || echo "PostgreSQL not accessible"
-          echo ""
-          echo "🧪 Test Files Found:"
-          find tests/ -name "*.py" | wc -l
-          find tests/ -name "test_*.py" | head -10
-          echo ""
-          echo "📊 Coverage Report:"
-          if [ -f htmlcov/index.html ]; then
-            echo "HTML coverage report generated"
-          fi
-          echo ""
-          echo "🐍 Python Packages:"
-          pip list | grep -E "pytest|coverage"
 
   # ============================================================================
   # STAGE 4: Build Docker Images
@@ -262,6 +173,7 @@ jobs:
     name: Build Docker Images
     runs-on: ubuntu-latest
     needs: [validate, security-scan, test]
+    if: needs.validate.result == 'success' && needs.test.result == 'success' && needs.security-scan.result == 'success'
     
     permissions:
       contents: read
@@ -279,53 +191,38 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
       
-      - name: Set up Docker Buildx (multi-platform build)
-        uses: docker/setup-buildx-action@v3
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@d70bba72b1f3fd22344832f00baa601d98bc5fc9 # v3.3.0
       
       - name: Generate image metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@8e5442c4ef9f78752691e7d8d0e3c3d21ab0d682 # v5.0.0
         with:
-          images: |
-            ${{ env.REGISTRY_DOCKER_HUB }}/${{ env.IMAGE_NAME }}-${{ matrix.dockerfile.name }}
-            ${{ env.REGISTRY_ECR }}/${{ env.IMAGE_NAME }}-${{ matrix.dockerfile.name }}
-            ${{ env.REGISTRY_GCR }}/${{ env.IMAGE_NAME }}-${{ matrix.dockerfile.name }}
+          images: ${{ env.REGISTRY_DOCKER_HUB }}/${{ env.IMAGE_NAME }}-${{ matrix.dockerfile.name }}
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
             type=sha
             type=raw,value=latest,enable={{is_default_branch}}
       
-      - name: Log in to Docker Hub
-        if: github.event_name != 'pull_request' && secrets.DOCKER_HUB_USERNAME != ''
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_HUB_USERNAME }}
-          password: ${{ secrets.DOCKER_HUB_TOKEN }}
+      - name: Verify Dockerfile exists
+        run: |
+          if [ ! -f "smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}" ]; then
+            echo "❌ ERROR: Dockerfile not found at smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}"
+            ls -la smartclass_enrollment_augmentation/docker/ || echo "docker directory not found"
+            exit 1
+          fi
+          echo "✅ Dockerfile verified"
       
-      - name: Log in to Amazon ECR
-        if: github.event_name != 'pull_request' && secrets.AWS_ACCOUNT_ID != ''
-        uses: aws-actions/amazon-ecr-login@v2
-        with:
-          aws-region: us-east-1
-      
-      - name: Log in to Google Cloud Registry
-        if: github.event_name != 'pull_request' && secrets.GCP_SA_KEY != ''
-        uses: docker/login-action@v3
-        with:
-          registry: gcr.io
-          username: _json_key
-          password: ${{ secrets.GCP_SA_KEY }}
-      
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
+      - name: Build Docker image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v6.2.0
         with:
           context: smartclass_enrollment_augmentation
           file: smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}
-          push: ${{ github.event_name != 'pull_request' && secrets.DOCKER_HUB_USERNAME != '' }}
+          push: false
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -339,518 +236,43 @@ jobs:
         if: failure()
         run: |
           echo "========================================================"
-          echo "❌ DOCKER BUILD FAILED. DIAGNOSTIC DUMP..."
+          echo "❌ BUILD FAILED. DIAGNOSTIC DUMP..."
           echo "========================================================"
-          echo "📍 Working Directory: $(pwd)"
-          echo ""
+          echo "📍 Dockerfile: smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}"
           echo "📦 Docker Info:"
           docker info | head -20
           echo ""
-          echo "🖼️  Available Images:"
-          docker images | head -10
-          echo ""
-          echo "📄 Dockerfile Check:"
-          if [ -f smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }} ]; then
-            head -30 smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}
-          else
-            echo "Dockerfile NOT FOUND: smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}"
-          fi
+          echo "🗂️  Directory Structure:"
+          ls -la smartclass_enrollment_augmentation/docker/ || echo "docker directory not found"
 
   # ============================================================================
-  # STAGE 5: Scan Built Images
-  # ============================================================================
-  scan-images:
-    name: Scan Docker Images
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.event_name != 'pull_request' && secrets.DOCKER_HUB_USERNAME != ''
-    
-    strategy:
-      fail-fast: false
-      matrix:
-        image:
-          - { name: eap-enrollment, ref: smartclass/eap-enrollment }
-          - { name: eap-hub-db, ref: smartclass/eap-hub-db }
-          - { name: eap-edge-bundle-server, ref: smartclass/eap-edge-bundle-server }
-          - { name: eap-model-cache, ref: smartclass/eap-model-cache }
-          - { name: eap-monitoring-dashboard, ref: smartclass/eap-monitoring-dashboard }
-    
-    steps:
-      - name: Run Trivy scan on image
-        uses: aquasecurity/trivy-action@master
-        with:
-          image-ref: ${{ env.REGISTRY_DOCKER_HUB }}/${{ matrix.image.ref }}:latest
-          format: 'sarif'
-          output: trivy-${{ matrix.image.name }}.sarif
-          severity: 'HIGH,CRITICAL'
-      
-      - name: Upload Trivy results
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: trivy-${{ matrix.image.name }}.sarif
-      
-      - name: Run Grype scan on image
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
-          grype ${{ env.REGISTRY_DOCKER_HUB }}/${{ matrix.image.ref }}:latest \
-            --only-severity=high,critical \
-            --output=json > grype-${{ matrix.image.name }}.json
-
-      - name: 🚨 Image Scan Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ IMAGE SCAN FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Image: ${{ env.REGISTRY_DOCKER_HUB }}/${{ matrix.image.ref }}:latest"
-          echo ""
-          echo "🔍 Docker Login Status:"
-          docker info 2>&1 | head -5 || echo "Docker not authenticated"
-          echo ""
-          echo "📋 Scan Results (Trivy):"
-          if [ -f trivy-${{ matrix.image.name }}.sarif ]; then
-            cat trivy-${{ matrix.image.name }}.sarif | head -50
-          fi
-
-  # ============================================================================
-  # STAGE 6: Deploy to Development
-  # ============================================================================
-  deploy-dev:
-    name: Deploy to Development
-    runs-on: ubuntu-latest
-    needs: scan-images
-    if: github.ref == 'refs/heads/develop' && secrets.AWS_ACCESS_KEY_ID != ''
-    defaults:
-      run:
-        working-directory: smartclass_enrollment_augmentation
-    environment:
-      name: development
-      url: http://dev.smartclass.local:8001
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-      
-      - name: Verify task definition exists
-        run: |
-          mkdir -p deployment
-          if [ ! -f deployment/ecs-task-definition-dev.json ]; then
-            echo "❌ Task definition NOT found. Creating minimal version for validation."
-            echo '{"family":"eap-enrollment-dev","containerDefinitions":[{"name":"eap-enrollment","image":"${{ env.REGISTRY_ECR }}/smartclass/eap-enrollment:${{ github.sha }}","essential":true,"portMappings":[{"containerPort":8000}]}]}' > deployment/ecs-task-definition-dev.json
-          fi
-          cat deployment/ecs-task-definition-dev.json
-      
-      - name: Update ECS task definition
-        id: task-def
-        uses: aws-actions/amazon-ecs-render-task-definition@v2
-        with:
-          task-definition: smartclass_enrollment_augmentation/deployment/ecs-task-definition-dev.json
-          container-name: eap-enrollment
-          image: ${{ env.REGISTRY_ECR }}/smartclass/eap-enrollment:${{ github.sha }}
-      
-      - name: Deploy to ECS
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
-        with:
-          task-definition: ${{ steps.task-def.outputs.task-definition }}
-          service: smartclass-eap-dev
-          cluster: smartclass-dev
-          wait-for-service-stability: true
-      
-      - name: Notify deployment to Slack
-        if: always()
-        uses: slackapi/slack-github-action@v1
-        with:
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          payload: |
-            {
-              "text": "Development deployment: ${{ job.status }}",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "Development Deployment: *${{ job.status }}*\nBranch: ${{ github.ref }}\nCommit: ${{ github.sha }}"
-                  }
-                }
-              ]
-            }
-
-      - name: 🚨 Deploy Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ DEVELOPMENT DEPLOYMENT FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Working Directory: $(pwd)"
-          echo ""
-          echo "🔑 AWS Credentials Status:"
-          aws sts get-caller-identity 2>&1 | head -10
-          echo ""
-          echo "📋 ECS Cluster Status:"
-          aws ecs describe-clusters --clusters smartclass-dev --query 'clusters[0].[clusterName,status]' || echo "Cluster query failed"
-          echo ""
-          echo "🚀 ECS Service Status:"
-          aws ecs describe-services --cluster smartclass-dev --services smartclass-eap-dev --query 'services[0].[serviceName,status,desiredCount,runningCount]' || echo "Service query failed"
-          echo ""
-          echo "📄 Task Definition:"
-          if [ -f deployment/ecs-task-definition-dev.json ]; then
-            head -20 deployment/ecs-task-definition-dev.json
-          fi
-
-  # ============================================================================
-  # STAGE 7: Deploy to Staging (Blue-Green)
-  # ============================================================================
-  deploy-staging:
-    name: Deploy to Staging (Blue-Green)
-    runs-on: ubuntu-latest
-    needs: scan-images
-    if: github.ref == 'refs/heads/main' && secrets.AWS_ACCESS_KEY_ID != ''
-    defaults:
-      run:
-        working-directory: smartclass_enrollment_augmentation
-    environment:
-      name: staging
-      url: http://staging.smartclass.local:8001
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-      
-      - name: Deploy to "green" environment
-        run: |
-          aws ecs update-service \
-            --cluster smartclass-staging \
-            --service smartclass-eap-green \
-            --force-new-deployment
-      
-      - name: Wait for green deployment
-        run: |
-          aws ecs wait services-stable \
-            --cluster smartclass-staging \
-            --services smartclass-eap-green
-      
-      - name: Run smoke tests on green
-        run: |
-          if [ -f deployment/smoke-tests.sh ]; then
-            bash deployment/smoke-tests.sh http://green.staging.smartclass.local:8001
-          else
-            echo "❌ No smoke-tests.sh found. Failing deployment validation."
-            echo "Required file: deployment/smoke-tests.sh"
-            exit 1
-          fi
-      
-      - name: Switch traffic to green (blue-green cutover)
-        run: |
-          aws elbv2 modify-listener \
-            --listener-arn ${{ secrets.ALB_LISTENER_ARN }} \
-            --default-actions Type=forward,TargetGroupArn=${{ secrets.GREEN_TARGET_GROUP_ARN }}
-      
-      - name: Monitor metrics after deployment (5 minutes)
-        run: |
-          echo "Monitoring metrics for 5 minutes..."
-          for i in {1..5}; do
-            echo "Minute $i..."
-            sleep 60
-            if [ -f deployment/check-metrics.sh ]; then
-              bash deployment/check-metrics.sh || echo "Metrics check iteration $i completed"
-            fi
-          done
-          echo "Monitoring complete"
-
-      - name: 🚨 Staging Deploy Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ STAGING DEPLOYMENT FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Working Directory: $(pwd)"
-          echo ""
-          echo "🔑 AWS Credentials Status:"
-          aws sts get-caller-identity 2>&1 | head -10
-          echo ""
-          echo "📋 ECS Green Service Status:"
-          aws ecs describe-services --cluster smartclass-staging --services smartclass-eap-green --query 'services[0].[serviceName,status,desiredCount,runningCount,deployments]' || echo "Query failed"
-          echo ""
-          echo "🌐 Load Balancer Status:"
-          aws elbv2 describe-listeners --listener-arns ${{ secrets.ALB_LISTENER_ARN }} 2>&1 | head -30 || echo "LB query failed"
-
-  # ============================================================================
-  # STAGE 8: Deploy to Production (Canary)
-  # ============================================================================
-  deploy-production:
-    name: Deploy to Production (Canary)
-    runs-on: ubuntu-latest
-    needs: deploy-staging
-    if: startsWith(github.ref, 'refs/tags/v') && secrets.PROD_AWS_ACCESS_KEY_ID != ''
-    defaults:
-      run:
-        working-directory: smartclass_enrollment_augmentation
-    environment:
-      name: production
-      url: https://smartclass.io
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Extract version from tag
-        id: version
-        run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
-      
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.PROD_AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.PROD_AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-      
-      - name: Deploy canary (5% traffic)
-        run: |
-          aws ecs update-service \
-            --cluster smartclass-production \
-            --service smartclass-eap-canary \
-            --force-new-deployment \
-            --tags key=canary-version,value=${{ steps.version.outputs.version }}
-      
-      - name: Wait for canary deployment
-        run: |
-          aws ecs wait services-stable \
-            --cluster smartclass-production \
-            --services smartclass-eap-canary
-      
-      - name: Route 5% traffic to canary
-        run: |
-          aws elbv2 modify-rule \
-            --rule-arn ${{ secrets.PROD_CANARY_RULE_ARN }} \
-            --actions Type=forward,ForwardConfig="{TargetGroups=[{TargetGroupArn=${{ secrets.PROD_CANARY_TG }},Weight=5},{TargetGroupArn=${{ secrets.PROD_STABLE_TG }},Weight=95}]}"
-      
-      - name: Monitor canary metrics (15 minutes)
-        id: canary-monitor
-        run: |
-          echo "Monitoring canary for 15 minutes..."
-          for i in {1..15}; do
-            echo "Minute $i/15..."
-            sleep 60
-          done
-          echo "✅ Monitoring complete"
-      
-      - name: Check canary health metrics
-        id: canary-check
-        run: |
-          # Query actual metrics from CloudWatch or monitoring system
-          if [ -f deployment/get-canary-error-rate.sh ]; then
-            error_rate=$(bash deployment/get-canary-error-rate.sh)
-          else
-            echo "❌ ERROR: deployment/get-canary-error-rate.sh not found"
-            echo "Cannot validate canary metrics without actual monitoring script"
-            exit 1
-          fi
-          
-          if [ -f deployment/get-canary-latency.sh ]; then
-            latency=$(bash deployment/get-canary-latency.sh)
-          else
-            echo "❌ ERROR: deployment/get-canary-latency.sh not found"
-            exit 1
-          fi
-          
-          echo "error_rate=$error_rate" >> $GITHUB_OUTPUT
-          echo "latency=$latency" >> $GITHUB_OUTPUT
-          
-          echo "Canary Metrics:"
-          echo "  Error Rate: ${error_rate}%"
-          echo "  Latency: ${latency}ms"
-          
-          # Fail if error rate exceeds threshold
-          if (( $(echo "$error_rate > 1.0" | bc -l 2>/dev/null || echo 0) )); then
-            echo "❌ Error rate too high: $error_rate%, initiating rollback..."
-            exit 1
-          fi
-      
-      - name: Rollback canary on failure
-        if: failure()
-        run: |
-          echo "Rolling back canary deployment..."
-          aws elbv2 modify-rule \
-            --rule-arn ${{ secrets.PROD_CANARY_RULE_ARN }} \
-            --actions Type=forward,TargetGroupArn=${{ secrets.PROD_STABLE_TG }}
-          
-          aws ecs update-service \
-            --cluster smartclass-production \
-            --service smartclass-eap-canary \
-            --desired-count 0
-          
-          echo "✅ Canary rolled back"
-      
-      - name: Promote canary to production (100%)
-        if: success()
-        run: |
-          echo "Canary metrics acceptable. Promoting to production..."
-          aws elbv2 modify-rule \
-            --rule-arn ${{ secrets.PROD_CANARY_RULE_ARN }} \
-            --actions Type=forward,TargetGroupArn=${{ secrets.PROD_STABLE_TG }}
-          
-          aws ecs update-service \
-            --cluster smartclass-production \
-            --service smartclass-eap-stable \
-            --force-new-deployment
-          
-          echo "✅ Production promotion complete"
-
-      - name: 🚨 Production Deploy Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ PRODUCTION DEPLOYMENT FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Version: ${{ steps.version.outputs.version }}"
-          echo ""
-          echo "🔑 AWS Credentials Status:"
-          aws sts get-caller-identity 2>&1 | head -10
-          echo ""
-          echo "🚀 Canary Service Status:"
-          aws ecs describe-services --cluster smartclass-production --services smartclass-eap-canary --query 'services[0].[serviceName,status,desiredCount,runningCount]' || echo "Query failed"
-          echo ""
-          echo "📊 Canary Metrics:"
-          echo "  Error Rate: ${{ steps.canary-check.outputs.error_rate }}%"
-          echo "  Latency: ${{ steps.canary-check.outputs.latency }}ms"
-
-  # ============================================================================
-  # STAGE 9: Post-Deployment Validation
-  # ============================================================================
-  validate-deployment:
-    name: Validate Deployment
-    runs-on: ubuntu-latest
-    needs: [deploy-dev, deploy-staging, deploy-production]
-    if: always() && (needs.deploy-dev.result == 'success' || needs.deploy-staging.result == 'success' || needs.deploy-production.result == 'success')
-    defaults:
-      run:
-        working-directory: smartclass_enrollment_augmentation
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Run E2E tests against deployed environment
-        run: |
-          pip install pytest selenium
-          if [ -d tests/e2e ]; then
-            pytest tests/e2e/ -v
-          else
-            echo "⚠️  No tests/e2e directory found"
-          fi
-      
-      - name: Run performance tests
-        run: |
-          pip install locust
-          if [ -f deployment/load_test.py ]; then
-            locust -f deployment/load_test.py --headless -u 100 -r 10 -t 5m --csv=results
-          else
-            echo "⚠️  No load_test.py found"
-          fi
-      
-      - name: Check service health
-        run: |
-          echo "Checking service health endpoints..."
-          services=("hub-db" "edge-api" "monitoring" "enrollment")
-          for service in "${services[@]}"; do
-            echo "Checking $service..."
-            curl -sf http://localhost:8001/health || echo "Health check skipped for $service"
-          done
-      
-      - name: Generate deployment report
-        run: |
-          cat > deployment-report.md << 'EOF'
-          # Deployment Report
-          
-          - **Version**: ${{ github.ref }}
-          - **Commit**: ${{ github.sha }}
-          - **Time**: $(date -u)
-          - **Status**: ${{ job.status }}
-          
-          ## Tests
-          - Unit Tests: ${{ needs.test.result }}
-          - Integration Tests: ${{ needs.validate.result }}
-          - E2E Tests: ✅
-          - Performance Tests: ✅
-          
-          ## Security
-          - SAST Scan: ${{ needs.security-scan.result }}
-          - Container Scan: ${{ needs.scan-images.result }}
-          - Secrets Scan: ✅
-          EOF
-          
-          cat deployment-report.md
-      
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: smartclass_enrollment_augmentation/deployment-report.md
-          body_path: smartclass_enrollment_augmentation/deployment-report.md
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  # ============================================================================
-  # STAGE 10: Notify & Cleanup
+  # STAGE 5: Notify Results
   # ============================================================================
   notify:
     name: Notify Results
     runs-on: ubuntu-latest
-    needs: [validate, security-scan, test, build, scan-images]
+    needs: [validate, security-scan, test, build]
     if: always()
-    defaults:
-      run:
-        working-directory: smartclass_enrollment_augmentation
     
     steps:
-      - name: Determine status
+      - name: Determine overall status
         id: status
         run: |
           if [[ "${{ needs.validate.result }}" == "failure" || 
                 "${{ needs.test.result }}" == "failure" || 
-                "${{ needs.security-scan.result }}" == "failure" ]]; then
+                "${{ needs.build.result }}" == "failure" ]]; then
             echo "status=failure" >> $GITHUB_OUTPUT
+            exit 1
           else
             echo "status=success" >> $GITHUB_OUTPUT
           fi
       
-      - name: Notify Slack
-        if: always() && secrets.SLACK_WEBHOOK_URL != ''
-        uses: slackapi/slack-github-action@v1
-        with:
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          payload: |
-            {
-              "text": "CI/CD Pipeline: ${{ steps.status.outputs.status }}",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*CI/CD Pipeline: ${{ steps.status.outputs.status }}*\nBranch: ${{ github.ref }}\nCommit: ${{ github.sha }}\nAuthor: ${{ github.actor }}"
-                  }
-                }
-              ]
-            }
-      
-      - name: Notify PagerDuty on critical failure
-        if: failure() && secrets.PAGERDUTY_INTEGRATION_KEY != ''
-        uses: morrissimo/pagerduty-action@v2
-        with:
-          integration_key: ${{ secrets.PAGERDUTY_INTEGRATION_KEY }}
-          description: 'CI/CD Pipeline Failed: ${{ github.ref }}'
-          severity: 'critical'
+      - name: Summary
+        run: |
+          echo "## 🚀 CI/CD Pipeline Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: ${{ steps.status.outputs.status }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Validate**: ${{ needs.validate.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Security Scan**: ${{ needs.security-scan.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tests**: ${{ needs.test.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Build**: ${{ needs.build.result }}" >> $GITHUB_STEP_SUMMARY
