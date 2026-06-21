@@ -17,7 +17,6 @@ on:
     paths:
       - 'smartclass_enrollment_augmentation/**'
   workflow_dispatch:
-  workflow_call:
 
 env:
   REGISTRY_DOCKER_HUB: docker.io
@@ -38,12 +37,12 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
         with:
           fetch-depth: 0
       
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -59,23 +58,18 @@ jobs:
           pylint pipeline/ hub/ edge/ utils/ monitoring/ \
             --fail-under=8.0 \
             --disable=C0111,C0103
-        continue-on-error: true
       
       - name: Format check with Black
         run: black --check pipeline/ hub/ edge/ utils/ monitoring/
-        continue-on-error: true
       
       - name: Style check with Flake8
         run: flake8 pipeline/ hub/ edge/ utils/ monitoring/ --max-line-length=120
-        continue-on-error: true
       
       - name: Import sorting with isort
         run: isort --check-only pipeline/ hub/ edge/ utils/ monitoring/
-        continue-on-error: true
       
       - name: Type checking with mypy
         run: mypy pipeline/ --ignore-missing-imports
-        continue-on-error: true
 
   # ============================================================================
   # STAGE 2: Security Scanning (SAST)
@@ -89,23 +83,21 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
       
       - name: Run Trivy vulnerability scan
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@6e7b7d1fd3e1f5f0dab41dd21418cbb34de5b37d # v0.26.0
         with:
           scan-type: 'fs'
           scan-ref: 'smartclass_enrollment_augmentation'
           format: 'sarif'
           output: 'smartclass_enrollment_augmentation/trivy-results.sarif'
           severity: 'CRITICAL'
-        continue-on-error: true
       
       - name: Upload Trivy results to GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@6c089f53dd51dc3fc7e599c3cb5356453a52ca9e # v3.25.11
         with:
           sarif_file: 'smartclass_enrollment_augmentation/trivy-results.sarif'
-        continue-on-error: true
 
   # ============================================================================
   # STAGE 3: Unit & Integration Tests
@@ -134,10 +126,10 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
       
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@82c7e631bb3cdc910f68e0110993eac601ea6de9 # v5.1.0
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -151,26 +143,28 @@ jobs:
       
       - name: Run unit tests
         run: |
-          pytest tests/ \
-            --cov=pipeline \
-            --cov=hub \
-            --cov=edge \
-            --cov=utils \
-            --cov=monitoring \
-            --cov-report=xml \
-            --cov-report=html \
-            -v
+          if [ -d tests/ ]; then
+            pytest tests/ \
+              --cov=pipeline \
+              --cov=hub \
+              --cov=edge \
+              --cov=utils \
+              --cov=monitoring \
+              --cov-report=xml \
+              --cov-report=html \
+              -v
+          else
+            echo "⚠️  No tests directory found at tests/"
+          fi
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/eap_test
-        continue-on-error: true
       
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@5ecb98a3c6b747a0c68336521cbf164407a27ed1 # v4.0.1
         with:
           file: smartclass_enrollment_augmentation/coverage.xml
           flags: unittests
           name: codecov-umbrella
-        continue-on-error: true
 
   # ============================================================================
   # STAGE 4: Build Docker Images
@@ -179,6 +173,7 @@ jobs:
     name: Build Docker Images
     runs-on: ubuntu-latest
     needs: [validate, security-scan, test]
+    if: needs.validate.result == 'success' && needs.test.result == 'success' && needs.security-scan.result == 'success'
     
     permissions:
       contents: read
@@ -196,14 +191,14 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
       
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@d70bba72b1f3fd22344832f00baa601d98bc5fc9 # v3.3.0
       
       - name: Generate image metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@8e5442c4ef9f78752691e7d8d0e3c3d21ab0d682 # v5.0.0
         with:
           images: ${{ env.REGISTRY_DOCKER_HUB }}/${{ env.IMAGE_NAME }}-${{ matrix.dockerfile.name }}
           tags: |
@@ -212,8 +207,17 @@ jobs:
             type=sha
             type=raw,value=latest,enable={{is_default_branch}}
       
+      - name: Verify Dockerfile exists
+        run: |
+          if [ ! -f "smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}" ]; then
+            echo "❌ ERROR: Dockerfile not found at smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}"
+            ls -la smartclass_enrollment_augmentation/docker/ || echo "docker directory not found"
+            exit 1
+          fi
+          echo "✅ Dockerfile verified"
+      
       - name: Build Docker image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v6.2.0
         with:
           context: smartclass_enrollment_augmentation
           file: smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}
@@ -227,7 +231,19 @@ jobs:
             BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
             VCS_REF=${{ github.sha }}
             VERSION=${{ steps.meta.outputs.version }}
-        continue-on-error: true
+
+      - name: 🚨 Build Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ BUILD FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Dockerfile: smartclass_enrollment_augmentation/${{ matrix.dockerfile.path }}"
+          echo "📦 Docker Info:"
+          docker info | head -20
+          echo ""
+          echo "🗂️  Directory Structure:"
+          ls -la smartclass_enrollment_augmentation/docker/ || echo "docker directory not found"
 
   # ============================================================================
   # STAGE 5: Notify Results
@@ -246,6 +262,7 @@ jobs:
                 "${{ needs.test.result }}" == "failure" || 
                 "${{ needs.build.result }}" == "failure" ]]; then
             echo "status=failure" >> $GITHUB_OUTPUT
+            exit 1
           else
             echo "status=success" >> $GITHUB_OUTPUT
           fi
