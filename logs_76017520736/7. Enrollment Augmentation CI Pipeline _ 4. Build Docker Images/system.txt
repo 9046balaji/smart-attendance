@@ -1,7 +1,0 @@
-2026-06-25T12:45:07.4930000Z Evaluating enrollment-augmentation-ci.if
-2026-06-25T12:45:07.4930000Z Evaluating: success()
-2026-06-25T12:45:07.4930000Z Result: true
-2026-06-25T12:45:07.4930000Z Evaluating enrollment-augmentation-ci.build.if
-2026-06-25T12:45:07.4930000Z Evaluating: (success() && (((needs.validate.result == 'success') && (needs.test.result == 'success') && (needs.security-scan.result == 'success'))))
-2026-06-25T12:45:07.4930000Z Expanded: (false && ((needs.validate.result == 'success') && (needs.test.result == 'success') && (needs.security-scan.result == 'success')))
-2026-06-25T12:45:07.4930000Z Result: false
