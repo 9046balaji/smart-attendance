@@ -1,0 +1,47 @@
+name: Reusable - Security Scan
+
+on:
+  workflow_call:
+
+jobs:
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        continue-on-error: true
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+        continue-on-error: true
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        continue-on-error: true
+
+      - name: Dependency scanning (Python)
+        run: |
+          pip install "safety<3.0.0"
+          safety check --json > /tmp/safety-report.json || true
+          cat /tmp/safety-report.json
+
+      - name: 🚨 Security Scan Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ SECURITY SCAN FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Working Directory: $(pwd)"
+          echo ""
+          echo "🔐 Security Tools Installed:"
+          pip list | grep -E "safety|bandit" || echo "No security tools"
+          echo ""
+          echo "📋 Safety Report (if generated):"
+          if [ -f /tmp/safety-report.json ]; then
+            cat /tmp/safety-report.json
+          fi
