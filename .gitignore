@@ -43,6 +43,12 @@ smartclass_enrollment_augmentation/output
 smartclass_enrollment_augmentation/handoff
 # Local one-off helper scripts (not part of production pipeline)
 smartclass_enrollment_augmentation/check_faces.py
+smartclass_enrollment_augmentation/test_real_students.py
+smartclass_enrollment_augmentation/test_real_students_detailed.py
+smartclass_enrollment_augmentation/test_production_agents.py
+smartclass_enrollment_augmentation/test_images.py
+smartclass_enrollment_augmentation/test_agent_integration.py
+smartclass_enrollment_augmentation/quick_agent_test.py
 fixes_needed.md
 
 .github/instructions/
@@ -408,6 +414,10 @@ backup/
 **/backup/
 _backup/
 **/_backup/
+tests_backup/
+**/tests_backup/
+faiss_bundle/
+**/faiss_bundle/
 *.bak
 *.tmp
 *.temp
