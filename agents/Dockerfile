@@ -26,10 +26,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ARG AGENT_NAME
 COPY agents/${AGENT_NAME}/requirements.txt .
 
-# Install dependencies to user site-packages
-RUN pip install --no-cache-dir --user \
-    --no-warn-script-location \
-    -r requirements.txt
+# Install dependencies into a virtual environment
+RUN python -m venv /opt/venv && \
+    /opt/venv/bin/pip install --upgrade pip && \
+    /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
 
 # ============================================================================
 # Stage 2: Runtime
@@ -60,11 +60,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy Python packages from builder
-COPY --from=builder /root/.local /root/.local
+# Copy venv from builder
+COPY --from=builder /opt/venv /opt/venv
 
 # Set PATH
-ENV PATH=/root/.local/bin:$PATH \
+ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
