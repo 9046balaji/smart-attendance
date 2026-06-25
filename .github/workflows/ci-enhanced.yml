@@ -35,25 +35,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Gate 1: Code Integrity & Style
   lint:
     uses: ./.github/workflows/reusable-lint.yml
 
+  # Gate 2: Security & Dependency Scanning
+  security:
+    needs: [lint]
+    if: needs.lint.result == 'success'
+    uses: ./.github/workflows/reusable-security.yml
+
+  # Gate 3: Unit Testing
   test-unit:
+    needs: [security]
+    if: needs.security.result == 'success'
     uses: ./.github/workflows/reusable-test-unit.yml
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-  security:
-    uses: ./.github/workflows/reusable-security.yml
-
+  # Gate 4: Build & Packaging
   build:
-    needs: [lint, test-unit, security]
-    if: needs.lint.result != 'failure' && needs.test-unit.result != 'failure' && needs.security.result != 'failure'
+    needs: [test-unit]
+    if: needs.test-unit.result == 'success'
     uses: ./.github/workflows/reusable-build-images.yml
     with:
       push_images: ${{ github.event_name != 'pull_request' }}
       run_trivy: ${{ github.event_name != 'pull_request' }}
 
+  # Gate 5: Integration Testing
   test-integration:
     needs: [build]
     if: github.event_name == 'pull_request' && needs.build.result == 'success'
@@ -68,7 +77,7 @@ jobs:
     name: CI Report
     runs-on: ubuntu-latest
     if: always()
-    needs: [lint, test-unit, build, security, enrollment-augmentation-ci]
+    needs: [lint, security, test-unit, build, test-integration, enrollment-augmentation-ci]
     
     steps:
       - name: Generate report
@@ -76,10 +85,11 @@ jobs:
           echo "# CI Workflow Report" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "## Status" >> $GITHUB_STEP_SUMMARY
-          echo "- Lint: ${{ needs.lint.result }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Unit Tests: ${{ needs.test-unit.result }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Build: ${{ needs.build.result }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Security: ${{ needs.security.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Gate 1 (Lint): ${{ needs.lint.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Gate 2 (Security): ${{ needs.security.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Gate 3 (Unit Tests): ${{ needs.test-unit.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Gate 4 (Build): ${{ needs.build.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Gate 5 (Integration): ${{ needs.test-integration.result }}" >> $GITHUB_STEP_SUMMARY
           echo "- Enrollment Augmentation: ${{ needs.enrollment-augmentation-ci.result }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "✅ CI workflow completed"
@@ -87,9 +97,9 @@ jobs:
       - name: Fail if critical jobs failed
         if: |
           needs.lint.result == 'failure' ||
+          needs.security.result == 'failure' ||
           needs.test-unit.result == 'failure' ||
           needs.build.result == 'failure' ||
-          needs.security.result == 'failure' ||
           needs.enrollment-augmentation-ci.result == 'failure'
         run: |
           echo "❌ Critical CI jobs failed. Review logs above."
