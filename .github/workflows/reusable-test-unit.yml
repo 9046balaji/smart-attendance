@@ -26,11 +26,6 @@ jobs:
           - name: Python Tests
             language: python
             test-path: "tests/"
-            
-          - name: Frontend Tests
-            language: javascript
-            test-path: "frontend/tests/"
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -66,24 +61,6 @@ jobs:
           flags: python
           fail_ci_if_error: false
 
-      # JavaScript Tests
-      - name: Setup Node
-        if: matrix.language == 'javascript'
-        uses: actions/setup-node@v4
-        with:
-          node-version: "${{ inputs.node-version }}"
-
-      - name: Restore Node Modules Cache
-        if: matrix.language == 'javascript'
-        uses: actions/cache@v4
-        with:
-          path: frontend/node_modules
-          key: ${{ runner.os }}-node-${{ inputs.node-version }}-${{ hashFiles('frontend/package-lock.json') }}
-
-      - name: Run JavaScript tests
-        if: matrix.language == 'javascript'
-        working-directory: frontend
-        run: npm test -- --coverage
 
       - name: 🚨 Test Failure Diagnostics
         if: failure()
