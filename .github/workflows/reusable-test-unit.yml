@@ -1,0 +1,112 @@
+name: Reusable - Unit Tests
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        required: false
+        type: string
+        default: "3.11"
+      node-version:
+        required: false
+        type: string
+        default: "20"
+    secrets:
+      CODECOV_TOKEN:
+        required: false
+
+jobs:
+  test-unit:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Python Tests
+            language: python
+            test-path: "tests/"
+            
+          - name: Frontend Tests
+            language: javascript
+            test-path: "frontend/tests/"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Python Tests
+      - name: Setup Python
+        if: matrix.language == 'python'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "${{ inputs.python-version }}"
+          cache: "pip"
+          cache-dependency-path: |
+            services/api/requirements.txt
+            requirements.docker.txt
+
+      - name: Install Python test dependencies
+        if: matrix.language == 'python'
+        run: |
+          pip install pytest pytest-cov pytest-asyncio
+          pip install -r services/api/requirements.txt
+          pip install -r requirements.docker.txt
+
+      - name: Run Python tests with coverage
+        if: matrix.language == 'python'
+        env:
+          JWT_SECRET_KEY: test-ci-secret-key-012345678901234567890123456789
+        run: |
+          pytest ${{ matrix.test-path }} \
+            --cov=src --cov=services/api \
+            --cov-report=xml --cov-report=term \
+            -v
+
+      - name: Upload coverage to Codecov
+        if: matrix.language == 'python'
+        uses: codecov/codecov-action@v4
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage.xml
+          flags: python
+          fail_ci_if_error: false
+
+      # JavaScript Tests
+      - name: Setup Node
+        if: matrix.language == 'javascript'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "${{ inputs.node-version }}"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install JavaScript test dependencies
+        if: matrix.language == 'javascript'
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps
+
+      - name: Run JavaScript tests
+        if: matrix.language == 'javascript'
+        working-directory: frontend
+        run: npm test -- --coverage
+
+      - name: 🚨 Test Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ TESTS FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Working Directory: $(pwd)"
+          echo "📂 Test Path: ${{ matrix.test-path }}"
+          echo ""
+          echo "🧪 Test Files Found:"
+          find ${{ matrix.test-path }} -name "*.py" -o -name "*.js" | head -20
+          echo ""
+          echo "📊 Coverage Report (if exists):"
+          if [ -f coverage.xml ]; then
+            head -20 coverage.xml
+          fi
+          echo ""
+          echo "🐍 Python Packages:"
+          pip list | grep -E "pytest|coverage" || true
