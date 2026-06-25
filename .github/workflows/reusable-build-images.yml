@@ -91,7 +91,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
-          cache-to: ${{ inputs.push_images && 'type=gha,mode=min' || '' }}
+          cache-to: ${{ inputs.push_images && 'type=gha,mode=max' || '' }}
           build-args: |
             BUILD_DATE=${{ steps.build_meta.outputs.date }}
             VCS_REF=${{ github.sha }}
@@ -118,6 +118,16 @@ jobs:
         run: |
           first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
           echo "tag=$first_tag" >> $GITHUB_OUTPUT
+
+      - name: Basic Smoke Test (Dry Run)
+        if: ${{ !inputs.push_images }}
+        run: |
+          echo "Running basic container smoke test..."
+          docker inspect ${{ steps.first_tag.outputs.tag }} > /dev/null
+          
+          # Optional: Run a very quick check depending on the container
+          # For example, verifying the entrypoint doesn't crash immediately:
+          # docker run --rm ${{ steps.first_tag.outputs.tag }} --help || true
 
       - name: Container security scan (Trivy)
         if: ${{ inputs.run_trivy }}

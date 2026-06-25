@@ -56,6 +56,13 @@ jobs:
         if: matrix.language == 'python'
         run: bandit -r ${{ matrix.path }} -s B104,B108
 
+      - name: Lint Dockerfiles (hadolint)
+        if: matrix.language == 'python' # Run once in the first matrix job
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          recursive: true
+          failure-threshold: error
+
       # JavaScript Linting
       - name: Setup Node (${{ matrix.language }})
         if: matrix.language == 'javascript'
