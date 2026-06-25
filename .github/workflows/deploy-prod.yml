@@ -36,7 +36,7 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4 # v4.1.1
 
       - name: Verify commit signing
         run: |
@@ -76,7 +76,7 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4 # v4.1.1
 
       - name: Deploy to canary pool (10%)
         run: |
@@ -145,7 +145,7 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4 # v4.1.1
 
       - name: Deploy to canary pool (50%)
         run: |
@@ -210,7 +210,7 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4 # v4.1.1
 
       - name: Deploy to all replicas
         run: |
@@ -299,7 +299,7 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4 # v4.1.1
 
       - name: Validate post-deployment metrics
         run: |
@@ -336,7 +336,7 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
+        uses: actions/checkout@v4 # v4.1.1
 
       - name: Detect failure
         run: |
