@@ -1,5 +1,7 @@
 *.mp4
 
+.agents
+graphify-out
 .env
 .env.*
 !.env.example
@@ -253,7 +255,8 @@ logs/
 
 # Monitoring runtime data
 # monitoring/
-
+.graphifyignore
+services/api/app/service_folder_map.md
 # Test output artefacts
 test_output/
 HACKATHON_PROJECT_REPORT.md
