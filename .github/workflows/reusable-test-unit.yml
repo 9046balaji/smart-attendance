@@ -1,4 +1,4 @@
-name: Reusable - Unit Tests
+name: "Reusable: Unit Tests"
 
 on:
   workflow_call:
@@ -17,7 +17,7 @@ on:
 
 jobs:
   test-unit:
-    name: Unit Tests
+    name: Run Unit Tests
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -27,22 +27,22 @@ jobs:
             language: python
             test-path: "tests/"
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       # Python Tests
-      - name: Cache Python Virtual Environment
+      - name: Restore Python Virtual Environment Cache
         if: matrix.language == 'python'
         uses: actions/cache@v4
         with:
           path: .venv
           key: ${{ runner.os }}-venv-${{ inputs.python-version }}-${{ hashFiles('**/requirements*.txt') }}
 
-      - name: Add venv to PATH
+      - name: Add Python Virtual Environment to PATH
         if: matrix.language == 'python'
         run: echo "$PWD/.venv/bin" >> $GITHUB_PATH
 
-      - name: Run Python tests with coverage
+      - name: Execute Python Unit Tests with Coverage
         if: matrix.language == 'python'
         env:
           JWT_SECRET_KEY: test-ci-secret-key-012345678901234567890123456789
@@ -52,7 +52,7 @@ jobs:
             --cov-report=xml --cov-report=term \
             -v --import-mode=importlib
 
-      - name: Upload coverage to Codecov
+      - name: Upload Python Test Coverage to Codecov
         if: matrix.language == 'python'
         uses: codecov/codecov-action@v4
         with:
@@ -62,7 +62,7 @@ jobs:
           fail_ci_if_error: false
 
 
-      - name: 🚨 Test Failure Diagnostics
+      - name: Collect Unit Test Failure Diagnostics
         if: failure()
         run: |
           echo "========================================================"

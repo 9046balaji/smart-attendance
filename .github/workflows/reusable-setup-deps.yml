@@ -1,4 +1,4 @@
-name: Reusable - Setup Dependencies
+name: "Reusable: Setup Dependencies"
 
 on:
   workflow_call:
@@ -18,16 +18,16 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       # -- Python Setup & Cache --
-      - name: Setup Python
+      - name: Setup Python Environment
         uses: actions/setup-python@v5
         with:
           python-version: "${{ inputs.python-version }}"
 
-      - name: Cache Python Virtual Environment
+      - name: Configure Python Virtual Environment Cache
         id: cache-venv
         uses: actions/cache@v4
         with:
@@ -36,7 +36,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-venv-${{ inputs.python-version }}-
 
-      - name: Install All Python Dependencies
+      - name: Install Python Dependencies via pip
         if: steps.cache-venv.outputs.cache-hit != 'true'
         run: |
           python -m venv .venv
@@ -54,12 +54,12 @@ jobs:
           if [ -f requirements.txt ]; then .venv/bin/pip install -r requirements.txt; fi
 
       # -- Node.js Setup & Cache --
-      - name: Setup Node
+      - name: Setup Node.js Environment
         uses: actions/setup-node@v4
         with:
           node-version: "${{ inputs.node-version }}"
 
-      - name: Cache Node Modules
+      - name: Configure Node Modules Cache
         id: cache-npm
         uses: actions/cache@v4
         with:
@@ -68,7 +68,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-node-${{ inputs.node-version }}-
 
-      - name: Install Node Dependencies
+      - name: Install Node Dependencies via npm ci
         if: steps.cache-npm.outputs.cache-hit != 'true'
         working-directory: frontend
         run: npm ci --legacy-peer-deps

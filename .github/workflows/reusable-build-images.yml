@@ -1,4 +1,4 @@
-name: Reusable - Build Images
+name: "Reusable: Build Images"
 
 on:
   workflow_call:
@@ -16,7 +16,7 @@ on:
 
 jobs:
   build:
-    name: Build Images
+    name: Build Docker Images
     runs-on: ubuntu-latest
     
     strategy:
@@ -48,13 +48,13 @@ jobs:
             max_size_mb: 50
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
+      - name: Setup Docker Buildx Engine
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GHCR
+      - name: Authenticate to GitHub Container Registry
         if: ${{ inputs.push_images }}
         uses: docker/login-action@v3
         with:
@@ -62,7 +62,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata
+      - name: Extract Docker Image Metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
@@ -75,11 +75,11 @@ jobs:
             type=sha,prefix=sha-
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Get build date
+      - name: Capture Build Timestamp
         id: build_meta
         run: echo "date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_OUTPUT
 
-      - name: Build and push
+      - name: Build and Optionally Push Docker Image
         id: docker_build
         uses: docker/build-push-action@v6
         with:
@@ -97,7 +97,7 @@ jobs:
             VCS_REF=${{ github.sha }}
             VERSION=${{ github.ref_name }}
 
-      - name: Image size check (PR)
+      - name: Verify Docker Image Size Limit
         if: ${{ !inputs.push_images }}
         run: |
           set -euo pipefail
@@ -113,13 +113,13 @@ jobs:
             fi
           fi
 
-      - name: Extract first image tag
+      - name: Extract Primary Docker Image Tag
         id: first_tag
         run: |
           first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
           echo "tag=$first_tag" >> $GITHUB_OUTPUT
 
-      - name: Basic Smoke Test (Dry Run)
+      - name: Run Basic Container Smoke Test
         if: ${{ !inputs.push_images }}
         run: |
           echo "Running basic container smoke test..."
@@ -129,7 +129,7 @@ jobs:
           # For example, verifying the entrypoint doesn't crash immediately:
           # docker run --rm ${{ steps.first_tag.outputs.tag }} --help || true
 
-      - name: Container security scan (Trivy)
+      - name: Run Trivy Container Vulnerability Scan
         if: ${{ inputs.run_trivy }}
         uses: aquasecurity/trivy-action@master
         continue-on-error: true
@@ -139,14 +139,14 @@ jobs:
           output: 'trivy-results.sarif'
           severity: 'HIGH,CRITICAL'
 
-      - name: Upload Trivy results to GitHub Security
+      - name: Upload Trivy Security Scan Results
         if: ${{ inputs.run_trivy }}
         uses: github/codeql-action/upload-sarif@v3
         continue-on-error: true
         with:
           sarif_file: 'trivy-results.sarif'
 
-      - name: Generate SBOM (Production Push)
+      - name: Generate Software Bill of Materials (SBOM)
         if: ${{ inputs.push_images && github.ref_type == 'tag' }}
         run: |
           curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
@@ -154,14 +154,14 @@ jobs:
           syft "$first_tag" -o json > sbom-${{ matrix.name }}.json
           echo "✅ SBOM generated"
 
-      - name: Upload SBOM
+      - name: Upload SBOM Artifact
         if: ${{ inputs.push_images && github.ref_type == 'tag' }}
         uses: actions/upload-artifact@v4
         with:
           name: sbom-${{ matrix.name }}
           path: sbom-*.json
 
-      - name: 🚨 Build Failure Diagnostics
+      - name: Collect Build Failure Diagnostics
         if: failure()
         run: |
           echo "========================================================"

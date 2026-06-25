@@ -1,4 +1,4 @@
-name: Deploy - Staging
+name: Deploy to Staging
 
 on:
   push:
@@ -41,7 +41,7 @@ jobs:
   # BUILD & PUSH
   # ══════════════════════════════════════════════════════════════════════
   build-and-push:
-    name: Build & Push
+    name: Build and Push Staging Images
     uses: ./.github/workflows/reusable-build-images.yml
     with:
       push_images: true
@@ -65,24 +65,24 @@ jobs:
       JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
     
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Docker authentication
+      - name: Setup Docker Registry Authentication
         run: |
           mkdir -p $DOCKER_CONFIG
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login -u ${{ github.actor }} --password-stdin ${{ env.REGISTRY }}
 
-      - name: Pull images
+      - name: Pull Docker Images
         run: |
           docker compose -f docker-compose.integrated.yml pull
 
-      - name: Deploy with docker compose
+      - name: Deploy via Docker Compose
         run: |
           docker compose -f docker-compose.integrated.yml up -d
           echo "✅ Deployment complete. Waiting for health checks..."
 
-      - name: Wait for services
+      - name: Wait for Services to be Healthy
         run: |
           set -euo pipefail
           max_attempts=30
@@ -119,16 +119,16 @@ jobs:
           echo "❌ Services failed to become healthy"
           exit 1
 
-      - name: Setup Python
+      - name: Setup Python Environment
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
 
-      - name: Install testing tools
+      - name: Install Python Testing Tools
         run: pip install httpx pytest
 
-      - name: Run validation tests
+      - name: Run API Validation Tests
         run: |
           echo "Testing API endpoints..."
           python3 -c "
@@ -158,7 +158,7 @@ jobs:
             sys.exit(1)
           "
 
-      - name: Monitor metrics
+      - name: Monitor Prometheus Metrics
         run: |
           echo "Checking SLO compliance..."
           
@@ -166,13 +166,13 @@ jobs:
             --data-urlencode 'query=rate(smartclass_api_errors_total[5m])' 2>/dev/null | \
             grep -q 'result' && echo "✅ Metrics available" || echo "⚠️  Metrics endpoint unreachable"
 
-      - name: Generate deployment log
+      - name: Generate Deployment Log Report
         run: |
           echo "Staging deployment report for ${{ github.sha }} at $(date)" > deployment.log
           docker compose -f docker-compose.integrated.yml ps >> deployment.log 2>&1 || echo "Could not get compose ps"
           docker compose -f docker-compose.integrated.yml logs --tail=50 >> deployment.log 2>&1 || echo "Could not get compose logs"
 
-      - name: Report
+      - name: Upload Deployment Report Artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -181,7 +181,7 @@ jobs:
             deployment.log
           retention-days: 7
 
-      - name: Notify deployment
+      - name: Send Deployment Slack Notification
         if: always()
         uses: slackapi/slack-github-action@v1
         with:
@@ -200,7 +200,7 @@ jobs:
               ]
             }
 
-      - name: 🚨 Staging Deployment Failure Diagnostics
+      - name: Collect Staging Deployment Failure Diagnostics
         if: failure()
         run: |
           echo "========================================================"

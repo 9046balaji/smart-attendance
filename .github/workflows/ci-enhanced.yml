@@ -1,4 +1,4 @@
-name: CI - Enhanced
+name: Main CI Pipeline
 
 on:
   pull_request:
@@ -36,22 +36,26 @@ concurrency:
 jobs:
   # Base Setup: Create dependency artifacts (cache)
   setup-deps:
+    name: Setup Dependencies
     uses: ./.github/workflows/reusable-setup-deps.yml
 
   # Gate 1: Code Integrity & Style
   lint:
+    name: Code Linting
     needs: [setup-deps]
     if: needs.setup-deps.result == 'success'
     uses: ./.github/workflows/reusable-lint.yml
 
   # Gate 2: Security & Dependency Scanning
   security:
+    name: Security Scans
     needs: [lint]
     if: needs.lint.result == 'success'
     uses: ./.github/workflows/reusable-security.yml
 
   # Gate 3: Unit Testing
   test-unit:
+    name: Unit Testing
     needs: [security]
     if: needs.security.result == 'success'
     uses: ./.github/workflows/reusable-test-unit.yml
@@ -60,6 +64,7 @@ jobs:
 
   # Gate 4: Build & Packaging
   build:
+    name: Build Images
     needs: [test-unit]
     if: needs.test-unit.result == 'success'
     uses: ./.github/workflows/reusable-build-images.yml
@@ -69,6 +74,7 @@ jobs:
 
   # Gate 5: Integration Testing
   test-integration:
+    name: Integration Testing
     needs: [build]
     if: github.event_name == 'pull_request' && needs.build.result == 'success'
     uses: ./.github/workflows/reusable-test-integration.yml
@@ -85,7 +91,7 @@ jobs:
     needs: [lint, security, test-unit, build, test-integration, enrollment-augmentation-ci]
     
     steps:
-      - name: Generate report
+      - name: Generate CI Pipeline Report
         run: |
           echo "# CI Workflow Report" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -99,7 +105,7 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "✅ CI workflow completed"
 
-      - name: Fail if critical jobs failed
+      - name: Fail Workflow on Critical Job Failure
         if: |
           needs.lint.result == 'failure' ||
           needs.security.result == 'failure' ||

@@ -1,4 +1,4 @@
-name: Reusable - Integration Tests
+name: "Reusable: Integration Tests"
 
 on:
   workflow_call:
@@ -10,7 +10,7 @@ on:
 
 jobs:
   test-integration:
-    name: Integration Tests
+    name: Run Integration Tests
     runs-on: ubuntu-latest
     
     services:
@@ -35,22 +35,22 @@ jobs:
           --health-retries 5
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Setup Python Environment
         uses: actions/setup-python@v5
         with:
           python-version: "${{ inputs.python-version }}"
           cache: "pip"
           cache-dependency-path: services/api/requirements.txt
 
-      - name: Install dependencies
+      - name: Install Python Test Dependencies
         run: |
           pip install -r services/api/requirements.txt
           pip install pytest httpx
 
-      - name: Run integration tests
+      - name: Execute Python Integration Tests
         env:
           DATABASE_URL: postgresql+asyncpg://test_user:test_password@localhost:5432/smartclass_test
           REDIS_URL: redis://localhost:6379
@@ -62,7 +62,7 @@ jobs:
             echo "⚠️  No integration tests found at tests/integration/"
           fi
 
-      - name: 🚨 Integration Test Failure Diagnostics
+      - name: Collect Integration Test Failure Diagnostics
         if: failure()
         run: |
           echo "========================================================"

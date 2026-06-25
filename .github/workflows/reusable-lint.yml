@@ -1,4 +1,4 @@
-name: Reusable - Lint
+name: "Reusable: Linting"
 
 on:
   workflow_call:
@@ -14,7 +14,7 @@ on:
 
 jobs:
   lint:
-    name: Lint
+    name: Run Code Linting
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -29,34 +29,34 @@ jobs:
             path: "frontend"
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       # Python Linting
-      - name: Cache Python Virtual Environment
+      - name: Restore Python Virtual Environment Cache
         if: matrix.language == 'python'
         uses: actions/cache@v4
         with:
           path: .venv
           key: ${{ runner.os }}-venv-${{ inputs.python-version }}-${{ hashFiles('**/requirements*.txt') }}
 
-      - name: Add venv to PATH
+      - name: Add Python Virtual Environment to PATH
         if: matrix.language == 'python'
         run: echo "$PWD/.venv/bin" >> $GITHUB_PATH
 
-      - name: Run Ruff lint
+      - name: Execute Ruff Python Linter
         if: matrix.language == 'python'
         run: ruff check ${{ matrix.path }}
 
-      - name: Run Ruff format check
+      - name: Execute Ruff Python Format Check
         if: matrix.language == 'python'
         run: ruff format --check ${{ matrix.path }}
 
-      - name: "Security: Bandit"
+      - name: "Run Bandit Python Security Scan"
         if: matrix.language == 'python'
         run: bandit -r ${{ matrix.path }} -s B104,B108
 
-      - name: Lint Dockerfiles (hadolint)
+      - name: Execute Hadolint Dockerfile Linter
         if: matrix.language == 'python' # Run once in the first matrix job
         uses: hadolint/hadolint-action@v3.1.0
         with:
@@ -64,7 +64,7 @@ jobs:
           failure-threshold: error
 
       # JavaScript Linting
-      - name: Setup Node (${{ matrix.language }})
+      - name: Setup Node.js Environment (${{ matrix.language }})
         if: matrix.language == 'javascript'
         uses: actions/setup-node@v4
         with:
@@ -77,12 +77,12 @@ jobs:
           path: frontend/node_modules
           key: ${{ runner.os }}-node-${{ inputs.node-version }}-${{ hashFiles('frontend/package-lock.json') }}
 
-      - name: Run ESLint
+      - name: Execute ESLint JavaScript Linter
         if: matrix.language == 'javascript'
         working-directory: ${{ matrix.path }}
         run: npm run lint
 
-      - name: 🚨 Lint Failure Diagnostics
+      - name: Collect Lint Failure Diagnostics
         if: failure()
         run: |
           echo "========================================================"
