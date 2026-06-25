@@ -43,7 +43,7 @@ jobs:
           .venv/bin/pip install --upgrade pip
           
           # Base Linters and Security
-          .venv/bin/pip install ruff bandit black isort safety<3.0.0
+          .venv/bin/pip install ruff bandit black isort "safety<3.0.0"
           
           # Test libraries
           .venv/bin/pip install pytest pytest-cov pytest-asyncio
