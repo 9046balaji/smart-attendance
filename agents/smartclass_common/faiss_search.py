@@ -5,34 +5,23 @@ Standardized FAISS index management for Smart Attendance.
 Supports encryption, DPDP compliance, and section-based scoping.
 """
 
-import os
 import json
-import time
-import threading
 import logging
-from typing import Optional, Dict, List, Tuple, Any
+import os
+import threading
+from typing import Any
 
 import faiss
 import numpy as np
 
 try:
     from .crypto import (
-        encrypt_bytes,
-        decrypt_bytes,
         decrypt_to_memory,
-        load_key,
-        save_key,
-        generate_key,
     )
 except ImportError:
     # Fallback for direct execution
     from crypto import (
-        encrypt_bytes,
-        decrypt_bytes,
         decrypt_to_memory,
-        load_key,
-        save_key,
-        generate_key,
     )
 
 logger = logging.getLogger(__name__)
@@ -91,7 +80,7 @@ class FAISSIndex:
                     self._index = faiss.read_index(self.index_path)
 
                 if os.path.exists(self.map_path):
-                    with open(self.map_path, 'r') as f:
+                    with open(self.map_path) as f:
                         self._student_map = json.load(f)
                     
                     # Schema version migration
@@ -100,16 +89,16 @@ class FAISSIndex:
                     self._student_map = {}
 
                 if os.path.exists(self._erasure_log_path):
-                    with open(self._erasure_log_path, 'r') as f:
+                    with open(self._erasure_log_path) as f:
                         self._removed_student_ids = set(json.load(f))
                 
                 logger.info(f"Index loaded successfully. Vectors: {self._index.ntotal}")
                 return True
             except Exception as e:
-                logger.error(f"Failed to load index: {str(e)}")
+                logger.error(f"Failed to load index: {e!s}")
                 raise
 
-    def save(self, encrypted: bool = None):
+    def save(self, encrypted: bool | None = None):
         """Save index to disk, encrypting if key is provided or if encrypted parameter is specified."""
         with self._lock:
             try:
@@ -137,11 +126,11 @@ class FAISSIndex:
                 
                 return True
             except Exception as e:
-                logger.error(f"Failed to save index: {str(e)}")
+                logger.error(f"Failed to save index: {e!s}")
                 raise
 
     def search(self, query_embedding: np.ndarray, k: int = 5, 
-               threshold: float = 0.45) -> List[Dict[str, Any]]:
+               threshold: float = 0.45) -> list[dict[str, Any]]:
         """Search the index for the given embedding."""
         if self._index is None:
             raise RuntimeError("Index not loaded")
@@ -153,7 +142,7 @@ class FAISSIndex:
         distances, indices = self._index.search(query_embedding.astype('float32'), k)
         
         results = []
-        for dist, idx in zip(distances[0], indices[0]):
+        for dist, idx in zip(distances[0], indices[0], strict=False):
             if idx == -1: continue
             
             # FAISS returns squared L2 distance usually, or cosine similarity if normalized
@@ -199,7 +188,7 @@ class FAISSIndex:
             # In a real system, we would eventually rebuild the index to 
             # physically remove the vectors, but marking is enough for immediate compliance.
 
-    def get_info(self) -> Dict[str, Any]:
+    def get_info(self) -> dict[str, Any]:
         """Get index metadata."""
         return {
             "ntotal": self._index.ntotal if self._index else 0,

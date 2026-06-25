@@ -1,6 +1,8 @@
-import subprocess
 import os
+import subprocess
+
 from smolagents import Tool
+
 
 class DockerComposeTool(Tool):
     name = "docker_compose"
@@ -45,43 +47,43 @@ Use this to start/stop services, check status, view logs, or rebuild after code 
     }
 
     def forward(self, action: str, service: str = "", options: str = "") -> str:
-        # Input validation
-        action = action.strip().lower()
-        if action not in self.ALLOWED_ACTIONS:
-            return f"❌ Invalid action '{action}'. Allowed: {', '.join(sorted(self.ALLOWED_ACTIONS))}"
-
-        service = (service or "").strip().lower()
-        if service and service not in self.ALLOWED_SERVICES:
-            return f"❌ Unknown service '{service}'. Allowed: {', '.join(sorted(self.ALLOWED_SERVICES - {''}))}"
-
-        # Validate options against allowlist
-        if options:
-            option_list = options.split()
-            safe_options = self.SAFE_OPTIONS.get(action, set())
-            for opt in option_list:
-                # Check if option starts with any allowed option (for options with values like --tail=50)
-                if not any(opt.startswith(safe_opt) or opt == safe_opt for safe_opt in safe_options):
-                    return f"❌ Unsafe option '{opt}' for action '{action}'. Allowed options: {', '.join(sorted(safe_options)) if safe_options else 'none'}"
-
-        # Build command
-        cmd = ["docker", "compose"]
-
-        # Add default flags for common actions
-        if action == "up" and "-d" not in (options or ""):
-            options = f"-d {options or ''}".strip()
-        if action == "logs" and "--tail" not in (options or ""):
-            options = f"--tail=100 {options or ''}".strip()
-
-        cmd.append(action)
-
-        if options:
-            cmd.extend(options.split())
-        if service:
-            cmd.append(service)
-
-        print(f"[docker_compose] Running: {' '.join(cmd)} in {self.PROJECT_DIR}")
-
         try:
+            # Input validation
+            action = action.strip().lower()
+            if action not in self.ALLOWED_ACTIONS:
+                raise ValueError(f"❌ Invalid action '{action}'. Allowed: {', '.join(sorted(self.ALLOWED_ACTIONS))}")
+
+            service = (service or "").strip().lower()
+            if service and service not in self.ALLOWED_SERVICES:
+                raise ValueError(f"❌ Unknown service '{service}'. Allowed: {', '.join(sorted(self.ALLOWED_SERVICES - {''}))}")
+
+            # Validate options against allowlist
+            if options:
+                option_list = options.split()
+                safe_options = self.SAFE_OPTIONS.get(action, set())
+                for opt in option_list:
+                    # Check if option starts with any allowed option (for options with values like --tail=50)
+                    if not any(opt.startswith(safe_opt) or opt == safe_opt for safe_opt in safe_options):
+                        raise ValueError(f"❌ Unsafe option '{opt}' for action '{action}'. Allowed options: {', '.join(sorted(safe_options)) if safe_options else 'none'}")
+
+            # Build command
+            cmd = ["docker", "compose"]
+
+            # Add default flags for common actions
+            if action == "up" and "-d" not in (options or ""):
+                options = f"-d {options or ''}".strip()
+            if action == "logs" and "--tail" not in (options or ""):
+                options = f"--tail=100 {options or ''}".strip()
+
+            cmd.append(action)
+
+            if options:
+                cmd.extend(options.split())
+            if service:
+                cmd.append(service)
+
+            print(f"[docker_compose] Running: {' '.join(cmd)} in {self.PROJECT_DIR}")
+
             result = subprocess.run(
                 cmd,
                 capture_output=True,
@@ -93,9 +95,12 @@ Use this to start/stop services, check status, view logs, or rebuild after code 
             status = "✅" if result.returncode == 0 else "❌"
             print(f"[docker_compose] Return code: {result.returncode}")
             return f"{status} `docker compose {action} {service} {options}` (rc={result.returncode})\n\n{output}"
+            
         except subprocess.TimeoutExpired:
             return "⚠️ Command timed out after 120 seconds"
         except FileNotFoundError:
             return "❌ docker compose not found. Is Docker installed?"
+        except ValueError as e:
+            return str(e)
         except Exception as e:
-            return f"❌ Error: {str(e)}"
+            return f"❌ Error: {e!s}"

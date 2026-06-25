@@ -1,12 +1,17 @@
 from datetime import date, datetime
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth import create_access_token, create_refresh_token, decode_token, is_token_blacklisted, oauth2_scheme
+from ..auth import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    is_token_blacklisted,
+    oauth2_scheme,
+)
 from ..database import get_db
 
 router = APIRouter(tags=["Student Portal"])
@@ -52,7 +57,7 @@ async def get_current_student(
     if payload.get("type") == "refresh":
         raise HTTPException(status_code=401, detail="Use access token")
 
-    jti: Optional[str] = payload.get("jti")
+    jti: str | None = payload.get("jti")
     if jti and await is_token_blacklisted(jti):
         raise HTTPException(status_code=401, detail="Token revoked")
 

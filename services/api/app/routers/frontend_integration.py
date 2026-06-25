@@ -1,7 +1,6 @@
 import csv
 from datetime import date
 from io import StringIO
-from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import text
@@ -15,9 +14,9 @@ router = APIRouter(tags=["Frontend Integration"])
 
 @router.get("/api/v1/analytics/weekly-trend")
 async def analytics_weekly_trend(
-    department: Optional[str] = None,
-    year: Optional[int] = None,
-    section: Optional[str] = None,
+    department: str | None = None,
+    year: int | None = None,
+    section: str | None = None,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -274,9 +273,9 @@ async def compliance_run_review(
 
 @router.get("/api/v1/compliance/defaulters")
 async def compliance_defaulters(
-    department: Optional[str] = None,
-    year: Optional[int] = None,
-    section: Optional[str] = None,
+    department: str | None = None,
+    year: int | None = None,
+    section: str | None = None,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -342,9 +341,9 @@ async def compliance_defaulters(
 
 @router.get("/api/v1/compliance/eligibility")
 async def compliance_eligibility(
-    department: Optional[str] = None,
-    year: Optional[int] = None,
-    section: Optional[str] = None,
+    department: str | None = None,
+    year: int | None = None,
+    section: str | None = None,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -653,7 +652,7 @@ async def mooc_import(
         ]
         for record in ws.iter_rows(min_row=2, values_only=True):
             values = ["" if v is None else str(v).strip() for v in record]
-            rows.append(dict(zip(header, values)))
+            rows.append(dict(zip(header, values, strict=False)))
     else:
         raise HTTPException(status_code=422, detail="Only .csv, .xls, .xlsx files are supported")
 

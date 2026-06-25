@@ -16,9 +16,9 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
@@ -265,7 +265,7 @@ async def get_cached_summary(
     section: str,
     from_date: date,
     to_date: date,
-) -> Optional[AttendanceSummaryData]:
+) -> AttendanceSummaryData | None:
     """Return cached summary or None on miss / error."""
     key = _cache_key(department, year, section, from_date, to_date)
     try:
@@ -364,11 +364,11 @@ async def compute_absent_insertions(db: AsyncSession, session_id: UUID) -> int:
 async def get_attendance_alerts(
     db: AsyncSession,
     threshold: float = 75.0,
-    department: Optional[str] = None,
-    year: Optional[int] = None,
-    section: Optional[str] = None,
-    from_date: Optional[date] = None,
-    to_date: Optional[date] = None,
+    department: str | None = None,
+    year: int | None = None,
+    section: str | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
 ) -> AlertsData:
     """Find students whose overall attendance is below *threshold*.
 

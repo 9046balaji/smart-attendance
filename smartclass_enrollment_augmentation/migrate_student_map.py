@@ -32,7 +32,7 @@ def main() -> None:
     if not os.path.isfile(map_path):
         raise FileNotFoundError(f"student_map.json not found: {map_path}")
 
-    with open(map_path, "r", encoding="utf-8") as f:
+    with open(map_path, encoding="utf-8") as f:
         raw_map = json.load(f)
 
     migrated = migrate_student_map_payload(

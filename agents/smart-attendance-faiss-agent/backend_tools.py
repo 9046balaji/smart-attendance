@@ -4,12 +4,11 @@ Backend Integration Tools for FAISS Agent
 Tools for syncing FAISS indices with the main backend API.
 """
 
-import os
 import json
-import zipfile
-import tempfile
-from smolagents import Tool
+import os
+
 from smartclass_common.api_client import get_api_client
+from smolagents import Tool
 
 
 class SyncFromBackendTool(Tool):
@@ -21,7 +20,7 @@ class SyncFromBackendTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, section_id: str, save_path: str = None) -> str:
+    def forward(self, section_id: str, save_path: str | None = None) -> str:
         if save_path is None:
             save_path = f"data/bundles/{section_id}_bundle.zip"
         
@@ -46,7 +45,7 @@ class SyncFromBackendTool(Tool):
             return f"✅ Downloaded FAISS bundle for {section_id}\nSaved to: {save_path}\nSize: {len(result['data'])} bytes"
             
         except Exception as e:
-            return f"❌ Sync failed: {str(e)}"
+            return f"❌ Sync failed: {e!s}"
 
 
 class SyncToBackendTool(Tool):
@@ -82,7 +81,7 @@ class SyncToBackendTool(Tool):
             return f"✅ Uploaded FAISS bundle for {section_id}\nFile: {bundle_path}\nSize: {len(bundle_data)} bytes\nResponse: {result['data']}"
             
         except Exception as e:
-            return f"❌ Upload failed: {str(e)}"
+            return f"❌ Upload failed: {e!s}"
 
 
 class BackendStatusTool(Tool):
@@ -100,7 +99,7 @@ class BackendStatusTool(Tool):
             status_lines = [f"🏥 **Backend Health**: {health['status']}"]
             
             if health["status"] == "healthy":
-                status_lines.append(f"✅ API responding normally")
+                status_lines.append("✅ API responding normally")
                 if "data" in health:
                     status_lines.append(f"📊 Health data: {json.dumps(health['data'], indent=2)}")
             else:
@@ -118,7 +117,7 @@ class BackendStatusTool(Tool):
             return "\n".join(status_lines)
             
         except Exception as e:
-            return f"❌ Status check failed: {str(e)}"
+            return f"❌ Status check failed: {e!s}"
 
 
 class ListStudentsTool(Tool):
@@ -130,7 +129,7 @@ class ListStudentsTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, section: str = None, limit: int = None) -> str:
+    def forward(self, section: str | None = None, limit: int | None = None) -> str:
         if limit is None:
             limit = 50
         
@@ -147,7 +146,7 @@ class ListStudentsTool(Tool):
                 students = students["students"]
             
             if not students:
-                return f"📝 No students found" + (f" in section {section}" if section else "")
+                return "📝 No students found" + (f" in section {section}" if section else "")
             
             output_lines = [f"👥 **Students** ({len(students)} found)"]
             if section:
@@ -166,4 +165,4 @@ class ListStudentsTool(Tool):
             return "\n".join(output_lines)
             
         except Exception as e:
-            return f"❌ Failed to list students: {str(e)}"
+            return f"❌ Failed to list students: {e!s}"

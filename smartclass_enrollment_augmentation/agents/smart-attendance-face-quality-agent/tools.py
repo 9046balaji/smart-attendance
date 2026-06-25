@@ -242,7 +242,7 @@ class PoseEstimationTool(Tool):
 
         img_array = np.array(image.convert('RGB'))
         gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
-        h, w = gray.shape
+        _h, _w = gray.shape
 
         faces = self.face_cascade.detectMultiScale(gray, 1.05, 6, minSize=(80, 80))
         if len(faces) == 0:

@@ -18,13 +18,11 @@ Total: 15 variants. Expected identity-check pass rate: ≥85%.
 
 import logging
 import os
+from dataclasses import dataclass
 from glob import glob
-from dataclasses import dataclass, field
-from typing import Optional
 
 import cv2
 import numpy as np
-
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +81,7 @@ class Tier2PoseSynthesizer:
 
     def __init__(
         self,
-        config: Optional[Tier2Config] = None,
+        config: Tier2Config | None = None,
         random_seed: int = 42,
     ) -> None:
         """Initialize Tier-2 pose synthesizer.
@@ -103,8 +101,8 @@ class Tier2PoseSynthesizer:
             try:
                 # New MediaPipe tasks API (>= 0.10.18)
                 # FaceLandmarker needs a .task model file
-                import urllib.request
                 import tempfile
+                import urllib.request
                 
                 # Check local models directory first
                 local_model_path = os.path.join("models", "face_landmarker.task")
@@ -185,12 +183,12 @@ class Tier2PoseSynthesizer:
         """Generate all Tier-2 augmented variants.
 
         Args:
-            face: Aligned 112×112 BGR uint8 face crop.
+            face: Aligned 112x112 BGR uint8 face crop.
             quality_flagged: If True, skip aggressive pose variants.
 
         Returns:
             List of (variant_name, augmented_image) tuples.
-            Typically 13–15 variants depending on MediaPipe availability.
+            Typically 13-15 variants depending on MediaPipe availability.
 
         Raises:
             ValueError: If input shape is invalid.
@@ -247,7 +245,7 @@ class Tier2PoseSynthesizer:
         landmark positions proportional to the desired angle.
 
         Args:
-            face: Aligned 112×112 BGR face.
+            face: Aligned 112x112 BGR face.
 
         Returns:
             List of up to 4 (name, image) tuples for yaw variants.
@@ -292,7 +290,7 @@ class Tier2PoseSynthesizer:
         ])
 
         # Define yaw configurations
-        # The warp factor is a normalized shift: sin(angle) × face_width × scale
+        # The warp factor is a normalized shift: sin(angle) x face_width x scale
         # Larger factor = more apparent rotation
         yaw_configs = [
             ("yaw_left_soft", -self.cfg.yaw_soft_deg),
@@ -364,7 +362,7 @@ class Tier2PoseSynthesizer:
         Simulates slight head tilt to the side.
 
         Args:
-            face: Aligned 112×112 BGR face.
+            face: Aligned 112x112 BGR face.
 
         Returns:
             2 roll variants (left and right).
@@ -394,11 +392,11 @@ class Tier2PoseSynthesizer:
     ) -> list[tuple[str, np.ndarray]]:
         """Simulate distance variation (front row vs back row students).
 
-        - Far: Downscale → upscale to 112×112 (simulates smaller face + blur)
-        - Close: Center crop → upscale to 112×112 (simulates nearby student)
+        - Far: Downscale → upscale to 112x112 (simulates smaller face + blur)
+        - Close: Center crop → upscale to 112x112 (simulates nearby student)
 
         Args:
-            face: Aligned 112×112 BGR face.
+            face: Aligned 112x112 BGR face.
 
         Returns:
             2 distance variants.
@@ -419,7 +417,7 @@ class Tier2PoseSynthesizer:
 
         # --- Close distance: center crop then upscale ---
         # Simulates a face that's closer to the camera (front-row student).
-        # This operates on the already-aligned 112×112 crop — the 5-point
+        # This operates on the already-aligned 112x112 crop — the 5-point
         # alignment was applied during preprocessing, so inter-ocular
         # distance concerns do NOT apply here.
         close_scale = self.cfg.distance_close_scale  # default 1.3
@@ -453,7 +451,7 @@ class Tier2PoseSynthesizer:
         This is computationally trivial but covers a critical domain gap.
 
         Args:
-            face: Aligned 112×112 BGR face.
+            face: Aligned 112x112 BGR face.
 
         Returns:
             3 illumination variants.
@@ -521,7 +519,7 @@ class Tier2PoseSynthesizer:
         - Bottom occlusion: surgical mask or chin occlusion
 
         Args:
-            face: Aligned 112×112 BGR face.
+            face: Aligned 112x112 BGR face.
 
         Returns:
             3 occlusion variants.
@@ -558,7 +556,7 @@ class Tier2PoseSynthesizer:
             cv2.line(img, (int(w * 0.85), int(h * 0.55)), (w, int(h * 0.50)), (200, 200, 200), 2)
             
             # Add horizontal folds for surgical masks
-            if name == "mask_blue" or name == "mask_white":
+            if name in {"mask_blue", "mask_white"}:
                 for y_fold in [int(h * 0.65), int(h * 0.75), int(h * 0.85)]:
                     cv2.line(img, (int(w * 0.2), y_fold), (int(w * 0.8), y_fold), (200, 200, 200) if name == "mask_white" else (200, 180, 150), 1)
 
@@ -627,10 +625,10 @@ class Tier2PoseSynthesizer:
 
         Applies all available glasses from the library.
         Positions glasses in the upper 40% of the face (covering the eye
-        region for an aligned 112×112 crop) using alpha compositing.
+        region for an aligned 112x112 crop) using alpha compositing.
 
         Args:
-            face: Aligned 112×112 BGR face.
+            face: Aligned 112x112 BGR face.
 
         Returns:
             List of (variant_name, image) tuples.

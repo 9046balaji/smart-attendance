@@ -1,6 +1,8 @@
 import os
 import subprocess
+
 from smolagents import Tool
+
 
 class CICDPipelineTool(Tool):
     name = "cicd_pipeline"
@@ -38,20 +40,21 @@ IMPORTANT: Destructive actions require confirmation."""
         
         # Check if action requires confirmation
         if action in self.DESTRUCTIVE_ACTIONS and not confirm:
-            return f"⚠️ Action '{action}' requires confirmation. This action can affect production systems.\n\nTo proceed, call again with confirm=True.\n\nExample: cicd_pipeline(action='{action}', branch='{branch}', confirm=True)"
-
-        if action == "status":
-            return self._pipeline_status(branch)
+            result = f"⚠️ Action '{action}' requires confirmation. This action can affect production systems.\n\nTo proceed, call again with confirm=True.\n\nExample: cicd_pipeline(action='{action}', branch='{branch}', confirm=True)"
+        elif action == "status":
+            result = self._pipeline_status(branch)
         elif action == "config":
-            return self._show_config()
+            result = self._show_config()
         elif action == "images":
-            return self._list_images()
+            result = self._list_images()
         elif action == "trigger_info":
-            return self._trigger_info()
+            result = self._trigger_info()
         elif action == "trigger_build":
-            return self._trigger_build(branch, confirmed=True)
+            result = self._trigger_build(branch, confirmed=True)
         else:
-            return f"❌ Unknown action '{action}'. Use: status, config, images, trigger_info, trigger_build"
+            result = f"❌ Unknown action '{action}'. Use: status, config, images, trigger_info, trigger_build"
+            
+        return result
 
     def _pipeline_status(self, branch: str) -> str:
         try:
@@ -73,11 +76,11 @@ IMPORTANT: Destructive actions require confirmation."""
 
     def _show_config(self) -> str:
         if os.path.exists(self.WORKFLOW_PATH):
-            with open(self.WORKFLOW_PATH, "r") as f:
+            with open(self.WORKFLOW_PATH) as f:
                 content = f.read()
             return f"📋 **CI/CD Workflow** (`{self.WORKFLOW_PATH}`):\n\n```yaml\n{content[:3000]}\n```"
         else:
-            return f"""📋 **CI/CD Pipeline Configuration**:
+            return """📋 **CI/CD Pipeline Configuration**:
 
 ```
 Triggers:
@@ -108,7 +111,7 @@ Tags: branch, PR number, semver, commit sha, latest
             if result.stdout.strip():
                 return f"🐳 **Local Docker Images**:\n\n```\n{result.stdout}\n```"
             else:
-                return "ℹ️ No local SmartClass images found. Check GHCR registry."
+                return "Info: No local SmartClass images found. Check GHCR registry."
         except Exception:
             return "⚠️ Cannot list images. Docker may not be available."
 
@@ -159,4 +162,4 @@ docker compose build frontend
         except FileNotFoundError:
             return "❌ GitHub CLI (gh) not found. Install: https://cli.github.com/"
         except Exception as e:
-            return f"❌ Error triggering build: {str(e)}"
+            return f"❌ Error triggering build: {e!s}"

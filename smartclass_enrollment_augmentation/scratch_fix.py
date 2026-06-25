@@ -1,7 +1,9 @@
+import os
+
 import cv2
 import numpy as np
-import os
 from utils.quality_checks import run_all_quality_checks
+
 
 def auto_fix_image(img):
     # 1. Fix lighting (reduce overexposure/shadows)

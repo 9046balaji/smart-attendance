@@ -15,9 +15,8 @@ import os
 import random
 import threading
 import time
-import urllib.request
 import urllib.error
-from typing import Optional
+import urllib.request
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +38,7 @@ def _volatile_key_path() -> str:
 class FaissIndexRef:
     """Thread-safe mutable reference to a FAISS index + student map."""
 
-    def __init__(self, index=None, student_map: Optional[dict] = None):
+    def __init__(self, index=None, student_map: dict | None = None):
         self._lock = threading.Lock()
         self.index = index
         self.student_map = student_map or {}
@@ -100,7 +99,7 @@ class SyncClient:
         self._running = False
 
     @property
-    def current_schedule(self) -> Optional[dict]:
+    def current_schedule(self) -> dict | None:
         return self._current_schedule
 
     def get_section_key(self) -> str:
@@ -112,7 +111,7 @@ class SyncClient:
             h["X-API-Key"] = self._api_key
         return h
 
-    def _fetch_and_store_faiss_key(self, key_url: str) -> Optional[str]:
+    def _fetch_and_store_faiss_key(self, key_url: str) -> str | None:
         """Fetch AES key from central and persist to volatile location."""
         try:
             req = urllib.request.Request(key_url, headers=self._headers())
@@ -199,7 +198,7 @@ class SyncClient:
 
                 old_checksum = ""
                 if os.path.exists(checksum_path):
-                    with open(checksum_path, "r") as f:
+                    with open(checksum_path) as f:
                         old_checksum = f.read().strip()
 
                 remote_checksum = ""
@@ -408,7 +407,7 @@ class SyncClient:
         new_checksum = hashlib.sha256(index_bytes).hexdigest()
         old_checksum = ""
         if os.path.exists(checksum_path):
-            with open(checksum_path, "r") as f:
+            with open(checksum_path) as f:
                 old_checksum = f.read().strip()
 
         if new_checksum == old_checksum:

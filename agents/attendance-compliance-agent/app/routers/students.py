@@ -1,6 +1,5 @@
 """Student management endpoints."""
 
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -43,8 +42,8 @@ def create_student(data: StudentCreate, db: Session = Depends(get_db)):
     return student
 
 
-@router.get("/", response_model=List[StudentOut])
-def list_students(section: str = None, db: Session = Depends(get_db)):
+@router.get("/", response_model=list[StudentOut])
+def list_students(section: str | None = None, db: Session = Depends(get_db)):
     q = db.query(Student)
     if section:
         q = q.filter(Student.section == section)

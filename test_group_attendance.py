@@ -18,22 +18,19 @@ Usage:
     python test_group_attendance.py --api-url http://localhost:8000 --token <JWT>
 """
 
-import sys
-import os
-import csv
 import argparse
-import scipy.optimize
-from pathlib import Path
-import json
-import time
 import glob
+import json
 import logging
+import os
+import sys
+import time
 from pathlib import Path
-from collections import defaultdict
-from typing import Optional
 
 import cv2
 import numpy as np
+import scipy.optimize
+
 try:
     import requests as _requests
     _HAS_REQUESTS = True
@@ -44,11 +41,11 @@ except ImportError:
 SRC_DIR = os.path.join(os.path.dirname(__file__), "src")
 sys.path.insert(0, SRC_DIR)
 
-from detector import SCRFDDetector, DetectedFace
+from detector import SCRFDDetector
 from face_align import align_face
 from face_enhance import enhance_face
-from recognizer import MobileFaceNetRecognizer
 from faiss_search import FAISSIndex
+from recognizer import MobileFaceNetRecognizer
 
 logging.basicConfig(
     level=logging.INFO,
@@ -143,7 +140,7 @@ def mark_attendance_via_api(
     confidence: float,
     api_url: str,
     token: str,
-    session_id: Optional[str] = None,
+    session_id: str | None = None,
 ) -> bool:
     """
     POST to the backend REST API to mark a Section-D student present.
@@ -238,7 +235,7 @@ def detect_faces(detector, image):
     return faces
 
 
-def process_photo(detector, recognizer, faiss_index, image_path, section_whitelist: set = None):
+def process_photo(detector, recognizer, faiss_index, image_path, section_whitelist: set | None = None):
     """Process a single group photo through the full pipeline.
 
     Args:

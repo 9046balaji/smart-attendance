@@ -21,12 +21,13 @@ Endpoints:
 
 from __future__ import annotations
 
-import io
 import asyncio
+import io
 import logging
+from collections.abc import Mapping
 from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, Mapping, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
@@ -36,6 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .attendance_calculator import AttendanceCalculator
 from .auth import get_current_user, require_role, write_audit_log
 from .database import get_db
+from .rate_limiter import limiter
 from .report_phase2 import (
     generate_defaulter_report,
     generate_faculty_load_report,
@@ -62,7 +64,6 @@ from .schemas_phase2 import (
     StudentEligibilityRow,
     StudentFullSummaryResponse,
 )
-from .rate_limiter import limiter
 
 logger = logging.getLogger(__name__)
 
@@ -436,8 +437,8 @@ async def get_student_summary(
     request: Request,
     student_id: str,
     semester: int = Query(..., ge=1, le=8),
-    from_date: Optional[date] = None,
-    to_date: Optional[date] = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
     include_od: bool = Query(True),
     include_condonation: bool = Query(True),
     current_user=Depends(get_current_user),
@@ -487,12 +488,12 @@ async def get_section_summary(
     year: int = Query(..., ge=1, le=4),
     section: str = Query(...),
     semester: int = Query(..., ge=1, le=8),
-    from_date: Optional[date] = None,
-    to_date: Optional[date] = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Full section × subject matrix."""
+    """Full section x subject matrix."""
     calc = AttendanceCalculator(db)
     rows = await calc.get_section_summary(
         department_code=department_code,
@@ -528,10 +529,10 @@ async def get_section_summary(
 @limiter.limit("60/minute")
 async def get_defaulters(
     request: Request,
-    department_code: Optional[str] = None,
-    year: Optional[int] = None,
-    section: Optional[str] = None,
-    semester: Optional[int] = None,
+    department_code: str | None = None,
+    year: int | None = None,
+    section: str | None = None,
+    semester: int | None = None,
     threshold: float = Query(75.0, ge=0, le=100),
     export_format: str = Query("json", pattern="^(json|xlsx)$"),
     current_user=Depends(get_current_user),
@@ -959,8 +960,8 @@ async def approve_od_request(
 
 @router.get("/od-requests", response_model=list[ODRequestOut])
 async def list_od_requests(
-    student_id: Optional[str] = None,
-    status: Optional[str] = None,
+    student_id: str | None = None,
+    status: str | None = None,
     limit: int = Query(50, le=500),
     offset: int = Query(0, ge=0),
     current_user=Depends(get_current_user),
@@ -1000,7 +1001,7 @@ async def list_od_requests(
 async def create_condonation_request(
     body: CondonationRequestCreate,
     request: Request,
-    supporting_doc: Optional[UploadFile] = File(None),
+    supporting_doc: UploadFile | None = File(None),
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -1098,9 +1099,9 @@ async def decide_condonation(
 
 @router.get("/condonation-requests", response_model=list[CondonationRequestOut])
 async def list_condonation_requests(
-    student_id: Optional[str] = None,
-    subject_id: Optional[int] = None,
-    hod_decision: Optional[str] = None,
+    student_id: str | None = None,
+    subject_id: int | None = None,
+    hod_decision: str | None = None,
     limit: int = Query(50, le=500),
     offset: int = Query(0, ge=0),
     current_user=Depends(get_current_user),
@@ -1145,8 +1146,8 @@ async def report_section_attendance(
     year: int = Query(..., ge=1, le=4),
     section: str = Query(...),
     semester: int = Query(..., ge=1, le=8),
-    from_date: Optional[date] = None,
-    to_date: Optional[date] = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -1226,8 +1227,8 @@ async def report_faculty_load(
     request: Request,
     department_code: str = Query(...),
     semester: int = Query(..., ge=1, le=8),
-    from_date: Optional[date] = None,
-    to_date: Optional[date] = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
     current_user=Depends(require_role("superadmin", "admin")),
     db: AsyncSession = Depends(get_db),
 ):

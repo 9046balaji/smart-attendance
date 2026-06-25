@@ -7,22 +7,20 @@ Persists borderline recognition candidates to a JSONL log and saves
 face crops for manual review by operators.
 
 Used when a face's top-1 similarity falls in the borderline band
-(e.g., 0.40–0.55) — too low for auto-attendance but too high to ignore.
+(e.g., 0.40-0.55) — too low for auto-attendance but too high to ignore.
 """
 
 import json
 import logging
-import os
 import time
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Optional
 
 import cv2
 import numpy as np
 
 try:
-    from vlm_reviewer import VLMReviewer, VLMResult as _VLMResult  # noqa: F401
+    from vlm_reviewer import VLMReviewer  # noqa: F401
     _VLM_AVAILABLE = True
 except ImportError:
     _VLM_AVAILABLE = False
@@ -78,7 +76,7 @@ class ReviewQueue:
 
         # Phase 2: optional VLM reviewer for async borderline verification
         self._vlm_reviewer = None
-        self._enrolled_variants_root: Optional[Path] = None
+        self._enrolled_variants_root: Path | None = None
 
     def should_review(self, top1_similarity: float) -> bool:
         """Check if a detection falls in the borderline review band."""
@@ -95,7 +93,7 @@ class ReviewQueue:
         self._vlm_reviewer = reviewer
         self._enrolled_variants_root = Path(enrolled_variants_root)
 
-    def _find_enrolled_photo(self, student_id: str) -> Optional[str]:
+    def _find_enrolled_photo(self, student_id: str) -> str | None:
         """Return any accepted enrolled photo path for the given student ID."""
         if self._enrolled_variants_root is None or not student_id:
             return None
@@ -135,8 +133,8 @@ class ReviewQueue:
             camera_id: str,
             quality_score: float,
             candidates: list[dict],
-            crop: Optional[np.ndarray],
-            session_id: str = "") -> Optional[str]:
+            crop: np.ndarray | None,
+            session_id: str = "") -> str | None:
         """
         Add a borderline detection to the review queue.
 

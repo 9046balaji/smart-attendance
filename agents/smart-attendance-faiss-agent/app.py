@@ -6,8 +6,9 @@ FAISS Index Management Agent - Main Application
 import os
 import sys
 import time
-import gradio as gr
 from pathlib import Path
+
+import gradio as gr
 
 # Add project root to path for smartclass_common imports
 sys.path.append(str(Path(__file__).parent.parent))
@@ -18,26 +19,26 @@ __version__ = "1.1.0"
 # Initialize centralized logging
 logger = setup_agent_logging("faiss-index-agent")
 
+from backend_tools import (
+    BackendStatusTool,
+    ListStudentsTool,
+    SyncFromBackendTool,
+    SyncToBackendTool,
+)
 from tools import (
-    IndexInfoTool,
-    ValidateIndexTool,
+    BuildSectionIndexTool,
     CreateIndexTool,
+    DiagnoseErrorTool,
+    EncryptionStatusTool,
     EnrollStudentTool,
     EraseStudentTool,
     ErasureStatusTool,
-    BuildSectionIndexTool,
-    ListSectionIndicesTool,
-    DiagnoseErrorTool,
+    IndexInfoTool,
     IndexSearchTool,
+    ListSectionIndicesTool,
     PublishIndexUpdateTool,
     RebuildIndexTool,
-    EncryptionStatusTool,
-)
-from backend_tools import (
-    SyncFromBackendTool,
-    SyncToBackendTool,
-    BackendStatusTool,
-    ListStudentsTool,
+    ValidateIndexTool,
 )
 
 ALL_TOOLS = [
@@ -74,7 +75,7 @@ For backend sync: use sync_from_backend/sync_to_backend and backend_status for h
 
 
 def create_agent(api_key=None):
-    from smolagents import ToolCallingAgent, InferenceClientModel, OpenAIServerModel
+    from smolagents import InferenceClientModel, OpenAIServerModel, ToolCallingAgent
 
     if api_key and api_key.startswith("sk-"):
         model = OpenAIServerModel(model_id="gpt-4o", api_key=api_key)
@@ -91,32 +92,34 @@ def run_standalone(command, **kwargs):
     tool_map = {t.name: t for t in ALL_TOOLS}
     cmd = command.strip().lower()
     ip = kwargs.get("index_path", "data/faiss_index.bin")
+    
+    result = "Commands: info, validate, create, erase, erasure_status, sections, encrypt, diagnose, rebuild, search"
     if cmd in ("info", "status"):
-        return tool_map["get_index_info"].forward(ip)
+        result = tool_map["get_index_info"].forward(ip)
     elif cmd in ("validate", "check"):
-        return tool_map["validate_index"].forward(ip)
+        result = tool_map["validate_index"].forward(ip)
     elif cmd == "create":
-        return tool_map["create_index"].forward(
+        result = tool_map["create_index"].forward(
             ip, kwargs.get("dimension", 512), kwargs.get("encrypted", False)
         )
     elif cmd in ("erase", "remove"):
-        return tool_map["erase_student"].forward(ip, kwargs.get("student_id", ""))
+        result = tool_map["erase_student"].forward(ip, kwargs.get("student_id", ""))
     elif cmd == "erasure_status":
-        return tool_map["check_erasure_status"].forward(ip)
+        result = tool_map["check_erasure_status"].forward(ip)
     elif cmd == "sections":
-        return tool_map["list_section_indices"].forward(
+        result = tool_map["list_section_indices"].forward(
             kwargs.get("section_dir", "data/section_indices")
         )
     elif cmd in ("encrypt", "encryption"):
-        return tool_map["check_encryption"].forward(ip)
+        result = tool_map["check_encryption"].forward(ip)
     elif cmd == "diagnose":
-        return tool_map["diagnose_error"].forward(kwargs.get("error_message", ""))
+        result = tool_map["diagnose_error"].forward(kwargs.get("error_message", ""))
     elif cmd == "rebuild":
-        return tool_map["rebuild_index"].forward(kwargs.get("reason", "general"))
+        result = tool_map["rebuild_index"].forward(kwargs.get("reason", "general"))
     elif cmd == "search":
-        return tool_map["search_index"].forward(ip)
-    else:
-        return "Commands: info, validate, create, erase, erasure_status, sections, encrypt, diagnose, rebuild, search"
+        result = tool_map["search_index"].forward(ip)
+        
+    return result
 
 
 def handle_agent_chat(message, history, api_key):
@@ -256,9 +259,9 @@ if __name__ == "__main__":
         logger.info(f"Starting FAISS agent with authentication for user: {auth_user}")
 
     # Add health check endpoint
-    import threading
-    from http.server import HTTPServer, BaseHTTPRequestHandler
     import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
 
     class HealthHandler(BaseHTTPRequestHandler):
         def do_GET(self):

@@ -1,13 +1,6 @@
-import os
 import json
-import csv
-import hashlib
-import tempfile
-from datetime import datetime
-from typing import Optional, List, Dict, Any
+import os
 
-import numpy as np
-from PIL import Image
 from smolagents import Tool
 
 # Tool 12: Enrollment Status
@@ -62,7 +55,7 @@ class GetEnrollmentStatusTool(Tool):
                 stats["index_size_mb"] = os.path.getsize(index_path) / (1024 * 1024)
 
             if stats["map_exists"]:
-                with open(map_path, 'r') as f:
+                with open(map_path) as f:
                     student_map = json.load(f)
 
                 students = student_map.get("students", [])
@@ -76,21 +69,21 @@ class GetEnrollmentStatusTool(Tool):
                     stats["by_branch"][branch] = stats["by_branch"].get(branch, 0) + 1
 
         except Exception as e:
-            return f"[ERROR] Failed to get status: {str(e)}"
+            return f"[ERROR] Failed to get status: {e!s}"
 
         # Build report
         report = [
-            f"Enrollment Status Report",
+            "Enrollment Status Report",
             f"{'=' * 40}",
-            f"",
+            "",
             f"Index: `{index_path}`",
             f"Map: `{map_path}`",
-            f"",
-            f"Statistics:",
+            "",
+            "Statistics:",
             f"  - Total vectors: {stats['total_vectors']}",
             f"  - Total students: {stats['total_students']}",
             f"  - Index size: {stats['index_size_mb']:.2f} MB",
-            f"",
+            "",
         ]
 
         if section:

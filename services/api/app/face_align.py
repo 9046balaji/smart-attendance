@@ -25,6 +25,6 @@ _SRC_ROOT = _PROJECT_ROOT / "src"
 if _SRC_ROOT.exists() and str(_SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(_SRC_ROOT))
 
-from src.face_align import align_face  # noqa: E402
+from src.face_align import align_face
 
 __all__ = ["align_face"]

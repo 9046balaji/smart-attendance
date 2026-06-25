@@ -24,7 +24,7 @@ import numpy as np
 def make_synthetic_face(seed: int) -> np.ndarray:
     """Create a minimal synthetic face-like image.
 
-    Generates a 300×300 image with an oval face shape, eyes, nose,
+    Generates a 300x300 image with an oval face shape, eyes, nose,
     and mouth. This is enough to verify pipeline wiring but may not
     pass SCRFD detection (which expects real facial features).
 

@@ -7,16 +7,15 @@ augmentation for robustness, and embedding extraction.
 
 import os
 import sys
-import numpy as np
-from PIL import Image
-from typing import List, Tuple, Optional, Dict
+
 import cv2
+import numpy as np
 
 # Add src to path to import SCRFD detector
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 try:
-    from detector import SCRFDDetector, DetectedFace
+    from detector import SCRFDDetector
     SCRFD_AVAILABLE = True
 except ImportError:
     SCRFD_AVAILABLE = False
@@ -39,7 +38,7 @@ class FaceAligner:
         [70.7299, 92.2041],  # Right mouth corner
     ], dtype=np.float32)
     
-    def __init__(self, output_size: int = 112, model_path: str = None):
+    def __init__(self, output_size: int = 112, model_path: str | None = None):
         """
         Initialize face aligner.
         
@@ -74,7 +73,7 @@ class FaceAligner:
                 cv2.data.haarcascades + 'haarcascade_eye.xml'
             )
     
-    def _align_with_scrfd(self, image: np.ndarray) -> Optional[np.ndarray]:
+    def _align_with_scrfd(self, image: np.ndarray) -> np.ndarray | None:
         """Align face using SCRFD detector and 5-point landmarks."""
         # Convert RGB to BGR for SCRFD
         bgr_image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
@@ -129,7 +128,7 @@ class FaceAligner:
         
         return aligned
     
-    def _align_with_haar(self, image: np.ndarray) -> Optional[np.ndarray]:
+    def _align_with_haar(self, image: np.ndarray) -> np.ndarray | None:
         """Fallback alignment using Haar cascades (less accurate)."""
         h, w = image.shape[:2]
         gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
@@ -205,7 +204,7 @@ class FaceAligner:
             
             return aligned
     
-    def align(self, image: np.ndarray) -> Optional[np.ndarray]:
+    def align(self, image: np.ndarray) -> np.ndarray | None:
         """
         Align a face image to canonical pose.
         
@@ -235,8 +234,8 @@ class FaceAugmentor:
     def augment_brightness(
         self,
         image: np.ndarray,
-        deltas: List[int] = [-30, -15, 15, 30]
-    ) -> List[np.ndarray]:
+        deltas: list[int] | None = None
+    ) -> list[np.ndarray]:
         """
         Generate brightness variations.
         
@@ -247,6 +246,8 @@ class FaceAugmentor:
         Returns:
             List of brightness-adjusted images
         """
+        if deltas is None:
+            deltas = [-30, -15, 15, 30]
         variants = []
         for delta in deltas:
             adjusted = np.clip(image.astype(np.float32) + delta, 0, 255).astype(np.uint8)
@@ -256,8 +257,8 @@ class FaceAugmentor:
     def augment_contrast(
         self,
         image: np.ndarray,
-        factors: List[float] = [0.8, 1.2]
-    ) -> List[np.ndarray]:
+        factors: list[float] | None = None
+    ) -> list[np.ndarray]:
         """
         Generate contrast variations.
         
@@ -268,6 +269,8 @@ class FaceAugmentor:
         Returns:
             List of contrast-adjusted images
         """
+        if factors is None:
+            factors = [0.8, 1.2]
         variants = []
         for factor in factors:
             adjusted = np.clip(
@@ -280,8 +283,8 @@ class FaceAugmentor:
     def augment_blur(
         self,
         image: np.ndarray,
-        sigmas: List[float] = [0.5, 1.0]
-    ) -> List[np.ndarray]:
+        sigmas: list[float] | None = None
+    ) -> list[np.ndarray]:
         """
         Generate blur variations (simulating motion blur).
         
@@ -294,6 +297,8 @@ class FaceAugmentor:
         """
         from scipy.ndimage import gaussian_filter
         
+        if sigmas is None:
+            sigmas = [0.5, 1.0]
         variants = []
         for sigma in sigmas:
             blurred = gaussian_filter(image.astype(np.float32), sigma=(sigma, sigma, 0))
@@ -305,7 +310,7 @@ class FaceAugmentor:
         image: np.ndarray,
         num_variants: int = 2,
         noise_std: float = 10.0
-    ) -> List[np.ndarray]:
+    ) -> list[np.ndarray]:
         """
         Generate noise variations.
         
@@ -328,8 +333,8 @@ class FaceAugmentor:
         self,
         image: np.ndarray,
         max_variants: int = 10,
-        include_types: List[str] = None
-    ) -> List[Tuple[str, np.ndarray]]:
+        include_types: list[str] | None = None
+    ) -> list[tuple[str, np.ndarray]]:
         """
         Generate all augmentation variants.
         
@@ -475,7 +480,7 @@ class EmbeddingExtractor:
     
     def extract_batch(
         self,
-        images: List[np.ndarray],
+        images: list[np.ndarray],
         normalize: bool = True
     ) -> np.ndarray:
         """
@@ -576,7 +581,7 @@ class FaceProcessor:
         
         return result
 
-    def detect_faces(self, image: np.ndarray) -> List[Dict]:
+    def detect_faces(self, image: np.ndarray) -> list[dict]:
         """
         Detect faces in a BGR image.
         
@@ -616,7 +621,7 @@ class FaceProcessor:
             faces = sorted(faces, key=lambda x: x["score"], reverse=True)
             return faces
 
-    def align_face(self, image: np.ndarray, face: Dict) -> Optional[np.ndarray]:
+    def align_face(self, image: np.ndarray, face: dict) -> np.ndarray | None:
         """
         Align a detected face from a BGR image.
         
@@ -703,7 +708,7 @@ class FaceProcessor:
                 aligned = cv2.resize(face_crop, (self.aligner.output_size, self.aligner.output_size))
                 return aligned
 
-    def extract_embedding(self, aligned_image: np.ndarray) -> Optional[np.ndarray]:
+    def extract_embedding(self, aligned_image: np.ndarray) -> np.ndarray | None:
         """
         Extract face embedding from an aligned face image (RGB).
         

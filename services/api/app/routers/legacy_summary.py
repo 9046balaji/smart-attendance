@@ -1,5 +1,4 @@
 from datetime import date, timedelta
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -8,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..auth import enforce_department_scope, require_role
 from ..database import get_db
 from ..enrollment_sections.enrollment import FAISS_INDEX_PATH, STUDENT_MAP_PATH
-from ..report import generate_summary_report
 from ..rate_limiter import limiter
+from ..report import generate_summary_report
 from ..runtime import get_redis
 from ..schemas import (
     AttendanceAlert,
@@ -34,8 +33,8 @@ async def attendance_summary(
     department: str = Query(..., description="Department code, e.g. AIML"),
     year: int = Query(..., ge=1, le=6, description="Academic year"),
     section: str = Query(..., description="Section letter, e.g. A"),
-    from_date: Optional[date] = Query(None, description="Start date (default: 90 days ago)"),
-    to_date: Optional[date] = Query(None, description="End date (default: today)"),
+    from_date: date | None = Query(None, description="Start date (default: 90 days ago)"),
+    to_date: date | None = Query(None, description="End date (default: today)"),
     current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
     db: AsyncSession = Depends(get_db),
 ):
@@ -93,8 +92,8 @@ async def export_summary_report(
     department: str = Query(...),
     year: int = Query(..., ge=1, le=6),
     section: str = Query(...),
-    from_date: Optional[date] = Query(None),
-    to_date: Optional[date] = Query(None),
+    from_date: date | None = Query(None),
+    to_date: date | None = Query(None),
     current_user=Depends(require_role("superadmin", "admin", "faculty")),
     db: AsyncSession = Depends(get_db),
 ):
@@ -118,12 +117,12 @@ async def export_summary_report(
 
 @router.get("/api/v1/attendance/alerts", response_model=AttendanceAlertResponse)
 async def attendance_alerts(
-    department: Optional[str] = None,
-    year: Optional[int] = Query(None, ge=1, le=6),
-    section: Optional[str] = None,
+    department: str | None = None,
+    year: int | None = Query(None, ge=1, le=6),
+    section: str | None = None,
     threshold: float = Query(75.0, ge=0, le=100),
-    from_date: Optional[date] = None,
-    to_date: Optional[date] = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
     current_user=Depends(require_role("superadmin", "admin", "faculty")),
     db: AsyncSession = Depends(get_db),
 ):
@@ -184,6 +183,6 @@ async def download_student_map(current_user=Depends(require_role("superadmin", "
     path = STUDENT_MAP_PATH
     if not path.exists():
         raise HTTPException(404, "Student map not found. Enroll students first.")
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         data = _json.load(f)
     return JSONResponse(content=data)

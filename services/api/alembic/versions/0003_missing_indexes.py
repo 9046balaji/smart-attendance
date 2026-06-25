@@ -4,15 +4,15 @@ Revision ID: 0008_missing_indexes
 Revises: 0007_guardians_unique_student_relationship
 Create Date: 2026-03-22
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 from alembic import op
 from sqlalchemy import text
 
 revision: str = "0008_missing_indexes"
-down_revision: Union[str, None] = "0007_guardians_unique_student_relationship"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = "0007_guardians_unique_student_relationship"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def _table_exists(table_name: str) -> bool:

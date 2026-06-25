@@ -16,9 +16,7 @@ Health Categories:
 
 import logging
 from dataclasses import dataclass
-from typing import Optional, List, Dict
 from enum import Enum
-
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +138,7 @@ class HealthCheckResult:
 class HealthReport:
     """Complete health assessment snapshot."""
     overall_status: HealthStatus
-    checks: List[HealthCheckResult]
+    checks: list[HealthCheckResult]
     timestamp: str
     batch_id: str
     students_processed: int
@@ -154,12 +152,12 @@ class HealthMonitor:
     for operator alerting and dashboard display.
     """
     
-    def __init__(self, config: Optional[HealthCheckConfig] = None):
+    def __init__(self, config: HealthCheckConfig | None = None):
         self.config = config or HealthCheckConfig()
     
     def check_batch_health(
         self,
-        batch_metrics: Dict,
+        batch_metrics: dict,
         batch_id: str,
         students_processed: int,
         enrollment_success_count: int,
@@ -175,7 +173,7 @@ class HealthMonitor:
         Returns:
             HealthReport with overall status and per-check results
         """
-        checks: List[HealthCheckResult] = []
+        checks: list[HealthCheckResult] = []
         overall_worst_status = HealthStatus.HEALTHY
         
         # Enrollment health
@@ -222,7 +220,7 @@ class HealthMonitor:
     
     @staticmethod
     def _check_threshold(
-        metrics: Dict,
+        metrics: dict,
         threshold: HealthThreshold,
     ) -> HealthCheckResult:
         """Evaluate a single metric against a threshold."""
@@ -245,23 +243,22 @@ class HealthMonitor:
             else:
                 status = HealthStatus.HEALTHY
                 message = f"{threshold.name} = {metric_value:.4f} ✓"
+        # For lower-is-better: critical if value > critical_threshold
+        elif metric_value > threshold.critical_threshold:
+            status = HealthStatus.CRITICAL
+            message = (
+                f"{threshold.name} = {metric_value:.4f} "
+                f"(critical threshold: {threshold.critical_threshold})"
+            )
+        elif metric_value > threshold.warning_threshold:
+            status = HealthStatus.DEGRADED
+            message = (
+                f"{threshold.name} = {metric_value:.4f} "
+                f"(warning threshold: {threshold.warning_threshold})"
+            )
         else:
-            # For lower-is-better: critical if value > critical_threshold
-            if metric_value > threshold.critical_threshold:
-                status = HealthStatus.CRITICAL
-                message = (
-                    f"{threshold.name} = {metric_value:.4f} "
-                    f"(critical threshold: {threshold.critical_threshold})"
-                )
-            elif metric_value > threshold.warning_threshold:
-                status = HealthStatus.DEGRADED
-                message = (
-                    f"{threshold.name} = {metric_value:.4f} "
-                    f"(warning threshold: {threshold.warning_threshold})"
-                )
-            else:
-                status = HealthStatus.HEALTHY
-                message = f"{threshold.name} = {metric_value:.4f} ✓"
+            status = HealthStatus.HEALTHY
+            message = f"{threshold.name} = {metric_value:.4f} ✓"
         
         return HealthCheckResult(
             check_name=threshold.name,
@@ -274,7 +271,7 @@ class HealthMonitor:
         )
     
     @staticmethod
-    def _compute_quality_metrics(batch_metrics: Dict) -> Dict:
+    def _compute_quality_metrics(batch_metrics: dict) -> dict:
         """Compute derived quality metrics."""
         quality = batch_metrics.get("quality", {})
         total_quality_checks = (
@@ -301,7 +298,7 @@ class HealthMonitor:
         }
     
     @staticmethod
-    def _compute_performance_metrics(batch_metrics: Dict) -> Dict:
+    def _compute_performance_metrics(batch_metrics: dict) -> dict:
         """Compute derived performance metrics."""
         enrollment = batch_metrics.get("enrollment", {})
         tiers = batch_metrics.get("tiers", {})

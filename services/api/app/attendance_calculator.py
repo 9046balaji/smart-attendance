@@ -16,7 +16,6 @@ import logging
 from collections import defaultdict
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Optional
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -60,10 +59,10 @@ class AttendanceCalculator:
         dept_id: int,
         year: int,
         section: str,
-        from_date: Optional[date] = None,
-        to_date: Optional[date] = None,
-        semester: Optional[int] = None,
-        student_ids: Optional[list[str]] = None,
+        from_date: date | None = None,
+        to_date: date | None = None,
+        semester: int | None = None,
+        student_ids: list[str] | None = None,
     ):
         """Return aggregated stats for students x subjects x session_type in one query."""
         params: dict = {
@@ -184,15 +183,15 @@ class AttendanceCalculator:
         )
 
     # ──────────────────────────────────────────────────────────────────────
-    #  Single student × single subject
+    #  Single student x single subject
     # ──────────────────────────────────────────────────────────────────────
 
     async def get_student_subject_summary(
         self,
         student_id: str,
         subject_id: int,
-        from_date: Optional[date] = None,
-        to_date: Optional[date] = None,
+        from_date: date | None = None,
+        to_date: date | None = None,
         include_od: bool = True,
         include_condonation: bool = True,
     ) -> SubjectAttendanceSummary:
@@ -269,15 +268,15 @@ class AttendanceCalculator:
         return summary
 
     # ──────────────────────────────────────────────────────────────────────
-    #  Single student × all subjects
+    #  Single student x all subjects
     # ──────────────────────────────────────────────────────────────────────
 
     async def get_student_full_summary(
         self,
         student_id: str,
         semester: int,
-        from_date: Optional[date] = None,
-        to_date: Optional[date] = None,
+        from_date: date | None = None,
+        to_date: date | None = None,
     ) -> list[SubjectAttendanceSummary]:
         """Return summaries for ALL subjects for a student in a semester."""
         stu = await self.db.execute(
@@ -339,8 +338,8 @@ class AttendanceCalculator:
         year: int,
         section: str,
         semester: int,
-        from_date: Optional[date] = None,
-        to_date: Optional[date] = None,
+        from_date: date | None = None,
+        to_date: date | None = None,
     ) -> list[StudentSectionRow]:
         """Return per-student per-subject attendance for a section."""
 
@@ -445,11 +444,11 @@ class AttendanceCalculator:
 
     async def get_defaulter_list(
         self,
-        department_code: Optional[str] = None,
-        year: Optional[int] = None,
-        section: Optional[str] = None,
+        department_code: str | None = None,
+        year: int | None = None,
+        section: str | None = None,
         threshold: float = 75.0,
-        semester: Optional[int] = None,
+        semester: int | None = None,
     ) -> list[DefaulterRecord]:
         """Return students below threshold, sorted by overall % ascending."""
 

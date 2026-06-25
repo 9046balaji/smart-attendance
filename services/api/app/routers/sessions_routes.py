@@ -1,5 +1,4 @@
 from datetime import date
-from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -17,11 +16,11 @@ router = APIRouter(tags=["Sessions"])
 
 @router.get("/api/v1/sessions", response_model=list[SessionOut])
 async def list_sessions(
-    room_id: Optional[str] = None,
-    target_date: Optional[date] = Query(None, alias="date"),
-    department: Optional[str] = None,
-    year: Optional[int] = None,
-    section: Optional[str] = None,
+    room_id: str | None = None,
+    target_date: date | None = Query(None, alias="date"),
+    department: str | None = None,
+    year: int | None = None,
+    section: str | None = None,
     limit: int = Query(default=50, le=200),
     offset: int = 0,
     current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),

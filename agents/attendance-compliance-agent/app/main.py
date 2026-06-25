@@ -1,6 +1,7 @@
 import sys
-from pathlib import Path
 from contextlib import asynccontextmanager
+from pathlib import Path
+
 from fastapi import FastAPI
 
 # Add root to path for smartclass_common imports
@@ -12,14 +13,14 @@ logger = setup_agent_logging("attendance_compliance_agent")
 
 from .models import init_db
 from .routers import (
+    attendance,
+    condonation_routes,
+    holidays_routes,
+    od_routes,
+    reports_routes,
     students,
     subjects,
     timetable_routes,
-    attendance,
-    od_routes,
-    condonation_routes,
-    holidays_routes,
-    reports_routes,
 )
 
 

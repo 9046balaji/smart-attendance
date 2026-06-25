@@ -1,20 +1,19 @@
 """Condonation process endpoints."""
 
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..models import get_db, CondonationStatus
 from ..condonation import (
-    create_condonation_request,
     approve_condonation,
-    reject_condonation,
-    pay_condonation_fee,
-    get_condonation_requests,
+    create_condonation_request,
     get_condonation,
+    get_condonation_requests,
+    pay_condonation_fee,
+    reject_condonation,
 )
+from ..models import CondonationStatus, get_db
 
 router = APIRouter(prefix="/condonation", tags=["Condonation"])
 
@@ -83,11 +82,11 @@ def pay_fee(request_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.get("/", response_model=List[CondonationOut])
+@router.get("/", response_model=list[CondonationOut])
 def list_cond(
-    student_id: str = None,
-    subject_code: str = None,
-    status: str = None,
+    student_id: str | None = None,
+    subject_code: str | None = None,
+    status: str | None = None,
     db: Session = Depends(get_db),
 ):
     st = CondonationStatus(status) if status else None

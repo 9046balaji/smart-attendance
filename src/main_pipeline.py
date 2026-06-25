@@ -9,11 +9,12 @@ import signal
 import time
 import uuid
 from datetime import datetime
-from typing import Optional
 
+import cv2
+import numpy as np
 import yaml
 
-from capture import MultiCameraCapture, Frame
+from capture import Frame, MultiCameraCapture
 from detector import SCRFDDetector
 from edge_metrics import (
     start_metrics_server,
@@ -22,17 +23,15 @@ from edge_metrics import (
 )
 from event_sender import AttendanceEvent, EventSender
 from face_align import align_face
+from face_enhance import enhance_face as _enhance_face
 from face_quality import FaceQualityScorer
 from faiss_search import FAISSIndex
+from identity_evidence_engine import IdentityEvidenceEngine
+from liveness import TemporalLivenessChecker
 from recognizer import MobileFaceNetRecognizer
 from review_queue import ReviewQueue
 from tracker import ByteTracker
-from identity_evidence_engine import IdentityEvidenceEngine
-from liveness import TemporalLivenessChecker
 
-import cv2
-import numpy as np
-from face_enhance import enhance_face as _enhance_face
 logger = logging.getLogger(__name__)
 
 
@@ -43,7 +42,7 @@ class TimetableSession:
         self._cfg = timetable_cfg
         self._enabled = timetable_cfg.get("enabled", False)
 
-    def current_session(self) -> Optional[dict]:
+    def current_session(self) -> dict | None:
         if not self._enabled:
             # Q-5 fix: stable session_id for the whole day in FREE_RUN mode
             session_date = datetime.now().strftime("%Y-%m-%d")
@@ -182,7 +181,7 @@ class CameraPipeline:
         self._last_recognition_ts = 0.0
         self._last_activity_ts = time.time()
 
-    def process(self, frame: Frame, session: Optional[dict]) -> dict:
+    def process(self, frame: Frame, session: dict | None) -> dict:
         self._frame_num += 1
         now = time.time()
 
@@ -328,7 +327,7 @@ class CameraPipeline:
                 # Issue #1 defensive check: ensure alignment prior to zipping
                 assert len(candidate_tracks) == len(batch_results), "Track and batch result lengths diverged"
 
-                for i, (track, result) in enumerate(zip(candidate_tracks, batch_results)):
+                for i, (track, result) in enumerate(zip(candidate_tracks, batch_results, strict=False)):
                     track.last_attempt_ts = now
                     if not result.candidates:
                         track.failed_attempts += 1
@@ -516,7 +515,7 @@ class EdgePipeline:
     """Top-level pipeline coordinator for one edge node."""
 
     def __init__(self, config_path: str):
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             self._cfg = yaml.safe_load(f)
 
         id_file = self._cfg["device"].get("id_file", "/opt/smartclass/config/device_id.txt")
@@ -696,7 +695,7 @@ class EdgePipeline:
     @staticmethod
     def _load_device_id(id_file: str) -> str:
         if os.path.exists(id_file):
-            with open(id_file, "r", encoding="utf-8") as f:
+            with open(id_file, encoding="utf-8") as f:
                 return f.read().strip()
 
         device_id = "EDGE-" + str(uuid.uuid4())[:8].upper()

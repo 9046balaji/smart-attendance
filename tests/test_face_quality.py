@@ -2,6 +2,7 @@
 
 import os
 import sys
+
 import numpy as np
 import pytest
 
@@ -10,7 +11,7 @@ SRC_ROOT = os.path.join(PROJECT_ROOT, "src")
 if SRC_ROOT not in sys.path:
     sys.path.insert(0, SRC_ROOT)
 
-from face_quality import FaceQualityScorer, FaceQualityResult
+from face_quality import FaceQualityScorer
 
 
 @pytest.fixture

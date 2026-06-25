@@ -14,11 +14,11 @@ Metrics:
   - lighting_score: Brightness distribution penalty
 """
 
-import cv2
-import numpy as np
 import logging
 from dataclasses import dataclass
-from typing import Optional
+
+import cv2
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -70,8 +70,8 @@ class FaceQualityScorer:
 
     def score(self,
               aligned_crop: np.ndarray,
-              bbox: Optional[np.ndarray] = None,
-              kps: Optional[np.ndarray] = None) -> FaceQualityResult:
+              bbox: np.ndarray | None = None,
+              kps: np.ndarray | None = None) -> FaceQualityResult:
         """
         Compute composite quality score for an aligned face crop.
 
@@ -133,7 +133,7 @@ class FaceQualityScorer:
         score = (laplacian_var - self._BLUR_LOW) / (self._BLUR_HIGH - self._BLUR_LOW)
         return float(np.clip(score, 0.0, 1.0))
 
-    def _compute_size_score(self, bbox: Optional[np.ndarray]) -> tuple[float, int]:
+    def _compute_size_score(self, bbox: np.ndarray | None) -> tuple[float, int]:
         """Score face size from bbox width."""
         if bbox is None:
             return 0.5, 64  # Unknown size, assume medium
@@ -150,8 +150,8 @@ class FaceQualityScorer:
         return float(np.clip(score, 0.0, 1.0)), face_px
 
     def _compute_pose_score(self,
-                            bbox: Optional[np.ndarray],
-                            kps: Optional[np.ndarray]) -> float:
+                            bbox: np.ndarray | None,
+                            kps: np.ndarray | None) -> float:
         """Score face pose using eye alignment and nose symmetry."""
         if kps is None or bbox is None:
             return 0.5  # Unknown pose, assume medium

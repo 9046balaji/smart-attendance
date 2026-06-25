@@ -282,7 +282,7 @@ def _validate_config(config: dict) -> None:
         if k > 10:
             logger.warning(
                 "sub_center.k=%d is unusually high (typical: 3). "
-                "This will increase FAISS bundle size by %d× and search time.",
+                "This will increase FAISS bundle size by %dx and search time.",
                 k, k,
             )
         max_iter = sub_center.get("max_iterations", 20)
@@ -299,7 +299,7 @@ def _validate_config(config: dict) -> None:
             raise ValueError(f"hnsw.M must be an integer >= 2, got {m_val}")
         if m_val > 128:
             logger.warning(
-                "hnsw.M=%d is unusually high (typical: 16–64). "
+                "hnsw.M=%d is unusually high (typical: 16-64). "
                 "This increases RAM usage significantly.", m_val,
             )
         ef_construction = hnsw.get("efConstruction", 200)
@@ -361,7 +361,7 @@ def load_config(config_path: str) -> dict:
         raise FileNotFoundError(f"Config file not found: {config_path}")
 
     try:
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             user_config = yaml.safe_load(f) or {}
     except yaml.YAMLError as e:
         raise yaml.YAMLError(f"Failed to parse config file {config_path}: {e}") from e

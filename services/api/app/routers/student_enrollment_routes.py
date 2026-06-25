@@ -1,10 +1,10 @@
-from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import require_role, write_audit_log
+from ..database import get_db
 from ..enrollment_sections.enrollment import (
     bulk_upsert_students,
     parse_student_csv,
@@ -18,7 +18,6 @@ from ..schemas import (
     StudentOutEnhanced,
     StudentStats,
 )
-from ..database import get_db
 
 router = APIRouter(tags=["Enrollment"])
 
@@ -237,11 +236,11 @@ async def student_stats(
 
 @router.get("/api/v1/students", response_model=list[StudentOutEnhanced])
 async def list_students(
-    search: Optional[str] = None,
-    department: Optional[str] = None,
-    year: Optional[int] = None,
-    section: Optional[str] = None,
-    has_embedding: Optional[bool] = None,
+    search: str | None = None,
+    department: str | None = None,
+    year: int | None = None,
+    section: str | None = None,
+    has_embedding: bool | None = None,
     current_user=Depends(require_role("superadmin", "admin", "faculty")),
     is_active: bool = True,
     limit: int = Query(default=200, le=1000),

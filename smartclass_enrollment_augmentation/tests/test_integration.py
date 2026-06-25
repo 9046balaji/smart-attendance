@@ -13,7 +13,6 @@ import tempfile
 
 import numpy as np
 import pytest
-from unittest.mock import MagicMock, patch, PropertyMock
 
 try:
     import faiss
@@ -218,5 +217,5 @@ class TestCSVParsing:
                 writer.writerow(["name", "roll_number"])  # missing student_id, photo_path
                 writer.writerow(["Test", "22CS001"])
 
-            with pytest.raises(ValueError, match="required columns"):
+            with pytest.raises(ValueError, match=r"required columns"):
                 list(load_student_csv(csv_path))

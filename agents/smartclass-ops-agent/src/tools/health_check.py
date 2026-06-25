@@ -1,6 +1,8 @@
-import subprocess
 import json
+import subprocess
+
 from smolagents import Tool
+
 
 class HealthCheckTool(Tool):
     name = "health_check"
@@ -23,7 +25,6 @@ Returns status of each service with diagnostics."""
     output_type = "string"
 
     def forward(self, target: str = "all", host: str = "localhost") -> str:
-        import requests
 
         host = host or "localhost"
         target = (target or "all").strip().lower()
@@ -40,7 +41,7 @@ Returns status of each service with diagnostics."""
 
         if target == "all":
             results.append("🏥 **SmartClass System Health Check**\n")
-            for name, check_fn in checks.items():
+            for _name, check_fn in checks.items():
                 results.append(check_fn())
         elif target in checks:
             results.append(checks[target]())
@@ -67,7 +68,7 @@ Returns status of each service with diagnostics."""
         except requests.Timeout:
             return f"⚠️ **{name}**: Timeout (>5s)"
         except Exception as e:
-            return f"❌ **{name}**: {str(e)}"
+            return f"❌ **{name}**: {e!s}"
 
     def _check_redis(self, host: str) -> str:
         try:
@@ -76,13 +77,13 @@ Returns status of each service with diagnostics."""
                 capture_output=True, text=True, timeout=5
             )
             if "PONG" in result.stdout:
-                return f"✅ **Redis**: PONG (healthy)"
+                return "✅ **Redis**: PONG (healthy)"
             else:
                 return f"❌ **Redis**: {result.stdout.strip() or result.stderr.strip()}"
         except FileNotFoundError:
             return "⚠️ **Redis**: redis-cli not available, cannot check"
         except Exception as e:
-            return f"❌ **Redis**: {str(e)}"
+            return f"❌ **Redis**: {e!s}"
 
     def _check_postgres(self, host: str) -> str:
         try:
@@ -91,10 +92,10 @@ Returns status of each service with diagnostics."""
                 capture_output=True, text=True, timeout=5
             )
             if result.returncode == 0:
-                return f"✅ **PostgreSQL**: Accepting connections"
+                return "✅ **PostgreSQL**: Accepting connections"
             else:
                 return f"❌ **PostgreSQL**: {result.stdout.strip() or result.stderr.strip()}"
         except FileNotFoundError:
             return "⚠️ **PostgreSQL**: pg_isready not available, cannot check"
         except Exception as e:
-            return f"❌ **PostgreSQL**: {str(e)}"
+            return f"❌ **PostgreSQL**: {e!s}"

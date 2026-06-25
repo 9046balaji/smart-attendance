@@ -7,7 +7,7 @@ valid single-face captures are below the required minimum.
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 import cv2
 import numpy as np

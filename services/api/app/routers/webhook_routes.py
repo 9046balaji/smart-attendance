@@ -1,6 +1,5 @@
-from datetime import date, datetime, time, timedelta
 import hashlib
-from typing import Optional
+from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import text
@@ -12,11 +11,11 @@ from ..auth import (
     verify_event_signature,
     write_audit_log,
 )
+from ..config import settings
 from ..database import get_db
 from ..rate_limiter import limiter
 from ..report import generate_xlsx
 from ..runtime import get_redis
-from ..config import settings
 from ..schemas import (
     AttendanceEventIn,
     AttendanceEventOut,
@@ -119,11 +118,11 @@ async def receive_event(
 
 @router.get("/api/v1/attendance/events", response_model=list[AttendanceEventOut])
 async def list_events(
-    date_from: Optional[date] = None,
-    date_to: Optional[date] = None,
-    room_id: Optional[str] = None,
-    student_id: Optional[str] = None,
-    session_id: Optional[str] = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    room_id: str | None = None,
+    student_id: str | None = None,
+    session_id: str | None = None,
     limit: int = Query(default=200, le=1000),
     offset: int = 0,
     current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
@@ -170,10 +169,10 @@ async def list_events(
 
 @router.get("/api/v1/attendance/report")
 async def download_report(
-    date_from: Optional[date] = None,
-    date_to: Optional[date] = None,
-    room_id: Optional[str] = None,
-    session_id: Optional[str] = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    room_id: str | None = None,
+    session_id: str | None = None,
     current_user=Depends(require_role("superadmin", "admin", "faculty")),
     db: AsyncSession = Depends(get_db),
 ):

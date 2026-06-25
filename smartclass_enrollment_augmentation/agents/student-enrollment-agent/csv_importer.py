@@ -6,10 +6,9 @@ Validates format, checks for duplicates, and prepares data
 for enrollment processing.
 """
 
-import os
 import csv
 import json
-from typing import List, Dict, Optional, Tuple
+import os
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -21,11 +20,11 @@ class StudentRecord:
     name: str
     branch: str
     section: str
-    roll_number: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
-    semester: Optional[str] = None
-    year: Optional[str] = None
+    roll_number: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    semester: str | None = None
+    year: str | None = None
     row_number: int = 0
 
 
@@ -35,9 +34,9 @@ class ImportResult:
     success: bool
     total_rows: int
     valid_students: int
-    errors: List[str]
-    warnings: List[str]
-    students: List[StudentRecord]
+    errors: list[str]
+    warnings: list[str]
+    students: list[StudentRecord]
     file_path: str
 
 
@@ -64,7 +63,7 @@ class CSVImporter:
         """Initialize CSV importer."""
         pass
     
-    def validate_format(self, file_path: str) -> Tuple[bool, List[str]]:
+    def validate_format(self, file_path: str) -> tuple[bool, list[str]]:
         """
         Validate CSV file format.
         
@@ -83,7 +82,7 @@ class CSVImporter:
             errors.append("File must have .csv extension")
         
         try:
-            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            with open(file_path, encoding='utf-8', errors='ignore') as f:
                 reader = csv.DictReader(f)
                 columns = reader.fieldnames or []
                 
@@ -94,12 +93,12 @@ class CSVImporter:
                 
                 # Check if file is empty
                 try:
-                    first_row = next(reader)
+                    next(reader)
                 except StopIteration:
                     errors.append("CSV file is empty (no data rows)")
         
         except Exception as e:
-            errors.append(f"Error reading CSV: {str(e)}")
+            errors.append(f"Error reading CSV: {e!s}")
         
         return len(errors) == 0, errors
     
@@ -107,7 +106,7 @@ class CSVImporter:
         self,
         file_path: str,
         check_duplicates: bool = True,
-        existing_ids: Optional[set] = None,
+        existing_ids: set | None = None,
     ) -> ImportResult:
         """
         Import students from CSV file.
@@ -142,7 +141,7 @@ class CSVImporter:
             existing_ids = set()
         
         try:
-            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            with open(file_path, encoding='utf-8', errors='ignore') as f:
                 reader = csv.DictReader(f)
                 rows = list(reader)
                 total_rows = len(rows)
@@ -225,7 +224,7 @@ class CSVImporter:
                 success=False,
                 total_rows=0,
                 valid_students=0,
-                errors=[f"Error reading CSV: {str(e)}"],
+                errors=[f"Error reading CSV: {e!s}"],
                 warnings=[],
                 students=[],
                 file_path=file_path,
@@ -245,7 +244,7 @@ class CSVImporter:
             return set()
         
         try:
-            with open(student_map_path, 'r') as f:
+            with open(student_map_path) as f:
                 student_map = json.load(f)
             
             students = student_map.get("students", [])
@@ -256,7 +255,7 @@ class CSVImporter:
     
     def export_to_json(
         self,
-        students: List[StudentRecord],
+        students: list[StudentRecord],
         output_path: str,
     ) -> bool:
         """
@@ -297,7 +296,7 @@ class CSVImporter:
         except Exception:
             return False
     
-    def get_statistics(self, students: List[StudentRecord]) -> Dict:
+    def get_statistics(self, students: list[StudentRecord]) -> dict:
         """
         Get statistics about imported students.
         

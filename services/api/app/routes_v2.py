@@ -6,7 +6,6 @@ Mounts under the main FastAPI app. All write endpoints require admin/superadmin 
 
 import logging
 from datetime import date
-from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -291,18 +290,18 @@ async def face_enroll_v2(
 
 @router.get("/api/v1/students", response_model=list[StudentV2Out])
 async def get_students_v2(
-    department_code: Optional[str] = None,
-    year: Optional[int] = None,
-    section: Optional[str] = None,
-    is_active: Optional[bool] = None,
-    search: Optional[str] = None,
+    department_code: str | None = None,
+    year: int | None = None,
+    section: str | None = None,
+    is_active: bool | None = None,
+    search: str | None = None,
     limit: int = Query(default=50, le=500),
     offset: int = Query(default=0, ge=0),
     current_user=Depends(require_role("superadmin", "admin", "faculty")),
     db: AsyncSession = Depends(get_db),
 ):
     """Paginated student list with filters. search matches student_id or name."""
-    rows, total = await list_students_v2(
+    rows, _total = await list_students_v2(
         db,
         department_code=department_code,
         year=year,
@@ -405,9 +404,9 @@ async def import_holidays_endpoint(
 
 @router.get("/api/v1/holidays", response_model=list[HolidayOut])
 async def get_holidays(
-    campus_id: Optional[int] = None,
-    from_date: Optional[date] = None,
-    to_date: Optional[date] = None,
+    campus_id: int | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):

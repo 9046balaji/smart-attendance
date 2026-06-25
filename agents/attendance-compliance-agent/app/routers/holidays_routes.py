@@ -1,14 +1,13 @@
 """Holiday calendar endpoints."""
 
 from datetime import date
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..models import get_db, HolidayType
-from ..holidays import add_holiday, remove_holiday, list_holidays
+from ..holidays import add_holiday, list_holidays, remove_holiday
+from ..models import HolidayType, get_db
 
 router = APIRouter(prefix="/holidays", tags=["Holidays"])
 
@@ -42,11 +41,11 @@ def create(data: HolidayCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.get("/", response_model=List[HolidayOut])
+@router.get("/", response_model=list[HolidayOut])
 def get_list(
-    date_from: str = None,
-    date_to: str = None,
-    type: str = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    type: str | None = None,
     db: Session = Depends(get_db),
 ):
     dfrom = date.fromisoformat(date_from) if date_from else None

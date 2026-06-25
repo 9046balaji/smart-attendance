@@ -13,18 +13,16 @@ Examples:
 from __future__ import annotations
 
 import argparse
-import os
 import shlex
 import subprocess
 import sys
-from typing import List
 
 
-def _run(cmd: List[str]) -> int:
+def _run(cmd: list[str]) -> int:
     return subprocess.call(cmd)
 
 
-def _as_cli(cmd: List[str]) -> str:
+def _as_cli(cmd: list[str]) -> str:
     return " ".join(shlex.quote(c) for c in cmd)
 
 
@@ -78,7 +76,7 @@ def main() -> None:
         setup_cmd.append("--write-config")
 
     # 2) Build enroll command.
-    enroll_cmd: List[str] = [
+    enroll_cmd: list[str] = [
         sys.executable,
         "enroll.py",
         "--config",

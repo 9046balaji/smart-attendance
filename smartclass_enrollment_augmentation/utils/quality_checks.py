@@ -12,7 +12,6 @@ Quality gates implemented:
 """
 
 import logging
-from typing import Optional
 
 import cv2
 import numpy as np
@@ -161,7 +160,7 @@ def _compute_ear(landmarks: list, eye_indices: list) -> float:
 
     EAR = (||p2 - p6|| + ||p3 - p5||) / (2 * ||p1 - p4||)
 
-    A fully open eye yields EAR ≈ 0.25–0.35.
+    A fully open eye yields EAR ≈ 0.25-0.35.
     A closed eye (blink) yields EAR < 0.20.
 
     Args:
@@ -191,7 +190,7 @@ def _compute_ear(landmarks: list, eye_indices: list) -> float:
     return (v1 + v2) / (2.0 * h)
 
 
-def _check_mouth_visibility(landmarks: list, h: int, w: int) -> Optional[str]:
+def _check_mouth_visibility(landmarks: list, h: int, w: int) -> str | None:
     """Check if mouth region is visible (not occluded by mask/hand).
 
     Uses the vertical spread of lip landmarks relative to face height.
@@ -435,7 +434,7 @@ def _check_pose_mediapipe(img: np.ndarray) -> dict:
 
     # Convert rotation vector to Euler angles
     rotation_mat, _ = cv2.Rodrigues(rotation_vec)
-    pose_mat = cv2.hconcat([rotation_mat, np.zeros((3, 1))])
+    cv2.hconcat([rotation_mat, np.zeros((3, 1))])
     _, _, _, _, _, _, euler_angles = cv2.decomposeProjectionMatrix(
         cv2.hconcat([rotation_mat, np.zeros((3, 1), dtype=np.float64)])
     )

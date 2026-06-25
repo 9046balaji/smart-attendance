@@ -7,13 +7,10 @@ Ensures face embeddings are never stored in plaintext on disk.
 
 import os
 import secrets
-from pathlib import Path
-from typing import Optional, Tuple
 
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from cryptography.hazmat.primitives import hashes
-
 
 KEY_LOCATIONS = [
     "/dev/shm/faiss.key",
@@ -26,7 +23,7 @@ def generate_key() -> bytes:
     return AESGCM.generate_key(bit_length=256)
 
 
-def derive_key_from_passphrase(passphrase: str, salt: Optional[bytes] = None) -> Tuple[bytes, bytes]:
+def derive_key_from_passphrase(passphrase: str, salt: bytes | None = None) -> tuple[bytes, bytes]:
     if salt is None:
         salt = secrets.token_bytes(16)
     kdf = PBKDF2HMAC(
@@ -80,7 +77,7 @@ def decrypt_to_memory(file_path: str, key: bytes) -> bytes:
     return decrypt_bytes(blob, key)
 
 
-def load_key(key_path: Optional[str] = None) -> bytes:
+def load_key(key_path: str | None = None) -> bytes:
     if key_path and os.path.exists(key_path):
         with open(key_path, 'rb') as f:
             return f.read()
@@ -96,7 +93,7 @@ def load_key(key_path: Optional[str] = None) -> bytes:
     )
 
 
-def save_key(key: bytes, path: Optional[str] = None) -> str:
+def save_key(key: bytes, path: str | None = None) -> str:
     if path is None:
         path = "/dev/shm/faiss.key" if os.path.isdir("/dev/shm") else "data/faiss.key.tmp"
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)

@@ -1,16 +1,17 @@
-import time
-import numpy as np
-import sys
 import os
-import json
+import sys
+import time
+
+import numpy as np
 
 # Add project root to sys.path
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
+from smartclass_common.crypto import decrypt_bytes, encrypt_bytes
 from smartclass_common.faiss_search import FAISSIndex
-from smartclass_common.crypto import encrypt_bytes, decrypt_bytes
+
 
 def benchmark_faiss():
     print("\n--- FAISS Search Benchmarks ---")
@@ -74,7 +75,7 @@ def benchmark_crypto():
     
     start = time.time()
     for _ in range(1000):
-        decrypted = decrypt_bytes(encrypted, key)
+        decrypt_bytes(encrypted, key)
     dec_time = time.time() - start
     print(f"Decrypt 1,000 times: {dec_time:.4f}s")
 

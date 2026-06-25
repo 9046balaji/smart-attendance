@@ -7,10 +7,10 @@ Standardized for use across all agents.
 
 import os
 import secrets
-from typing import Optional, Tuple
+
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from cryptography.hazmat.primitives import hashes
 
 NONCE_SIZE = 12
 
@@ -24,7 +24,7 @@ def generate_key() -> bytes:
     """Generate a new AES-256 key (32 bytes)."""
     return AESGCM.generate_key(bit_length=256)
 
-def derive_key_from_passphrase(passphrase: str, salt: Optional[bytes] = None) -> Tuple[bytes, bytes]:
+def derive_key_from_passphrase(passphrase: str, salt: bytes | None = None) -> tuple[bytes, bytes]:
     """Derive a 32-byte key from a passphrase using PBKDF2."""
     if salt is None:
         salt = secrets.token_bytes(16)
@@ -68,7 +68,7 @@ def decrypt_to_memory(file_path: str, key: bytes) -> bytes:
         payload = f.read()
     return decrypt_bytes(payload, key)
 
-def load_key(key_path: Optional[str] = None) -> bytes:
+def load_key(key_path: str | None = None) -> bytes:
     """
     Attempt to load a 32-byte encryption key from various sources:
     1. Explicit path
@@ -98,7 +98,7 @@ def load_key(key_path: Optional[str] = None) -> bytes:
         f"No encryption key found. Searched: {KEY_LOCATIONS} and FAISS_ENCRYPTION_KEY."
     )
 
-def save_key(key: bytes, path: Optional[str] = None) -> str:
+def save_key(key: bytes, path: str | None = None) -> str:
     """Save key to disk with restricted permissions."""
     if path is None:
         path = "/dev/shm/faiss.key" if os.path.isdir("/dev/shm") else "data/faiss.key.tmp"

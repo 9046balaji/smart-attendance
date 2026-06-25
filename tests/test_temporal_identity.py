@@ -4,7 +4,6 @@ import os
 import sys
 
 import numpy as np
-import pytest
 
 PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..")
 SRC_ROOT = os.path.join(PROJECT_ROOT, "src")
@@ -30,7 +29,7 @@ def _make_track(track_id: int = 1) -> Track:
 def test_single_vote_does_not_confirm() -> None:
     track = _make_track()
     track.add_candidate_vote("STU001", "Alice", 0.65, 0.15, 0.80)
-    confirmed, sid, sname, avg_sim, avg_margin = track.evaluate_identity(
+    confirmed, sid, _sname, _avg_sim, _avg_margin = track.evaluate_identity(
         min_confirm_frames=3
     )
     assert not confirmed
@@ -61,7 +60,7 @@ def test_five_votes_confirm_with_higher_confidence() -> None:
     for s in sims:
         track.add_candidate_vote("STU002", "Bob", s, 0.12, 0.90)
 
-    confirmed, sid, sname, avg_sim, _ = track.evaluate_identity(
+    confirmed, sid, _sname, avg_sim, _ = track.evaluate_identity(
         min_confirm_frames=3,
         final_similarity_threshold=0.55,
     )
@@ -81,7 +80,7 @@ def test_unstable_votes_do_not_confirm() -> None:
     track.add_candidate_vote("STU001", "Alice", 0.61, 0.11, 0.80)
     track.add_candidate_vote("STU003", "Carol", 0.59, 0.09, 0.80)
 
-    confirmed, sid, sname, avg_sim, avg_margin = track.evaluate_identity(
+    confirmed, _sid, _sname, _avg_sim, _avg_margin = track.evaluate_identity(
         min_confirm_frames=3,
         id_stability_ratio=0.70,
     )
@@ -95,7 +94,7 @@ def test_dominant_id_with_minority_noise_confirms() -> None:
         track.add_candidate_vote("STU001", "Alice", 0.65, 0.15, 0.85)
     track.add_candidate_vote("STU002", "Bob", 0.55, 0.08, 0.70)
 
-    confirmed, sid, sname, avg_sim, avg_margin = track.evaluate_identity(
+    confirmed, sid, _sname, _avg_sim, _avg_margin = track.evaluate_identity(
         min_confirm_frames=3,
         final_similarity_threshold=0.55,
         final_margin_threshold=0.05,
@@ -167,7 +166,7 @@ def test_borderline_returns_partial_stats() -> None:
     for _ in range(3):
         track.add_candidate_vote("STU001", "Alice", 0.50, 0.08, 0.70)
 
-    confirmed, sid, sname, avg_sim, avg_margin = track.evaluate_identity(
+    confirmed, _sid, _sname, avg_sim, _avg_margin = track.evaluate_identity(
         min_confirm_frames=3,
         final_similarity_threshold=0.55,
         final_margin_threshold=0.05,

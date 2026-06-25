@@ -18,7 +18,6 @@ import json
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 
 import jwt
 from fastapi import Depends, HTTPException, Request, Security
@@ -52,7 +51,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 # ── JWT helpers ──────────────────────────────────────────────────────────────
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     payload = data.copy()
     expire = datetime.now(timezone.utc) + (
         expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
@@ -130,11 +129,11 @@ async def get_current_user(
     if payload.get("type") == "refresh":
         raise HTTPException(status_code=401, detail="Use /auth/refresh")
 
-    jti: Optional[str] = payload.get("jti")
+    jti: str | None = payload.get("jti")
     if jti and await is_token_blacklisted(jti):
         raise HTTPException(status_code=401, detail="Token revoked")
 
-    username: Optional[str] = payload.get("sub")
+    username: str | None = payload.get("sub")
     if not username:
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
@@ -178,7 +177,7 @@ async def enforce_department_scope(current_user, requested_dept: str):
 # ── Edge API-key verification ────────────────────────────────────────────────
 
 async def verify_edge_api_key(
-    api_key: Optional[str] = Security(api_key_header),
+    api_key: str | None = Security(api_key_header),
     db: AsyncSession = Depends(get_db),
 ):
     """Validate X-API-Key header for edge node requests."""
@@ -246,8 +245,8 @@ async def write_audit_log(
     action: str,
     resource: str,
     resource_id=None,
-    details: Optional[dict] = None,
-    request: Optional[Request] = None,
+    details: dict | None = None,
+    request: Request | None = None,
 ):
     """Record an action in the audit_log table."""
     ip = request.client.host if request and request.client else None

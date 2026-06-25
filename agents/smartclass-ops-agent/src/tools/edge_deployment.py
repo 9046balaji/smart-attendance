@@ -1,6 +1,8 @@
 import os
 import subprocess
+
 from smolagents import Tool
+
 
 class EdgeDeploymentTool(Tool):
     name = "edge_deployment"
@@ -70,11 +72,11 @@ Bundles contain FAISS indexes, student maps, edge config, and model files."""
         except subprocess.TimeoutExpired:
             return "⚠️ Bundle creation timed out (>5 min). Check data size."
         except Exception as e:
-            return f"❌ Error: {str(e)}"
+            return f"❌ Error: {e!s}"
 
     def _list_bundles(self) -> str:
         if not os.path.exists(self.DEPLOY_DIR):
-            return f"ℹ️ Deploy directory not found: {self.DEPLOY_DIR}"
+            return f"Info: Deploy directory not found: {self.DEPLOY_DIR}"
 
         bundles = []
         for f in os.listdir(self.DEPLOY_DIR):
@@ -83,7 +85,7 @@ Bundles contain FAISS indexes, student maps, edge config, and model files."""
             bundles.append(f"  📦 {f} ({size_mb:.1f} MB)" if size_mb > 0 else f"  📁 {f}/")
 
         if not bundles:
-            return "ℹ️ No bundles found in deploy directory"
+            return "Info: No bundles found in deploy directory"
 
         return f"📦 **Available Bundles** ({self.DEPLOY_DIR}):\n\n" + "\n".join(bundles)
 
@@ -118,7 +120,7 @@ Use the `health_check` tool with the node's IP to test connectivity."""
             else:
                 return f"❌ Registration failed:\n{result.stderr}"
         except Exception as e:
-            return f"❌ Error: {str(e)}"
+            return f"❌ Error: {e!s}"
 
     def _bundle_info(self, section: str) -> str:
         if not section:

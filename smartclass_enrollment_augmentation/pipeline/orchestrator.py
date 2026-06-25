@@ -3,7 +3,7 @@ SmartClass EAP — Pipeline Orchestrator
 
 Coordinates all pipeline stages for student enrollment:
 1. Load and validate source image
-2. Detect face, align to 112×112, assess quality
+2. Detect face, align to 112x112, assess quality
 3. Run Tier-1 classical augmentation (10 variants)
 4. Run Tier-2 pose/geometry synthesis (~15 variants)
 5. Run Tier-3 generative augmentation (optional, ~20 variants)
@@ -22,28 +22,26 @@ inspect every augmentation tier's output.
 import logging
 import os
 import re
-import time
-from datetime import datetime, timezone
 import stat
 import tempfile as _tempfile
-from typing import Optional
+import time
+from datetime import datetime, timezone
 
 import cv2
 import numpy as np
-from tqdm import tqdm
-
-from pipeline.preprocessor import FacePreprocessor
-from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
-from pipeline.tier2_pose import Tier2PoseSynthesizer, Tier2Config
-from pipeline.identity_validator import IdentityValidator
-from pipeline.embedding_aggregator import EmbeddingAggregator
-from pipeline.checkpoint_manager import CheckpointManager
-from pipeline.restoration import FaceRestorer
 from hub.cvlface_validator import CVLFaceValidator
-
-from utils.io_helpers import safe_imread, compute_image_hash, load_student_csv
+from tqdm import tqdm
 from utils.audit_logger import AuditLogger
+from utils.io_helpers import compute_image_hash, load_student_csv, safe_imread
 from utils.report_generator import generate_enrollment_report
+
+from pipeline.checkpoint_manager import CheckpointManager
+from pipeline.embedding_aggregator import EmbeddingAggregator
+from pipeline.identity_validator import IdentityValidator
+from pipeline.preprocessor import FacePreprocessor
+from pipeline.restoration import FaceRestorer
+from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
+from pipeline.tier2_pose import Tier2Config, Tier2PoseSynthesizer
 
 # Optional Hub DB — imported lazily to avoid hard dependency
 try:
@@ -103,7 +101,7 @@ class EnrollmentOrchestrator:
     and graceful error handling per-student.
     """
 
-    def __init__(self, config: dict, db_url: Optional[str] = None) -> None:
+    def __init__(self, config: dict, db_url: str | None = None) -> None:
         """Initialize all pipeline components from configuration.
 
         Args:
@@ -124,7 +122,7 @@ class EnrollmentOrchestrator:
         self._session_version: int = 1
 
         # Initialize optional Hub database manager
-        self._db: Optional["_DatabaseManager"] = None  # type: ignore[name-defined]
+        self._db: _DatabaseManager | None = None  # type: ignore[name-defined]
         _resolved_url = (
             db_url
             or config.get("database", {}).get("url")
@@ -200,7 +198,7 @@ class EnrollmentOrchestrator:
         self.tier1 = Tier1Augmentor(config=tier1_cfg, random_seed=self._seed)
 
         # Initialize Tier-2 augmentor
-        self.tier2: Optional[Tier2PoseSynthesizer] = None
+        self.tier2: Tier2PoseSynthesizer | None = None
         if pipeline_cfg.get("enable_tier2", True):
             tier2_cfg = Tier2Config(**{
                 k: v for k, v in config.get("tier2", {}).items()
@@ -243,7 +241,8 @@ class EnrollmentOrchestrator:
                 # P1-4: Local GPU-based InstantID (~5s/student, $0 cost)
                 try:
                     from pipeline.tier3_local_instantid import (
-                        Tier3LocalInstantID, LocalInstantIDConfig,
+                        LocalInstantIDConfig,
+                        Tier3LocalInstantID,
                     )
                     local_cfg_dict = tier3_raw.get("local_instantid", {})
                     local_cfg = LocalInstantIDConfig(**{
@@ -263,7 +262,7 @@ class EnrollmentOrchestrator:
             else:
                 # Cloud FLUX API (original mode: 'img2img' or 't2i')
                 try:
-                    from pipeline.tier3_generative import Tier3GenerativeAugmentor, Tier3Config
+                    from pipeline.tier3_generative import Tier3Config, Tier3GenerativeAugmentor
                     tier3_cfg = Tier3Config(**{
                         k: v for k, v in tier3_raw.items()
                         if k in Tier3Config.__dataclass_fields__
@@ -319,7 +318,7 @@ class EnrollmentOrchestrator:
         self._restoration_enabled = restoration_cfg.get("enabled", False)
         self._restoration_apply_on = restoration_cfg.get("apply_on_status", "FLAG")
         self._restoration_max_sim_drop = restoration_cfg.get("max_similarity_drop", 0.03)
-        self.restorer: Optional[FaceRestorer] = None
+        self.restorer: FaceRestorer | None = None
         if self._restoration_enabled:
             model_path = restoration_cfg.get("model_path", "")
             if model_path and not os.path.isabs(model_path):
@@ -369,7 +368,7 @@ class EnrollmentOrchestrator:
         csv_path: str,
         output_dir: str,
         resume: bool = False,
-        save_variants_dir: Optional[str] = None,
+        save_variants_dir: str | None = None,
     ) -> str:
         """Process all students from a CSV manifest and build the FAISS bundle.
 
@@ -553,7 +552,7 @@ class EnrollmentOrchestrator:
         self,
         student: dict,
         min_variants: int,
-        save_variants_dir: Optional[str] = None,
+        save_variants_dir: str | None = None,
     ) -> None:
         """Process a single student through the full augmentation pipeline.
 
@@ -586,7 +585,7 @@ class EnrollmentOrchestrator:
         # --- Stage 1: Preprocess ---
         img    = safe_imread(photo_path)
         result = self.preprocessor.preprocess(img)
-        aligned_face = result.aligned_face        # 112×112 BGR, RAM only
+        aligned_face = result.aligned_face        # 112x112 BGR, RAM only
         quality_flagged = result.quality.status == "FLAG"
         if quality_flagged:
             logger.debug(
@@ -838,7 +837,7 @@ class EnrollmentOrchestrator:
         self,
         csv_path: str,
         output_dir: str,
-        save_variants_dir: Optional[str] = None,
+        save_variants_dir: str | None = None,
         session_version: int = 1,
         resume: bool = False,
     ) -> str:
@@ -901,7 +900,6 @@ class EnrollmentOrchestrator:
         # Write a temporary CSV for just the new students so enroll_batch()
         # can be reused (it reads from a CSV path, not a list)
         import csv as _csv
-        import tempfile as _tempfile
 
         # M-4: Write temp CSV to output_dir (controlled location) with
         # restrictive permissions to protect PII (student names, DOBs).
@@ -940,7 +938,7 @@ class EnrollmentOrchestrator:
         student_data: dict,
         output_dir: str,
         session_version: int = 2,
-        save_variants_dir: Optional[str] = None,
+        save_variants_dir: str | None = None,
     ) -> None:
         """Re-enroll a single student with a new photo (temporal face update).
 
@@ -996,7 +994,7 @@ class EnrollmentOrchestrator:
 
         # --- Write accepted variants ---
         encode_params = [cv2.IMWRITE_JPEG_QUALITY, 95]
-        for idx, (variant_name, img, similarity) in enumerate(accepted):
+        for idx, (variant_name, img, _similarity) in enumerate(accepted):
             # Filename: 00_source.jpg, 01_brightness_up.jpg, …
             filename = f"{idx:02d}_{variant_name}.jpg"
             filepath = os.path.join(accepted_dir, filename)
@@ -1012,7 +1010,7 @@ class EnrollmentOrchestrator:
         if rejected:
             rejected_dir = os.path.join(student_dir, "rejected")
             os.makedirs(rejected_dir, exist_ok=True)
-            for idx, (variant_name, img, similarity) in enumerate(rejected):
+            for idx, (variant_name, img, _similarity) in enumerate(rejected):
                 if img is not None:
                     filename = f"{idx:02d}_{variant_name}.jpg"
                     filepath = os.path.join(rejected_dir, filename)
@@ -1043,7 +1041,7 @@ class EnrollmentOrchestrator:
         try:
             with open(manifest_path, "w", encoding="utf-8") as f:
                 f.write("\n".join(manifest_lines) + "\n")
-        except IOError as e:
+        except OSError as e:
             logger.warning("Could not write manifest for %s: %s", student_id, e)
 
         logger.debug(

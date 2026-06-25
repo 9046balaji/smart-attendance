@@ -30,7 +30,7 @@ def test_generate_enrollment_fallback_variants_is_deterministic_for_noise_slot()
     a = generate_enrollment_fallback_variants(face, needed=7, random_seed=99)
     b = generate_enrollment_fallback_variants(face, needed=7, random_seed=99)
     assert len(a) == len(b) == 7
-    for ia, ib in zip(a, b):
+    for ia, ib in zip(a, b, strict=False):
         assert np.array_equal(ia, ib)
 
 

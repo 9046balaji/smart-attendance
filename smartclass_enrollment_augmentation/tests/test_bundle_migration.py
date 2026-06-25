@@ -33,6 +33,6 @@ def test_migrate_list_to_envelope() -> None:
 def test_reject_bad_input_type() -> None:
     try:
         migrate_student_map_payload("bad", embedding_dim=512)
-        assert False, "expected ValueError"
+        raise AssertionError("expected ValueError")
     except ValueError:
         assert True

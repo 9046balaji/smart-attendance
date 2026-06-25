@@ -1,7 +1,6 @@
 """Holiday calendar management."""
 
 from datetime import date
-from typing import List, Optional
 
 from sqlalchemy.orm import Session
 
@@ -47,10 +46,10 @@ def remove_holiday(db: Session, holiday_date: date) -> bool:
 
 def list_holidays(
     db: Session,
-    date_from: date = None,
-    date_to: date = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     holiday_type: HolidayType = None,
-) -> List[Holiday]:
+) -> list[Holiday]:
     query = db.query(Holiday)
     if date_from:
         query = query.filter(Holiday.date >= date_from)
@@ -61,5 +60,5 @@ def list_holidays(
     return query.order_by(Holiday.date).all()
 
 
-def get_holiday(db: Session, holiday_date: date) -> Optional[Holiday]:
+def get_holiday(db: Session, holiday_date: date) -> Holiday | None:
     return db.query(Holiday).filter(Holiday.date == holiday_date).first()

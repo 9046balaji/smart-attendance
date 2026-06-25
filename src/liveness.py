@@ -8,9 +8,7 @@ over time to establish 3D liveness without requiring heavy CNNs.
 """
 
 import logging
-import math
 from dataclasses import dataclass
-from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +32,7 @@ class TemporalLivenessChecker:
         # Max rigid structural scaling (if x,y moves exactly with w,h it might be a moving printout)
         self.max_rigid_variance = max_rigid_variance
 
-    def verify_liveness(self, track_history: List[dict]) -> LivenessResult:
+    def verify_liveness(self, track_history: list[dict]) -> LivenessResult:
         """
         Analyzes a single track's history of (x1, y1, x2, y2) bounds.
         Requires track_history to be a list of dicts with 'bbox'.
@@ -69,7 +67,7 @@ class TemporalLivenessChecker:
         import numpy as np
         var_x = np.var(centers_x)
         var_y = np.var(centers_y)
-        var_area = np.var(areas)
+        np.var(areas)
 
         motion_score = max(var_x, var_y)
 

@@ -8,8 +8,7 @@ skipped if MediaPipe is not available.
 
 import numpy as np
 import pytest
-
-from pipeline.tier2_pose import Tier2PoseSynthesizer, Tier2Config
+from pipeline.tier2_pose import Tier2PoseSynthesizer
 
 
 @pytest.fixture
@@ -20,7 +19,7 @@ def synthesizer() -> Tier2PoseSynthesizer:
 
 @pytest.fixture
 def sample_face() -> np.ndarray:
-    """Create a synthetic 112×112 BGR face image."""
+    """Create a synthetic 112x112 BGR face image."""
     rng = np.random.RandomState(123)
     return rng.randint(30, 220, size=(112, 112, 3), dtype=np.uint8)
 
@@ -43,7 +42,7 @@ class TestTier2BasicBehavior:
     def test_all_correct_shape(
         self, synthesizer: Tier2PoseSynthesizer, sample_face: np.ndarray
     ) -> None:
-        """All variants should maintain 112×112×3 shape."""
+        """All variants should maintain 112x112x3 shape."""
         variants = synthesizer.augment(sample_face)
         for name, img in variants:
             assert img.shape == (112, 112, 3), f"{name}: shape {img.shape}"

@@ -5,14 +5,14 @@ Lightweight face recognition backbone for edge deployment on ARM/embedded
 devices. Replaces AdaFace IR-18 ONNX on resource-constrained hardware.
 
 GhostFaceNetV2 (Alansari et al., IEEE Access 2023):
-  - 61–275 MFLOPs vs MobileFaceNet's 439.7 MFLOPs
+  - 61-275 MFLOPs vs MobileFaceNet's 439.7 MFLOPs
   - Uses cheap linear mapping operators to generate "ghost" feature maps
   - Strong IJB-C performance with fraction of compute cost on ARM devices
 
 GhostFaceNet++ (ECA-CSP variant, 2025):
   - Adds CSP bottlenecks + channel attention on top of GhostFaceNetV2
   - LFW 99.08%, CA-LFW 92.77%, CFP-FP 87.60%
-  - Runs in 51–62 MFLOPs — more efficient than original GhostFaceNet
+  - Runs in 51-62 MFLOPs — more efficient than original GhostFaceNet
 
 EdgeFace (George et al., IEEE T-BIOM 2024):
   - Hybrid CNN-Transformer: 1.77M params, LFW 99.73%, IJB-B 92.67%
@@ -40,7 +40,6 @@ import logging
 import os
 import time
 from dataclasses import dataclass, field
-from typing import Optional
 
 import cv2
 import numpy as np
@@ -137,13 +136,13 @@ class GhostFaceConfig:
         num_threads: Inter-op threads for CPU inference.
     """
     model_key: str = "ghostfacenet_v2"
-    model_path: Optional[str] = None
+    model_path: str | None = None
     providers: list[str] = field(default_factory=lambda: [
         "CUDAExecutionProvider",
         "CPUExecutionProvider",
     ])
-    input_name: Optional[str] = None
-    output_name: Optional[str] = None
+    input_name: str | None = None
+    output_name: str | None = None
     num_threads: int = 4
 
 
@@ -156,7 +155,7 @@ class GhostFaceBackbone:
 
     Drop-in replacement for AdaFace IR-18 with the same embedding API.
     Loads GhostFaceNetV2/GhostFaceNet++/EdgeFace ONNX weights and returns
-    L2-normalized 512-dim embeddings for aligned 112×112 face crops.
+    L2-normalized 512-dim embeddings for aligned 112x112 face crops.
 
     Example:
         >>> backbone = GhostFaceBackbone(model_path="models/ghostfacenet_v2.onnx")
@@ -167,8 +166,8 @@ class GhostFaceBackbone:
 
     def __init__(
         self,
-        config: Optional[GhostFaceConfig] = None,
-        model_path: Optional[str] = None,
+        config: GhostFaceConfig | None = None,
+        model_path: str | None = None,
     ) -> None:
         """Initialize the edge backbone with ONNX weights.
 
@@ -280,7 +279,7 @@ class GhostFaceBackbone:
         """Extract a 512-dim L2-normalized embedding from a face crop.
 
         Args:
-            face: Aligned 112×112 BGR uint8 face.
+            face: Aligned 112x112 BGR uint8 face.
 
         Returns:
             L2-normalized float32 embedding of shape (embedding_dim,).
@@ -305,7 +304,7 @@ class GhostFaceBackbone:
         """Extract embeddings for a batch of face crops.
 
         Args:
-            faces: List of aligned 112×112 BGR uint8 face images.
+            faces: List of aligned 112x112 BGR uint8 face images.
 
         Returns:
             L2-normalized embeddings array of shape (N, embedding_dim).

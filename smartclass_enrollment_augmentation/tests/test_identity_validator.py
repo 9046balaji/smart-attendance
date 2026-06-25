@@ -6,10 +6,10 @@ similarity computation, and threshold-based validation without requiring
 actual model files.
 """
 
-import numpy as np
-import pytest
 from unittest.mock import MagicMock, patch
 
+import numpy as np
+import pytest
 from pipeline.identity_validator import IdentityValidator
 
 
@@ -32,7 +32,7 @@ class MockONNXSession:
 
     def run(self, output_names, input_dict):
         """Return a deterministic embedding based on input pixel mean."""
-        input_tensor = list(input_dict.values())[0]
+        input_tensor = next(iter(input_dict.values()))
         # Generate a pseudo-embedding based on input statistics
         rng = np.random.RandomState(int(input_tensor.mean() * 1000) % 2**31)
         embedding = rng.randn(512).astype(np.float32)
@@ -52,7 +52,7 @@ def mock_validator():
 
 @pytest.fixture
 def sample_face() -> np.ndarray:
-    """Create a synthetic 112×112 BGR face."""
+    """Create a synthetic 112x112 BGR face."""
     rng = np.random.RandomState(42)
     return rng.randint(30, 220, size=(112, 112, 3), dtype=np.uint8)
 
@@ -83,17 +83,17 @@ class TestEmbeddingExtraction:
         assert abs(norm - 1.0) < 1e-5, f"Norm is {norm}, expected 1.0"
 
     def test_rejects_none_input(self, mock_validator: IdentityValidator) -> None:
-        with pytest.raises(ValueError, match="None"):
+        with pytest.raises(ValueError, match=r"None"):
             mock_validator.get_embedding(None)
 
     def test_rejects_wrong_shape(self, mock_validator: IdentityValidator) -> None:
         wrong = np.zeros((64, 64, 3), dtype=np.uint8)
-        with pytest.raises(ValueError, match="shape"):
+        with pytest.raises(ValueError, match=r"shape"):
             mock_validator.get_embedding(wrong)
 
     def test_rejects_wrong_dtype(self, mock_validator: IdentityValidator) -> None:
         wrong = np.zeros((112, 112, 3), dtype=np.float32)
-        with pytest.raises(ValueError, match="dtype"):
+        with pytest.raises(ValueError, match=r"dtype"):
             mock_validator.get_embedding(wrong)
 
 

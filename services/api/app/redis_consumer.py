@@ -58,9 +58,10 @@ async def _consume(pool) -> None:
                 continue
 
             # Import here to avoid circular dependency
-            from .database import async_session_factory
-            from .auth import verify_event_signature
             from sqlalchemy import text
+
+            from .auth import verify_event_signature
+            from .database import async_session_factory
 
             async with async_session_factory() as db:
                 for _stream_name, messages in entries:

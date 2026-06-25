@@ -1,5 +1,8 @@
-﻿import json
+# ruff: noqa: PLR0911
+import json
+
 from src.route_analyzer import ALL_ROUTES
+
 
 def format_json(obj):
     if obj is None:

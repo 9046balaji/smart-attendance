@@ -9,9 +9,9 @@ All lines should show ✅. If any show ❌, resolve the issue before running
 the full enrollment pipeline.
 """
 
+import os
 import subprocess
 import sys
-import os
 
 # Run from the project root directory
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))

@@ -124,14 +124,12 @@ def compile_edge_bundle(
         index = faiss.IndexHNSWFlat(512, hnsw_M, faiss.METRIC_INNER_PRODUCT)
         index.hnsw.efConstruction = hnsw_efConstruction
         index.hnsw.efSearch = hnsw_efSearch
-        index_type = "IndexHNSWFlat"
         logger.info(
             "HNSW index: M=%d, efConstruction=%d, efSearch=%d",
             hnsw_M, hnsw_efConstruction, hnsw_efSearch,
         )
     else:
         index = faiss.IndexFlatIP(512)
-        index_type = "IndexFlatIP"
     student_records: list[dict] = []
     faiss_pos = 0
     enrolled_count = 0

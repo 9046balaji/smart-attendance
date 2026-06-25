@@ -1,6 +1,8 @@
-import subprocess
 import os
+import subprocess
+
 from smolagents import Tool
+
 
 class DatabaseMigrationTool(Tool):
     name = "database_migration"
@@ -61,4 +63,4 @@ Use for applying schema changes, checking migration status, or rolling back."""
         except FileNotFoundError:
             return "❌ Alembic not found. Is it installed? (`pip install alembic`)"
         except Exception as e:
-            return f"❌ Error: {str(e)}"
+            return f"❌ Error: {e!s}"

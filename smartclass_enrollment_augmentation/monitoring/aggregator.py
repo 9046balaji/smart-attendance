@@ -8,10 +8,7 @@ Supports querying by student, date range, enrollment status, etc.
 import json
 import logging
 import os
-from datetime import datetime, timedelta
-from typing import List, Dict, Optional
-from pathlib import Path
-
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -36,9 +33,9 @@ class AuditLogReader:
             return
         
         try:
-            with open(self.log_path, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
+            with open(self.log_path, encoding="utf-8") as f:
+                for raw_line in f:
+                    line = raw_line.strip()
                     if not line:
                         continue
                     try:
@@ -46,14 +43,14 @@ class AuditLogReader:
                         self._events.append(event)
                     except json.JSONDecodeError as e:
                         logger.warning("Failed to parse audit log line: %s", e)
-        except IOError as e:
+        except OSError as e:
             logger.error("Failed to read audit log: %s", e)
     
-    def get_all_events(self) -> List[Dict]:
+    def get_all_events(self) -> list[dict]:
         """Return all events."""
         return self._events.copy()
     
-    def get_events_by_type(self, event_type: str) -> List[Dict]:
+    def get_events_by_type(self, event_type: str) -> list[dict]:
         """Filter events by type.
         
         Args:
@@ -64,17 +61,17 @@ class AuditLogReader:
         """
         return [e for e in self._events if e.get("event") == event_type]
     
-    def get_enrollment_events(self) -> List[Dict]:
+    def get_enrollment_events(self) -> list[dict]:
         """Return all enrollment events (start, complete, failed)."""
         types = ["enrollment_start", "enrollment_complete", "enrollment_failed"]
         return [e for e in self._events if e.get("event") in types]
     
-    def get_batch_summary(self) -> Optional[Dict]:
+    def get_batch_summary(self) -> dict | None:
         """Return the batch summary event, if any."""
         events = self.get_events_by_type("batch_summary")
         return events[-1] if events else None
     
-    def count_events_by_type(self) -> Dict[str, int]:
+    def count_events_by_type(self) -> dict[str, int]:
         """Return a count of events by type."""
         counts = {}
         for event in self._events:
@@ -86,7 +83,7 @@ class AuditLogReader:
         self,
         start_date: datetime,
         end_date: datetime,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Filter events by timestamp range.
         
         Args:
@@ -112,9 +109,9 @@ class MetricsAggregator:
     """Aggregates metrics from multiple batch reports."""
     
     def __init__(self):
-        self.batch_reports: List[Dict] = []
+        self.batch_reports: list[dict] = []
     
-    def add_batch_report(self, report: Dict) -> None:
+    def add_batch_report(self, report: dict) -> None:
         """Add a batch metrics report."""
         self.batch_reports.append(report)
     
@@ -132,13 +129,13 @@ class MetricsAggregator:
             if filename.endswith(".json"):
                 filepath = os.path.join(reports_dir, filename)
                 try:
-                    with open(filepath, "r", encoding="utf-8") as f:
+                    with open(filepath, encoding="utf-8") as f:
                         report = json.load(f)
                         self.add_batch_report(report)
-                except (IOError, json.JSONDecodeError) as e:
+                except (OSError, json.JSONDecodeError) as e:
                     logger.warning("Failed to load report %s: %s", filename, e)
     
-    def compute_statistics(self) -> Dict:
+    def compute_statistics(self) -> dict:
         """Compute aggregate statistics across all batches.
         
         Returns:
@@ -206,13 +203,13 @@ class MetricsAggregator:
             },
         }
     
-    def get_tier_performance_comparison(self) -> Dict[str, Dict]:
+    def get_tier_performance_comparison(self) -> dict[str, dict]:
         """Compare tier performance across all batches.
         
         Returns:
             Dict keyed by tier name with aggregated metrics.
         """
-        tier_data: Dict[str, List[Dict]] = {}
+        tier_data: dict[str, list[dict]] = {}
         
         for report in self.batch_reports:
             tiers = report.get("tiers", {})
@@ -264,6 +261,6 @@ class MetricsAggregator:
                 json.dump(summary, f, indent=2, ensure_ascii=False)
             logger.info("Summary report written: %s", output_path)
             return os.path.abspath(output_path)
-        except IOError as e:
+        except OSError as e:
             logger.error("Failed to write summary report: %s", e)
             raise

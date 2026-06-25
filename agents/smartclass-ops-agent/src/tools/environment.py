@@ -1,5 +1,7 @@
 import os
+
 from smolagents import Tool
+
 
 class EnvironmentConfigTool(Tool):
     name = "environment_config"
@@ -96,7 +98,7 @@ SECTION_KEY=<SECTION_KEY>
             template = self.TEMPLATES.get(environment, self.TEMPLATES["development"])
             return f"📄 `.env` template for **{environment}**:\n\n```env\n{template}\n```"
 
-        elif action == "validate" or action == "check_missing":
+        elif action in {"validate", "check_missing"}:
             return self._validate_env(env_file_path, environment)
 
         elif action == "show":
@@ -109,14 +111,14 @@ SECTION_KEY=<SECTION_KEY>
         if not os.path.exists(path):
             return f"❌ File not found: {path}\n\nUse `template` action to generate a .env.example"
 
-        with open(path, "r") as f:
+        with open(path) as f:
             lines = f.readlines()
 
         defined_vars = set()
         for line in lines:
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                var_name = line.split("=", 1)[0].strip()
+            cleaned_line = line.strip()
+            if cleaned_line and not cleaned_line.startswith("#") and "=" in cleaned_line:
+                var_name = cleaned_line.split("=", 1)[0].strip()
                 defined_vars.add(var_name)
 
         required = self.REQUIRED_VARS.get(environment, self.REQUIRED_VARS["development"])
@@ -139,7 +141,7 @@ SECTION_KEY=<SECTION_KEY>
             lines_out.append("")
 
         if extra:
-            lines_out.append("ℹ️ **Additional variables (not required but present):**")
+            lines_out.append("Info: **Additional variables (not required but present):**")
             for var in sorted(extra):
                 lines_out.append(f"  - `{var}`")
 
@@ -159,10 +161,10 @@ SECTION_KEY=<SECTION_KEY>
         lines_out = [f"📋 **Current Config** (redacted) — `{path}`\n"]
         sensitive_keywords = {"password", "secret", "key", "token"}
 
-        with open(path, "r") as f:
+        with open(path) as f:
             for line in f:
-                line = line.strip()
-                if not line or line.startswith("#"):
+                cleaned_line = line.strip()
+                if not cleaned_line or cleaned_line.startswith("#"):
                     continue
                 if "=" in line:
                     var, value = line.split("=", 1)

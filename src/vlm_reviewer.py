@@ -5,11 +5,11 @@ SmartClass Attendance v2.0 — Edge Node
 
 Uses InternVL2-2B (INT4-quantised, ~1.1 GB) as an async reasoning layer
 to resolve borderline recognition candidates that fall in the uncertain
-similarity band (e.g. 0.45–0.60).
+similarity band (e.g. 0.45-0.60).
 
 The VLM is invoked as a binary same-person verifier:
   "Are these two face images the same person?"
-   crop (live 112×112) vs. enrolled photo (first accepted variant)
+   crop (live 112x112) vs. enrolled photo (first accepted variant)
 
 Outcomes feed back into IdentityEvidenceEngine as evidence boosts/penalties.
 
@@ -55,8 +55,8 @@ import logging
 import os
 import queue
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Optional
 
 import cv2
 import numpy as np
@@ -71,7 +71,7 @@ class VLMResult:
     """Outcome from the VLM face-verification pair call."""
     track_id: int
     outcome: str          # "same" | "different" | "uncertain" | "unavailable"
-    confidence: float     # 0.0 – 1.0
+    confidence: float     # 0.0 - 1.0
     top_student_id: str   # the candidate we compared against
     reasoning: str        # short model explanation (for audit logs)
 
@@ -81,7 +81,7 @@ class VLMResult:
 @dataclass
 class _VLMRequest:
     track_id: int
-    crop: np.ndarray          # live 112×112 BGR
+    crop: np.ndarray          # live 112x112 BGR
     enrolled_path: str        # path to enrolled variant image
     top_student_id: str
     callback: Callable[[int, VLMResult], None]
@@ -103,8 +103,7 @@ def _load_internvl2(model_dir: str):
         return None, None
 
     try:
-        from transformers import AutoTokenizer, AutoModel
-        import torch
+        from transformers import AutoModel, AutoTokenizer
 
         logger.info("VLMReviewer: loading InternVL2-2B from %s ...", model_dir)
         tokenizer = AutoTokenizer.from_pretrained(
@@ -183,11 +182,11 @@ def _run_vlm_inference(model, tokenizer, crop_bgr: np.ndarray, enrolled_path: st
 
         # Build pixel_values tensor — InternVL2 expects a list of PIL images
         # concatenated along the sequence dimension
-        from torchvision import transforms as T
+        from torchvision import transforms
 
-        _tf = T.Compose([
-            T.ToTensor(),
-            T.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
+        _tf = transforms.Compose([
+            transforms.ToTensor(),
+            transforms.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
         ])
         pv1 = _tf(live_pil).unsqueeze(0)
         pv2 = _tf(enrolled_pil).unsqueeze(0)
@@ -246,8 +245,8 @@ class VLMReviewer:
     ):
         self._model_dir    = model_dir
         self._timeout_sec  = timeout_sec
-        self._queue: queue.Queue[Optional[_VLMRequest]] = queue.Queue(maxsize=max_queue_size)
-        self._thread: Optional[threading.Thread] = None
+        self._queue: queue.Queue[_VLMRequest | None] = queue.Queue(maxsize=max_queue_size)
+        self._thread: threading.Thread | None = None
         self._running      = False
         self._model        = None
         self._tokenizer    = None

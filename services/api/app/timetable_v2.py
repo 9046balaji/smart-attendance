@@ -9,10 +9,9 @@ and generates sessions for date ranges (skipping Sundays & holidays).
 import logging
 import re
 from datetime import date, timedelta
-from io import BytesIO
-from typing import Optional
-
 from difflib import get_close_matches
+from io import BytesIO
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,7 +24,7 @@ logger = logging.getLogger(__name__)
 #  XLSX Parser — pipe-delimited cells
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def _parse_pipe_cell(raw: Optional[str]) -> dict | None:
+def _parse_pipe_cell(raw: str | None) -> dict | None:
     """Parse a timetable cell: 'SUBJECT_CODE | FACULTY_NAME | ROOM | TYPE'.
 
     TYPE is optional, defaults to 'L'. Returns None for empty/break cells.
@@ -67,8 +66,8 @@ def parse_timetable_xlsx_v2(
     """Parse a timetable XLSX with pipe-delimited cells.
 
     Expected layout:
-      - Rows = periods (1–8)
-      - Columns = days (Mon–Sat)
+      - Rows = periods (1-8)
+      - Columns = days (Mon-Sat)
       - Each cell: 'SUBJECT_CODE | FACULTY | ROOM | TYPE'
 
     Returns: (parsed_slots, warnings, errors)
@@ -534,6 +533,7 @@ async def generate_sessions_for_range(
             start_dt = None
             if slot["start_time"]:
                 from datetime import datetime
+
                 from .constants import IST
                 start_dt = datetime.combine(current, slot["start_time"], tzinfo=IST)
 

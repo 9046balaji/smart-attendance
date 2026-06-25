@@ -8,11 +8,10 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
-
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Enums
@@ -81,7 +80,7 @@ class MOOCPlatform(str, Enum):
     Swayam = "Swayam"
     NPTEL = "NPTEL"
     Coursera = "Coursera"
-    edX = "edX"
+    EDX = "edX"
     other = "other"
 
 
@@ -99,7 +98,7 @@ class MOOCCompletionStatus(str, Enum):
 class AttendanceMarkItem(BaseModel):
     student_id: str
     status: AttendanceStatusEnum = AttendanceStatusEnum.present
-    face_confidence: Optional[float] = Field(None, ge=0.0, le=1.0)
+    face_confidence: float | None = Field(None, ge=0.0, le=1.0)
     marked_via: MarkedVia = MarkedVia.manual
 
 
@@ -130,14 +129,14 @@ class AttendanceRecordOut(BaseModel):
     session_id: UUID
     student_id: str
     status: AttendanceStatusEnum
-    marked_by: Optional[str] = None
-    marked_at: Optional[datetime] = None
-    face_confidence: Optional[float] = None
-    marked_via: Optional[str] = None
+    marked_by: str | None = None
+    marked_at: datetime | None = None
+    face_confidence: float | None = None
+    marked_via: str | None = None
     is_overridden: bool = False
-    override_reason: Optional[str] = None
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    override_reason: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -186,8 +185,8 @@ class SectionSummaryResponse(BaseModel):
     year: int
     section: str
     semester: int
-    from_date: Optional[date] = None
-    to_date: Optional[date] = None
+    from_date: date | None = None
+    to_date: date | None = None
     students: list[StudentSectionRow]
     section_average: Decimal = Decimal("0.00")
     below_75_count: int = 0
@@ -254,17 +253,17 @@ class ODRequestCreate(BaseModel):
     student_id: str
     session_ids: list[UUID] = Field(..., min_length=1)
     reason: str = Field(..., min_length=10)
-    event_name: Optional[str] = None
-    event_type: Optional[ODEventType] = None
+    event_name: str | None = None
+    event_type: ODEventType | None = None
 
 
 class ApprovalHistoryItem(BaseModel):
     step: str
     role_label: str
     status: str
-    actor_id: Optional[str] = None
-    timestamp: Optional[datetime] = None
-    comment: Optional[str] = None
+    actor_id: str | None = None
+    timestamp: datetime | None = None
+    comment: str | None = None
 
 
 class ODRequestOut(BaseModel):
@@ -272,25 +271,25 @@ class ODRequestOut(BaseModel):
     student_id: str
     session_ids: list[UUID]
     reason: str
-    event_name: Optional[str] = None
-    event_type: Optional[str] = None
-    applied_on: Optional[datetime] = None
-    faculty_approved_by: Optional[str] = None
-    hod_approved_by: Optional[str] = None
+    event_name: str | None = None
+    event_type: str | None = None
+    applied_on: datetime | None = None
+    faculty_approved_by: str | None = None
+    hod_approved_by: str | None = None
     status: str = "pending"
-    rejection_reason: Optional[str] = None
-    supporting_doc_path: Optional[str] = None
-    resolved_at: Optional[datetime] = None
-    created_at: Optional[datetime] = None
+    rejection_reason: str | None = None
+    supporting_doc_path: str | None = None
+    resolved_at: datetime | None = None
+    created_at: datetime | None = None
     approval_history: list[ApprovalHistoryItem] = Field(default_factory=list)
 
 
 class ODApprovalRequest(BaseModel):
     status: ODStatus
-    rejection_reason: Optional[str] = None
+    rejection_reason: str | None = None
 
     @model_validator(mode="after")
-    def require_reason_on_reject(self) -> "ODApprovalRequest":
+    def require_reason_on_reject(self) -> ODApprovalRequest:
         if self.status == ODStatus.rejected and not self.rejection_reason:
             raise ValueError("rejection_reason required when rejecting")
         return self
@@ -303,7 +302,7 @@ class ODApprovalRequest(BaseModel):
 class CondonationRequestCreate(BaseModel):
     student_id: str
     subject_id: int
-    session_ids: Optional[list[UUID]] = None
+    session_ids: list[UUID] | None = None
     reason: str = Field(..., min_length=10)
 
 
@@ -311,22 +310,22 @@ class CondonationRequestOut(BaseModel):
     id: int
     student_id: str
     subject_id: int
-    session_ids: Optional[list[UUID]] = None
+    session_ids: list[UUID] | None = None
     reason: str
-    supporting_doc_path: Optional[str] = None
-    applied_on: Optional[datetime] = None
-    hod_id: Optional[str] = None
+    supporting_doc_path: str | None = None
+    applied_on: datetime | None = None
+    hod_id: str | None = None
     hod_decision: str = "pending"
-    hod_remarks: Optional[str] = None
+    hod_remarks: str | None = None
     sessions_condoned: int = 0
-    resolved_at: Optional[datetime] = None
-    created_at: Optional[datetime] = None
+    resolved_at: datetime | None = None
+    created_at: datetime | None = None
     approval_history: list[ApprovalHistoryItem] = Field(default_factory=list)
 
 
 class CondonationDecisionRequest(BaseModel):
     hod_decision: CondonationDecision
-    hod_remarks: Optional[str] = None
+    hod_remarks: str | None = None
     sessions_condoned: int = Field(0, ge=0)
 
 
@@ -339,9 +338,9 @@ class ReviewCycleOut(BaseModel):
     semester_start: date
     review_week: int
     review_date: date
-    department_id: Optional[int] = None
-    generated_at: Optional[datetime] = None
-    report_path: Optional[str] = None
+    department_id: int | None = None
+    generated_at: datetime | None = None
+    report_path: str | None = None
     notifications_sent: int = 0
 
 
@@ -352,14 +351,14 @@ class ReviewCycleOut(BaseModel):
 class NotificationLogOut(BaseModel):
     id: int
     student_id: str
-    guardian_id: Optional[int] = None
-    notification_type: Optional[str] = None
-    trigger_event: Optional[str] = None
-    message_content: Optional[str] = None
-    sent_at: Optional[datetime] = None
+    guardian_id: int | None = None
+    notification_type: str | None = None
+    trigger_event: str | None = None
+    message_content: str | None = None
+    sent_at: datetime | None = None
     delivery_status: str = "pending"
-    provider_message_id: Optional[str] = None
-    error_message: Optional[str] = None
+    provider_message_id: str | None = None
+    error_message: str | None = None
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -370,11 +369,11 @@ class MOOCEnrollRequest(BaseModel):
     student_id: str
     course_name: str = Field(..., min_length=3)
     platform: MOOCPlatform
-    course_code: Optional[str] = None
-    credits: Optional[int] = Field(None, ge=1)
-    enrollment_date: Optional[date] = None
-    semester: Optional[int] = Field(None, ge=1, le=8)
-    academic_year: Optional[str] = None
+    course_code: str | None = None
+    credits: int | None = Field(None, ge=1)
+    enrollment_date: date | None = None
+    semester: int | None = Field(None, ge=1, le=8)
+    academic_year: str | None = None
 
 
 class MOOCCompleteRequest(BaseModel):
@@ -385,18 +384,18 @@ class MOOCEnrollmentOut(BaseModel):
     id: int
     student_id: str
     course_name: str
-    platform: Optional[str] = None
-    course_code: Optional[str] = None
-    credits: Optional[int] = None
-    enrollment_date: Optional[date] = None
-    completion_date: Optional[date] = None
+    platform: str | None = None
+    course_code: str | None = None
+    credits: int | None = None
+    enrollment_date: date | None = None
+    completion_date: date | None = None
     completion_status: str = "enrolled"
-    certificate_path: Optional[str] = None
-    verified_by: Optional[str] = None
-    verified_at: Optional[datetime] = None
-    semester: Optional[int] = None
-    academic_year: Optional[str] = None
-    created_at: Optional[datetime] = None
+    certificate_path: str | None = None
+    verified_by: str | None = None
+    verified_at: datetime | None = None
+    semester: int | None = None
+    academic_year: str | None = None
+    created_at: datetime | None = None
 
 
 class MOOCSummaryStudent(BaseModel):
@@ -426,5 +425,5 @@ class ReportParams(BaseModel):
     year: int
     section: str
     semester: int
-    from_date: Optional[date] = None
-    to_date: Optional[date] = None
+    from_date: date | None = None
+    to_date: date | None = None

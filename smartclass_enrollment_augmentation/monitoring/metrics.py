@@ -13,14 +13,11 @@ Metric Categories:
 6. Database I/O: Hub write times, embedding store latency
 """
 
-import time
 import logging
-from dataclasses import dataclass, field, asdict
-from typing import Optional, Dict, List
-from datetime import datetime, timezone
+import time
 from collections import defaultdict
-import json
-
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -53,8 +50,8 @@ class PerStudentMetrics:
     # Identity Validation Metrics
     primary_validator_passed: bool = False
     primary_validator_mean_similarity: float = 0.0
-    secondary_validator_passed: Optional[bool] = None
-    secondary_validator_mean_similarity: Optional[float] = None
+    secondary_validator_passed: bool | None = None
+    secondary_validator_mean_similarity: float | None = None
     
     # Augmentation Breakdown
     tier1_variants_generated: int = 0
@@ -152,10 +149,10 @@ class BatchMetrics:
     checkpoint_count: int = 0
     
     # Tier Metrics
-    tier_metrics: Dict[str, TierMetrics] = field(default_factory=dict)
+    tier_metrics: dict[str, TierMetrics] = field(default_factory=dict)
     
     # Per-Student Data (for detailed reports)
-    student_metrics: List[PerStudentMetrics] = field(default_factory=list)
+    student_metrics: list[PerStudentMetrics] = field(default_factory=list)
     
     # Timestamps
     batch_start_timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
@@ -197,9 +194,9 @@ class MetricsCollector:
         )
         self.batch_metrics.batch_start_timestamp = datetime.now(timezone.utc).isoformat()
         
-        self.current_student_metric: Optional[PerStudentMetrics] = None
-        self._tier_timers: Dict[str, float] = {}  # tier_name -> start_time
-        self._tier_call_count: Dict[str, int] = defaultdict(int)
+        self.current_student_metric: PerStudentMetrics | None = None
+        self._tier_timers: dict[str, float] = {}  # tier_name -> start_time
+        self._tier_call_count: dict[str, int] = defaultdict(int)
         
         self.resource_metrics = ResourceMetrics()
         
@@ -286,7 +283,7 @@ class MetricsCollector:
         variants_accepted: int,
         variants_rejected: int,
         primary_mean_sim: float,
-        secondary_mean_sim: Optional[float] = None,
+        secondary_mean_sim: float | None = None,
         time_taken: float = 0.0,
     ) -> None:
         """Record identity validation metrics for current student."""
@@ -423,7 +420,7 @@ class MetricsCollector:
     # EXPORT API
     # ─────────────────────────────────────────────────────────────────────
     
-    def export_batch_metrics_json(self) -> Dict:
+    def export_batch_metrics_json(self) -> dict:
         """Export batch metrics as a JSON-serializable dictionary."""
         batch = self.batch_metrics
         

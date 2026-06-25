@@ -12,12 +12,11 @@ Verifies each calculation formula per R22 regulation:
 from __future__ import annotations
 
 import io
-from datetime import date, datetime, timezone
+from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-import pytest_asyncio
 
 # ── Unit Tests for AttendanceCalculator (pure logic) ─────────────────────────
 
@@ -234,7 +233,7 @@ class TestPydanticSchemas:
     """Validate Phase 2 Pydantic models."""
 
     def test_attendance_mark_request(self):
-        from services.api.app.schemas_phase2 import AttendanceMarkRequest, AttendanceMarkItem
+        from services.api.app.schemas_phase2 import AttendanceMarkItem, AttendanceMarkRequest
         req = AttendanceMarkRequest(
             session_id=uuid4(),
             attendances=[
@@ -252,7 +251,7 @@ class TestPydanticSchemas:
 
     def test_attendance_mark_request_empty_rejects(self):
         from services.api.app.schemas_phase2 import AttendanceMarkRequest
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError):
             AttendanceMarkRequest(session_id=uuid4(), attendances=[])
 
     def test_od_request_create_validation(self):
@@ -268,7 +267,7 @@ class TestPydanticSchemas:
 
     def test_od_approval_rejection_requires_reason(self):
         from services.api.app.schemas_phase2 import ODApprovalRequest
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError):
             ODApprovalRequest(status="rejected")
 
     def test_condonation_create(self):
@@ -331,9 +330,9 @@ class TestReportGeneration:
 
     def _make_section_rows(self):
         from services.api.app.schemas_phase2 import (
+            SessionTypeBreakdown,
             StudentSectionRow,
             SubjectAttendanceSummary,
-            SessionTypeBreakdown,
         )
         return [
             StudentSectionRow(
@@ -398,8 +397,9 @@ class TestReportGeneration:
         assert buf[:2] == b"PK"
 
     def test_section_report_has_five_sheets(self):
-        from services.api.app.report_phase2 import generate_section_attendance_report
         from openpyxl import load_workbook
+
+        from services.api.app.report_phase2 import generate_section_attendance_report
         rows = self._make_section_rows()
         buf = generate_section_attendance_report(
             students=rows,
@@ -509,9 +509,9 @@ class TestReportGeneration:
     def test_exam_eligibility_report(self):
         from services.api.app.report_phase2 import generate_exam_eligibility_report
         from services.api.app.schemas_phase2 import (
+            EligibilityResult,
             ExamEligibilityResponse,
             StudentEligibilityRow,
-            EligibilityResult,
         )
         data = ExamEligibilityResponse(
             department_code="CS",

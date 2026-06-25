@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build EAP enrollment CSV from VFSTR student datasets and photo directory.
+r"""Build EAP enrollment CSV from VFSTR student datasets and photo directory.
 
 Usage:
     python build_manifests.py \

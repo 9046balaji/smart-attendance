@@ -19,7 +19,6 @@ from collections import defaultdict
 import faiss
 import numpy as np
 
-
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
@@ -61,7 +60,7 @@ def load_inputs(index_path, map_path):
     index = faiss.read_index(index_path)
 
     logger.info("Loading student map: %s", map_path)
-    with open(map_path, "r", encoding="utf-8") as f:
+    with open(map_path, encoding="utf-8") as f:
         raw_map = json.load(f)
 
     student_map = normalize_student_map(raw_map, index.d)

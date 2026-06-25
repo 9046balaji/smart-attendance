@@ -2,16 +2,16 @@
 SmartClass EAP — Tier-1 Classical Augmentor
 
 Generates 10 photometric and geometric augmented variants from an aligned
-112×112 face crop using only OpenCV and NumPy. All operations are
+112x112 face crop using only OpenCV and NumPy. All operations are
 deterministic (seeded RNG) and identity-preserving by design.
 
 Variants produced:
-    1. brightness_up    — Gamma correction γ=1.4 (bright overhead lighting)
-    2. brightness_down  — Gamma correction γ=0.7 (dim classroom)
+    1. brightness_up    — Gamma correction y=1.4 (bright overhead lighting)
+    2. brightness_down  — Gamma correction y=0.7 (dim classroom)
     3. rotate_left      — Affine rotation -15° (tilted head)
     4. rotate_right     — Affine rotation +15°
     5. flip_horizontal  — Mirror along vertical axis
-    6. gaussian_blur    — 3×3 kernel σ=1.0 (distance/focus blur)
+    6. gaussian_blur    — 3x3 kernel o=1.0 (distance/focus blur)
     7. jpeg_compress    — Q=60 (low-bitrate CCTV simulation)
     8. grayscale        — Channel collapse → 3ch (B&W camera mode)
     9. clahe_contrast   — CLAHE clipLimit=3.0 (shadow normalization)
@@ -21,11 +21,9 @@ Variants produced:
 
 import logging
 from dataclasses import dataclass, field
-from typing import Optional
 
 import cv2
 import numpy as np
-
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +50,7 @@ class Tier1Config:
 class Tier1Augmentor:
     """Classical computer vision augmentations (Tier-1).
 
-    Input:  Aligned 112×112 BGR face crop (np.ndarray, uint8).
+    Input:  Aligned 112x112 BGR face crop (np.ndarray, uint8).
     Output: List of 11 (variant_name, augmented_image) tuples.
 
     All operations are:
@@ -70,7 +68,7 @@ class Tier1Augmentor:
 
     def __init__(
         self,
-        config: Optional[Tier1Config] = None,
+        config: Tier1Config | None = None,
         random_seed: int = 42,
     ) -> None:
         """Initialize Tier-1 augmentor.
@@ -89,7 +87,7 @@ class Tier1Augmentor:
         )
 
         # Pre-compute gamma lookup tables for brightness variants
-        # LUT approach is ~10× faster than per-pixel power computation
+        # LUT approach is ~10x faster than per-pixel power computation
         self._lut_bright = self._build_gamma_lut(self.cfg.brightness_up_gamma)
         self._lut_dim = self._build_gamma_lut(self.cfg.brightness_down_gamma)
 
@@ -101,7 +99,7 @@ class Tier1Augmentor:
         """Generate all 11 Tier-1 augmented variants.
 
         Args:
-            face: Aligned 112×112 BGR uint8 numpy array.
+            face: Aligned 112x112 BGR uint8 numpy array.
 
         Returns:
             List of 11 (variant_name, augmented_image) tuples.
@@ -133,7 +131,7 @@ class Tier1Augmentor:
         """Build a gamma correction lookup table.
 
         The LUT maps each pixel intensity [0, 255] through:
-            I_out = 255 × (I_in / 255) ^ (1/γ)
+            I_out = 255 x (I_in / 255) ^ (1/y)
 
         This is NOT a simple brightness shift — gamma correction matches
         the non-linear response of camera sensors to light changes.
@@ -229,7 +227,7 @@ class Tier1Augmentor:
     def _apply_clahe(self, img: np.ndarray) -> np.ndarray:
         """Apply Contrast Limited Adaptive Histogram Equalization.
 
-        Locally normalizes contrast in an 8×8 tile grid. Simulates scenes
+        Locally normalizes contrast in an 8x8 tile grid. Simulates scenes
         where one side of the face is in shadow — extremely common with
         classroom window lighting.
 

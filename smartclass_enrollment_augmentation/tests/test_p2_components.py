@@ -50,7 +50,7 @@ def test_ghostfacenet_backbone_inference(mock_sess, mock_isfile):
     
     # Dummy embedding return (not normalized), using side_effect to dynamically match input batch size
     def sess_run_side_effect(output_names, input_feed):
-        batch = list(input_feed.values())[0]
+        batch = next(iter(input_feed.values()))
         batch_size = batch.shape[0]
         return [np.random.randn(batch_size, 512).astype(np.float32)]
     sess_instance.run.side_effect = sess_run_side_effect
@@ -97,7 +97,7 @@ def test_extreme_pose_config():
 
 def test_extreme_pose_pnp_fallback():
     """Test PnP pose estimation math and warping."""
-    from pipeline.tier2_3ddfa import PnPPoseEstimator, LandmarkExtractor
+    from pipeline.tier2_3ddfa import LandmarkExtractor, PnPPoseEstimator
     
     face = np.random.randint(0, 255, (112, 112, 3), dtype=np.uint8)
     extractor = LandmarkExtractor()
@@ -138,7 +138,7 @@ def test_extreme_pose_synthesizer():
 
 def test_neural_adapter_passthrough():
     """Test that neural adapter functions in passive mode when torch is missing or by default."""
-    from edge.neural_adapter import NeuralAdapter, AdapterConfig
+    from edge.neural_adapter import AdapterConfig, NeuralAdapter
     
     adapter = NeuralAdapter(camera_id="room_101", config=AdapterConfig())
     emb = np.random.randn(512).astype(np.float32)
@@ -152,8 +152,7 @@ def test_neural_adapter_passthrough():
 @pytest.mark.skipif(not os.getenv("TORCH_TESTING") and True, reason="Requires PyTorch installation")
 def test_neural_adapter_torch_training():
     """Test MLP neural adapter learning parameters using backprop (triplet loss)."""
-    import torch
-    from edge.neural_adapter import NeuralAdapter, AdapterConfig
+    from edge.neural_adapter import AdapterConfig, NeuralAdapter
     
     temp_dir = tempfile.mkdtemp()
     cfg = AdapterConfig(

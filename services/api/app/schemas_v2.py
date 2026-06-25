@@ -3,10 +3,9 @@ Pydantic v2 schemas for Phase 1 — Timetable, Student, Holiday endpoints.
 """
 
 from datetime import date, datetime
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
-
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Campus / Department / Room / Subject
@@ -16,34 +15,34 @@ class CampusOut(BaseModel):
     id: int
     name: str
     code: str
-    created_at: Optional[datetime] = None
+    created_at: datetime | None = None
 
 
 class DepartmentOut(BaseModel):
     id: int
-    campus_id: Optional[int] = None
-    school_name: Optional[str] = None
+    campus_id: int | None = None
+    school_name: str | None = None
     name: str
     code: str
-    created_at: Optional[datetime] = None
+    created_at: datetime | None = None
 
 
 class RoomOut(BaseModel):
     id: int
-    campus_id: Optional[int] = None
-    building: Optional[str] = None
-    room_number: Optional[str] = None
-    capacity: Optional[int] = None
+    campus_id: int | None = None
+    building: str | None = None
+    room_number: str | None = None
+    capacity: int | None = None
 
 
 class SubjectOut(BaseModel):
     id: int
     code: str
     name: str
-    department_id: Optional[int] = None
-    year: Optional[int] = None
-    semester: Optional[int] = None
-    credits: Optional[int] = None
+    department_id: int | None = None
+    year: int | None = None
+    semester: int | None = None
+    credits: int | None = None
     has_lecture: bool = True
     has_tutorial: bool = False
     has_practical: bool = False
@@ -61,20 +60,20 @@ class TimetableUploadResponse(BaseModel):
 
 class TimetableSlotV2Out(BaseModel):
     id: int
-    department_code: Optional[str] = None
+    department_code: str | None = None
     year: int
     section: str
-    subject_code: Optional[str] = None
+    subject_code: str | None = None
     subject_name: str
-    faculty_name: Optional[str] = None
-    room_number: Optional[str] = None
+    faculty_name: str | None = None
+    room_number: str | None = None
     day_of_week: int
     period_number: int
     start_time: str
     end_time: str
     session_type: str = "L"
     effective_from: date
-    effective_to: Optional[date] = None
+    effective_to: date | None = None
 
 
 class TimetableWeekResponse(BaseModel):
@@ -93,8 +92,8 @@ class TimetableWeekResponse(BaseModel):
 class SessionGenerateRequest(BaseModel):
     from_date: date
     to_date: date
-    department_code: Optional[str] = None
-    campus_id: Optional[int] = None
+    department_code: str | None = None
+    campus_id: int | None = None
 
     @field_validator("to_date")
     @classmethod
@@ -117,7 +116,7 @@ class SessionGenerateResponse(BaseModel):
 
 class StudentImportError(BaseModel):
     row: int
-    student_id: Optional[str] = None
+    student_id: str | None = None
     reason: str
 
 
@@ -131,19 +130,19 @@ class StudentBulkImportResponse(BaseModel):
 class StudentV2Out(BaseModel):
     id: str
     name: str
-    email: Optional[str] = None
-    phone: Optional[str] = None
-    department: Optional[str] = None
-    department_code: Optional[str] = None
-    year: Optional[int] = None
-    section: Optional[str] = None
-    campus_id: Optional[int] = None
+    email: str | None = None
+    phone: str | None = None
+    department: str | None = None
+    department_code: str | None = None
+    year: int | None = None
+    section: str | None = None
+    campus_id: int | None = None
     is_lateral_entry: bool = False
-    enrollment_date: Optional[date] = None
-    dob: Optional[date] = None
+    enrollment_date: date | None = None
+    dob: date | None = None
     is_active: bool = True
     has_face_enrolled: bool = False
-    created_at: Optional[datetime] = None
+    created_at: datetime | None = None
 
 
 class FaceEnrollV2Response(BaseModel):
@@ -164,11 +163,11 @@ class HolidayCreateRequest(BaseModel):
 
 class HolidayOut(BaseModel):
     id: int
-    campus_id: Optional[int] = None
+    campus_id: int | None = None
     holiday_date: date
     name: str
-    type: Optional[str] = None
-    created_at: Optional[datetime] = None
+    type: str | None = None
+    created_at: datetime | None = None
 
 
 class HolidayImportResponse(BaseModel):
@@ -180,4 +179,4 @@ class HolidayImportResponse(BaseModel):
 class ErrorResponse(BaseModel):
     error: str
     detail: str
-    field_errors: Optional[dict[str, list[str]]] = None
+    field_errors: dict[str, list[str]] | None = None

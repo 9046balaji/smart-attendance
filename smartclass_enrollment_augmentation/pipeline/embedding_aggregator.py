@@ -16,7 +16,6 @@ import logging
 import os
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from typing import Optional
 
 import numpy as np
 
@@ -132,7 +131,7 @@ class EmbeddingAggregator:
         augmentation_used: bool,
         embeddings: list[np.ndarray],
         source_quality_score: float,
-        external_weights: Optional[list[float]] = None,
+        external_weights: list[float] | None = None,
     ) -> int:
         """Compute quality-weighted mean embedding and add to FAISS index.
 
@@ -182,7 +181,7 @@ class EmbeddingAggregator:
 
         # Determine weight mode and compute weights
         weight_mode = "centroid_sim"
-        weights: Optional[np.ndarray] = None
+        weights: np.ndarray | None = None
 
         # Try external weights first
         if external_weights is not None:
@@ -319,7 +318,7 @@ class EmbeddingAggregator:
         try:
             faiss.write_index(self.index, index_path)
         except Exception as e:
-            raise IOError(f"Failed to write FAISS index to {index_path}: {e}") from e
+            raise OSError(f"Failed to write FAISS index to {index_path}: {e}") from e
 
         # Save student map (edge node reads this directly)
         sorted_entries = sorted(
@@ -337,8 +336,8 @@ class EmbeddingAggregator:
         try:
             with open(map_path, "w", encoding="utf-8") as f:
                 json.dump(map_payload, f, indent=2, ensure_ascii=False)
-        except IOError as e:
-            raise IOError(f"Failed to write student map to {map_path}: {e}") from e
+        except OSError as e:
+            raise OSError(f"Failed to write student map to {map_path}: {e}") from e
 
         # Compute checksums for manifest
         index_checksum = self._file_checksum(index_path)
@@ -361,8 +360,8 @@ class EmbeddingAggregator:
         try:
             with open(manifest_path, "w", encoding="utf-8") as f:
                 json.dump(manifest, f, indent=2)
-        except IOError as e:
-            raise IOError(
+        except OSError as e:
+            raise OSError(
                 f"Failed to write manifest to {manifest_path}: {e}"
             ) from e
 

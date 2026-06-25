@@ -5,9 +5,9 @@ Handles attendance marking with section validation to ensure
 attendance is only marked for students in the current section.
 """
 
+import logging
 import math
 from datetime import datetime
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -16,7 +16,6 @@ from sqlalchemy import text
 from ..auth import require_role, write_audit_log
 from ..database import get_db
 from ..section_faiss import search_in_section
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -135,17 +134,17 @@ def _canonicalize_section_id(section_id: str) -> str:
 class SectionMarkRequest(BaseModel):
     """Payload for manually marking a student present in a section."""
     student_id: str
-    session_id: Optional[str] = None   # UUID string; will look up active session if omitted
-    confidence: Optional[float] = None
+    session_id: str | None = None   # UUID string; will look up active session if omitted
+    confidence: float | None = None
 
 
 class RecognizeRequest(BaseModel):
     """Payload for face-recognition-based attendance in a section."""
     image: str                          # base64-encoded JPEG/PNG (may include data-URL prefix)
-    session_id: Optional[str] = None   # UUID string; will look up active session if omitted
-    section_id: Optional[str] = None   # optional echo of path param
-    latitude: Optional[float] = None   # device latitude for geofence validation
-    longitude: Optional[float] = None  # device longitude for geofence validation
+    session_id: str | None = None   # UUID string; will look up active session if omitted
+    section_id: str | None = None   # optional echo of path param
+    latitude: float | None = None   # device latitude for geofence validation
+    longitude: float | None = None  # device longitude for geofence validation
 
 
 # ── Helper ────────────────────────────────────────────────────────────────────
@@ -164,7 +163,7 @@ def _parse_section(section_id: str):
     return dept, year, sec
 
 
-async def _resolve_department_id(db, department_code: str) -> Optional[int]:
+async def _resolve_department_id(db, department_code: str) -> int | None:
     """Return departments.id for a section code when the departments table is populated."""
     result = await db.execute(
         text(
@@ -182,7 +181,7 @@ async def _resolve_department_id(db, department_code: str) -> Optional[int]:
     return int(row["id"]) if row else None
 
 
-async def _resolve_session(db, section_id: str, provided_session_id: Optional[str]) -> Optional[str]:
+async def _resolve_session(db, section_id: str, provided_session_id: str | None) -> str | None:
     """
     Return a valid sessions.id UUID string:
     - If provided_session_id is given, validate it exists and is open, then return it.
@@ -423,17 +422,20 @@ async def recognize_section_attendance(
     5. If top match confidence >= threshold AND student is a member of the section → mark present
     6. If student belongs to a different section → return 403 (not marked)
     """
+    from base64 import b64decode
+
     import cv2
     import numpy as np
-    from base64 import b64decode
-    from ..face_align import align_face
+
     from ..enrollment_sections.enrollment import _get_models
+    from ..face_align import align_face
 
     canonical_section_id = _canonicalize_section_id(section_id)
 
     # ── Auto-sync section FAISS index if missing ────────────────────────────
-    from ..section_faiss import section_exists, build_section_index_from_master
     import asyncio as _asyncio
+
+    from ..section_faiss import build_section_index_from_master, section_exists
     if not section_exists(canonical_section_id):
         logger.info("Section index missing for '%s' — auto-building in background", canonical_section_id)
         loop = _asyncio.get_event_loop()
@@ -636,7 +638,7 @@ async def recognize_section_attendance(
 
         except Exception as e:
             logger.exception("Error processing face %d", i)
-            errors.append(f"Face {i}: {str(e)}")
+            errors.append(f"Face {i}: {e!s}")
 
     await db.commit()
 

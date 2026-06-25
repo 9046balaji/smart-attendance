@@ -1,18 +1,17 @@
 """Timetable slot and session generation endpoints."""
 
 from datetime import date, time
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..models import TimetableSlot, SessionType, SessionRecord, SessionStatus, get_db
+from ..models import SessionRecord, SessionStatus, SessionType, TimetableSlot, get_db
 from ..timetable import (
     create_timetable_slot,
-    list_timetable_slots,
     generate_sessions_for_date,
     get_sessions,
+    list_timetable_slots,
     update_session_status,
 )
 
@@ -73,11 +72,11 @@ def add_slot(data: TimetableSlotCreate, db: Session = Depends(get_db)):
     return _slot_out(slot)
 
 
-@router.get("/slots", response_model=List[TimetableSlotOut])
+@router.get("/slots", response_model=list[TimetableSlotOut])
 def get_slots(
-    section: str = None,
-    subject_code: str = None,
-    faculty_id: str = None,
+    section: str | None = None,
+    subject_code: str | None = None,
+    faculty_id: str | None = None,
     db: Session = Depends(get_db),
 ):
     slots = list_timetable_slots(db, section, subject_code, faculty_id)
@@ -87,7 +86,7 @@ def get_slots(
 @router.post("/generate-sessions/{target_date}")
 def generate_sessions(
     target_date: str,
-    section: str = None,
+    section: str | None = None,
     db: Session = Depends(get_db),
 ):
     try:
@@ -98,14 +97,14 @@ def generate_sessions(
     return {"created": len(sessions), "date": target_date, "sessions": [_session_out(s) for s in sessions]}
 
 
-@router.get("/sessions", response_model=List[dict])
+@router.get("/sessions", response_model=list[dict])
 def list_sessions(
-    section: str = None,
-    subject_code: str = None,
-    faculty_id: str = None,
-    date_from: str = None,
-    date_to: str = None,
-    status: str = None,
+    section: str | None = None,
+    subject_code: str | None = None,
+    faculty_id: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    status: str | None = None,
     db: Session = Depends(get_db),
 ):
     dfrom = date.fromisoformat(date_from) if date_from else None

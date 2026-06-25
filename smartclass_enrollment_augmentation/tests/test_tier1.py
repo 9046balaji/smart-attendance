@@ -7,8 +7,7 @@ dtype, value range, and specific transform properties.
 
 import numpy as np
 import pytest
-
-from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
+from pipeline.tier1_classical import Tier1Augmentor
 
 
 @pytest.fixture
@@ -19,7 +18,7 @@ def augmentor() -> Tier1Augmentor:
 
 @pytest.fixture
 def sample_face() -> np.ndarray:
-    """Create a synthetic 112×112 BGR face image for testing."""
+    """Create a synthetic 112x112 BGR face image for testing."""
     # Create a deterministic test image with varied pixel values
     rng = np.random.RandomState(123)
     face = rng.randint(30, 220, size=(112, 112, 3), dtype=np.uint8)
@@ -55,7 +54,7 @@ class TestTier1AugmentorBasics:
     def test_all_correct_shape(
         self, augmentor: Tier1Augmentor, sample_face: np.ndarray
     ) -> None:
-        """All variants should maintain 112×112×3 shape."""
+        """All variants should maintain 112x112x3 shape."""
         variants = augmentor.augment(sample_face)
         for name, img in variants:
             assert img.shape == (112, 112, 3), f"{name} has wrong shape: {img.shape}"
@@ -166,15 +165,15 @@ class TestTier1InputValidation:
     """Test input validation."""
 
     def test_rejects_none_input(self, augmentor: Tier1Augmentor) -> None:
-        with pytest.raises(ValueError, match="None"):
+        with pytest.raises(ValueError, match=r"None"):
             augmentor.augment(None)
 
     def test_rejects_wrong_shape(self, augmentor: Tier1Augmentor) -> None:
         wrong = np.zeros((64, 64, 3), dtype=np.uint8)
-        with pytest.raises(ValueError, match="shape"):
+        with pytest.raises(ValueError, match=r"shape"):
             augmentor.augment(wrong)
 
     def test_rejects_wrong_dtype(self, augmentor: Tier1Augmentor) -> None:
         wrong = np.zeros((112, 112, 3), dtype=np.float32)
-        with pytest.raises(ValueError, match="dtype"):
+        with pytest.raises(ValueError, match=r"dtype"):
             augmentor.augment(wrong)

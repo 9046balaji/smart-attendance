@@ -20,7 +20,6 @@ pytest.importorskip("slowapi")
 
 from services.api.app.main import app
 
-
 SECURITY_HEADER_KEYS = {
     "x-content-type-options",
     "x-frame-options",

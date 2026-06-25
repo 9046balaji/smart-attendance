@@ -1,8 +1,8 @@
 """Comprehensive integration tests for the Attendance Compliance Agent."""
 
+import os
 import sys
 import tempfile
-import os
 
 import pytest
 from fastapi.testclient import TestClient

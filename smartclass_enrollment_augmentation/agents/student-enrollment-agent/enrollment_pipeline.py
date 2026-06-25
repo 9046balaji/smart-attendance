@@ -5,28 +5,27 @@ Orchestrates the complete student enrollment workflow from photo upload
 to FAISS index update. Provides both single and batch processing modes.
 """
 
-import os
 import json
 import logging
-from typing import Dict, List, Optional, Tuple
-from dataclasses import dataclass
-from datetime import datetime
-
-import numpy as np
-from PIL import Image
+import os
 
 # Import face quality tools from the face-quality-agent
 import sys
+from dataclasses import dataclass
+from datetime import datetime
+
+from PIL import Image
+
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'smart-attendance-face-quality-agent'))
 
 try:
     from tools import (
-        FaceDetectionTool,
         BlurDetectionTool,
         BrightnessCheckTool,
-        PoseEstimationTool,
-        OcclusionCheckTool,
+        FaceDetectionTool,
         ImageResolutionTool,
+        OcclusionCheckTool,
+        PoseEstimationTool,
     )
     FACE_QUALITY_AVAILABLE = True
 except ImportError:
@@ -41,12 +40,12 @@ class EnrollmentResult:
     success: bool
     stage: str  # Which stage completed/failed
     message: str
-    photo_path: Optional[str] = None
-    face_crop_path: Optional[str] = None
-    aligned_face_path: Optional[str] = None
-    embedding_path: Optional[str] = None
-    quality_scores: Optional[Dict] = None
-    error: Optional[str] = None
+    photo_path: str | None = None
+    face_crop_path: str | None = None
+    aligned_face_path: str | None = None
+    embedding_path: str | None = None
+    quality_scores: dict | None = None
+    error: str | None = None
 
 
 @dataclass
@@ -59,8 +58,8 @@ class QualityCheckResult:
     lighting_ok: bool
     pose_ok: bool
     occlusion_ok: bool
-    scores: Dict[str, float]
-    issues: List[str]
+    scores: dict[str, float]
+    issues: list[str]
 
 
 class EnrollmentPipeline:
@@ -256,16 +255,16 @@ class EnrollmentPipeline:
                 pose_ok=False,
                 occlusion_ok=False,
                 scores={},
-                issues=[f"Quality check failed: {str(e)}"],
+                issues=[f"Quality check failed: {e!s}"],
             )
     
     def enroll_student(
         self,
         student_id: str,
         photo_path: str,
-        student_name: Optional[str] = None,
-        section: Optional[str] = None,
-        branch: Optional[str] = None,
+        student_name: str | None = None,
+        section: str | None = None,
+        branch: str | None = None,
         skip_quality_check: bool = False,
         generate_variants: bool = False,
     ) -> EnrollmentResult:
@@ -287,200 +286,209 @@ class EnrollmentPipeline:
         self.logger.info(f"Starting enrollment for {student_id}")
         
         try:
-            # Stage 1: Load and validate photo
-            if not os.path.exists(photo_path):
-                return EnrollmentResult(
-                    student_id=student_id,
-                    success=False,
-                    stage="photo_validation",
-                    message="Photo file not found",
-                    error=f"File not found: {photo_path}",
-                )
-            
-            image = Image.open(photo_path).convert('RGB')
-            w, h = image.size
-            
-            self.logger.info(f"Photo loaded: {w}x{h}")
-            
-            # Stage 2: Quality check
-            if not skip_quality_check:
-                quality_result = self.check_photo_quality(image)
-                
-                if not quality_result.passed:
-                    return EnrollmentResult(
+            result = None
+            for _ in [1]:  # Mock loop to allow early breaking
+                # Stage 1: Load and validate photo
+                if not os.path.exists(photo_path):
+                    result = EnrollmentResult(
                         student_id=student_id,
                         success=False,
-                        stage="quality_check",
-                        message=f"Quality check failed: {', '.join(quality_result.issues)}",
-                        quality_scores=quality_result.scores,
-                        error="Photo quality insufficient",
+                        stage="photo_validation",
+                        message="Photo file not found",
+                        error=f"File not found: {photo_path}",
                     )
+                    break
                 
-                self.logger.info("Quality check passed")
-            
-            # Stage 3: Face detection (using tools from tools.py)
-            from tools import DetectEnrollmentFaceTool
-            detect_tool = DetectEnrollmentFaceTool()
-            detect_tool.setup()
-            
-            # Save to enrollment photos
-            saved_photo_path = os.path.join(
-                self.enrollment_photos_dir,
-                f"{student_id}_portrait.jpg"
-            )
-            image.save(saved_photo_path, quality=95)
-            
-            detect_result = detect_tool.forward(
-                saved_photo_path,
-                min_face_size=self.min_face_size,
-                save_crop=True,
-                output_dir=self.face_crops_dir,
-            )
-            
-            if "[FAIL]" in detect_result:
-                return EnrollmentResult(
-                    student_id=student_id,
-                    success=False,
-                    stage="face_detection",
-                    message="Face detection failed",
-                    photo_path=saved_photo_path,
-                    error=detect_result,
+                image = Image.open(photo_path).convert('RGB')
+                w, h = image.size
+                
+                self.logger.info(f"Photo loaded: {w}x{h}")
+                
+                # Stage 2: Quality check
+                if not skip_quality_check:
+                    quality_result = self.check_photo_quality(image)
+                    
+                    if not quality_result.passed:
+                        result = EnrollmentResult(
+                            student_id=student_id,
+                            success=False,
+                            stage="quality_check",
+                            message=f"Quality check failed: {', '.join(quality_result.issues)}",
+                            quality_scores=quality_result.scores,
+                            error="Photo quality insufficient",
+                        )
+                        break
+                    
+                    self.logger.info("Quality check passed")
+                
+                # Stage 3: Face detection (using tools from tools.py)
+                from tools import DetectEnrollmentFaceTool
+                detect_tool = DetectEnrollmentFaceTool()
+                detect_tool.setup()
+                
+                # Save to enrollment photos
+                saved_photo_path = os.path.join(
+                    self.enrollment_photos_dir,
+                    f"{student_id}_portrait.jpg"
                 )
-            
-            # Find face crop
-            face_crop_path = os.path.join(
-                self.face_crops_dir,
-                f"{student_id}_portrait_face.jpg"
-            )
-            
-            if not os.path.exists(face_crop_path):
-                face_crop_path = saved_photo_path
-            
-            self.logger.info("Face detected and cropped")
-            
-            # Stage 4: Face alignment
-            from tools import AlignFaceTool
-            align_tool = AlignFaceTool()
-            align_tool.setup()
-            
-            aligned_path = os.path.join(
-                self.aligned_faces_dir,
-                f"{student_id}_aligned.jpg"
-            )
-            
-            align_result = align_tool.forward(
-                face_crop_path,
-                output_size=112,
-                output_path=aligned_path,
-            )
-            
-            if "[FAIL]" in align_result or not os.path.exists(aligned_path):
-                return EnrollmentResult(
-                    student_id=student_id,
-                    success=False,
-                    stage="face_alignment",
-                    message="Face alignment failed",
-                    photo_path=saved_photo_path,
-                    face_crop_path=face_crop_path,
-                    error=align_result,
+                image.save(saved_photo_path, quality=95)
+                
+                detect_result = detect_tool.forward(
+                    saved_photo_path,
+                    min_face_size=self.min_face_size,
+                    save_crop=True,
+                    output_dir=self.face_crops_dir,
                 )
-            
-            self.logger.info("Face aligned")
-            
-            # Stage 5: Embedding extraction
-            from tools import ExtractEmbeddingTool
-            embed_tool = ExtractEmbeddingTool()
-            embed_tool.setup(self.model_path)
-            
-            embed_result = embed_tool.forward(
-                aligned_path,
-                model_path=self.model_path,
-                normalize=True,
-            )
-            
-            embedding_path = os.path.join(
-                self.embeddings_dir,
-                f"{student_id}_aligned.npy"
-            )
-            
-            if "[FAIL]" in embed_result or not os.path.exists(embedding_path):
-                return EnrollmentResult(
-                    student_id=student_id,
-                    success=False,
-                    stage="embedding_extraction",
-                    message="Embedding extraction failed",
-                    photo_path=saved_photo_path,
-                    face_crop_path=face_crop_path,
-                    aligned_face_path=aligned_path,
-                    error=embed_result,
+                
+                if "[FAIL]" in detect_result:
+                    result = EnrollmentResult(
+                        student_id=student_id,
+                        success=False,
+                        stage="face_detection",
+                        message="Face detection failed",
+                        photo_path=saved_photo_path,
+                        error=detect_result,
+                    )
+                    break
+                
+                # Find face crop
+                face_crop_path = os.path.join(
+                    self.face_crops_dir,
+                    f"{student_id}_portrait_face.jpg"
                 )
-            
-            self.logger.info("Embedding extracted")
-            
-            # Stage 6: Generate variants (optional)
-            if generate_variants:
-                from tools import GenerateAugmentationsTool
-                aug_tool = GenerateAugmentationsTool()
-                aug_result = aug_tool.forward(
+                
+                if not os.path.exists(face_crop_path):
+                    face_crop_path = saved_photo_path
+                
+                self.logger.info("Face detected and cropped")
+                
+                # Stage 4: Face alignment
+                from tools import AlignFaceTool
+                align_tool = AlignFaceTool()
+                align_tool.setup()
+                
+                aligned_path = os.path.join(
+                    self.aligned_faces_dir,
+                    f"{student_id}_aligned.jpg"
+                )
+                
+                align_result = align_tool.forward(
+                    face_crop_path,
+                    output_size=112,
+                    output_path=aligned_path,
+                )
+                
+                if "[FAIL]" in align_result or not os.path.exists(aligned_path):
+                    result = EnrollmentResult(
+                        student_id=student_id,
+                        success=False,
+                        stage="face_alignment",
+                        message="Face alignment failed",
+                        photo_path=saved_photo_path,
+                        face_crop_path=face_crop_path,
+                        error=align_result,
+                    )
+                    break
+                
+                self.logger.info("Face aligned")
+                
+                # Stage 5: Embedding extraction
+                from tools import ExtractEmbeddingTool
+                embed_tool = ExtractEmbeddingTool()
+                embed_tool.setup(self.model_path)
+                
+                embed_result = embed_tool.forward(
                     aligned_path,
-                    num_variants=5,
-                    augmentation_types="brightness,contrast,blur",
-                    output_dir=self.augmented_dir,
+                    model_path=self.model_path,
+                    normalize=True,
                 )
-                self.logger.info("Augmentation variants generated")
-            
-            # Stage 7: Update FAISS index
-            from tools import UpdateFAISSIndexTool
-            faiss_tool = UpdateFAISSIndexTool()
-            
-            faiss_result = faiss_tool.forward(
-                student_id=student_id,
-                embedding_path=embedding_path,
-                student_name=student_name or student_id,
-                section=section or "Unknown",
-            )
-            
-            if "[FAIL]" in faiss_result or "[WARN]" in faiss_result:
-                return EnrollmentResult(
+                
+                embedding_path = os.path.join(
+                    self.embeddings_dir,
+                    f"{student_id}_aligned.npy"
+                )
+                
+                if "[FAIL]" in embed_result or not os.path.exists(embedding_path):
+                    result = EnrollmentResult(
+                        student_id=student_id,
+                        success=False,
+                        stage="embedding_extraction",
+                        message="Embedding extraction failed",
+                        photo_path=saved_photo_path,
+                        face_crop_path=face_crop_path,
+                        aligned_face_path=aligned_path,
+                        error=embed_result,
+                    )
+                    break
+                
+                self.logger.info("Embedding extracted")
+                
+                # Stage 6: Generate variants (optional)
+                if generate_variants:
+                    from tools import GenerateAugmentationsTool
+                    aug_tool = GenerateAugmentationsTool()
+                    aug_tool.forward(
+                        aligned_path,
+                        num_variants=5,
+                        augmentation_types="brightness,contrast,blur",
+                        output_dir=self.augmented_dir,
+                    )
+                    self.logger.info("Augmentation variants generated")
+                
+                # Stage 7: Update FAISS index
+                from tools import UpdateFAISSIndexTool
+                faiss_tool = UpdateFAISSIndexTool()
+                
+                faiss_result = faiss_tool.forward(
                     student_id=student_id,
-                    success=False,
-                    stage="faiss_update",
-                    message="FAISS index update failed",
+                    embedding_path=embedding_path,
+                    student_name=student_name or student_id,
+                    section=section or "Unknown",
+                )
+                
+                if "[FAIL]" in faiss_result or "[WARN]" in faiss_result:
+                    result = EnrollmentResult(
+                        student_id=student_id,
+                        success=False,
+                        stage="faiss_update",
+                        message="FAISS index update failed",
+                        photo_path=saved_photo_path,
+                        face_crop_path=face_crop_path,
+                        aligned_face_path=aligned_path,
+                        embedding_path=embedding_path,
+                        error=faiss_result,
+                    )
+                    break
+                
+                self.logger.info("FAISS index updated")
+                
+                # Stage 8: Verify enrollment
+                from tools import VerifyEnrollmentTool
+                verify_tool = VerifyEnrollmentTool()
+                
+                verify_result = verify_tool.forward(
+                    student_id=student_id,
+                    embedding_path=embedding_path,
+                )
+                
+                verification_passed = "[SUCCESS]" in verify_result
+                
+                if not verification_passed:
+                    self.logger.warning(f"Verification failed for {student_id}")
+                
+                self.logger.info(f"Enrollment complete for {student_id}")
+                
+                result = EnrollmentResult(
+                    student_id=student_id,
+                    success=True,
+                    stage="completed",
+                    message=f"Successfully enrolled {student_name or student_id}",
                     photo_path=saved_photo_path,
                     face_crop_path=face_crop_path,
                     aligned_face_path=aligned_path,
                     embedding_path=embedding_path,
-                    error=faiss_result,
                 )
-            
-            self.logger.info("FAISS index updated")
-            
-            # Stage 8: Verify enrollment
-            from tools import VerifyEnrollmentTool
-            verify_tool = VerifyEnrollmentTool()
-            
-            verify_result = verify_tool.forward(
-                student_id=student_id,
-                embedding_path=embedding_path,
-            )
-            
-            verification_passed = "[SUCCESS]" in verify_result
-            
-            if not verification_passed:
-                self.logger.warning(f"Verification failed for {student_id}")
-            
-            self.logger.info(f"Enrollment complete for {student_id}")
-            
-            return EnrollmentResult(
-                student_id=student_id,
-                success=True,
-                stage="completed",
-                message=f"Successfully enrolled {student_name or student_id}",
-                photo_path=saved_photo_path,
-                face_crop_path=face_crop_path,
-                aligned_face_path=aligned_path,
-                embedding_path=embedding_path,
-            )
+            return result
             
         except Exception as e:
             self.logger.error(f"Enrollment error for {student_id}: {e}")
@@ -488,17 +496,17 @@ class EnrollmentPipeline:
                 student_id=student_id,
                 success=False,
                 stage="exception",
-                message=f"Unexpected error: {str(e)}",
+                message=f"Unexpected error: {e!s}",
                 error=str(e),
             )
     
     def batch_enroll(
         self,
-        students: List[Dict],
+        students: list[dict],
         skip_quality_check: bool = False,
         generate_variants: bool = False,
         continue_on_error: bool = True,
-    ) -> Dict:
+    ) -> dict:
         """
         Batch enroll multiple students.
         
@@ -556,7 +564,7 @@ class EnrollmentPipeline:
         
         return results
     
-    def get_enrollment_stats(self) -> Dict:
+    def get_enrollment_stats(self) -> dict:
         """Get enrollment statistics."""
         stats = {
             "enrollment_photos": len(os.listdir(self.enrollment_photos_dir)) if os.path.exists(self.enrollment_photos_dir) else 0,
@@ -575,17 +583,17 @@ class EnrollmentPipeline:
                 import faiss
                 index = faiss.read_index(index_path)
                 stats["faiss_vectors"] = index.ntotal
-            except:
+            except Exception:
                 stats["faiss_vectors"] = 0
         else:
             stats["faiss_vectors"] = 0
         
         if os.path.exists(map_path):
             try:
-                with open(map_path, 'r') as f:
+                with open(map_path) as f:
                     student_map = json.load(f)
                 stats["faiss_students"] = len(student_map.get("students", []))
-            except:
+            except Exception:
                 stats["faiss_students"] = 0
         else:
             stats["faiss_students"] = 0

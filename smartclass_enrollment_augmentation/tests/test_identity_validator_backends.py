@@ -11,15 +11,14 @@ Covers:
 
 import numpy as np
 import pytest
-
 from pipeline.identity_validator import (
-    EmbeddingBackend,
-    MobileFaceNetBackend,
-    AdaFaceBackend,
-    MagFaceBackend,
-    IdentityValidator,
-    create_embedding_backend,
     _BACKEND_REGISTRY,
+    AdaFaceBackend,
+    EmbeddingBackend,
+    IdentityValidator,
+    MagFaceBackend,
+    MobileFaceNetBackend,
+    create_embedding_backend,
 )
 
 
@@ -36,7 +35,7 @@ class TestBackendRegistry:
         assert "magface" in _BACKEND_REGISTRY
 
     def test_unknown_backend_raises(self):
-        with pytest.raises(ValueError, match="Unknown embedding backend"):
+        with pytest.raises(ValueError, match=r"Unknown embedding backend"):
             create_embedding_backend("nonexistent", "dummy.onnx")
 
 
@@ -58,7 +57,7 @@ class TestFutureBackendStubs:
         assert AdaFaceBackend.backend_name.fget is not None
 
     def test_magface_not_implemented(self):
-        with pytest.raises(NotImplementedError, match="MagFace"):
+        with pytest.raises(NotImplementedError, match=r"MagFace"):
             MagFaceBackend("dummy.onnx")
 
     def test_magface_backend_name(self):

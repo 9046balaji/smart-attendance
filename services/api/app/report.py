@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 if TYPE_CHECKING:
@@ -51,7 +51,7 @@ def generate_xlsx(rows: list[dict], title: str = "Attendance Report") -> bytes:
 
     # ── Data rows ────────────────────────────────────────────────────────
     green_fill = PatternFill("solid", fgColor="C6EFCE")
-    red_fill = PatternFill("solid", fgColor="FFC7CE")
+    PatternFill("solid", fgColor="FFC7CE")
 
     for r_idx, row in enumerate(rows, 3):
         created = row.get("created_at")
@@ -132,7 +132,7 @@ def generate_summary_report(
 
     The output matches the VFSTR AIML Attendance Report layout:
     college header → department → date range → section label → header rows →
-    student × subject matrix with attended/conducted → total % with color coding →
+    student x subject matrix with attended/conducted → total % with color coding →
     section average → below-75% count row.
 
     Returns raw bytes of the .xlsx file.

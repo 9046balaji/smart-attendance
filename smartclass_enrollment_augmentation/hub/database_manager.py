@@ -42,7 +42,6 @@ import logging
 import os
 from datetime import datetime, timezone
 from threading import Lock
-from typing import Optional
 
 import numpy as np
 
@@ -53,7 +52,7 @@ logger = logging.getLogger(__name__)
 # ──────────────────────────────────────────────────────────────────────────────
 
 try:
-    from sqlalchemy import create_engine, select, update, and_, or_
+    from sqlalchemy import and_, create_engine, or_, select, update
     from sqlalchemy.orm import Session
     _SQLALCHEMY_OK = True
 except ImportError:
@@ -61,7 +60,7 @@ except ImportError:
     logger.warning("SQLAlchemy not installed — DatabaseManager is disabled")
 
 try:
-    from .models import Base, OrganizationNode, Student, FaceEmbedding, NodeType
+    from .models import Base, FaceEmbedding, NodeType, OrganizationNode, Student
     _MODELS_OK = True
 except ImportError:
     _MODELS_OK = False
@@ -84,7 +83,7 @@ class DatabaseManager:
                       "postgresql+psycopg://user:pass@localhost/smartclass"
     """
 
-    def __init__(self, database_url: Optional[str] = None) -> None:
+    def __init__(self, database_url: str | None = None) -> None:
         if not _SQLALCHEMY_OK or not _MODELS_OK:
             raise ImportError(
                 "DatabaseManager requires: sqlalchemy pgvector psycopg[binary] — "
@@ -125,7 +124,7 @@ class DatabaseManager:
         branch: str,
         section: str,
         student_data: dict,
-    ) -> "Student":
+    ) -> Student:
         """Ensure the section hierarchy exists and upsert the student record.
 
         Creates OrganizationNode rows for the section path if they don't
@@ -193,7 +192,7 @@ class DatabaseManager:
         self,
         student_id: str,
         embeddings: list,           # list[np.ndarray] — each (512,) float32
-        session_timestamp: Optional[datetime] = None,
+        session_timestamp: datetime | None = None,
         quality_score: float = 0.0,
         variant_count: int = 0,
         source_img_hash: str = "",
@@ -273,7 +272,7 @@ class DatabaseManager:
 
     def get_active_embeddings_for_section(
         self, section_path: str
-    ) -> list[tuple["Student", list[np.ndarray]]]:
+    ) -> list[tuple[Student, list[np.ndarray]]]:
         """Return all active students and their embedding vectors for a section.
 
         Used by EdgeCompiler to build FAISS bundles.
@@ -328,7 +327,7 @@ class DatabaseManager:
 
                 return result
 
-    def get_student(self, student_id: str) -> Optional["Student"]:
+    def get_student(self, student_id: str) -> Student | None:
         """Look up a student by institution ID.
 
         Returns the Student ORM object (detached) or None if not found.
@@ -344,7 +343,7 @@ class DatabaseManager:
 
     def get_students_in_subtree(
         self, section_path: str
-    ) -> list["Student"]:
+    ) -> list[Student]:
         """Return all active students under a hierarchy path (prefix match).
 
         Supports partial paths:
@@ -458,7 +457,7 @@ class DatabaseManager:
                     )
                 return result
 
-    def get_student_section_path(self, student_id: str) -> Optional[str]:
+    def get_student_section_path(self, student_id: str) -> str | None:
         """Return the current section full_path for a student, if any."""
         with self._lock:
             with Session(self._engine) as session:
@@ -475,7 +474,7 @@ class DatabaseManager:
         self,
         student_id: str,
         target_path: str,
-    ) -> tuple[Optional[str], str]:
+    ) -> tuple[str | None, str]:
         """Move an existing student to another section path.
 
         Args:
@@ -667,11 +666,11 @@ class DatabaseManager:
 
     def _get_or_create_section(
         self,
-        session: "Session",
+        session: Session,
         year: int,
         branch: str,
         section: str,
-    ) -> "OrganizationNode":
+    ) -> OrganizationNode:
         """Get or create the section OrganizationNode (and its ancestors).
 
         Path format: "2026/CSE/A" (year/branch/section).

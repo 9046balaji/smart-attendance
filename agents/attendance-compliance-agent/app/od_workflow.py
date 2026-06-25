@@ -1,12 +1,10 @@
 """On-Duty (OD) leave request and approval workflow."""
 
-from datetime import datetime, date
-from typing import List, Optional
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
-from .models import ODRequest, ODStatus, AttendanceEvent, AttendanceStatus, SessionRecord
-
+from .models import AttendanceEvent, AttendanceStatus, ODRequest, ODStatus, SessionRecord
 
 VALID_OD_REASONS = [
     "sports",
@@ -26,7 +24,7 @@ def create_od_request(
     student_id: str,
     req_date: date,
     reason: str,
-    document_url: str = None,
+    document_url: str | None = None,
 ) -> ODRequest:
     # Validate reason
     reason_lower = reason.lower().strip().replace(" ", "_")
@@ -116,7 +114,7 @@ def reject_od(
     db: Session,
     request_id: str,
     rejected_by: str,
-    reason: str = None,
+    reason: str | None = None,
 ) -> ODRequest:
     od = db.query(ODRequest).filter(ODRequest.id == request_id).first()
     if not od:
@@ -129,9 +127,9 @@ def reject_od(
 
 def get_od_requests(
     db: Session,
-    student_id: str = None,
+    student_id: str | None = None,
     status: ODStatus = None,
-) -> List[ODRequest]:
+) -> list[ODRequest]:
     query = db.query(ODRequest)
     if student_id:
         query = query.filter(ODRequest.student_id == student_id)
@@ -140,5 +138,5 @@ def get_od_requests(
     return query.order_by(ODRequest.created_at.desc()).all()
 
 
-def get_od_request(db: Session, request_id: str) -> Optional[ODRequest]:
+def get_od_request(db: Session, request_id: str) -> ODRequest | None:
     return db.query(ODRequest).filter(ODRequest.id == request_id).first()

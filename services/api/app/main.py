@@ -10,7 +10,6 @@ import asyncio
 import importlib
 import logging
 from contextlib import asynccontextmanager
-from typing import Optional
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,30 +23,30 @@ from .auth import (
 )
 from .config import settings
 from .database import engine, get_db
+from .rate_limiter import limiter
 from .redis_consumer import start_redis_consumer, stop_redis_consumer
+from .routers.audit_routes import router as audit_router
+from .routers.auth_routes import router as auth_router
+from .routers.dashboard_routes import router as dashboard_router
+from .routers.filters import router as filters_router
+from .routers.frontend_integration import router as frontend_integration_router
+from .routers.legacy_summary import router as legacy_summary_router
+from .routers.section_attendance_routes import router as section_attendance_router
+from .routers.section_enrollment_routes import router as section_enrollment_router
+from .routers.sessions_routes import router as sessions_router
+from .routers.student_enrollment_routes import router as student_enrollment_router
+from .routers.student_portal_routes import router as student_portal_router
+from .routers.system_ops import router as system_ops_router
+from .routers.timetable_routes import router as timetable_router
+from .routers.webhook_routes import router as webhook_router
+from .routes_mooc import router as mooc_router
+from .routes_phase2 import router as phase2_router
+from .routes_v2 import router as phase1_router
 from .runtime import close_redis
 from .schemas import (
     DeviceOut,
 )
 from .timetable import session_scheduler
-from .routes_v2 import router as phase1_router
-from .routes_phase2 import router as phase2_router
-from .routes_mooc import router as mooc_router
-from .rate_limiter import limiter
-from .routers.auth_routes import router as auth_router
-from .routers.audit_routes import router as audit_router
-from .routers.webhook_routes import router as webhook_router
-from .routers.sessions_routes import router as sessions_router
-from .routers.student_enrollment_routes import router as student_enrollment_router
-from .routers.student_portal_routes import router as student_portal_router
-from .routers.dashboard_routes import router as dashboard_router
-from .routers.timetable_routes import router as timetable_router
-from .routers.filters import router as filters_router
-from .routers.frontend_integration import router as frontend_integration_router
-from .routers.legacy_summary import router as legacy_summary_router
-from .routers.system_ops import router as system_ops_router
-from .routers.section_enrollment_routes import router as section_enrollment_router
-from .routers.section_attendance_routes import router as section_attendance_router
 
 logger = logging.getLogger(__name__)
 
@@ -60,8 +59,8 @@ except Exception:  # pragma: no cover - fallback for local envs without deps
 
 # ── Lifespan ─────────────────────────────────────────────────────────────────
 
-_consumer_task: Optional[asyncio.Task] = None
-_scheduler_task: Optional[asyncio.Task] = None
+_consumer_task: asyncio.Task | None = None
+_scheduler_task: asyncio.Task | None = None
 
 
 @asynccontextmanager
@@ -73,7 +72,7 @@ async def lifespan(app: FastAPI):
     )
     logger.info("Starting SmartClass Central Server…")
     # M-4 fix: preload enrollment ML models before serving requests to avoid
-    # blocking the asyncio event loop (1–5 seconds) on the first enrollment request.
+    # blocking the asyncio event loop (1-5 seconds) on the first enrollment request.
     try:
         from .enrollment_sections.enrollment import preload_models
         await asyncio.to_thread(preload_models)

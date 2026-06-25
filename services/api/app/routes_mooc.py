@@ -10,12 +10,11 @@ Endpoints:
 
 from __future__ import annotations
 
-import io
 import asyncio
+import io
 import logging
 import os
 from datetime import date, datetime, timezone
-from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
@@ -95,7 +94,7 @@ async def mooc_complete(
     enrollment_id: int,
     request: Request,
     completion_date: date = Form(...),
-    certificate: Optional[UploadFile] = File(None),
+    certificate: UploadFile | None = File(None),
     current_user=Depends(require_role("superadmin", "admin")),
     db: AsyncSession = Depends(get_db),
 ):
@@ -261,9 +260,9 @@ def _generate_mooc_xlsx(data: MOOCSummaryResponse) -> bytes:
     from .report_phase2 import (
         _BORDER,
         _CENTER,
+        _GREEN_FILL,
         _HEADER_FILL,
         _HEADER_FONT,
-        _GREEN_FILL,
         _RED_FILL,
         _WHITE_FONT,
         _auto_width,

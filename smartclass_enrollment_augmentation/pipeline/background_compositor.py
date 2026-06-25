@@ -2,7 +2,7 @@
 SmartClass EAP — Background Compositor (Vignan Classroom Variants)
 
 Generates classroom-realistic face variants by compositing the student's
-aligned 112×112 face onto real Vignan classroom reference photographs.
+aligned 112x112 face onto real Vignan classroom reference photographs.
 
 No GPU required. Uses only OpenCV and NumPy.
 
@@ -18,14 +18,14 @@ How it works
     (left / centre / right of the room).
 3.  For each seat zone:
     a.  Extract the LOCAL lighting at that position from the reference photo.
-    b.  Scale the 112×112 face to match the apparent face size at that row.
+    b.  Scale the 112x112 face to match the apparent face size at that row.
     c.  Apply the local illumination so the face brightness matches.
     d.  Alpha-blend the face into a COPY of the reference (never writes
         to the original) using a soft elliptical mask.
-    e.  Crop a 112×112 window centred on the blended face.
-4.  Return list of (variant_name, 112×112 BGR image) tuples.
+    e.  Crop a 112x112 window centred on the blended face.
+4.  Return list of (variant_name, 112x112 BGR image) tuples.
 
-All outputs are 112×112 uint8 BGR — identical to Tier-1/Tier-2 output
+All outputs are 112x112 uint8 BGR — identical to Tier-1/Tier-2 output
 so they pass through identity_validator and embedding_aggregator unchanged.
 
 Quick setup
@@ -57,13 +57,11 @@ Usage in orchestrator
 import json
 import logging
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from glob import glob
-from typing import Optional
 
 import cv2
 import numpy as np
-
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +80,7 @@ class SeatZone:
         cx:         X centre of the face in the reference photo (pixels)
         cy:         Y centre of the face in the reference photo (pixels)
         face_radius: Half-width of a typical face in that zone (pixels).
-                    front row ≈ 35–50px, mid ≈ 22–34px, back ≈ 12–22px.
+                    front row ≈ 35-50px, mid ≈ 22-34px, back ≈ 12-22px.
     """
     row: str
     col: str
@@ -118,7 +116,7 @@ def _vignan_defaults(photo_path: str, name: str, room_type: str) -> ClassroomRef
 
     if room_type == "standard":
         # Based on Type 1 rooms (yellow walls, VFSTR desks, left windows)
-        # Assuming a front-mounted camera at 2.0–2.5 m, 1080p photo
+        # Assuming a front-mounted camera at 2.0-2.5 m, 1080p photo
         # Rows at roughly y=40%, 60%, 75% of photo height
         # Columns at x=20%, 50%, 80% of photo width
         zones = [
@@ -194,12 +192,12 @@ class BackgroundCompositor:
         {room_name}_mid_left, mid_centre, mid_right
         {room_name}_back_left, back_centre, back_right
 
-    For 3 classroom reference photos × 9 zones = up to 27 additional variants.
-    In practice, use 2 reference photos × 6 zones = 12 variants — enough
+    For 3 classroom reference photos x 9 zones = up to 27 additional variants.
+    In practice, use 2 reference photos x 6 zones = 12 variants — enough
     to cover the main conditions without overwhelming the FAISS index.
     """
 
-    # Output is always 112×112 to match the pipeline
+    # Output is always 112x112 to match the pipeline
     OUT_SIZE = 112
 
     # Blend mask feather radius (fraction of face_radius)
@@ -208,7 +206,7 @@ class BackgroundCompositor:
     def __init__(
         self,
         refs_dir: str = "assets/classroom_refs/",
-        seat_config: Optional[str] = None,
+        seat_config: str | None = None,
         max_variants: int = 12,
     ) -> None:
         """Initialize the background compositor.
@@ -219,7 +217,7 @@ class BackgroundCompositor:
                           If absent, uses the default estimates.
             max_variants: Maximum total composite variants to generate.
                           Capped to prevent the variant set from growing
-                          too large. Recommended: 8–15.
+                          too large. Recommended: 8-15.
         """
         self.refs_dir   = refs_dir
         self.max_variants = max_variants
@@ -249,10 +247,10 @@ class BackgroundCompositor:
         """Generate classroom-background composite variants.
 
         Args:
-            face: Aligned 112×112 BGR uint8 face crop (from preprocessor).
+            face: Aligned 112x112 BGR uint8 face crop (from preprocessor).
 
         Returns:
-            List of (variant_name, 112×112 BGR image) tuples.
+            List of (variant_name, 112x112 BGR image) tuples.
             Empty list if no reference photos are available.
         """
         if face is None or face.shape != (112, 112, 3):
@@ -374,7 +372,7 @@ class BackgroundCompositor:
     # REFERENCE LOADING
     # ------------------------------------------------------------------
 
-    def _load_references(self, seat_config: Optional[str]) -> None:
+    def _load_references(self, seat_config: str | None) -> None:
         """Discover reference photos and load seat configurations."""
         if not os.path.isdir(self.refs_dir):
             logger.info(
@@ -399,10 +397,10 @@ class BackgroundCompositor:
         custom_zones: dict[str, list[dict]] = {}
         if seat_config and os.path.isfile(seat_config):
             try:
-                with open(seat_config, "r", encoding="utf-8") as f:
+                with open(seat_config, encoding="utf-8") as f:
                     custom_zones = json.load(f)
                 logger.info("Loaded custom seat config from %s", seat_config)
-            except (json.JSONDecodeError, IOError) as e:
+            except (OSError, json.JSONDecodeError) as e:
                 logger.warning("Could not load seat config %s: %s", seat_config, e)
 
         for photo_path in photo_paths:
@@ -434,7 +432,7 @@ class BackgroundCompositor:
             self._refs.append(ref)
             logger.debug("Registered classroom ref: %s (%s)", filename, room_type)
 
-    def _get_photo(self, photo_path: str) -> Optional[np.ndarray]:
+    def _get_photo(self, photo_path: str) -> np.ndarray | None:
         """Load and cache a classroom reference photo.
 
         Args:
@@ -457,7 +455,7 @@ class BackgroundCompositor:
                 return None
             self._loaded_photos[photo_path] = photo
             logger.debug(
-                "Loaded classroom ref: %s (%d×%d)",
+                "Loaded classroom ref: %s (%dx%d)",
                 os.path.basename(photo_path), photo.shape[1], photo.shape[0],
             )
             return photo
@@ -497,7 +495,7 @@ def calibrate_seats(photo_path: str, output_json: str = "assets/seat_configs.jso
     points: list[tuple[int, int]] = []
 
     print(f"\nCalibrate seat zones for: {os.path.basename(photo_path)}")
-    print(f"Photo size: {pw}×{ph}")
+    print(f"Photo size: {pw}x{ph}")
     print("LEFT CLICK = add seat   RIGHT CLICK = undo   S = save   Q = quit\n")
 
     def on_mouse(event: int, x: int, y: int, flags: int, param: None) -> None:
@@ -561,7 +559,7 @@ def calibrate_seats(photo_path: str, output_json: str = "assets/seat_configs.jso
     # Load existing config or start fresh
     existing: dict = {}
     if os.path.isfile(output_json):
-        with open(output_json, "r") as f:
+        with open(output_json) as f:
             try:
                 existing = json.load(f)
             except json.JSONDecodeError:

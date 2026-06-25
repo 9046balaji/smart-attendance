@@ -12,11 +12,9 @@ import tempfile
 import numpy as np
 import pytest
 import yaml
-
-from config.config_loader import load_config, _deep_merge, _validate_config
-from utils.audit_logger import AuditLogger
+from config.config_loader import _deep_merge, _validate_config, load_config
 from pipeline.checkpoint_manager import CheckpointManager
-
+from utils.audit_logger import AuditLogger
 
 # =========================================================================
 # Config Loader Tests
@@ -69,7 +67,7 @@ class TestConfigLoader:
                 "jpeg_compress_quality": 60,
             },
         }
-        with pytest.raises(ValueError, match="identity_check_threshold"):
+        with pytest.raises(ValueError, match=r"identity_check_threshold"):
             _validate_config(config)
 
     def test_validate_rejects_zero_variants(self) -> None:
@@ -87,7 +85,7 @@ class TestConfigLoader:
                 "jpeg_compress_quality": 60,
             },
         }
-        with pytest.raises(ValueError, match="min_valid_variants"):
+        with pytest.raises(ValueError, match=r"min_valid_variants"):
             _validate_config(config)
 
     def test_custom_config_merges_with_defaults(self) -> None:

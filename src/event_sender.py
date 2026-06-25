@@ -13,9 +13,9 @@ New file: completely replaces simple print/log in recognize.py from original rep
 Guarantees delivery:  Redis Streams → HTTP POST → SQLite queue → retry on reconnect
 """
 
-import json
 import hashlib
 import hmac
+import json
 import logging
 import os
 import sqlite3
@@ -24,7 +24,6 @@ import threading
 import time
 import urllib.request
 from dataclasses import asdict, dataclass
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +45,7 @@ class AttendanceEvent:
     timestamp:   float          # Unix epoch seconds
     session_id:  str            # from timetable: "CSE-A_DataStructures_2025-07-14T09:00"
     camera_id:   str
-    student_name: Optional[str] = None
+    student_name: str | None = None
     # DPDP Act 2023 — processing basis changed to legitimate_interest (Article 7).
     # Institutional justification: mandatory attendance requirement (VFSTR R22 regulations).
     # consent_verified removed: field was always True and never actually checked.
@@ -78,12 +77,12 @@ class EventSender:
         self._audit_log_path = config.get("audit_log_path",
                           "/opt/smartclass/data/audit.log")
 
-        self._redis_client: Optional["redis.Redis"] = None
+        self._redis_client: redis.Redis | None = None
         self._redis_lock   = threading.Lock()
         self._ssl_ctx      = self._build_ssl_context()
 
         # Persistent SQLite connection (Q-3) + WAL mode (M-1)
-        self._db_conn: Optional[sqlite3.Connection] = None
+        self._db_conn: sqlite3.Connection | None = None
         self._db_lock  = threading.Lock()
         self._stop_event = threading.Event()
 
@@ -330,13 +329,12 @@ class EventSender:
                         break
                     if self._try_redis(payload) or self._try_http(payload):
                         sent_ids.append(row_id)
-                    else:
-                        if retries >= MAX_RETRIES:
-                            logger.error(
-                                "Event id=%d exceeded max retries (%d) — moving to dead_events",
-                                row_id, MAX_RETRIES,
-                            )
-                            dead_ids.append(row_id)
+                    elif retries >= MAX_RETRIES:
+                        logger.error(
+                            "Event id=%d exceeded max retries (%d) — moving to dead_events",
+                            row_id, MAX_RETRIES,
+                        )
+                        dead_ids.append(row_id)
 
                 if self._stop_event.is_set() and not sent_ids and not dead_ids:
                     break
@@ -354,7 +352,7 @@ class EventSender:
                         con.execute(
                             f"INSERT INTO dead_events (payload, created, failed_at) "
                             f"SELECT payload, created, ? FROM pending_events WHERE id IN ({ph_d})",
-                            [time.time()] + dead_ids,
+                            [time.time(), *dead_ids],
                         )
                         con.execute(f"DELETE FROM pending_events WHERE id IN ({ph_d})", dead_ids)
 
@@ -382,7 +380,7 @@ class EventSender:
 
     # ── mTLS SSL Context ──────────────────────────────────────────────────────
 
-    def _build_ssl_context(self) -> Optional[ssl.SSLContext]:
+    def _build_ssl_context(self) -> ssl.SSLContext | None:
         """
         Build mTLS context from client cert + key + CA.
         Ref: imp.md §4 Security / 04_SECURITY_COMPLIANCE.md

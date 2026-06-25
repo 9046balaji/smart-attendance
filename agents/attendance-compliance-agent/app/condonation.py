@@ -1,11 +1,9 @@
 """Attendance condonation workflow (VFSTR R22)."""
 
-from datetime import datetime
-from typing import List, Optional
 
 from sqlalchemy.orm import Session
 
-from .models import CondonationRecord, CondonationStatus, Student, Subject
+from .models import CondonationRecord, CondonationStatus
 
 # R22 Rules
 FIRST_CONDONATION_MIN = 65.0
@@ -99,10 +97,10 @@ def pay_condonation_fee(db: Session, request_id: str) -> CondonationRecord:
 
 def get_condonation_requests(
     db: Session,
-    student_id: str = None,
-    subject_code: str = None,
+    student_id: str | None = None,
+    subject_code: str | None = None,
     status: CondonationStatus = None,
-) -> List[CondonationRecord]:
+) -> list[CondonationRecord]:
     query = db.query(CondonationRecord)
     if student_id:
         query = query.filter(CondonationRecord.student_id == student_id)
@@ -113,5 +111,5 @@ def get_condonation_requests(
     return query.order_by(CondonationRecord.created_at.desc()).all()
 
 
-def get_condonation(db: Session, request_id: str) -> Optional[CondonationRecord]:
+def get_condonation(db: Session, request_id: str) -> CondonationRecord | None:
     return db.query(CondonationRecord).filter(CondonationRecord.id == request_id).first()

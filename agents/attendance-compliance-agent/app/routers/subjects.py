@@ -1,6 +1,5 @@
 """Subject management endpoints."""
 
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -41,8 +40,8 @@ def create_subject(data: SubjectCreate, db: Session = Depends(get_db)):
     return subj
 
 
-@router.get("/", response_model=List[SubjectOut])
-def list_subjects(branch: str = None, semester: str = None, db: Session = Depends(get_db)):
+@router.get("/", response_model=list[SubjectOut])
+def list_subjects(branch: str | None = None, semester: str | None = None, db: Session = Depends(get_db)):
     q = db.query(Subject)
     if branch:
         q = q.filter(Subject.branch == branch)

@@ -11,18 +11,17 @@ import logging
 import re
 from datetime import date, datetime
 from io import BytesIO
-from typing import Optional
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .constants import DAY_MAP_V2, IST, PERIOD_TIMES, python_weekday_to_dow
 from .schemas import (
     SyncSessionsResponse,
     TimetableSlotCreate,
     TodayScheduleResponse,
     TodayScheduleSlot,
 )
-from .constants import DAY_MAP_V2, IST, PERIOD_TIMES, python_weekday_to_dow
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +35,7 @@ ROMAN_MAP: dict[str, int] = {"II": 2, "III": 3, "IV": 4}
 #  1.  XLSX Parser
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def _cell_value(ws, row: int, col: int, merged_ranges) -> Optional[str]:
+def _cell_value(ws, row: int, col: int, merged_ranges) -> str | None:
     """Return the effective cell value, resolving merged cells."""
     from openpyxl.utils import get_column_letter
 
@@ -62,7 +61,7 @@ def _is_merged_multi_period(ws, row: int, col: int, merged_ranges) -> bool:
     return False
 
 
-def _parse_cell(raw: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+def _parse_cell(raw: str | None) -> tuple[str | None, str | None]:
     """Parse a timetable cell into (subject_name, room_id).
 
     Cell formats:
@@ -153,8 +152,8 @@ def _parse_sheet(
     department = dept_match.group(1).upper() if dept_match else sheet_name.strip().upper()
 
     # ── Extract year + section from early rows ───────────────────────────
-    year_int: Optional[int] = None
-    section: Optional[str] = None
+    year_int: int | None = None
+    section: str | None = None
 
     for r in range(2, min(6, ws.max_row + 1)):
         header_val = str(ws.cell(row=r, column=1).value or "")
@@ -174,7 +173,7 @@ def _parse_sheet(
         return []
 
     # ── Find header row (contains day names) ─────────────────────────────
-    header_row: Optional[int] = None
+    header_row: int | None = None
     for r in range(1, min(15, ws.max_row + 1)):
         cell_val = str(ws.cell(row=r, column=1).value or "").strip().upper()
         if cell_val in ("DAY", "DAYS"):
@@ -422,9 +421,9 @@ def _int_to_roman(n: int) -> str:
 async def create_sessions_from_timetable(
     db: AsyncSession,
     target_date: date,
-    department: Optional[str] = None,
-    year: Optional[int] = None,
-    section: Optional[str] = None,
+    department: str | None = None,
+    year: int | None = None,
+    section: str | None = None,
 ) -> SyncSessionsResponse:
     """Create class sessions for every timetable slot on *target_date*.
 
@@ -613,8 +612,9 @@ async def session_scheduler() -> None:
                         "Auto-closed %d session(s): %s", len(closed_ids), closed_ids
                     )
                     # Backfill absent records for each closed session
-                    from .summary import compute_absent_insertions
                     from uuid import UUID as _UUID
+
+                    from .summary import compute_absent_insertions
                     for sid in closed_ids:
                         try:
                             async with async_session_factory() as backfill_db:

@@ -3,36 +3,31 @@
 import csv
 import io
 from datetime import date
-from typing import List, Dict, Any, Optional
+from typing import Any
 
 from sqlalchemy.orm import Session
 
 from .attendance_calculator import (
     calculate_section_attendance,
     get_defaulting_students,
-    calculate_attendance_percentage,
 )
 from .models import (
-    SessionRecord,
     AttendanceEvent,
-    ODRequest,
     CondonationRecord,
+    ODRequest,
+    SessionRecord,
     Student,
     Subject,
-    AttendanceStatus,
-    SessionStatus,
 )
-from .od_workflow import get_od_requests
-from .condonation import get_condonation_requests
 
 
 def _build_report(
     db: Session,
     report_type: str,
     section: str,
-    date_range: Dict[str, str],
-    subject_code: str = None,
-) -> Dict[str, Any]:
+    date_range: dict[str, str],
+    subject_code: str | None = None,
+) -> dict[str, Any]:
     start = date.fromisoformat(date_range["start"])
     end = date.fromisoformat(date_range["end"])
 
@@ -52,7 +47,7 @@ def _build_report(
         raise ValueError(f"Unknown report type: {report_type}")
 
 
-def _daily_attendance_report(db: Session, section: str, target_date: date) -> Dict[str, Any]:
+def _daily_attendance_report(db: Session, section: str, target_date: date) -> dict[str, Any]:
     sessions = (
         db.query(SessionRecord)
         .filter(SessionRecord.section == section)
@@ -91,7 +86,7 @@ def _daily_attendance_report(db: Session, section: str, target_date: date) -> Di
 
 def _subject_wise_report(
     db: Session, section: str, start: date, end: date
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     attendance_data = calculate_section_attendance(db, section, start, end)
     return {
         "report_type": "subject_wise_summary",
@@ -101,7 +96,7 @@ def _subject_wise_report(
     }
 
 
-def _monthly_report(db: Session, section: str, start: date, end: date) -> Dict[str, Any]:
+def _monthly_report(db: Session, section: str, start: date, end: date) -> dict[str, Any]:
     attendance_data = calculate_section_attendance(db, section, start, end)
     return {
         "report_type": "monthly_report",
@@ -111,7 +106,7 @@ def _monthly_report(db: Session, section: str, start: date, end: date) -> Dict[s
     }
 
 
-def _defaulter_report(db: Session, section: str, start: date, end: date) -> Dict[str, Any]:
+def _defaulter_report(db: Session, section: str, start: date, end: date) -> dict[str, Any]:
     defaulters = get_defaulting_students(db, section, threshold=75.0, start_date=start, end_date=end)
     return {
         "report_type": "defaulter_report",
@@ -121,7 +116,7 @@ def _defaulter_report(db: Session, section: str, start: date, end: date) -> Dict
     }
 
 
-def _od_report(db: Session, section: str, start: date, end: date) -> Dict[str, Any]:
+def _od_report(db: Session, section: str, start: date, end: date) -> dict[str, Any]:
     students = db.query(Student).filter(Student.section == section).all()
     student_ids = [s.id for s in students]
 
@@ -155,7 +150,7 @@ def _od_report(db: Session, section: str, start: date, end: date) -> Dict[str, A
     }
 
 
-def _condonation_report(db: Session, section: str, start: date, end: date) -> Dict[str, Any]:
+def _condonation_report(db: Session, section: str, start: date, end: date) -> dict[str, Any]:
     students = db.query(Student).filter(Student.section == section).all()
     student_ids = [s.id for s in students]
 
@@ -189,7 +184,7 @@ def _condonation_report(db: Session, section: str, start: date, end: date) -> Di
     }
 
 
-def to_csv(report: Dict[str, Any]) -> str:
+def to_csv(report: dict[str, Any]) -> str:
     buf = io.StringIO()
     report_type = report["report_type"]
     data = report.get("data", [])
@@ -261,7 +256,7 @@ def to_csv(report: Dict[str, Any]) -> str:
     return buf.getvalue()
 
 
-def to_xlsx_bytes(report: Dict[str, Any]) -> bytes:
+def to_xlsx_bytes(report: dict[str, Any]) -> bytes:
     try:
         from openpyxl import Workbook
     except ImportError:
@@ -322,12 +317,11 @@ def to_xlsx_bytes(report: Dict[str, Any]) -> bytes:
                 row["attendance_percent"], row["semester"],
                 row["fee_paid"], row["status"],
             ])
-    else:
-        if data and len(data) > 0:
-            keys = list(data[0].keys())
-            ws.append(keys)
-            for row in data:
-                ws.append([str(row.get(k, "")) for k in keys])
+    elif data and len(data) > 0:
+        keys = list(data[0].keys())
+        ws.append(keys)
+        for row in data:
+            ws.append([str(row.get(k, "")) for k in keys])
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -339,10 +333,10 @@ def generate_report(
     db: Session,
     report_type: str,
     section: str,
-    date_range: Dict[str, str],
+    date_range: dict[str, str],
     output_format: str = "json",
-    subject_code: str = None,
-) -> Dict[str, Any]:
+    subject_code: str | None = None,
+) -> dict[str, Any]:
     report = _build_report(db, report_type, section, date_range, subject_code)
     report["output_format"] = output_format
 

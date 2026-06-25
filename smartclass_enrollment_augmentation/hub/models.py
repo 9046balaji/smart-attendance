@@ -24,13 +24,15 @@ from datetime import datetime
 from sqlalchemy import (
     Boolean,
     DateTime,
-    Enum as SAEnum,
     Float,
     ForeignKey,
     Index,
     Integer,
     String,
     UniqueConstraint,
+)
+from sqlalchemy import (
+    Enum as SAEnum,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -106,18 +108,18 @@ class OrganizationNode(Base):
     )
 
     # Relationships
-    children: Mapped[list["OrganizationNode"]] = relationship(
+    children: Mapped[list[OrganizationNode]] = relationship(
         "OrganizationNode",
         back_populates="parent",
         foreign_keys=[parent_id],
     )
-    parent: Mapped["OrganizationNode | None"] = relationship(
+    parent: Mapped[OrganizationNode | None] = relationship(
         "OrganizationNode",
         back_populates="children",
         remote_side="OrganizationNode.id",
         foreign_keys=[parent_id],
     )
-    students: Mapped[list["Student"]] = relationship(
+    students: Mapped[list[Student]] = relationship(
         "Student", back_populates="section"
     )
 
@@ -158,10 +160,10 @@ class Student(Base):
     )
 
     # Relationships
-    section: Mapped["OrganizationNode | None"] = relationship(
+    section: Mapped[OrganizationNode | None] = relationship(
         "OrganizationNode", back_populates="students"
     )
-    embeddings: Mapped[list["FaceEmbedding"]] = relationship(
+    embeddings: Mapped[list[FaceEmbedding]] = relationship(
         "FaceEmbedding", back_populates="student_rel"
     )
 
@@ -234,6 +236,6 @@ class FaceEmbedding(Base):
     session_version: Mapped[int] = mapped_column(Integer, default=1)
 
     # Relationship
-    student_rel: Mapped["Student"] = relationship(
+    student_rel: Mapped[Student] = relationship(
         "Student", back_populates="embeddings"
     )

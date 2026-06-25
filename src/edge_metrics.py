@@ -13,19 +13,17 @@ Alert thresholds from Performance Plan §Key Metrics to Track:
   - Memory > 85%      → alert
 """
 
-import logging
-import time
-import threading
 import json
+import logging
+import threading
+import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 logger = logging.getLogger(__name__)
 
 try:
-    from prometheus_client import (
-        Gauge, Counter, start_http_server, REGISTRY, CollectorRegistry
-    )
+    from prometheus_client import REGISTRY, Counter, Gauge, start_http_server
     _PROM_AVAILABLE = True
 except ImportError:
     _PROM_AVAILABLE = False
@@ -303,7 +301,7 @@ def _collect_system_metrics() -> None:
 
                 temps = psutil.sensors_temperatures() if hasattr(psutil, "sensors_temperatures") else {}
                 for key in ("cpu_thermal", "coretemp", "k10temp", "acpitz"):
-                    if key in temps and temps[key]:
+                    if temps.get(key):
                         cpu_temp_gauge.set(temps[key][0].current)
                         break
         except Exception:

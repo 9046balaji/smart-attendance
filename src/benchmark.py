@@ -10,7 +10,6 @@ import time
 
 from edge_metrics import start_metrics_server, update_pipeline_metrics
 
-
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",

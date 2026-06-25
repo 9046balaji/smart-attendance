@@ -11,7 +11,6 @@ import tempfile
 
 import numpy as np
 import pytest
-
 from pipeline.embedding_aggregator import EmbeddingAggregator
 
 
@@ -72,7 +71,7 @@ class TestAddStudent:
 
     def test_rejects_empty_embeddings(self, aggregator: EmbeddingAggregator) -> None:
         """Should raise ValueError for empty embedding list."""
-        with pytest.raises(ValueError, match="No valid embeddings"):
+        with pytest.raises(ValueError, match=r"No valid embeddings"):
             aggregator.add_student(
                 student_id="STU001",
                 name="Test",
@@ -89,7 +88,7 @@ class TestAddStudent:
     def test_rejects_wrong_dimension(self, aggregator: EmbeddingAggregator) -> None:
         """Should raise ValueError for wrong embedding dimension."""
         wrong = [np.zeros(256, dtype=np.float32)]
-        with pytest.raises(ValueError, match="dimensional mismatch|shape"):
+        with pytest.raises(ValueError, match=r"dimensional mismatch|shape"):
             aggregator.add_student(
                 student_id="STU001",
                 name="Test",
@@ -192,7 +191,7 @@ class TestBundleSave:
 
             # Search with the first embedding
             query = embeddings[0].reshape(1, -1)
-            distances, indices = loaded_index.search(query, 1)
+            _distances, indices = loaded_index.search(query, 1)
             assert indices[0][0] == 0
 
 

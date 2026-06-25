@@ -8,8 +8,9 @@ Usage:
     python test_tiers.py
 """
 
-import sys
 import os
+import sys
+
 import numpy as np
 
 # Ensure eap package is importable
@@ -20,7 +21,7 @@ def main() -> None:
     """Run smoke tests for all augmentation tiers."""
     print("=== SmartClass EAP Tier Smoke Test ===\n")
 
-    # Create a synthetic 112×112 "aligned face" (random noise)
+    # Create a synthetic 112x112 "aligned face" (random noise)
     fake_face = np.random.randint(100, 200, (112, 112, 3), dtype=np.uint8)
 
     # ---- Tier-1 Classical ----
@@ -66,10 +67,10 @@ def main() -> None:
     total = 1 + len(variants) + len(t2_variants)  # +1 for source
     print("=" * 50)
     print(f"Total variants (source + T1 + T2): {total}")
-    print(f"  Source:  1")
+    print("  Source:  1")
     print(f"  Tier-1:  {len(variants)}")
     print(f"  Tier-2:  {len(t2_variants)} (without MediaPipe pose)")
-    print(f"  Tier-3:  0 (stub)")
+    print("  Tier-3:  0 (stub)")
     print("=" * 50)
     print("\n✅ All tier smoke tests passed!")
 

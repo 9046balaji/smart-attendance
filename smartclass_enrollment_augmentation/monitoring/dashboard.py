@@ -8,16 +8,14 @@ enrollment metrics, health status, and performance analysis.
 import json
 import logging
 from datetime import datetime
-from typing import Dict, Optional
-
 
 logger = logging.getLogger(__name__)
 
 
 def generate_html_dashboard(
-    batch_metrics: Dict,
-    health_report: Optional[Dict] = None,
-    profiler_summary: Optional[Dict] = None,
+    batch_metrics: dict,
+    health_report: dict | None = None,
+    profiler_summary: dict | None = None,
     output_path: str = "monitoring_dashboard.html",
 ) -> str:
     """Generate a comprehensive HTML monitoring dashboard.
@@ -48,13 +46,12 @@ def generate_html_dashboard(
                 return "#ffc107"  # Yellow
             else:
                 return "#28a745"  # Green
+        elif value > critical:
+            return "#dc3545"  # Red
+        elif value > warning:
+            return "#ffc107"  # Yellow
         else:
-            if value > critical:
-                return "#dc3545"  # Red
-            elif value > warning:
-                return "#ffc107"  # Yellow
-            else:
-                return "#28a745"  # Green
+            return "#28a745"  # Green
     
     enrollment_color = get_metric_color(
         enrollment.get("success_rate", 0.0), 0.90, 0.70
@@ -333,15 +330,15 @@ def generate_html_dashboard(
             f.write(html_content)
         logger.info("HTML dashboard generated: %s", output_path)
         return output_path
-    except IOError as e:
+    except OSError as e:
         logger.error("Failed to write dashboard to %s: %s", output_path, e)
         raise
 
 
 def generate_json_dashboard(
-    batch_metrics: Dict,
-    health_report: Optional[Dict] = None,
-    profiler_summary: Optional[Dict] = None,
+    batch_metrics: dict,
+    health_report: dict | None = None,
+    profiler_summary: dict | None = None,
     output_path: str = "monitoring_dashboard.json",
 ) -> str:
     """Generate a comprehensive JSON monitoring report.
@@ -368,6 +365,6 @@ def generate_json_dashboard(
             json.dump(report, f, indent=2, ensure_ascii=False)
         logger.info("JSON dashboard generated: %s", output_path)
         return output_path
-    except IOError as e:
+    except OSError as e:
         logger.error("Failed to write JSON dashboard to %s: %s", output_path, e)
         raise

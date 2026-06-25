@@ -14,7 +14,7 @@ Model source:
   Export:       python -c "from farl_export import export_onnx; export_onnx()"
   ONNX path:    models/farl/farl_face_b16_ep64.onnx
 
-Input:  112×112 BGR uint8/float32 face crop (same as MobileFaceNet)
+Input:  112x112 BGR uint8/float32 face crop (same as MobileFaceNet)
 Output: 512-dim L2-normalised float32 embedding
 
 Phase 2 dependency: models/farl/farl_face_b16_ep64.onnx must be present.
@@ -24,7 +24,6 @@ so the ensemble degrades to a 2-model system without crashing.
 
 import logging
 import os
-from typing import Optional
 
 import cv2
 import numpy as np
@@ -69,7 +68,7 @@ class FaRLRecognizer:
 
     Expected ONNX I/O
     -----------------
-    Input  node:  "input"  — (1, 3, 112, 112)  float32  normalised [−1, 1]
+    Input  node:  "input"  — (1, 3, 112, 112)  float32  normalised [-1, 1]
     Output node:  "output" — (1, 512)           float32  unit-normalised
 
     If the model is exported with different node names, pass
@@ -110,8 +109,8 @@ class FaRLRecognizer:
 
     def _preprocess(self, crop_bgr: np.ndarray) -> np.ndarray:
         """
-        Converts a 112×112 BGR uint8 or float32 crop to the NCHW tensor
-        FaRL expects: float32 in [−1, 1], shape (1, 3, 112, 112).
+        Converts a 112x112 BGR uint8 or float32 crop to the NCHW tensor
+        FaRL expects: float32 in [-1, 1], shape (1, 3, 112, 112).
         """
         if crop_bgr.dtype in (np.float32, np.float64):
             img = crop_bgr.astype(np.float32)
@@ -120,14 +119,14 @@ class FaRLRecognizer:
         else:
             img = crop_bgr.astype(np.float32)
 
-        # Resize to 112×112 if necessary
+        # Resize to 112x112 if necessary
         if img.shape[:2] != (112, 112):
             img = cv2.resize(img, (112, 112))
 
         # BGR → RGB
         img = img[:, :, ::-1]
 
-        # Normalise to [−1, 1]
+        # Normalise to [-1, 1]
         img = (img / 255.0 - self._MEAN) / self._STD
 
         # HWC → CHW, add batch dim

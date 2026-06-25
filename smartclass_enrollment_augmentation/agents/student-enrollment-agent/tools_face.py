@@ -1,10 +1,6 @@
-import os
-import json
-import csv
 import hashlib
-import tempfile
-from datetime import datetime
-from typing import Optional, List, Dict, Any
+import json
+import os
 
 import numpy as np
 from PIL import Image
@@ -97,7 +93,7 @@ class UploadPhotoTool(Tool):
             )
 
         except Exception as e:
-            return f"Error processing photo: {str(e)}"
+            return f"Error processing photo: {e!s}"
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -205,18 +201,18 @@ class DetectEnrollmentFaceTool(Tool):
                 cv2.imwrite(crop_path, cv2.cvtColor(face_crop, cv2.COLOR_RGB2BGR))
 
             result = [
-                f"[SUCCESS] Face detected",
-                f"",
-                f"Face Info:",
+                "[SUCCESS] Face detected",
+                "",
+                "Face Info:",
                 f"  - Position: ({x}, {y})",
                 f"  - Size: {fw}x{fh} pixels",
                 f"  - Area ratio: {face_area_ratio*100:.1f}% of image",
                 f"  - Center: ({center_x:.2f}, {center_y:.2f})",
-                f"",
+                "",
             ]
 
             if issues:
-                result.append(f"Issues:")
+                result.append("Issues:")
                 for issue in issues:
                     result.append(f"  - {issue}")
                 result.append("")
@@ -230,7 +226,7 @@ class DetectEnrollmentFaceTool(Tool):
             return "\n".join(result)
 
         except Exception as e:
-            return f"Error detecting face: {str(e)}"
+            return f"Error detecting face: {e!s}"
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -311,10 +307,10 @@ class AssessPhotoQualityTool(Tool):
 
             # Compile report
             report = [
-                f"Photo Quality Assessment",
-                f"",
+                "Photo Quality Assessment",
+                "",
                 f"Photo: `{photo_path}`",
-                f"",
+                "",
             ]
 
             overall_pass = True
@@ -335,7 +331,7 @@ class AssessPhotoQualityTool(Tool):
             return "\n".join(report)
 
         except Exception as e:
-            return f"Error assessing quality: {str(e)}"
+            return f"Error assessing quality: {e!s}"
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -404,7 +400,7 @@ class AlignFaceTool(Tool):
             # Detect face
             faces = self.face_cascade.detectMultiScale(gray, 1.05, 6, minSize=(80, 80))
             if len(faces) == 0:
-                return f"[FAIL] No face detected for alignment"
+                return "[FAIL] No face detected for alignment"
 
             x, y, fw, fh = faces[0]
             face_roi = gray[y:y+fh, x:x+fw]
@@ -477,7 +473,7 @@ class AlignFaceTool(Tool):
             )
 
         except Exception as e:
-            return f"Error aligning face: {str(e)}"
+            return f"Error aligning face: {e!s}"
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -575,7 +571,7 @@ class ExtractEmbeddingTool(Tool):
             )
 
         except Exception as e:
-            return f"Error extracting embedding: {str(e)}"
+            return f"Error extracting embedding: {e!s}"
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -687,7 +683,7 @@ class GenerateAugmentationsTool(Tool):
             )
 
         except Exception as e:
-            return f"Error generating augmentations: {str(e)}"
+            return f"Error generating augmentations: {e!s}"
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -759,7 +755,7 @@ class UpdateFAISSIndexTool(Tool):
 
             # Load or create student map
             if os.path.exists(map_path):
-                with open(map_path, 'r') as f:
+                with open(map_path) as f:
                     student_map = json.load(f)
             else:
                 student_map = {
@@ -807,6 +803,6 @@ class UpdateFAISSIndexTool(Tool):
         except ImportError:
             return "[FAIL] FAISS not installed. Run: pip install faiss-cpu"
         except Exception as e:
-            return f"Error updating FAISS index: {str(e)}"
+            return f"Error updating FAISS index: {e!s}"
 
 

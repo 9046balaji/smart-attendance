@@ -19,7 +19,6 @@ Dependencies (optional — restoration disabled when absent):
 
 import logging
 from dataclasses import dataclass
-from typing import Optional
 
 import cv2
 import numpy as np
@@ -27,12 +26,9 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 # Lazy import — restoration is optional
-_CODEFORMER_AVAILABLE = False
-try:
-    import torch
-    _CODEFORMER_AVAILABLE = True
-except ImportError:
-    pass
+import importlib.util
+
+_CODEFORMER_AVAILABLE = importlib.util.find_spec("torch") is not None
 
 
 @dataclass
@@ -40,7 +36,7 @@ class RestorationResult:
     """Result of a face restoration attempt.
 
     Attributes:
-        restored_face: The restored 112×112 BGR face, or None if skipped.
+        restored_face: The restored 112x112 BGR face, or None if skipped.
         applied: Whether restoration was actually applied.
         model_name: Name of the restoration model used, if any.
         original_quality_score: Blur/quality score of the original face.
@@ -49,7 +45,7 @@ class RestorationResult:
             restored embeddings (populated by caller after embedding).
         rollback_reason: If restoration was rolled back, the reason why.
     """
-    restored_face: Optional[np.ndarray] = None
+    restored_face: np.ndarray | None = None
     applied: bool = False
     model_name: str = ""
     original_quality_score: float = 0.0
@@ -133,7 +129,7 @@ class FaceRestorer:
         ]:
             try:
                 mod = __import__(import_path, fromlist=["CodeFormer"])
-                CodeFormerNet = getattr(mod, "CodeFormer")
+                CodeFormerNet = mod.CodeFormer
                 break
             except (ImportError, AttributeError):
                 continue
@@ -167,13 +163,13 @@ class FaceRestorer:
         return self._available
 
     def restore(self, aligned_face: np.ndarray) -> RestorationResult:
-        """Restore a 112×112 aligned face using CodeFormer.
+        """Restore a 112x112 aligned face using CodeFormer.
 
-        The face is upscaled to 512×512 for CodeFormer processing,
-        then downscaled back to 112×112 for pipeline compatibility.
+        The face is upscaled to 512x512 for CodeFormer processing,
+        then downscaled back to 112x112 for pipeline compatibility.
 
         Args:
-            aligned_face: 112×112 BGR uint8 ArcFace-aligned crop.
+            aligned_face: 112x112 BGR uint8 ArcFace-aligned crop.
 
         Returns:
             RestorationResult with restored face if successful.
@@ -191,7 +187,7 @@ class FaceRestorer:
         try:
             import torch
 
-            # Upscale to 512×512 for CodeFormer (it expects 512×512 input)
+            # Upscale to 512x512 for CodeFormer (it expects 512x512 input)
             face_512 = cv2.resize(
                 aligned_face, (512, 512), interpolation=cv2.INTER_LANCZOS4
             )
@@ -212,7 +208,7 @@ class FaceRestorer:
             ).astype(np.uint8)
             restored_512 = cv2.cvtColor(restored_512, cv2.COLOR_RGB2BGR)
 
-            # Downscale back to 112×112
+            # Downscale back to 112x112
             restored = cv2.resize(
                 restored_512, (112, 112), interpolation=cv2.INTER_LANCZOS4
             )

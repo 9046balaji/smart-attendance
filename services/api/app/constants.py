@@ -5,7 +5,7 @@ Ref: Phase 1 — Timetable & Student Enrollment
 """
 
 import re
-from datetime import timezone, timedelta
+from datetime import timedelta, timezone
 
 # ── IST timezone ─────────────────────────────────────────────────────────────
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -14,10 +14,10 @@ IST = timezone(timedelta(hours=5, minutes=30))
 PERIOD_TIMES: dict[int, tuple[str, str]] = {
     1: ("08:15", "09:05"),
     2: ("09:05", "09:55"),
-    3: ("10:10", "11:00"),   # Break: 09:55–10:10
+    3: ("10:10", "11:00"),   # Break: 09:55-10:10
     4: ("11:00", "11:50"),
     5: ("11:50", "12:40"),
-    6: ("13:30", "14:20"),   # Lunch: 12:40–13:30
+    6: ("13:30", "14:20"),   # Lunch: 12:40-13:30
     7: ("14:20", "15:10"),
     8: ("15:15", "16:05"),
 }

@@ -131,7 +131,7 @@ async def import_holidays_bulk(
             elif not isinstance(holiday_date, date):
                 errors.append({
                     "row": row_num,
-                    "reason": f"Missing or invalid date",
+                    "reason": "Missing or invalid date",
                 })
                 continue
 

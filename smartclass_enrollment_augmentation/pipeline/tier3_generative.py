@@ -14,10 +14,10 @@ model). Every variant will be rejected by the identity validator.
 FIX: Pass the student's aligned face crop as init_image with strength=0.60.
 FLUX img2img adds 60% noise then denoises toward the prompt — the classroom
 context is injected while the face structure (identity signal) is preserved
-enough to achieve similarity ≈ 0.40–0.65.
+enough to achieve similarity ≈ 0.40-0.65.
 
 Without init_image → sim ≈ 0.03 → 0% acceptance rate → 0 new variants
-With init_image   → sim ≈ 0.40–0.65 → ~60–75% acceptance rate → 5–7 new variants
+With init_image   → sim ≈ 0.40-0.65 → ~60-75% acceptance rate → 5-7 new variants
 
 This module uses img2img by default. See Tier3Config.mode to override.
 
@@ -48,7 +48,7 @@ SETUP
     python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
 
 Cost estimate at NVIDIA pricing (as of 2026):
-  ~0.001–0.003 USD per image × 8 variants × 15,000 students = $120–$360 total
+  ~0.001-0.003 USD per image x 8 variants x 15,000 students = $120-$360 total
   (one-time cost for full enrollment batch)
 """
 
@@ -56,9 +56,8 @@ import base64
 import logging
 import os
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from io import BytesIO
-from typing import Optional
 
 import cv2
 import numpy as np
@@ -264,7 +263,7 @@ _VIGNAN_PROMPTS: list[dict] = [
             "to listen, some backpacks under seats, white tile floor, "
             "mixed screen glow and overhead fluorescent lighting, "
             "casual clothing, ID lanyard, realistic candid shot, "
-            "face at 15–25 degree yaw, photorealistic"
+            "face at 15-25 degree yaw, photorealistic"
         ),
         "negative": (
             "blurry face, cartoon, watermark, anime, painting, distorted, "
@@ -349,7 +348,7 @@ _VIGNAN_PROMPTS: list[dict] = [
         "name":   "writing_lookingdown",
         "prompt": (
             "Indian college student looking down at notebook writing, "
-            "Vignan University classroom, face at mild downward pitch 10–15 degrees, "
+            "Vignan University classroom, face at mild downward pitch 10-15 degrees, "
             "overhead fluorescent ceiling lights creating top-down shadow, "
             "wooden desk with open notebook and pen, ID lanyard falls forward, "
             "cream wall background, ceiling fan, photorealistic, "
@@ -405,11 +404,11 @@ class Tier3GenerativeAugmentor:
     preserve face identity (critical — see module docstring for why).
 
     Expected identity check acceptance rate:
-        img2img mode (strength=0.60): ~60–75%
-        t2i mode (text only):         ~0–5%  ← do not use
+        img2img mode (strength=0.60): ~60-75%
+        t2i mode (text only):         ~0-5%  ← do not use
     """
 
-    def __init__(self, config: Optional[Tier3Config] = None) -> None:
+    def __init__(self, config: Tier3Config | None = None) -> None:
         """Initialise the FLUX.2 augmentor.
 
         Args:
@@ -479,11 +478,11 @@ class Tier3GenerativeAugmentor:
         """Generate Vignan classroom variants of the enrolled student.
 
         Args:
-            face: Aligned 112×112 BGR uint8 face crop from FacePreprocessor.
+            face: Aligned 112x112 BGR uint8 face crop from FacePreprocessor.
                   Used as init_image in img2img mode. Ignored in t2i mode.
 
         Returns:
-            List of (variant_name, 112×112 BGR image) tuples.
+            List of (variant_name, 112x112 BGR image) tuples.
             Empty list if all API calls fail.
 
         Raises:
@@ -495,8 +494,8 @@ class Tier3GenerativeAugmentor:
                 f"{'None' if face is None else face.shape}"
             )
 
-        # Encode face to base64 for img2img (upscale to 512×512 first)
-        face_b64: Optional[str] = None
+        # Encode face to base64 for img2img (upscale to 512x512 first)
+        face_b64: str | None = None
         if self.cfg.mode == "img2img":
             face_b64 = self._encode_face(face, self.cfg.width, self.cfg.height)
             if face_b64 is None:
@@ -538,12 +537,12 @@ class Tier3GenerativeAugmentor:
         prompt:          str,
         negative_prompt: str,
         seed:            int,
-        face_b64:        Optional[str] = None,
-    ) -> Optional[np.ndarray]:
+        face_b64:        str | None = None,
+    ) -> np.ndarray | None:
         """Call the NVIDIA FLUX.2-klein-4B API endpoint.
 
         Supports both text-to-image (face_b64=None) and image-to-image
-        (face_b64 provided). Returns a 112×112 BGR numpy array or None.
+        (face_b64 provided). Returns a 112x112 BGR numpy array or None.
 
         Args:
             prompt:          Positive text prompt (Vignan classroom description).
@@ -552,7 +551,7 @@ class Tier3GenerativeAugmentor:
             face_b64:        Base64-encoded student face (img2img) or None (t2i).
 
         Returns:
-            112×112 BGR uint8 numpy array, or None on failure.
+            112x112 BGR uint8 numpy array, or None on failure.
         """
         payload: dict = {
             "prompt":  prompt,
@@ -574,7 +573,7 @@ class Tier3GenerativeAugmentor:
             )
 
         # Retry loop for transient errors
-        last_error: Optional[Exception] = None
+        last_error: Exception | None = None
         for attempt in range(self.cfg.retry_count + 1):
             try:
                 response = _requests.post(
@@ -622,8 +621,8 @@ class Tier3GenerativeAugmentor:
             logger.error("FLUX API failed after %d retries: %s", self.cfg.retry_count, last_error)
         return None
 
-    def _decode_response(self, data: dict) -> Optional[np.ndarray]:
-        """Decode a successful FLUX API response to a 112×112 BGR numpy array.
+    def _decode_response(self, data: dict) -> np.ndarray | None:
+        """Decode a successful FLUX API response to a 112x112 BGR numpy array.
 
         Expected response format:
             {"data": [{"b64_json": "<base64-encoded PNG>"}]}
@@ -632,9 +631,9 @@ class Tier3GenerativeAugmentor:
             data: Parsed JSON response dictionary.
 
         Returns:
-            112×112 BGR uint8 numpy array, or None on decode failure.
+            112x112 BGR uint8 numpy array, or None on decode failure.
         """
-        b64_str: Optional[str] = None
+        b64_str: str | None = None
         try:
             # Legacy shape used in some APIs
             b64_str = data["data"][0]["b64_json"]
@@ -656,7 +655,7 @@ class Tier3GenerativeAugmentor:
             img_np    = np.array(pil_img, dtype=np.uint8)
             img_bgr   = cv2.cvtColor(img_np, cv2.COLOR_RGB2BGR)
 
-            # Resize from API output (512×512) to pipeline canonical size (112×112)
+            # Resize from API output (512x512) to pipeline canonical size (112x112)
             img_112 = cv2.resize(img_bgr, (112, 112), interpolation=cv2.INTER_AREA)
             return img_112
 
@@ -673,14 +672,14 @@ class Tier3GenerativeAugmentor:
         face: np.ndarray,
         target_w: int,
         target_h: int,
-    ) -> Optional[str]:
+    ) -> str | None:
         """Encode the student's face crop as base64 PNG for img2img.
 
-        Upscales 112×112 → target_w×target_h using Lanczos (high quality).
+        Upscales 112x112 → target_wxtarget_h using Lanczos (high quality).
         Converts BGR → RGB before encoding.
 
         Args:
-            face:     Aligned 112×112 BGR uint8 face crop.
+            face:     Aligned 112x112 BGR uint8 face crop.
             target_w: Target width (should match config.width).
             target_h: Target height (should match config.height).
 
@@ -689,7 +688,7 @@ class Tier3GenerativeAugmentor:
         """
         try:
             # Upscale: INTER_LANCZOS4 gives cleaner results than INTER_LINEAR
-            # for the 112→512 jump (factor ~4.5×)
+            # for the 112→512 jump (factor ~4.5x)
             upscaled = cv2.resize(
                 face, (target_w, target_h), interpolation=cv2.INTER_LANCZOS4
             )

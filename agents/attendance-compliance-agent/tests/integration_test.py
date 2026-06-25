@@ -1,8 +1,7 @@
 """End-to-end integration test exercising the full attendance workflow."""
 
+
 import requests
-import json
-from datetime import date, time
 
 BASE = "http://localhost:8000"
 

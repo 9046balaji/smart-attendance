@@ -5,8 +5,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import require_role
-from ..schemas import AttendanceEventOut, DashboardStats
 from ..database import get_db
+from ..schemas import AttendanceEventOut, DashboardStats
 
 router = APIRouter(tags=["Dashboard"])
 

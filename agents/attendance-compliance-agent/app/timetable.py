@@ -1,17 +1,16 @@
 """Timetable slot management and session generation."""
 
 import json
-from datetime import datetime, date, time, timedelta
-from typing import List, Optional
+from datetime import date, time
 
 from sqlalchemy.orm import Session
 
 from .models import (
-    TimetableSlot,
+    Holiday,
     SessionRecord,
     SessionStatus,
     SessionType,
-    Holiday,
+    TimetableSlot,
 )
 
 
@@ -48,10 +47,10 @@ def create_timetable_slot(
 
 def list_timetable_slots(
     db: Session,
-    section: str = None,
-    subject_code: str = None,
-    faculty_id: str = None,
-) -> List[TimetableSlot]:
+    section: str | None = None,
+    subject_code: str | None = None,
+    faculty_id: str | None = None,
+) -> list[TimetableSlot]:
     query = db.query(TimetableSlot)
     if section:
         query = query.filter(TimetableSlot.section == section)
@@ -62,12 +61,12 @@ def list_timetable_slots(
     return query.all()
 
 
-def get_holiday_dates(db: Session, check_date: date) -> List[date]:
+def get_holiday_dates(db: Session, check_date: date) -> list[date]:
     holidays = db.query(Holiday).filter(Holiday.date == check_date).all()
     return [h.date for h in holidays]
 
 
-def is_holiday(db: Session, check_date: date, section: str = None) -> bool:
+def is_holiday(db: Session, check_date: date, section: str | None = None) -> bool:
     holidays = db.query(Holiday).filter(Holiday.date == check_date).all()
     if not holidays:
         return False
@@ -92,8 +91,8 @@ def is_holiday(db: Session, check_date: date, section: str = None) -> bool:
 def generate_sessions_for_date(
     db: Session,
     target_date: date,
-    section: str = None,
-) -> List[SessionRecord]:
+    section: str | None = None,
+) -> list[SessionRecord]:
     """Generate session records from timetable slots for a given date."""
     day_of_week = target_date.weekday()  # 0=Monday
 
@@ -147,13 +146,13 @@ def generate_sessions_for_date(
 
 def get_sessions(
     db: Session,
-    section: str = None,
-    subject_code: str = None,
-    faculty_id: str = None,
-    date_from: date = None,
-    date_to: date = None,
+    section: str | None = None,
+    subject_code: str | None = None,
+    faculty_id: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     status: SessionStatus = None,
-) -> List[SessionRecord]:
+) -> list[SessionRecord]:
     query = db.query(SessionRecord)
     if section:
         query = query.filter(SessionRecord.section == section)
@@ -189,7 +188,7 @@ def mark_attendance(
     session_id: str,
     student_id: str,
     status: str,  # present, absent, od
-    marked_by: str = None,
+    marked_by: str | None = None,
 ) -> dict:
     """Mark attendance for a student in a session."""
     from .models import AttendanceEvent, AttendanceStatus
@@ -226,7 +225,7 @@ def mark_attendance(
         return {"id": event.id, "status": status, "created": True}
 
 
-def get_attendance_for_session(db: Session, session_id: str) -> List[dict]:
+def get_attendance_for_session(db: Session, session_id: str) -> list[dict]:
     from .models import AttendanceEvent, Student
 
     events = (

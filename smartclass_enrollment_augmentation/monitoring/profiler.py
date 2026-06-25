@@ -6,12 +6,9 @@ Tracks latency distribution, success rates, and resource consumption.
 """
 
 import logging
+import statistics
 import time
 from dataclasses import dataclass, field
-from typing import Optional, List, Dict
-from collections import defaultdict
-import statistics
-
 
 logger = logging.getLogger(__name__)
 
@@ -33,12 +30,12 @@ class TierProfile:
     fail_count: int = 0
     
     # Latency (seconds)
-    latencies: List[float] = field(default_factory=list)
+    latencies: list[float] = field(default_factory=list)
     min_latency: float = float('inf')
     max_latency: float = 0.0
     
     # Output variants
-    variant_counts: List[int] = field(default_factory=list)
+    variant_counts: list[int] = field(default_factory=list)
     total_variants: int = 0
     
     # Percentiles (computed on finalize)
@@ -86,7 +83,7 @@ class TierProfile:
     def mean_variants_per_call(self) -> float:
         return self.total_variants / self.call_count if self.call_count > 0 else 0.0
     
-    def to_dict(self) -> Dict:
+    def to_dict(self) -> dict:
         return {
             "tier_name": self.tier_name,
             "call_count": self.call_count,
@@ -111,7 +108,7 @@ class StudentProfile:
     name: str
     
     # Tier timings
-    tier_profiles: Dict[str, TierProfile] = field(default_factory=dict)
+    tier_profiles: dict[str, TierProfile] = field(default_factory=dict)
     
     # End-to-end timing
     start_time: float = 0.0
@@ -154,9 +151,9 @@ class Profiler:
     """
     
     def __init__(self):
-        self.tier_profiles: Dict[str, TierProfile] = {}
-        self.student_profiles: List[StudentProfile] = []
-        self.current_student: Optional[StudentProfile] = None
+        self.tier_profiles: dict[str, TierProfile] = {}
+        self.student_profiles: list[StudentProfile] = []
+        self.current_student: StudentProfile | None = None
     
     def start_student_profile(self, student_id: str, name: str) -> None:
         """Start profiling a new student."""
@@ -202,14 +199,14 @@ class Profiler:
         for profile in self.tier_profiles.values():
             profile.finalize()
     
-    def get_tier_profiles(self) -> Dict[str, Dict]:
+    def get_tier_profiles(self) -> dict[str, dict]:
         """Return all tier profiles as dictionaries."""
         return {
             name: profile.to_dict()
             for name, profile in self.tier_profiles.items()
         }
     
-    def get_bottleneck_tiers(self, top_n: int = 3) -> List[tuple]:
+    def get_bottleneck_tiers(self, top_n: int = 3) -> list[tuple]:
         """Return the N slowest tiers by mean latency.
         
         Returns:
@@ -222,7 +219,7 @@ class Profiler:
         tiers.sort(key=lambda x: x[1], reverse=True)
         return tiers[:top_n]
     
-    def get_high_failure_tiers(self) -> List[tuple]:
+    def get_high_failure_tiers(self) -> list[tuple]:
         """Return tiers with success rate < 95%.
         
         Returns:
@@ -234,7 +231,7 @@ class Profiler:
             if profile.success_rate() < 0.95
         ]
     
-    def export_summary(self) -> Dict:
+    def export_summary(self) -> dict:
         """Export profiling summary as dictionary."""
         self.finalize()
         

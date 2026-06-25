@@ -1,11 +1,11 @@
 from datetime import date
-from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import require_role, write_audit_log
+from ..database import get_db
 from ..schemas import (
     SyncSessionsRequest,
     SyncSessionsResponse,
@@ -19,7 +19,6 @@ from ..timetable import (
     parse_timetable_xlsx,
     upsert_timetable_slots,
 )
-from ..database import get_db
 
 router = APIRouter(tags=["Timetable"])
 
@@ -74,10 +73,10 @@ async def import_timetable(
 
 @router.get("/api/v1/timetable", response_model=list[TimetableSlotOut])
 async def list_timetable(
-    department: Optional[str] = None,
-    year: Optional[int] = None,
-    section: Optional[str] = None,
-    effective_from: Optional[date] = None,
+    department: str | None = None,
+    year: int | None = None,
+    section: str | None = None,
+    effective_from: date | None = None,
     current_only: bool = True,
     current_user=Depends(require_role("superadmin", "admin", "faculty")),
     db: AsyncSession = Depends(get_db),

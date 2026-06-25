@@ -11,10 +11,10 @@ Ref: imp.md §2 — MobileFaceNet (INT8 Quantized), 512-dim facial embeddings
 New file replacing: face_recognition/arcface/ (PyTorch) from original repo.
 """
 
-import cv2
+import logging
+
 import numpy as np
 import onnxruntime as ort
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ class MobileFaceNetRecognizer:
     Extracts 512-dimensional L2-normalized face embeddings using
     w600k_mbf.onnx (MobileFaceNet trained on WebFace600K with ArcFace loss).
 
-    Input:  aligned 112×112 BGR float32 crop (from face_align.py)
+    Input:  aligned 112x112 BGR float32 crop (from face_align.py)
     Output: 512-dim unit-norm float32 embedding vector
     """
 
@@ -43,7 +43,7 @@ class MobileFaceNetRecognizer:
 
     def get_embedding(self, aligned_face: np.ndarray) -> np.ndarray:
         """
-        Compute L2-normalized 512-dim embedding from an aligned 112×112 face crop.
+        Compute L2-normalized 512-dim embedding from an aligned 112x112 face crop.
 
         Args:
             aligned_face: float32 BGR (H=112, W=112, C=3) from face_align.align_face()

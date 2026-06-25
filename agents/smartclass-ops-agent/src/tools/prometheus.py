@@ -1,5 +1,7 @@
 import os
+
 from smolagents import Tool
+
 
 class PrometheusQueryTool(Tool):
     name = "prometheus_query"
@@ -65,42 +67,46 @@ Can also check active alerts and targets status."""
                 )
 
             if not resp.ok:
-                return f"❌ Prometheus returned HTTP {resp.status_code}: {resp.text[:500]}"
-
-            data = resp.json()
-            if data.get("status") != "success":
-                return f"❌ Query failed: {data.get('error', 'Unknown error')}"
-
-            result = data.get("data", {})
-            # Format results nicely
-            if query_type == "alerts":
-                alerts = result.get("alerts", [])
-                if not alerts:
-                    return "✅ No active alerts"
-                lines = ["⚠️ Active Alerts:"]
-                for a in alerts:
-                    lines.append(f"  - [{a.get('labels', {}).get('severity', '?')}] {a.get('labels', {}).get('alertname', '?')}: {a.get('annotations', {}).get('summary', '')}")
-                return "\n".join(lines)
-            elif query_type == "targets":
-                targets = result.get("activeTargets", [])
-                lines = ["📡 Scrape Targets:"]
-                for t in targets:
-                    status_icon = "✅" if t.get("health") == "up" else "❌"
-                    lines.append(f"  {status_icon} {t.get('labels', {}).get('job', '?')} ({t.get('scrapeUrl', '?')}) - {t.get('health')}")
-                return "\n".join(lines)
+                return_value = f"❌ Prometheus returned HTTP {resp.status_code}: {resp.text[:500]}"
             else:
-                results = result.get("result", [])
-                if not results:
-                    return "ℹ️ Query returned no results"
-                lines = [f"📊 Query: `{query}`"]
-                for r in results[:20]:  # Limit output
-                    metric = r.get("metric", {})
-                    value = r.get("value", [None, None])
-                    label_str = ", ".join(f"{k}={v}" for k, v in metric.items() if k != "__name__")
-                    lines.append(f"  {metric.get('__name__', '')} {{{label_str}}}: {value[1] if len(value) > 1 else value}")
-                return "\n".join(lines)
+                data = resp.json()
+                if data.get("status") != "success":
+                    return_value = f"❌ Query failed: {data.get('error', 'Unknown error')}"
+                else:
+                    result = data.get("data", {})
+                    # Format results nicely
+                    if query_type == "alerts":
+                        alerts = result.get("alerts", [])
+                        if not alerts:
+                            return_value = "✅ No active alerts"
+                        else:
+                            lines = ["⚠️ Active Alerts:"]
+                            for a in alerts:
+                                lines.append(f"  - [{a.get('labels', {}).get('severity', '?')}] {a.get('labels', {}).get('alertname', '?')}: {a.get('annotations', {}).get('summary', '')}")
+                            return_value = "\n".join(lines)
+                    elif query_type == "targets":
+                        targets = result.get("activeTargets", [])
+                        lines = ["📡 Scrape Targets:"]
+                        for t in targets:
+                            status_icon = "✅" if t.get("health") == "up" else "❌"
+                            lines.append(f"  {status_icon} {t.get('labels', {}).get('job', '?')} ({t.get('scrapeUrl', '?')}) - {t.get('health')}")
+                        return_value = "\n".join(lines)
+                    else:
+                        results = result.get("result", [])
+                        if not results:
+                            return_value = "Info: Query returned no results"
+                        else:
+                            lines = [f"📊 Query: `{query}`"]
+                            for r in results[:20]:  # Limit output
+                                metric = r.get("metric", {})
+                                value = r.get("value", [None, None])
+                                label_str = ", ".join(f"{k}={v}" for k, v in metric.items() if k != "__name__")
+                                lines.append(f"  {metric.get('__name__', '')} {{{label_str}}}: {value[1] if len(value) > 1 else value}")
+                            return_value = "\n".join(lines)
 
         except requests.ConnectionError:
-            return f"❌ Cannot connect to Prometheus at {self.base_url}. Is it running?"
+            return_value = f"❌ Cannot connect to Prometheus at {self.base_url}. Is it running?"
         except Exception as e:
-            return f"❌ Error querying Prometheus: {str(e)}"
+            return_value = f"❌ Error querying Prometheus: {e!s}"
+
+        return return_value

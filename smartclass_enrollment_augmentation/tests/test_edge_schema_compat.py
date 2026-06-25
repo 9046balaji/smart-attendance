@@ -9,8 +9,6 @@ Covers:
 """
 
 import json
-import numpy as np
-import pytest
 
 from edge.edge_compiler import get_reverse_map
 
@@ -84,8 +82,9 @@ class TestStudentEntrySchema:
 
     def test_required_fields_present(self):
         """StudentEntry should have all required fields."""
-        from pipeline.embedding_aggregator import StudentEntry
         from dataclasses import fields as dc_fields
+
+        from pipeline.embedding_aggregator import StudentEntry
 
         field_names = {f.name for f in dc_fields(StudentEntry)}
         required = {
@@ -99,17 +98,18 @@ class TestStudentEntrySchema:
 
     def test_field_types(self):
         """StudentEntry fields should have correct types."""
-        from pipeline.embedding_aggregator import StudentEntry
         from dataclasses import fields as dc_fields
 
+        from pipeline.embedding_aggregator import StudentEntry
+
         type_map = {f.name: f.type for f in dc_fields(StudentEntry)}
-        assert type_map["id"] == str
-        assert type_map["name"] == str
-        assert type_map["year"] == int
-        assert type_map["augmentation_used"] == bool
-        assert type_map["embedding_idx"] == int
-        assert type_map["variant_count"] == int
-        assert type_map["source_quality_score"] == float
+        assert type_map["id"] is str
+        assert type_map["name"] is str
+        assert type_map["year"] is int
+        assert type_map["augmentation_used"] is bool
+        assert type_map["embedding_idx"] is int
+        assert type_map["variant_count"] is int
+        assert type_map["source_quality_score"] is float
 
 
 class TestStudentMapPayload:

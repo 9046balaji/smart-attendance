@@ -4,14 +4,14 @@ Revision ID: 0004_merge_attendance_tables
 Revises: 0003_fix_day_of_week
 Create Date: 2026-03-21
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 from alembic import op
 
 revision: str = "0004_merge_attendance_tables"
-down_revision: Union[str, None] = "0003_fix_day_of_week"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = "0003_fix_day_of_week"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

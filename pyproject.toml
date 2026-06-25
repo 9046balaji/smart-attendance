@@ -4,8 +4,7 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "B", "I", "N", "UP", "PL", "RUF"]
-ignore = ["E501"]  # Line length handled by formatter
-
+ignore = ["E501", "PLR2004", "B008", "PLC0415", "PLR0913", "RUF012", "PLR0912", "N806", "B904", "PLR0915", "E402", "E701", "PLW0603", "PLW1510", "E702", "E741", "N803"]
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"

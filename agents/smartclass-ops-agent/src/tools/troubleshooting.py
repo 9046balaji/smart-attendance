@@ -1,6 +1,8 @@
 import os
 import subprocess
+
 from smolagents import Tool
+
 
 class TroubleshootingTool(Tool):
     name = "troubleshoot"
@@ -220,7 +222,7 @@ Common issues: container restart loops, connection failures, OOM kills, blank pa
                 output.append("  - OOM or memory-related messages")
                 output.append("  - Permission denied errors")
                 return "\n".join(output)
-            except Exception as e:
+            except Exception:
                 pass
 
         # Generic troubleshooting guide

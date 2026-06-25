@@ -4,10 +4,10 @@ SmartClass API Client
 HTTP client for integrating agents with the main backend API.
 """
 
-import os
-import json
 import logging
-from typing import Dict, Any, Optional
+import os
+from typing import Any
+
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 class SmartClassAPIClient:
     """HTTP client for SmartClass backend API integration."""
     
-    def __init__(self, base_url: str = None, api_key: str = None, timeout: int = 30):
+    def __init__(self, base_url: str | None = None, api_key: str | None = None, timeout: int = 30):
         """
         Initialize API client.
         
@@ -53,7 +53,7 @@ class SmartClassAPIClient:
                 "Authorization": f"Bearer {self.api_key}"
             })
     
-    def health_check(self) -> Dict[str, Any]:
+    def health_check(self) -> dict[str, Any]:
         """Check API health status."""
         try:
             response = self.session.get(f"{self.base_url}/health", timeout=self.timeout)
@@ -62,7 +62,7 @@ class SmartClassAPIClient:
         except Exception as e:
             return {"status": "unhealthy", "error": str(e)}
     
-    def get_faiss_bundle(self, section_id: str) -> Dict[str, Any]:
+    def get_faiss_bundle(self, section_id: str) -> dict[str, Any]:
         """Download FAISS bundle for a section."""
         try:
             url = f"{self.base_url}/api/v1/faiss/bundles/{section_id}"
@@ -73,7 +73,7 @@ class SmartClassAPIClient:
             logger.error(f"Failed to get FAISS bundle for {section_id}: {e}")
             return {"success": False, "error": str(e)}
     
-    def upload_faiss_bundle(self, section_id: str, bundle_data: bytes) -> Dict[str, Any]:
+    def upload_faiss_bundle(self, section_id: str, bundle_data: bytes) -> dict[str, Any]:
         """Upload FAISS bundle for a section."""
         try:
             url = f"{self.base_url}/api/v1/faiss/bundles/{section_id}"
@@ -85,7 +85,7 @@ class SmartClassAPIClient:
             logger.error(f"Failed to upload FAISS bundle for {section_id}: {e}")
             return {"success": False, "error": str(e)}
     
-    def get_students(self, section: str = None, limit: int = 100) -> Dict[str, Any]:
+    def get_students(self, section: str | None = None, limit: int = 100) -> dict[str, Any]:
         """Get student list from backend."""
         try:
             params = {"limit": limit}
@@ -100,7 +100,7 @@ class SmartClassAPIClient:
             logger.error(f"Failed to get students: {e}")
             return {"success": False, "error": str(e)}
     
-    def submit_attendance_events(self, events: list) -> Dict[str, Any]:
+    def submit_attendance_events(self, events: list) -> dict[str, Any]:
         """Submit attendance events to backend."""
         try:
             url = f"{self.base_url}/api/v1/attendance/events"
@@ -115,7 +115,7 @@ class SmartClassAPIClient:
             logger.error(f"Failed to submit attendance events: {e}")
             return {"success": False, "error": str(e)}
     
-    def get_system_status(self) -> Dict[str, Any]:
+    def get_system_status(self) -> dict[str, Any]:
         """Get overall system status."""
         try:
             url = f"{self.base_url}/api/v1/system/status"
@@ -126,7 +126,7 @@ class SmartClassAPIClient:
             logger.error(f"Failed to get system status: {e}")
             return {"success": False, "error": str(e)}
     
-    def authenticate(self, username: str, password: str) -> Dict[str, Any]:
+    def authenticate(self, username: str, password: str) -> dict[str, Any]:
         """Authenticate with the backend and get access token."""
         try:
             url = f"{self.base_url}/api/v1/auth/login"

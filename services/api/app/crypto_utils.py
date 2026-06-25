@@ -1,8 +1,8 @@
 """AES-256-GCM utilities for FAISS artifact protection."""
 
 import os
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 NONCE_SIZE = 12
 

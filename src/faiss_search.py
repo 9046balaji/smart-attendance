@@ -17,10 +17,10 @@ import os
 import threading
 import time
 from dataclasses import dataclass
-from typing import Optional
 
 import faiss
 import numpy as np
+
 from crypto_utils import decrypt_to_memory
 
 logger = logging.getLogger(__name__)
@@ -84,7 +84,7 @@ class FAISSIndex:
         if not os.path.exists(path):
             return set()
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, list):
                 return set(data)
@@ -112,8 +112,8 @@ class FAISSIndex:
 
     def __init__(self, index_path: str, student_map_path: str,
                  cosine_threshold: float = 0.65,
-                 expected_model: Optional[str] = None,
-                 expected_embedding_dim: Optional[int] = None):
+                 expected_model: str | None = None,
+                 expected_embedding_dim: int | None = None):
         self._index_path       = index_path
         self._student_map_path = student_map_path
         self._threshold        = cosine_threshold
@@ -122,7 +122,7 @@ class FAISSIndex:
         self._lock             = threading.RLock()
         self._key_path         = os.getenv("FAISS_KEY_PATH", _default_key_path())
 
-        self._index: Optional[faiss.Index] = None
+        self._index: faiss.Index | None = None
         self._student_ids:   list[str] = []
         self._student_names: list[str] = []
         self._student_roll_numbers: list[str] = []
@@ -135,7 +135,7 @@ class FAISSIndex:
                 "Loaded %d persisted erasure IDs from log",
                 len(self._removed_student_ids),
             )
-        self._section_index: Optional[faiss.Index] = None
+        self._section_index: faiss.Index | None = None
         self._section_student_ids: list[str] = []
         self._section_student_names: list[str] = []
         self._section_student_roll_numbers: list[str] = []
@@ -143,7 +143,7 @@ class FAISSIndex:
         self._section_student_sections: list[str] = []
 
         # Phase 3: far-distance (classroom-captured) index for distribution-gap bridging
-        self._far_index: Optional[faiss.Index] = None
+        self._far_index: faiss.Index | None = None
         self._far_student_ids: list[str] = []
         self._far_student_names: list[str] = []
         self._far_student_roll_numbers: list[str] = []
@@ -299,7 +299,7 @@ class FAISSIndex:
                 )
 
                 merged: list[BatchSearchResult] = []
-                for scoped_row, global_row in zip(scoped, global_results):
+                for scoped_row, global_row in zip(scoped, global_results, strict=False):
                     if not scoped_row.candidates:
                         merged.append(global_row)
                         continue
@@ -432,8 +432,8 @@ class FAISSIndex:
             logger.error("Failed to load section-scoped FAISS index: %s", exc)
 
     def load(self,
-             candidate_index_path: Optional[str] = None,
-             candidate_student_map_path: Optional[str] = None) -> None:
+             candidate_index_path: str | None = None,
+             candidate_student_map_path: str | None = None) -> None:
         """
         Load / reload index and student map from disk using candidate-first swap.
 
@@ -554,7 +554,7 @@ class FAISSIndex:
             )
 
         index = faiss.read_index(index_path)
-        with open(map_path, "r", encoding="utf-8") as f:
+        with open(map_path, encoding="utf-8") as f:
             smap = json.load(f)
         return index, smap
 
@@ -575,7 +575,7 @@ class FAISSIndex:
                               embeddings: np.ndarray,
                               student_ids: list[str],
                               student_names: list[str],
-                              model_name: Optional[str] = None) -> None:
+                              model_name: str | None = None) -> None:
         """
         Build a new Flat inner-product index and write to disk.
         Called by enrollment pipeline / sync script.
@@ -596,7 +596,7 @@ class FAISSIndex:
 
             faiss.write_index(index, self._index_path)
             students = [{"id": sid, "name": sname}
-                        for sid, sname in zip(student_ids, student_names)]
+                        for sid, sname in zip(student_ids, student_names, strict=False)]
             smap = {
                 "schema_version": 1,
                 "model": model_name or self._expected_model or "unknown",
@@ -673,7 +673,7 @@ class FAISSIndex:
             return self._index.ntotal if self._index else 0
 
     @property
-    def index(self) -> Optional[faiss.Index]:
+    def index(self) -> faiss.Index | None:
         with self._lock:
             return self._index
 

@@ -1,9 +1,9 @@
-import gradio as gr
-import json
 import sys
 from pathlib import Path
-from src.route_analyzer import ROUTERS, ACCESS_MATRIX, ACCESS_HEADERS, get_routes_with_fallback
-from tools import format_json, format_route_table, search_routes, answer_faq
+
+import gradio as gr
+from src.route_analyzer import ACCESS_HEADERS, ACCESS_MATRIX, ROUTERS, get_routes_with_fallback
+from tools import answer_faq, format_json, format_route_table, search_routes
 
 # Add root to path for smartclass_common imports
 sys.path.append(str(Path(__file__).parent.parent))
@@ -12,9 +12,9 @@ from smartclass_common.logging import setup_agent_logging
 __version__ = "1.1.0"
 logger = setup_agent_logging("api_route_navigator")
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # 3. PRE-COMPUTED INITIAL VALUES (helpers are now defined)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 # Try to get live routes, fallback to static
 LIVE_ROUTERS = get_routes_with_fallback()
@@ -38,20 +38,20 @@ INIT_RT_FILE = INIT_RT_DATA["file"]
 INIT_ANSWER = answer_faq("How do I get all students in a section?")
 
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # 4. UI
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 with gr.Blocks(title="API Route Navigator", theme=gr.themes.Soft()) as demo:
     gr.Markdown("""
-    # ðŸ”€ API Route Navigator Agent
+    # API Route Navigator Agent
     **Quick navigation & documentation for the VFSTR Attendance API (100+ endpoints)**
     """)
 
     with gr.Tabs():
 
-        # â”€â”€ Tab 1: Route Explorer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        with gr.TabItem("ðŸ” Route Explorer"):
+        # Tab 1: Route Explorer
+        with gr.TabItem("Route Explorer"):
             gr.Markdown("Browse all endpoints by router module. Use the search box to filter across all routes.")
 
             with gr.Row():
@@ -71,7 +71,7 @@ with gr.Blocks(title="API Route Navigator", theme=gr.themes.Soft()) as demo:
             search_btn.click(do_search, inputs=search_box, outputs=search_results)
             search_box.submit(do_search, inputs=search_box, outputs=search_results)
 
-            gr.Markdown("---\n### ðŸ“ Browse by Router")
+            gr.Markdown("---\n### Browse by Router")
 
             router_dropdown = gr.Dropdown(
                 choices=list(ROUTERS.keys()),
@@ -97,8 +97,8 @@ with gr.Blocks(title="API Route Navigator", theme=gr.themes.Soft()) as demo:
 
             router_dropdown.change(show_router, inputs=router_dropdown, outputs=[router_table, router_file])
 
-        # â”€â”€ Tab 2: Endpoint Finder (Q&A) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        with gr.TabItem("â“ Endpoint Finder"):
+        # Tab 2: Endpoint Finder (Q&A)
+        with gr.TabItem("Endpoint Finder"):
             gr.Markdown("Ask a natural-language question and get the exact endpoint, method, auth requirements, and a copy-paste curl snippet.")
 
             faq_dropdown = gr.Dropdown(
@@ -121,14 +121,14 @@ with gr.Blocks(title="API Route Navigator", theme=gr.themes.Soft()) as demo:
             answer_md = gr.Markdown(value=INIT_ANSWER)
             faq_dropdown.change(answer_faq, inputs=faq_dropdown, outputs=answer_md)
 
-        # â”€â”€ Tab 3: Auth & Roles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        with gr.TabItem("ðŸ” Auth & Roles"):
+        # â"€â"€ Tab 3: Auth & Roles â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
+        with gr.TabItem("Auth & Roles"):
             gr.Markdown("""
             ## Authentication Flow
-            1. **Login** â†’ `POST /api/v1/auth/login` â†’ receive `access_token` + `refresh_token`
-            2. **Use token** â†’ Include `Authorization: Bearer <access_token>` in every request
-            3. **Refresh** â†’ `POST /api/v1/auth/refresh` when token expires
-            4. **Logout** â†’ `POST /api/v1/auth/logout`
+            1. **Login** â†' `POST /api/v1/auth/login` â†' receive `access_token` + `refresh_token`
+            2. **Use token** â†' Include `Authorization: Bearer <access_token>` in every request
+            3. **Refresh** â†' `POST /api/v1/auth/refresh` when token expires
+            4. **Logout** â†' `POST /api/v1/auth/logout`
 
             ### Role Hierarchy
             ```
@@ -155,8 +155,8 @@ with gr.Blocks(title="API Route Navigator", theme=gr.themes.Soft()) as demo:
             ```
             """)
 
-        # â”€â”€ Tab 4: Request / Response Examples â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        with gr.TabItem("ðŸ“‹ Examples"):
+        # â"€â"€ Tab 4: Request / Response Examples â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
+        with gr.TabItem("Examples"):
             example_router = gr.Dropdown(
                 choices=[k for k, v in ROUTERS.items() if v.get("examples")],
                 value=INIT_EX_ROUTER,
@@ -214,8 +214,8 @@ with gr.Blocks(title="API Route Navigator", theme=gr.themes.Soft()) as demo:
             example_router.change(update_example_keys, inputs=example_router, outputs=example_key)
             example_key.change(show_example, inputs=[example_router, example_key], outputs=[example_title, example_request, example_response, example_headers, example_query])
 
-        # â”€â”€ Tab 5: Full Route Map â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        with gr.TabItem("ðŸ—ºï¸ Full Route Map"):
+        # â"€â"€ Tab 5: Full Route Map â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
+        with gr.TabItem("Full Route Map"):
             gr.Markdown("Complete listing of every endpoint across all routers.")
             _full_md = "\n\n".join([
                 f"### {name}\n*Source: {data['file']}*\n\n" + format_route_table([
@@ -228,10 +228,11 @@ with gr.Blocks(title="API Route Navigator", theme=gr.themes.Soft()) as demo:
 
     gr.Markdown("""
     ---
-    *Built for the VFSTR Attendance System API v2.1.0 â€” FastAPI backend with JWT auth & role-based access control.*
+    *Built for the VFSTR Attendance System API v2.1.0 — FastAPI backend with JWT auth & role-based access control.*
     """)
 
 if __name__ == "__main__":
+    import os
     # Get auth credentials from environment
     auth_user = os.environ.get("AGENT_UI_USER", "admin")
     auth_password = os.environ.get("AGENT_UI_PASSWORD")

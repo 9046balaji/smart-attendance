@@ -6,7 +6,9 @@ Checks that all configured models and required files exist on disk.
 import argparse
 import os
 import sys
+
 from config.config_loader import load_config
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Verify configured model paths exist.")

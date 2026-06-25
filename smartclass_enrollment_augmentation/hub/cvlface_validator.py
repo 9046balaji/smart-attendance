@@ -27,14 +27,13 @@ USAGE:
 
 from __future__ import annotations
 
+import importlib.util
+import io
 import logging
 import os
 import sys
-import io
 import warnings
-import importlib.util
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
-from typing import Optional
 
 import numpy as np
 
@@ -90,8 +89,8 @@ class CVLFaceValidator:
         device: str = "auto",
     ) -> None:
         self._threshold = threshold
-        self._model: Optional[object] = None
-        self._transform: Optional[object] = None
+        self._model: object | None = None
+        self._transform: object | None = None
         self._device: str = self._resolve_device(device)
         self._available = False
 
@@ -117,11 +116,11 @@ class CVLFaceValidator:
         """Return True if the CVLFace model is loaded and ready."""
         return self._available
 
-    def get_embedding(self, face_bgr_112: np.ndarray) -> Optional[np.ndarray]:
-        """Extract a CVLFace embedding from a 112×112 BGR face crop.
+    def get_embedding(self, face_bgr_112: np.ndarray) -> np.ndarray | None:
+        """Extract a CVLFace embedding from a 112x112 BGR face crop.
 
         Args:
-            face_bgr_112: Aligned 112×112 BGR uint8 numpy array.
+            face_bgr_112: Aligned 112x112 BGR uint8 numpy array.
 
         Returns:
             Normalised (512,) float32 embedding, or None if unavailable.
@@ -152,7 +151,7 @@ class CVLFaceValidator:
 
     def batch_validate_secondary(
         self,
-        source_emb_cvl:  Optional[np.ndarray],
+        source_emb_cvl:  np.ndarray | None,
         candidates:      list[tuple[str, np.ndarray, float]],  # (name, img, primary_sim)
     ) -> tuple[list, list]:
         """Secondary filter on already-primary-accepted candidates.
@@ -212,11 +211,11 @@ class CVLFaceValidator:
 
         NOTE: CVLFace uses a 5-point DFA (Dense Face Alignment) for KPRPE
         (Key-Point Relative Position Encoding). The ViT-Base variant expects
-        the standard ArcFace 112×112 aligned crop, which is exactly what
+        the standard ArcFace 112x112 aligned crop, which is exactly what
         FacePreprocessor produces — no additional alignment step needed.
         """
         try:
-            from transformers import AutoModel, AutoFeatureExtractor
+            from transformers import AutoFeatureExtractor, AutoModel
         except ImportError:
             raise ImportError("transformers not installed. Install: pip install transformers timm")
 
@@ -231,21 +230,20 @@ class CVLFaceValidator:
             model.eval()
             model.to(self._device)
             self._model = model
-        else:
-            if support_dir:
-                try:
-                    logger.info(
-                        "Loading CVLFace model via bundled local wrapper fallback: %s",
-                        support_dir,
-                    )
-                    model = self._load_local_wrapper_model(support_dir)
-                    model.eval()
-                    model.to(self._device)
-                    self._model = model
-                    is_local = True
-                    model_source = support_dir
-                except Exception:
-                    self._model = None
+        elif support_dir:
+            try:
+                logger.info(
+                    "Loading CVLFace model via bundled local wrapper fallback: %s",
+                    support_dir,
+                )
+                model = self._load_local_wrapper_model(support_dir)
+                model.eval()
+                model.to(self._device)
+                self._model = model
+                is_local = True
+                model_source = support_dir
+            except Exception:
+                self._model = None
         if self._model is None:
             if is_local:
                 logger.info("Loading CVLFace model from local folder: %s", model_source)
@@ -280,7 +278,7 @@ class CVLFaceValidator:
             model.to(self._device)
             self._model = model
 
-        # Standard 112×112 normalization for ArcFace-aligned crops
+        # Standard 112x112 normalization for ArcFace-aligned crops
         try:
             from torchvision import transforms
             self._transform = transforms.Compose([
@@ -452,7 +450,7 @@ class CVLFaceValidator:
         return short_cache
 
     @staticmethod
-    def _resolve_legacy_support_dir() -> Optional[str]:
+    def _resolve_legacy_support_dir() -> str | None:
         """Locate optional local CVLFace support files for wrapper compatibility."""
         project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         candidate = os.path.join(project_root, "models", "cvlface_adaface_vit_base_kprpe_webface12m")
@@ -466,7 +464,7 @@ class CVLFaceValidator:
 
     @staticmethod
     @contextmanager
-    def _legacy_wrapper_context(support_dir: Optional[str]):
+    def _legacy_wrapper_context(support_dir: str | None):
         """Temporarily set cwd/sys.path so CVLFace wrapper legacy imports resolve."""
         if not support_dir:
             yield

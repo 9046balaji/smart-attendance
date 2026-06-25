@@ -12,34 +12,30 @@ def generate_response(message: str, tool_results: dict) -> str:
     
     # FPS optimization
     if any(w in message_lower for w in ["fps", "slow", "performance", "speed", "optimize"]):
-        return _generate_fps_response(tool_results)
-    
+        generator = _generate_fps_response
     # Faces detected but not recognized
-    if any(phrase in message_lower for phrase in ["not recognized", "never recognized", "detected but"]):
-        return _generate_recognition_failure_response(tool_results)
-    
+    elif any(phrase in message_lower for phrase in ["not recognized", "never recognized", "detected but"]):
+        generator = _generate_recognition_failure_response
     # Tracking issues
-    if any(w in message_lower for w in ["track", "id switch", "duplicate", "same person different"]):
-        return _generate_tracking_response(tool_results)
-    
+    elif any(w in message_lower for w in ["track", "id switch", "duplicate", "same person different"]):
+        generator = _generate_tracking_response
     # Event transmission
-    if any(w in message_lower for w in ["event", "redis", "queue", "transmit", "offline", "delivery"]):
-        return _generate_event_response(tool_results)
-    
+    elif any(w in message_lower for w in ["event", "redis", "queue", "transmit", "offline", "delivery"]):
+        generator = _generate_event_response
     # Error log analysis
-    if any(w in message_lower for w in ["error", "fail", "crash", "log", "warn"]):
-        return _generate_error_response(tool_results)
-    
+    elif any(w in message_lower for w in ["error", "fail", "crash", "log", "warn"]):
+        generator = _generate_error_response
     # Configuration query
-    if any(w in message_lower for w in ["config", "setting", "parameter", "yaml"]):
-        return _generate_config_response(tool_results)
-    
+    elif any(w in message_lower for w in ["config", "setting", "parameter", "yaml"]):
+        generator = _generate_config_response
     # Identity engine
-    if any(w in message_lower for w in ["evidence", "consensus", "identity engine", "fusion"]):
-        return _generate_identity_response(tool_results)
-    
+    elif any(w in message_lower for w in ["evidence", "consensus", "identity engine", "fusion"]):
+        generator = _generate_identity_response
     # General status/overview (default)
-    return _generate_overview_response(tool_results)
+    else:
+        generator = _generate_overview_response
+        
+    return generator(tool_results)
 
 
 # ============================================================================
@@ -62,12 +58,12 @@ def _generate_fps_response(tool_results: dict) -> str:
 
 """
     if fps < 10:
-        response += """⚠️ **Critical: FPS is dangerously low.** The pipeline cannot keep up with the camera frame rate.
+        response += f"""⚠️ **Critical: FPS is dangerously low.** The pipeline cannot keep up with the camera frame rate.
 
 ### Root Cause Analysis
 The most common causes of low FPS on edge devices:
 
-1. **Recognition is the bottleneck** ({rec_lat}ms per call) — it runs on every Nth frame
+1. **Recognition is the bottleneck** ({det_lat}ms per call) — it runs on every Nth frame
 2. **Detection is too frequent** — check `pipeline.detect_every_n_frames`
 3. **Too many active tracks** consuming resources
 4. **Thermal throttling** — check CPU temperature
@@ -90,9 +86,9 @@ pipeline:
 - Switch to SCRFD-0.5G model (smaller, faster): `models.detector.path: models/scrfd_0.5g.onnx`
 - Enable execution provider optimization: Set `models.detector.execution_provider: TensorrtExecutionProvider` if TensorRT is available
 - Reduce detection input size: `models.detector.input_size: [320, 320]` (trade detection range for speed)
-""".format(rec_lat=det_lat)
+"""
     elif fps < 20:
-        response += f"""⚡ **Warning: FPS is below optimal.** Target is 24+ FPS for smooth tracking.
+        response += """⚡ **Warning: FPS is below optimal.** Target is 24+ FPS for smooth tracking.
 
 ### Recommendations:
 1. **Increase frame skip ratios:**
@@ -273,15 +269,19 @@ smartclass_offline_queue_depth
 """.format(host=events.get('redis_host', '192.168.1.100'), 
            queue=events.get('offline_queue_depth', 0))
     else:
-        response += """### ✅ Redis Connected
+        lat = events.get('avg_delivery_latency_ms', 0)
+        rate = events.get('events_failed_total', 0) / max(events.get('events_sent_total', 1), 1) * 100
+        lat_msg = 'within normal range' if lat < 30 else 'elevated - check network'
+        rate_msg = '✅' if (events.get('events_failed_total', 0) / max(events.get('events_sent_total', 1), 1)) < 0.02 else '⚠️ Above 2% threshold'
+        
+        response += f"""### ✅ Redis Connected
 
 Event delivery is functioning normally. 
 
 **Performance Notes:**
-- Delivery latency {lat}ms is {'within normal range' if events.get('avg_delivery_latency_ms', 0) < 30 else 'elevated - check network'}
-- Failure rate: {rate:.1f}% {'✅' if events.get('events_failed_total', 0) / max(events.get('events_sent_total', 1), 1) < 0.02 else '⚠️ Above 2% threshold'}
-""".format(lat=events.get('avg_delivery_latency_ms', 0),
-           rate=events.get('events_failed_total', 0) / max(events.get('events_sent_total', 1), 1) * 100)
+- Delivery latency {lat}ms is {lat_msg}
+- Failure rate: {rate:.1f}% {rate_msg}
+"""
     return response
 
 

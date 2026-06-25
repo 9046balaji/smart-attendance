@@ -7,11 +7,9 @@ No PII (names, images, raw biometrics) ever appears in the audit trail.
 
 import hashlib
 import json
-import os
 import logging
+import os
 from datetime import datetime, timezone
-from typing import Optional
-
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +51,7 @@ class AuditLogger:
         # instead of re-opening on every write (significant for large batches).
         try:
             self._file_handle = open(self.log_path, "a", encoding="utf-8")
-        except IOError as e:
+        except OSError as e:
             raise OSError(f"Cannot open audit log file: {e}") from e
 
     @staticmethod
@@ -97,7 +95,7 @@ class AuditLogger:
                 # Fallback: reopen if handle was closed unexpectedly
                 with open(self.log_path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-        except IOError as e:
+        except OSError as e:
             logger.error("Failed to write audit log entry: %s", e)
             raise
 

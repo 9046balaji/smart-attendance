@@ -7,7 +7,7 @@ Smart Attendance System.
 
 import json
 import os
-import time
+
 import numpy as np
 from smolagents import Tool
 
@@ -27,7 +27,7 @@ class IndexInfoTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, index_path: str = None) -> str:
+    def forward(self, index_path: str | None = None) -> str:
         if index_path is None:
             index_path = "data/faiss_index.bin"
         from smartclass_common.faiss_search import FAISSIndex
@@ -36,7 +36,7 @@ class IndexInfoTool(Tool):
             fi = FAISSIndex(index_path=index_path, auto_load=True)
             return json.dumps(fi.get_info(), indent=2)
         except Exception as e:
-            return f"ERROR: {type(e).__name__}: {str(e)}"
+            return f"ERROR: {type(e).__name__}: {e!s}"
 
 
 class ValidateIndexTool(Tool):
@@ -50,7 +50,7 @@ class ValidateIndexTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, index_path: str = None) -> str:
+    def forward(self, index_path: str | None = None) -> str:
         if index_path is None:
             index_path = "data/faiss_index.bin"
         from smartclass_common.faiss_search import FAISSIndex
@@ -73,7 +73,7 @@ class ValidateIndexTool(Tool):
                 issues_text = "\n".join(f"  - {i}" for i in issues)
                 return f"INDEX HAS ISSUES\nVectors: {info['ntotal']}\nDimension: {info['dimension']}\n\nIssues:\n{issues_text}"
         except Exception as e:
-            return f"ERROR: {type(e).__name__}: {str(e)}"
+            return f"ERROR: {type(e).__name__}: {e!s}"
 
 
 class CreateIndexTool(Tool):
@@ -94,7 +94,7 @@ class CreateIndexTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, index_path: str, dimension: int = None, encrypted: bool = None) -> str:
+    def forward(self, index_path: str, dimension: int | None = None, encrypted: bool | None = None) -> str:
         if dimension is None:
             dimension = 512
         if encrypted is None:
@@ -135,7 +135,7 @@ class CreateIndexTool(Tool):
                 f"INDEX CREATED\nDimension: {dimension}\nFile: {index_path}\nEncrypted: {encrypted}"
             )
         except Exception as e:
-            return f"ERROR: {type(e).__name__}: {str(e)}"
+            return f"ERROR: {type(e).__name__}: {e!s}"
 
 
 class EnrollStudentTool(Tool):
@@ -154,7 +154,7 @@ class EnrollStudentTool(Tool):
     output_type = "string"
 
     def forward(
-        self, index_path: str, student_id: str, student_name: str, embedding: str = None
+        self, index_path: str, student_id: str, student_name: str, embedding: str | None = None
     ) -> str:
         # SAFETY CHECK: Prevent use on production indices without explicit confirmation
         if "production" in index_path.lower() or "live" in index_path.lower():
@@ -182,7 +182,7 @@ class EnrollStudentTool(Tool):
             fi.save()  # Let save() decide encryption based on instance key
             return f"ENROLLED: {student_name} (ID: {student_id}) with provided embedding\nTotal vectors: {fi.get_info()['ntotal']}"
         except Exception as e:
-            return f"ERROR: {type(e).__name__}: {str(e)}"
+            return f"ERROR: {type(e).__name__}: {e!s}"
 
 
 class EraseStudentTool(Tool):
@@ -210,7 +210,7 @@ class EraseStudentTool(Tool):
                 f"Status: Blocked from searches\nNote: Full rebuild recommended for physical removal"
             )
         except Exception as e:
-            return f"ERROR: {type(e).__name__}: {str(e)}"
+            return f"ERROR: {type(e).__name__}: {e!s}"
 
 
 class ErasureStatusTool(Tool):
@@ -221,7 +221,7 @@ class ErasureStatusTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, index_path: str = None) -> str:
+    def forward(self, index_path: str | None = None) -> str:
         if index_path is None:
             index_path = "data/faiss_index.bin"
         from smartclass_common.faiss_search import FAISSIndex
@@ -234,7 +234,7 @@ class ErasureStatusTool(Tool):
                 return "NO PENDING ERASURES\nAll students active."
             return f"ERASURES PENDING\nCount: {erased_count}\nNote: Use rebuild_index to physically remove vectors"
         except Exception as e:
-            return f"ERROR: {type(e).__name__}: {str(e)}"
+            return f"ERROR: {type(e).__name__}: {e!s}"
 
 
 class BuildSectionIndexTool(Tool):
@@ -250,18 +250,18 @@ class BuildSectionIndexTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, section_id: str, master_index_path: str = None) -> str:
+    def forward(self, section_id: str, master_index_path: str | None = None) -> str:
         if master_index_path is None:
             master_index_path = "data/faiss_index.bin"
         from smartclass_common.faiss_search import FAISSIndex
 
         try:
-            master = FAISSIndex(index_path=master_index_path, auto_load=True)
+            FAISSIndex(index_path=master_index_path, auto_load=True)
             # This is a simplified implementation - full section building would require
             # filtering students by section from the master index
             return f"SECTION INDEX BUILD\nSection: {section_id}\nNote: Full implementation requires section filtering logic"
         except Exception as e:
-            return f"ERROR: {type(e).__name__}: {str(e)}"
+            return f"ERROR: {type(e).__name__}: {e!s}"
 
 
 class ListSectionIndicesTool(Tool):
@@ -276,7 +276,7 @@ class ListSectionIndicesTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, section_dir: str = None) -> str:
+    def forward(self, section_dir: str | None = None) -> str:
         if section_dir is None:
             section_dir = "data/section_indices"
         if not os.path.exists(section_dir):
@@ -289,7 +289,7 @@ class ListSectionIndicesTool(Tool):
                     with open(os.path.join(section_dir, f)) as mf:
                         data = json.load(mf)
                     sections.append(f"  {sid}: {len(data.get('students', []))} students")
-                except:
+                except Exception:
                     sections.append(f"  {sid}: ERROR")
         return (
             f"SECTIONS ({len(sections)}):\n" + "\n".join(sections)
@@ -307,7 +307,7 @@ class DiagnoseErrorTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, error_message: str, index_path: str = None) -> str:
+    def forward(self, error_message: str, index_path: str | None = None) -> str:
         e = error_message.lower()
         if "not found" in e or "filenotfound" in e:
             return "DIAGNOSIS: Index not found.\nFix: Run python scripts/build_student_faiss.py"
@@ -333,7 +333,7 @@ class IndexSearchTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, index_path: str, top_k: int = None) -> str:
+    def forward(self, index_path: str, top_k: int | None = None) -> str:
         # SAFETY CHECK: Prevent use on production indices
         if "production" in index_path.lower() or "live" in index_path.lower():
             return "ERROR: This tool uses random queries and cannot be used on production indices. Results would be meaningless."
@@ -360,7 +360,7 @@ class IndexSearchTool(Tool):
                 out += f"  #{i}: Score={r['score']:.4f} | ID={r['student_id']} | {r['name']}\n"
             return out
         except Exception as e:
-            return f"ERROR: {type(e).__name__}: {str(e)}"
+            return f"ERROR: {type(e).__name__}: {e!s}"
 
 
 class PublishIndexUpdateTool(Tool):
@@ -377,8 +377,9 @@ class PublishIndexUpdateTool(Tool):
 
     def forward(self, section_id: str, event_type: str) -> str:
         try:
-            import redis as r
             from datetime import datetime, timezone
+
+            import redis as r
 
             client = r.Redis(host="localhost", port=6379, decode_responses=True)
             n = client.publish(
@@ -394,7 +395,7 @@ class PublishIndexUpdateTool(Tool):
             client.close()
             return f"Published {event_type} to faiss:index:{section_id} ({n} receivers)"
         except Exception as e:
-            return f"Redis unavailable: {str(e)}"
+            return f"Redis unavailable: {e!s}"
 
 
 class RebuildIndexTool(Tool):
@@ -425,7 +426,7 @@ class EncryptionStatusTool(Tool):
     inputs = {"index_path": {"type": "string", "description": "Path to check.", "nullable": True}}
     output_type = "string"
 
-    def forward(self, index_path: str = None) -> str:
+    def forward(self, index_path: str | None = None) -> str:
         if index_path is None:
             index_path = "data/faiss_index.bin"
         import sys

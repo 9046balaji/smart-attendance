@@ -10,16 +10,10 @@ Validates:
   - Config parameter sensitivity (eps, min_samples)
 """
 
-import os
 import json
-import tempfile
-from unittest.mock import MagicMock, patch
 
 import numpy as np
-import pytest
-
 from hub.drift_healer import DriftHealer, DriftHealerConfig
-
 
 # ──────────────────────────────────────────────────────────────────────────────
 # FIXTURES
@@ -230,7 +224,7 @@ class TestReportGeneration:
         assert len(report_files) == 1
 
         # Validate JSONL structure
-        with open(report_files[0], "r") as f:
+        with open(report_files[0]) as f:
             lines = f.readlines()
         assert len(lines) >= 2  # summary + at least 1 student
 

@@ -8,23 +8,23 @@ Handles Test-Time Augmentation (TTA), Retinex Lighting Enhancement,
 and Dual FAISS Indices to maximize recognition hits on shadow/occluded faces.
 """
 
+import csv
+import logging
 import os
 import sys
-import logging
+from pathlib import Path
+
 import cv2
 import faiss
 import numpy as np
 import torch
-import csv
-from pathlib import Path
-
-from torchvision.transforms import Compose, ToTensor, Normalize
 from PIL import Image
+from torchvision.transforms import Compose, Normalize, ToTensor
 
-from recognizer import MobileFaceNetRecognizer
 from face_enhance import enhance_face
 from faiss_search import BatchSearchResult, SearchCandidate
 from farl_recognizer import FaRLRecognizer
+from recognizer import MobileFaceNetRecognizer
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ class EnsembleFaceSystem:
         self.student_meta = {}
         self.student_csv = student_csv
         if os.path.exists(student_csv):
-            with open(student_csv, 'r', encoding='utf-8') as f:
+            with open(student_csv, encoding='utf-8') as f:
                 for row in csv.DictReader(f):
                     sid = row.get("student_id", "")
                     if sid:
@@ -87,7 +87,7 @@ class EnsembleFaceSystem:
             return
         self.indices, self.student_ids = self._build_dual_faiss(variants_dir)
         if os.path.exists(self.student_csv):
-            with open(self.student_csv, 'r', encoding='utf-8') as f:
+            with open(self.student_csv, encoding='utf-8') as f:
                 for row in csv.DictReader(f):
                     sid = row.get("student_id", "")
                     if sid:

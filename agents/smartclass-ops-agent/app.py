@@ -8,7 +8,8 @@ Built with smolagents, deployed as a Gradio Space.
 import os
 import sys
 from pathlib import Path
-from smolagents import ToolCallingAgent, InferenceClientModel, GradioUI
+
+from smolagents import GradioUI, InferenceClientModel, ToolCallingAgent
 
 # Add project root to path for smartclass_common imports
 sys.path.append(str(Path(__file__).parent.parent))
@@ -20,13 +21,13 @@ __version__ = "1.1.0"
 logger = setup_agent_logging("smartclass-ops-agent")
 
 from src.tools import (
-    DockerComposeTool,
-    DatabaseMigrationTool,
-    PrometheusQueryTool,
-    HealthCheckTool,
-    EnvironmentConfigTool,
-    EdgeDeploymentTool,
     CICDPipelineTool,
+    DatabaseMigrationTool,
+    DockerComposeTool,
+    EdgeDeploymentTool,
+    EnvironmentConfigTool,
+    HealthCheckTool,
+    PrometheusQueryTool,
     TroubleshootingTool,
 )
 
@@ -73,7 +74,7 @@ You manage the full infrastructure stack:
    - ✅ Success / Healthy
    - ❌ Failure / Critical
    - ⚠️ Warning / Degraded
-   - ℹ️ Informational
+   - Info: Informational
 
 4. **Context Awareness**: Remember the conversation context. If a user reports "API is down", check health, then logs, then suggest fixes — don't ask them to do what the tools can do.
 

@@ -9,12 +9,12 @@ WHY LOCAL InstantID REPLACES CLOUD FLUX
 ═══════════════════════════════════════════════════════════════════════════
 
 Cloud FLUX (tier3_generative.py) has three production-blocking issues:
-  1. LATENCY: ~33s per student × 15,000 students = ~5.7 days continuous API calls
-  2. COST: ~$120–360 per full enrollment batch (recurring on re-enrollment)
+  1. LATENCY: ~33s per student x 15,000 students = ~5.7 days continuous API calls
+  2. COST: ~$120-360 per full enrollment batch (recurring on re-enrollment)
   3. DEPENDENCY: Requires stable internet + NVIDIA API availability
 
 Local InstantID solves all three:
-  - ~5s per student with RTX 3060+ GPU (6.6× faster)
+  - ~5s per student with RTX 3060+ GPU (6.6x faster)
   - $0 marginal cost per enrollment batch
   - Zero internet dependency; works offline
 
@@ -53,10 +53,8 @@ SETUP
 from __future__ import annotations
 
 import logging
-import os
 import time
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
 import cv2
 import numpy as np
@@ -73,11 +71,7 @@ _INSIGHTFACE_OK = False
 
 try:
     import torch
-    from diffusers import (
-        StableDiffusionXLPipeline,
-        ControlNetModel,
-        DDPMScheduler,
-    )
+    from diffusers import StableDiffusionXLPipeline
     _DIFFUSERS_OK = True
 except ImportError:
     pass
@@ -102,7 +96,7 @@ class LocalInstantIDConfig:
         model_cache_dir: Directory for downloading model weights.
         num_inference_steps: Denoising steps (5 with LCM, 30 with default).
         guidance_scale: CFG scale (0.0 with LCM, 5.0 with default scheduler).
-        ip_adapter_scale: InstantID face conditioning strength (0.0–1.0).
+        ip_adapter_scale: InstantID face conditioning strength (0.0-1.0).
                           Higher = more identity preservation, less diversity.
         controlnet_conditioning_scale: ControlNet conditioning strength.
         num_variants: Number of variants to generate per student.
@@ -224,7 +218,7 @@ class Tier3LocalInstantID:
     """Local GPU-based identity-preserving augmentation using InstantID.
 
     Replaces cloud-based NVIDIA FLUX with local inference for:
-      - 6.6× faster generation (~5s vs ~33s per student)
+      - 6.6x faster generation (~5s vs ~33s per student)
       - $0 marginal cost per batch
       - Zero internet dependency
 
@@ -233,10 +227,10 @@ class Tier3LocalInstantID:
       2. InstantID IP-Adapter for identity-conditioned SDXL generation
       3. ControlNet for face keypoint guidance
 
-    Expected identity check acceptance rate: ~70–85% (higher than cloud FLUX)
+    Expected identity check acceptance rate: ~70-85% (higher than cloud FLUX)
     """
 
-    def __init__(self, config: Optional[LocalInstantIDConfig] = None) -> None:
+    def __init__(self, config: LocalInstantIDConfig | None = None) -> None:
         """Initialize the local InstantID pipeline.
 
         Args:
@@ -314,10 +308,10 @@ class Tier3LocalInstantID:
         """Generate identity-preserving variants of the enrolled student.
 
         Args:
-            face: Aligned 112×112 BGR uint8 face crop from FacePreprocessor.
+            face: Aligned 112x112 BGR uint8 face crop from FacePreprocessor.
 
         Returns:
-            List of (variant_name, 112×112 BGR image) tuples.
+            List of (variant_name, 112x112 BGR image) tuples.
             Empty list if generation fails.
 
         Raises:
@@ -363,11 +357,11 @@ class Tier3LocalInstantID:
         )
         return variants
 
-    def _extract_face_embedding(self, face: np.ndarray) -> Optional[np.ndarray]:
-        """Extract InsightFace embedding from the 112×112 face crop.
+    def _extract_face_embedding(self, face: np.ndarray) -> np.ndarray | None:
+        """Extract InsightFace embedding from the 112x112 face crop.
 
         Args:
-            face: 112×112 BGR uint8 face crop.
+            face: 112x112 BGR uint8 face crop.
 
         Returns:
             512-dim embedding array or None if face detection fails.
@@ -399,7 +393,7 @@ class Tier3LocalInstantID:
         face_embedding: np.ndarray,
         face_image: np.ndarray,
         seed: int,
-    ) -> Optional[np.ndarray]:
+    ) -> np.ndarray | None:
         """Generate a single identity-preserving variant.
 
         Uses SDXL text-to-image with the face embedding injected via
@@ -409,11 +403,11 @@ class Tier3LocalInstantID:
         Args:
             prompt: Vignan classroom text prompt.
             face_embedding: 512-dim InsightFace embedding.
-            face_image: 112×112 BGR source face.
+            face_image: 112x112 BGR source face.
             seed: Random seed for reproducibility.
 
         Returns:
-            112×112 BGR uint8 numpy array, or None on failure.
+            112x112 BGR uint8 numpy array, or None on failure.
         """
         try:
             generator = torch.Generator(device=self.cfg.device).manual_seed(seed)

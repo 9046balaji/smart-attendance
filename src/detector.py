@@ -12,12 +12,12 @@ Refactored from: face_detection/ (PyTorch InsightFace) → pure ONNX Runtime.
 SCRFD outputs 5 facial keypoints (used by face_align.py).
 """
 
+import logging
+from dataclasses import dataclass
+
 import cv2
 import numpy as np
 import onnxruntime as ort
-import logging
-from dataclasses import dataclass
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +35,8 @@ class SCRFDDetector:
     Lightweight SCRFD face detector using ONNX Runtime.
 
     Performance Upgrade Plan Config B:
-      - SCRFD-2.5GF INT8 on RPi5 → ~6–10 FPS (detection only)
-      - SCRFD-500M INT8 on RPi5  → ~10–15 FPS (detection only)
+      - SCRFD-2.5GF INT8 on RPi5 → ~6-10 FPS (detection only)
+      - SCRFD-500M INT8 on RPi5  → ~10-15 FPS (detection only)
     """
 
     # SCRFD standard input size — must match model export
@@ -246,7 +246,7 @@ class SCRFDDetector:
             nms_threshold:  NMS IoU threshold
             scales:         List of scale factors (e.g. [0.5, 0.75, 1.0, 1.5])
             tile_size:      Optional tile size for large images (e.g. 640)
-            tile_overlap:   Overlap fraction between tiles (0.0–0.5)
+            tile_overlap:   Overlap fraction between tiles (0.0-0.5)
 
         Returns:
             Deduplicated list of DetectedFace.

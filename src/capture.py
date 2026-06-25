@@ -10,14 +10,14 @@ Each camera runs in its own thread so one stream's lag never blocks another.
 Frames are placed on a bounded queue; the pipeline consumes at its own rate.
 """
 
-import cv2
+import logging
 import queue
 import sys
 import threading
 import time
-import logging
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
+
+import cv2
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -117,7 +117,7 @@ class RTSPCameraThread(threading.Thread):
     def stop(self) -> None:
         self._stop_event.set()
 
-    def _open_stream(self) -> Optional[cv2.VideoCapture]:
+    def _open_stream(self) -> cv2.VideoCapture | None:
         if isinstance(self.url, int):
             # Local webcam: use DirectShow on Windows for reliability
             backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
@@ -167,7 +167,7 @@ class MultiCameraCapture:
             t.join(timeout=3)
         logger.info("MultiCameraCapture: all threads stopped.")
 
-    def get_frame(self, timeout: float = 0.5) -> Optional[Frame]:
+    def get_frame(self, timeout: float = 0.5) -> Frame | None:
         try:
             return self._frame_queue.get(timeout=timeout)
         except queue.Empty:

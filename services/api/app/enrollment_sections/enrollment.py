@@ -10,19 +10,19 @@ Implements:
 Ref: docs/08_STUDENT_ENROLLMENT_PIPELINE.md
 """
 
+import asyncio
 import hashlib
 import io
-import asyncio
-import sys
-import threading
 import json
 import logging
 import os
 import re
 import struct
+import sys
+import threading
+
 # MI-2 fix: duplicate 'import threading' removed
 from pathlib import Path
-from typing import Optional
 
 import cv2
 import faiss
@@ -32,9 +32,9 @@ from openpyxl import load_workbook
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..schemas import StudentImport
-from ..runtime import get_redis
 from ..crypto_utils import encrypt_file
+from ..runtime import get_redis
+from ..schemas import StudentImport
 from .face_augmentation import (
     compute_quality_weighted_embedding,
     generate_enrollment_fallback_variants,
@@ -82,15 +82,15 @@ _STUDENT_ID_RE = re.compile(r"^\d{3}[A-Z]{2}\d{5}$")
 _ROMAN_MAP = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6}
 
 
-def _decode_uploaded_image(photo_bytes: bytes) -> Optional[np.ndarray]:
+def _decode_uploaded_image(photo_bytes: bytes) -> np.ndarray | None:
     """Decode uploaded bytes into BGR image, honoring EXIF orientation when available."""
     # Prefer Pillow path so mobile portrait captures are correctly rotated.
     try:
         from PIL import Image, ImageOps
 
         with Image.open(io.BytesIO(photo_bytes)) as pil_img:
-            pil_img = ImageOps.exif_transpose(pil_img).convert("RGB")
-            rgb = np.array(pil_img)
+            processed_img = ImageOps.exif_transpose(pil_img).convert("RGB")
+            rgb = np.array(processed_img)
         return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
     except Exception:
         pass
@@ -99,7 +99,7 @@ def _decode_uploaded_image(photo_bytes: bytes) -> Optional[np.ndarray]:
     return cv2.imdecode(img_array, cv2.IMREAD_COLOR)
 
 
-def _get_faiss_master_key_bytes() -> Optional[bytes]:
+def _get_faiss_master_key_bytes() -> bytes | None:
     key_hex = os.getenv("FAISS_MASTER_KEY", "")
     if not key_hex:
         return None
@@ -183,7 +183,7 @@ def preload_models() -> None:
 #  XLSX Parser — AIML Attendance Report format
 # ═════════════════════════════════════════════════════════════════════════════
 
-def _parse_sheet_name(sheet_name: str) -> tuple[Optional[int], Optional[str], Optional[str]]:
+def _parse_sheet_name(sheet_name: str) -> tuple[int | None, str | None, str | None]:
     """
     Parse sheet name like 'II AIML-A' into (year, department, section).
 
@@ -257,12 +257,12 @@ def parse_student_xlsx(file_bytes: bytes) -> tuple[list[StudentImport], list[str
             continue
 
         # Find NAME column in the same header row
-        header_cells = list(ws.iter_rows(
+        header_cells = next(iter(ws.iter_rows(
             min_row=header_row_idx, max_row=header_row_idx, values_only=False
-        ))[0]
+        )))
         for cell in header_cells:
             val = str(cell.value).strip().upper() if cell.value else ""
-            if val == "NAME" or "STUDENT" in val and "NAME" in val:
+            if val == "NAME" or ("STUDENT" in val and "NAME" in val):
                 name_col = cell.column - 1
                 break
 
@@ -333,7 +333,7 @@ _YEAR_ALIASES = {"year"}
 _SECTION_ALIASES = {"section", "sec"}
 
 
-def _find_column(columns: list[str], aliases: set[str]) -> Optional[str]:
+def _find_column(columns: list[str], aliases: set[str]) -> str | None:
     """Find the first column name matching any alias (case-insensitive, stripped)."""
     col_lower = {c.strip().lower().replace(" ", "_"): c for c in columns}
     for alias in aliases:
@@ -628,7 +628,7 @@ async def process_face_enrollment_multi(
     detector, recognizer = _get_models()
 
     aligned_faces: list[np.ndarray] = []
-    first_valid_image: Optional[np.ndarray] = None
+    first_valid_image: np.ndarray | None = None
 
     for raw in photos_bytes:
         image = _decode_uploaded_image(raw)
@@ -748,7 +748,7 @@ def _load_student_map() -> list[dict]:
     """Load student_map.json from disk."""
     if not STUDENT_MAP_PATH.exists():
         return []
-    with open(STUDENT_MAP_PATH, "r", encoding="utf-8") as f:
+    with open(STUDENT_MAP_PATH, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -841,7 +841,7 @@ def rebuild_faiss_index(
 
         smap = [
             {"id": sid, "name": sname}
-            for sid, sname in zip(student_ids, student_names)
+            for sid, sname in zip(student_ids, student_names, strict=False)
         ]
 
         _save_faiss_index(index)

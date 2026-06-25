@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..models import get_db
-from ..report import generate_report, to_csv, to_xlsx_bytes
+from ..report import generate_report
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 

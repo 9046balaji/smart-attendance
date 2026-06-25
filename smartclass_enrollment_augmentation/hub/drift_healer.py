@@ -37,9 +37,8 @@ from __future__ import annotations
 import json
 import logging
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Optional
 
 import numpy as np
 
@@ -91,7 +90,7 @@ class DriftHealer:
     def __init__(
         self,
         db_manager,
-        config: Optional[DriftHealerConfig] = None,
+        config: DriftHealerConfig | None = None,
     ) -> None:
         """Initialize the drift healer.
 
@@ -114,7 +113,7 @@ class DriftHealer:
     def heal_section(
         self,
         section_path: str,
-        dry_run: Optional[bool] = None,
+        dry_run: bool | None = None,
     ) -> dict:
         """Run drift healing for all students under a section path.
 
@@ -272,13 +271,14 @@ class DriftHealer:
         Falls back to deactivating the oldest session if row-level targeting
         is not available.
         """
-        from sqlalchemy import select, update, and_
+        from sqlalchemy import and_, select
 
         deactivated = 0
         try:
             # Import ORM models
-            from hub.models import FaceEmbedding
             from sqlalchemy.orm import Session as SASession
+
+            from hub.models import FaceEmbedding
 
             with SASession(self._db._engine) as session:
                 # Get all active embedding IDs for this student
@@ -327,7 +327,7 @@ class DriftHealer:
 
             logger.info("Healing report written: %s", filepath)
 
-        except IOError as e:
+        except OSError as e:
             logger.error("Failed to write healing report: %s", e)
 
 

@@ -28,7 +28,7 @@ logger = logging.getLogger("dpdp_purge")
 
 
 def _load_config(config_path: str) -> dict:
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path, encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
 
 
@@ -97,7 +97,7 @@ def purge_audit_log(audit_path: str, cutoff: float, dry_run: bool) -> int:
     keep_lines: list[str] = []
     purged = 0
 
-    with open(audit_path, "r", encoding="utf-8") as src:
+    with open(audit_path, encoding="utf-8") as src:
         for raw in src:
             line = raw.rstrip("\n")
             if not line:

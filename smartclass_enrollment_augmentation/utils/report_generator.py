@@ -8,10 +8,8 @@ quality, flagged students, and tier-level acceptance rates.
 import logging
 import os
 from datetime import datetime, timezone
-from typing import Optional
 
 import numpy as np
-
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +43,8 @@ def generate_enrollment_report(
     # Compute summary metrics
     total_students = len(student_stats)
     avg_variants = float(np.mean(variant_counts)) if variant_counts else 0.0
-    min_variants = min(variant_counts) if variant_counts else 0
-    max_variants = max(variant_counts) if variant_counts else 0
+    min(variant_counts) if variant_counts else 0
+    max(variant_counts) if variant_counts else 0
 
     accept_total = pipeline_stats.get("total_variants_accepted", 0)
     reject_total = pipeline_stats.get("total_variants_rejected", 0)
@@ -75,7 +73,7 @@ def generate_enrollment_report(
     if variant_counts:
         counts, _ = np.histogram(variant_counts, bins=bins)
         for i, count in enumerate(counts):
-            label = f"{bins[i]}–{bins[i+1]-1}"
+            label = f"{bins[i]}-{bins[i+1]-1}"
             pct = count / max(1, total_students) * 100
             bar_width = int(pct * 3)
             hist_rows += (
@@ -159,8 +157,8 @@ def generate_enrollment_report(
         os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(html)
-    except IOError as e:
-        raise IOError(f"Failed to write enrollment report to {output_path}: {e}") from e
+    except OSError as e:
+        raise OSError(f"Failed to write enrollment report to {output_path}: {e}") from e
 
     logger.info("Enrollment report generated: %s", output_path)
     return os.path.abspath(output_path)

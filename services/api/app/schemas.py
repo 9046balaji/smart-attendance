@@ -2,11 +2,10 @@
 
 import re
 from datetime import date, datetime
-from typing import Literal, Optional
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
-
 
 # ── Attendance Event ─────────────────────────────────────────────────────────
 
@@ -15,14 +14,14 @@ class AttendanceEventIn(BaseModel):
     device_id: str
     room_id: str
     student_id: str
-    student_name: Optional[str] = None
+    student_name: str | None = None
     confidence: float
     timestamp: float          # Unix epoch
     session_id: str
     camera_id: str
-    event_hash: Optional[str] = None
-    edge_sig_algo: Optional[str] = None
-    edge_signature: Optional[str] = None
+    event_hash: str | None = None
+    edge_sig_algo: str | None = None
+    edge_signature: str | None = None
 
 
 class AttendanceEventOut(BaseModel):
@@ -32,8 +31,8 @@ class AttendanceEventOut(BaseModel):
     student_id: str
     student_name: str         # joined from students table
     session_id: str
-    confidence: Optional[float] = None
-    camera_id: Optional[str] = None
+    confidence: float | None = None
+    camera_id: str | None = None
     created_at: datetime
 
 
@@ -42,16 +41,16 @@ class AttendanceEventOut(BaseModel):
 class SessionCreateIn(BaseModel):
     room_id: str
     class_id: str
-    subject: Optional[str] = None
+    subject: str | None = None
 
 
 class SessionOut(BaseModel):
     id: str
     room_id: str
     class_id: str
-    subject: Optional[str] = None
+    subject: str | None = None
     started_at: datetime
-    ended_at: Optional[datetime] = None
+    ended_at: datetime | None = None
     event_count: int = 0
 
 
@@ -61,7 +60,7 @@ class AttendanceOverrideIn(BaseModel):
     student_id: str
     session_id: str           # UUID of the session
     status: str = Field(pattern=r"^(present|absent)$")
-    reason: Optional[str] = Field(None, max_length=200)
+    reason: str | None = Field(None, max_length=200)
 
 
 class AttendanceOverrideOut(BaseModel):
@@ -78,8 +77,8 @@ class AttendanceOverrideOut(BaseModel):
 class StudentOut(BaseModel):
     id: str
     name: str
-    department: Optional[str] = None
-    section: Optional[str] = None
+    department: str | None = None
+    section: str | None = None
     is_active: bool = True
 
 
@@ -88,9 +87,9 @@ class StudentOut(BaseModel):
 class DeviceOut(BaseModel):
     device_id: str
     room_id: str
-    building: Optional[str] = None
-    floor: Optional[int] = None
-    last_seen: Optional[datetime] = None
+    building: str | None = None
+    floor: int | None = None
+    last_seen: datetime | None = None
     is_active: bool = True
 
 
@@ -115,13 +114,13 @@ class TimetableSlotCreate(BaseModel):
     year: int
     section: str
     day_of_week: int           # 0=Mon … 5=Sat
-    period: int                # 1–8
+    period: int                # 1-8
     start_time: str            # "HH:MM"
     end_time: str              # "HH:MM"
-    subject_code: Optional[str] = None
+    subject_code: str | None = None
     subject_name: str
-    room_id: Optional[str] = None
-    faculty_name: Optional[str] = None
+    room_id: str | None = None
+    faculty_name: str | None = None
     is_lab: bool = False
     effective_from: date
 
@@ -143,10 +142,10 @@ class TodayScheduleSlot(BaseModel):
     start_time: str
     end_time: str
     subject: str
-    room_id: Optional[str] = None
-    faculty: Optional[str] = None
-    session_id: Optional[str] = None
-    session_status: Optional[str] = None   # "active" | "ended" | "pending"
+    room_id: str | None = None
+    faculty: str | None = None
+    session_id: str | None = None
+    session_status: str | None = None   # "active" | "ended" | "pending"
 
 
 # ── Student Enrollment (Doc 08) ─────────────────────────────────────────────
@@ -155,9 +154,9 @@ class StudentImport(BaseModel):
     """Single student record parsed from XLSX or CSV import."""
     id: str
     name: str
-    department: Optional[str] = None
-    year: Optional[int] = None
-    section: Optional[str] = None
+    department: str | None = None
+    year: int | None = None
+    section: str | None = None
 
 
 class StudentImportResponse(BaseModel):
@@ -175,10 +174,10 @@ class StudentOutEnhanced(BaseModel):
     """Enhanced student record with face-enrollment status."""
     id: str
     name: str
-    department: Optional[str] = None
-    year: Optional[int] = None
-    section: Optional[str] = None
-    enrolled_at: Optional[datetime] = None
+    department: str | None = None
+    year: int | None = None
+    section: str | None = None
+    enrolled_at: datetime | None = None
     is_active: bool = True
     has_face_enrolled: bool = False
 
@@ -214,9 +213,9 @@ class TodayScheduleResponse(BaseModel):
 
 class SyncSessionsRequest(BaseModel):
     date: date
-    department: Optional[str] = None
-    year: Optional[int] = None
-    section: Optional[str] = None
+    department: str | None = None
+    year: int | None = None
+    section: str | None = None
 
 
 class SyncSessionsResponse(BaseModel):
@@ -289,7 +288,7 @@ class UserCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=100)
     password: str = Field(min_length=8, max_length=128)
     role: Literal["admin", "faculty", "viewer"] = "viewer"
-    department: Optional[str] = None
+    department: str | None = None
 
     @field_validator("password")
     @classmethod
@@ -314,16 +313,16 @@ class UserOut(BaseModel):
     email: str
     full_name: str
     role: str
-    department: Optional[str] = None
+    department: str | None = None
     is_active: bool
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
 
 class UserUpdate(BaseModel):
-    role: Optional[Literal["admin", "faculty", "viewer"]] = None
-    department: Optional[str] = None
-    is_active: Optional[bool] = None
+    role: Literal["admin", "faculty", "viewer"] | None = None
+    department: str | None = None
+    is_active: bool | None = None
 
 
 class Token(BaseModel):
@@ -364,12 +363,12 @@ class LoginForm(BaseModel):
 
 class AuditLogOut(BaseModel):
     id: UUID
-    user_id: Optional[UUID] = None
+    user_id: UUID | None = None
     action: str
     resource: str
-    resource_id: Optional[str] = None
-    details: Optional[dict] = None
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
+    resource_id: str | None = None
+    details: dict | None = None
+    ip_address: str | None = None
+    user_agent: str | None = None
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)

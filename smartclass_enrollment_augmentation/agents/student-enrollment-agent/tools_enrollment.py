@@ -1,16 +1,14 @@
-import os
-import json
 import csv
-import hashlib
-import tempfile
-from datetime import datetime
-from typing import Optional, List, Dict, Any
+import json
+import os
 
-import numpy as np
-from PIL import Image
 from smolagents import Tool
-
-from tools_face import DetectEnrollmentFaceTool, AlignFaceTool, ExtractEmbeddingTool, UpdateFAISSIndexTool
+from tools_face import (
+    AlignFaceTool,
+    DetectEnrollmentFaceTool,
+    ExtractEmbeddingTool,
+    UpdateFAISSIndexTool,
+)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Tool 1: CSV Import
@@ -44,12 +42,12 @@ class ImportCSVTool(Tool):
             return f"File not found: {file_path}"
 
         try:
-            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            with open(file_path, encoding='utf-8', errors='ignore') as f:
                 reader = csv.DictReader(f)
                 rows = list(reader)
                 columns = reader.fieldnames or []
         except Exception as e:
-            return f"Error reading CSV: {str(e)}"
+            return f"Error reading CSV: {e!s}"
 
         # Check required columns
         missing = [col for col in self.REQUIRED_COLUMNS if col not in columns]
@@ -96,11 +94,11 @@ class ImportCSVTool(Tool):
         # Compile report
         report = [
             f"CSV Import Report: `{os.path.basename(file_path)}`",
-            f"",
+            "",
             f"- Total rows: {len(rows)}",
             f"- Valid students: {len(students)}",
             f"- Errors: {len(errors)}",
-            f"",
+            "",
         ]
 
         if errors:
@@ -278,13 +276,13 @@ class BatchEnrollStudentsTool(Tool):
 
         # Build report
         report = [
-            f"Batch Enrollment Report",
+            "Batch Enrollment Report",
             f"{'=' * 40}",
-            f"",
+            "",
             f"- Total: {results['total']}",
             f"- Success: {results['success']}",
             f"- Failed: {results['failed']}",
-            f"",
+            "",
         ]
 
         if results["success"] > 0:

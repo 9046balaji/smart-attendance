@@ -43,8 +43,7 @@ import json
 import logging
 import os
 from dataclasses import dataclass, field
-from datetime import datetime, timezone, timedelta
-from typing import Optional
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
@@ -141,7 +140,7 @@ class LRUSubCenterPool:
     def __init__(
         self,
         db_manager,
-        config: Optional[PoolConfig] = None,
+        config: PoolConfig | None = None,
     ) -> None:
         """Initialize the LRU pool manager.
 
@@ -174,7 +173,7 @@ class LRUSubCenterPool:
         self,
         student_id: str,
         candidate_vector: np.ndarray,
-        today: Optional[str] = None,
+        today: str | None = None,
     ) -> dict:
         """Evaluate a new edge observation for potential slot insertion.
 
@@ -298,7 +297,7 @@ class LRUSubCenterPool:
     # INTERNAL
     # ─────────────────────────────────────────────────────────────────────────
 
-    def _get_student_pool(self, student_id: str) -> Optional[dict]:
+    def _get_student_pool(self, student_id: str) -> dict | None:
         """Fetch the current embedding pool for a student from the database.
 
         Returns:
@@ -371,7 +370,7 @@ class LRUSubCenterPool:
 
         # Evict slot with lowest match count (LRU)
         slot_scores.sort(key=lambda x: x[1])
-        victim_index, victim_count, victim_slot = slot_scores[0]
+        victim_index, victim_count, _victim_slot = slot_scores[0]
 
         # Verify the new candidate improves pool coverage
         existing_vectors = np.array(
@@ -457,8 +456,8 @@ class LRUSubCenterPool:
         self,
         student_id: str,
         action: str,
-        slot_index: Optional[int],
-        evicted_count: Optional[int],
+        slot_index: int | None,
+        evicted_count: int | None,
     ) -> None:
         """Write a JSONL audit entry for pool mutations."""
         entry = {
@@ -476,5 +475,5 @@ class LRUSubCenterPool:
         try:
             with open(filepath, "a", encoding="utf-8") as f:
                 f.write(json.dumps(entry) + "\n")
-        except IOError as e:
+        except OSError as e:
             logger.error("Failed to write pool audit: %s", e)

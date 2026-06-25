@@ -25,18 +25,17 @@ import tempfile
 import time
 
 import cv2
-import faiss
 import numpy as np
 import pytest
 
 # Add src/ to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from src.detector import SCRFDDetector, DetectedFace
+from src.detector import DetectedFace, SCRFDDetector
 from src.face_align import align_face
-from src.recognizer import MobileFaceNetRecognizer
 from src.faiss_search import FAISSIndex, SearchResult
-from src.tracker import ByteTracker, Track, _iou
+from src.recognizer import MobileFaceNetRecognizer
+from src.tracker import ByteTracker, _iou
 
 PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..")
 LFW_DIR = os.path.join(PROJECT_ROOT, "data", "lfw-deepfunneled")
@@ -150,7 +149,7 @@ class TestSCRFDDetector:
         faces = detector.detect(img, conf_threshold=0.3)
         assert len(faces) >= 1
         face = faces[0]
-        x1, y1, x2, y2 = face.bbox
+        x1, y1, x2, _y2 = face.bbox
         margin = (x2 - x1) * 0.3  # 30% margin for tolerance
         for kp in face.kps:
             assert kp[0] >= x1 - margin, f"Keypoint x {kp[0]} too far left of bbox"
@@ -481,7 +480,7 @@ class TestByteTracker:
         """Track should confirm after min_hits consecutive detections."""
         tracker = ByteTracker(min_hits=3)
         det = self._make_face(100, 100, 200, 200)
-        for i in range(4):
+        for _i in range(4):
             tracks = tracker.update([det])
         confirmed = [t for t in tracks if t.state == "confirmed"]
         assert len(confirmed) >= 1, "Track should be confirmed after 4 updates"
@@ -494,7 +493,7 @@ class TestByteTracker:
         for _ in range(3):
             tracker.update([det])
         # No detections
-        tracks = tracker.update([])
+        tracker.update([])
         lost = [t for t in tracker._tracks if t.state == "lost"]
         assert len(lost) >= 1
 
@@ -515,7 +514,7 @@ class TestByteTracker:
             self._make_face(200, 200, 300, 300),
             self._make_face(400, 10, 500, 100),
         ]
-        tracks = tracker.update(dets)
+        tracker.update(dets)
         # Should have tracks for each detection
         assert len(tracker._tracks) == 3
 
@@ -526,7 +525,7 @@ class TestByteTracker:
         tracker.update([det1])
         # Slightly shifted detection should match same track
         det2 = self._make_face(105, 105, 205, 205)
-        tracks = tracker.update([det2])
+        tracker.update([det2])
         assert len(tracker._tracks) == 1, "Should match to existing track"
 
     def test_get_unrecognized(self):
@@ -706,10 +705,10 @@ class TestEndToEnd:
 
         # Simulate 5 frames with same image (like a video)
         recognized = False
-        for frame_num in range(1, 6):
+        for _frame_num in range(1, 6):
             faces = detector.detect(img, conf_threshold=0.3)
             if faces:
-                tracks = tracker.update(faces)
+                tracker.update(faces)
                 # Try recognition on unrecognized confirmed tracks
                 for track in tracker.get_unrecognized():
                     aligned = align_face(img, track)
@@ -800,7 +799,7 @@ class TestLFWVerification:
         # Statistics
         avg_match = np.mean(match_sims)
         avg_mismatch = np.mean(mismatch_sims)
-        print(f"\n  LFW Verification Results (DevTest subset):")
+        print("\n  LFW Verification Results (DevTest subset):")
         print(f"  Matched pairs:    n={len(match_sims)}, "
               f"avg_sim={avg_match:.4f}, min={min(match_sims):.4f}, max={max(match_sims):.4f}")
         print(f"  Mismatched pairs: n={len(mismatch_sims)}, "
@@ -833,8 +832,10 @@ class TestEdgeMetrics:
 
     def test_import_metrics(self):
         """Metrics module should import without errors."""
-        from src.edge_metrics import (start_metrics_server, update_pipeline_metrics,
-                                  update_queue_depth)
+        from src.edge_metrics import (
+            update_pipeline_metrics,
+            update_queue_depth,
+        )
         # Should not raise
         update_pipeline_metrics(
             fps=15.0, num_faces=2, num_recognized=1,
@@ -852,7 +853,7 @@ class TestEventSender:
 
     def test_sqlite_queue_creation(self):
         """Offline SQLite queue should be created on init."""
-        from src.event_sender import EventSender, AttendanceEvent
+        from src.event_sender import EventSender
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = os.path.join(tmpdir, "test_queue.db")
             cfg = {
@@ -865,13 +866,14 @@ class TestEventSender:
                     "max_backoff_sec": 9999,
                 },
             }
-            with EventSender(cfg, "TEST-DEVICE") as sender:
+            with EventSender(cfg, "TEST-DEVICE"):
                 assert os.path.exists(db_path)
 
     def test_event_queued_when_no_backend(self):
         """Events should be saved to SQLite when Redis and HTTP are unavailable."""
         import sqlite3
-        from src.event_sender import EventSender, AttendanceEvent
+
+        from src.event_sender import AttendanceEvent, EventSender
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = os.path.join(tmpdir, "test_queue.db")
             cfg = {

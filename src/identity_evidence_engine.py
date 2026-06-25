@@ -1,7 +1,7 @@
+import logging
 import time
 from collections import defaultdict
-import logging
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +130,7 @@ class IdentityEvidenceEngine:
                 self.pool[student_id] = valid_evidence
 
     @staticmethod
-    def _extract_candidate_student_id(candidate: Any) -> Optional[str]:
+    def _extract_candidate_student_id(candidate: Any) -> str | None:
         if isinstance(candidate, dict):
             sid = candidate.get("student_id") or candidate.get("id")
             return str(sid) if sid else None
@@ -139,7 +139,7 @@ class IdentityEvidenceEngine:
         return str(sid) if sid else None
 
     @staticmethod
-    def _extract_candidate_similarity(candidate: Any) -> Optional[float]:
+    def _extract_candidate_similarity(candidate: Any) -> float | None:
         if isinstance(candidate, dict):
             raw = (
                 candidate.get("cosine_similarity")

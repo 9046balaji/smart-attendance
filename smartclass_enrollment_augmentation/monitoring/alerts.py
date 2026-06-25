@@ -6,11 +6,10 @@ Triggered by health check results or metric thresholds.
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Optional, List, Callable, Dict
-from enum import Enum
 from datetime import datetime, timezone
-
+from enum import Enum
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +36,7 @@ class Alert:
     title: str
     message: str
     batch_id: str
-    context: Dict = None  # Additional context
+    context: dict = None  # Additional context
     timestamp: str = None
     channel: AlertChannel = AlertChannel.LOG
     
@@ -79,7 +78,7 @@ class LogAlertHandler(AlertHandler):
 class EmailAlertHandler(AlertHandler):
     """Send alerts via email (stub)."""
     
-    def __init__(self, smtp_server: str, from_addr: str, to_addrs: List[str]):
+    def __init__(self, smtp_server: str, from_addr: str, to_addrs: list[str]):
         self.smtp_server = smtp_server
         self.from_addr = from_addr
         self.to_addrs = to_addrs
@@ -126,7 +125,7 @@ class AlertManager:
     """
     
     def __init__(self):
-        self.handlers: Dict[AlertChannel, AlertHandler] = {
+        self.handlers: dict[AlertChannel, AlertHandler] = {
             AlertChannel.LOG: LogAlertHandler(),
         }
     
@@ -141,7 +140,7 @@ class AlertManager:
         title: str,
         message: str,
         batch_id: str,
-        context: Optional[Dict] = None,
+        context: dict | None = None,
         channel: AlertChannel = AlertChannel.LOG,
     ) -> Alert:
         """Create and dispatch an alert."""
@@ -251,7 +250,7 @@ class AlertManager:
         batch_id: str,
         student_id: str,
         primary_result: bool,
-        secondary_result: Optional[bool],
+        secondary_result: bool | None,
     ) -> Alert:
         """Alert: primary and secondary validators disagree."""
         if secondary_result is None:
@@ -327,7 +326,7 @@ class AlertRuleEngine:
     
     def __init__(self, alert_manager: AlertManager):
         self.alert_manager = alert_manager
-        self.rules: List[Callable] = []
+        self.rules: list[Callable] = []
     
     def add_rule(self, rule_func: Callable) -> None:
         """Register an alert rule function.
@@ -337,7 +336,7 @@ class AlertRuleEngine:
         """
         self.rules.append(rule_func)
     
-    def evaluate_batch(self, metrics: Dict, batch_id: str) -> List[Alert]:
+    def evaluate_batch(self, metrics: dict, batch_id: str) -> list[Alert]:
         """Evaluate all rules against batch metrics.
         
         Returns:

@@ -77,6 +77,6 @@ def test_envelope_requires_dimension_match(tmp_path) -> None:
 
     try:
         idx._normalize_student_map(envelope, index_dim=512)
-        assert False, "Expected ValueError for map/index dimension mismatch"
+        raise AssertionError("Expected ValueError for map/index dimension mismatch")
     except ValueError:
         pass

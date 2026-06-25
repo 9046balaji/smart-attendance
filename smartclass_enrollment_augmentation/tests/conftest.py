@@ -2,12 +2,13 @@
 Shared pytest fixtures for the SmartClass EAP test suite.
 
 Provides:
-    synthetic_face_112  — deterministic 112×112 uint8 BGR face (no real PII)
+    synthetic_face_112  — deterministic 112x112 uint8 BGR face (no real PII)
     synthetic_face_flat — same as above but flat (1D) for shape checks
     tmp_config          — minimal valid configuration dict
 """
 
 import os
+
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
 import numpy as np
@@ -16,7 +17,7 @@ import pytest
 
 @pytest.fixture(scope="session")
 def synthetic_face_112() -> np.ndarray:
-    """Deterministic 112×112 BGR uint8 synthetic face crop (no PII).
+    """Deterministic 112x112 BGR uint8 synthetic face crop (no PII).
 
     Uses a fixed random seed so tests are reproducible across runs.
     Returned array is writable (C-contiguous, uint8, shape=(112, 112, 3)).
@@ -27,7 +28,7 @@ def synthetic_face_112() -> np.ndarray:
 
 @pytest.fixture(scope="session")
 def synthetic_face_64() -> np.ndarray:
-    """Small 64×64 BGR face for shape-mismatch tests."""
+    """Small 64x64 BGR face for shape-mismatch tests."""
     rng = np.random.RandomState(7)
     return rng.randint(0, 256, (64, 64, 3), dtype=np.uint8)
 

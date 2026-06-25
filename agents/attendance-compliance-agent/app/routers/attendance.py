@@ -1,19 +1,18 @@
 """Attendance marking and calculation endpoints."""
 
 from datetime import date
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..models import get_db
 from ..attendance_calculator import (
     calculate_attendance_percentage,
     calculate_section_attendance,
     get_defaulting_students,
 )
-from ..timetable import mark_attendance, get_attendance_for_session
+from ..models import get_db
+from ..timetable import get_attendance_for_session, mark_attendance
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
 
@@ -83,8 +82,8 @@ def calculate_section(data: SectionCalcRequest, db: Session = Depends(get_db)):
 def defaulters(
     section: str,
     threshold: float = 75.0,
-    start_date: str = None,
-    end_date: str = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
     db: Session = Depends(get_db),
 ):
     try:

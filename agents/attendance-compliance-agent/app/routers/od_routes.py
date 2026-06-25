@@ -1,20 +1,19 @@
 """On-Duty (OD) workflow endpoints."""
 
 from datetime import date
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..models import get_db, ODStatus
+from ..models import ODStatus, get_db
 from ..od_workflow import (
-    create_od_request,
     approve_od_faculty,
     approve_od_hod,
-    reject_od,
-    get_od_requests,
+    create_od_request,
     get_od_request,
+    get_od_requests,
+    reject_od,
 )
 
 router = APIRouter(prefix="/od", tags=["OD Workflow"])
@@ -71,7 +70,7 @@ def approve_hod(request_id: str, hod_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{request_id}/reject")
-def reject(request_id: str, rejected_by: str, reason: str = None, db: Session = Depends(get_db)):
+def reject(request_id: str, rejected_by: str, reason: str | None = None, db: Session = Depends(get_db)):
     try:
         od = reject_od(db, request_id, rejected_by, reason)
         return _od_out(od)
@@ -79,8 +78,8 @@ def reject(request_id: str, rejected_by: str, reason: str = None, db: Session = 
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.get("/", response_model=List[ODOut])
-def list_od(student_id: str = None, status: str = None, db: Session = Depends(get_db)):
+@router.get("/", response_model=list[ODOut])
+def list_od(student_id: str | None = None, status: str | None = None, db: Session = Depends(get_db)):
     st = ODStatus(status) if status else None
     ods = get_od_requests(db, student_id, st)
     return [_od_out(o) for o in ods]

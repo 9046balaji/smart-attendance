@@ -16,14 +16,14 @@ Usage:
     OPENAI_API_KEY=xxx python app.py       # AI Agent mode with OpenAI
 """
 
+import json
 import os
 import sys
-import json
+from pathlib import Path
+
 import gradio as gr
 import numpy as np
 from PIL import Image
-from pathlib import Path
-from typing import List, Optional
 
 # Add project root to path for smartclass_common imports
 sys.path.append(str(Path(__file__).parent.parent))
@@ -35,20 +35,19 @@ __version__ = "1.1.0"
 logger = setup_agent_logging("student-enrollment-agent")
 
 from tools import (
-    ImportCSVTool,
-    ValidateCSVFormatTool,
-    UploadPhotoTool,
-    DetectEnrollmentFaceTool,
-    AssessPhotoQualityTool,
     AlignFaceTool,
+    AssessPhotoQualityTool,
+    BatchEnrollStudentsTool,
+    DetectEnrollmentFaceTool,
     ExtractEmbeddingTool,
     GenerateAugmentationsTool,
-    UpdateFAISSIndexTool,
-    VerifyEnrollmentTool,
-    BatchEnrollStudentsTool,
     GetEnrollmentStatusTool,
+    ImportCSVTool,
+    UpdateFAISSIndexTool,
+    UploadPhotoTool,
+    ValidateCSVFormatTool,
+    VerifyEnrollmentTool,
 )
-
 
 # ============================================================
 # Tool Instances (Rule-Based Mode)
@@ -76,9 +75,9 @@ def get_tools():
 # smolagents-based Agent (Optional - requires LLM API key)
 # ============================================================
 
-def create_agent(api_key: str = None, model_provider: str = "huggingface"):
+def create_agent(api_key: str | None = None, model_provider: str = "huggingface"):
     """Create the enrollment agent using smolagents with a vision LLM backbone."""
-    from smolagents import ToolCallingAgent, InferenceClientModel, OpenAIServerModel
+    from smolagents import InferenceClientModel, OpenAIServerModel, ToolCallingAgent
 
     tools = [
         ImportCSVTool(),
@@ -175,14 +174,14 @@ Format responses with clear sections and next steps.""",
     return agent
 
 
-def run_agent_task(task: str, api_key: str = None, model_provider: str = "huggingface"):
+def run_agent_task(task: str, api_key: str | None = None, model_provider: str = "huggingface"):
     """Run a task through the AI agent."""
     try:
         agent = create_agent(api_key=api_key, model_provider=model_provider)
         result = agent.run(task)
         return result
     except Exception as e:
-        return f"Agent error: {str(e)}\n\nTry using the standalone tools instead."
+        return f"Agent error: {e!s}\n\nTry using the standalone tools instead."
 
 
 # ============================================================
@@ -275,6 +274,7 @@ def analyze_enrollment_photo(image, student_id: str, student_name: str, section:
     
     results = []
     temp_files = []
+    verify_result = ""
     
     try:
         # Save image temporarily
@@ -287,78 +287,79 @@ def analyze_enrollment_photo(image, student_id: str, student_name: str, section:
         img.save(temp_photo, quality=95)
         temp_files.append(temp_photo)
         
-        results.append("## Step 1: Upload Photo")
-        upload_tool = UploadPhotoTool()
-        upload_result = upload_tool.forward(student_id, temp_photo, "portrait")
-        results.append(upload_result)
-        
-        if "[FAIL]" in upload_result:
-            return "\n\n".join(results), ""
-        
-        # Step 2: Detect face
-        results.append("\n## Step 2: Detect Face")
-        detect_tool = DetectEnrollmentFaceTool()
-        detect_tool.setup()
-        detect_result = detect_tool.forward(temp_photo, 80, True)
-        results.append(detect_result)
-        
-        if "[FAIL]" in detect_result:
-            return "\n\n".join(results), ""
-        
-        # Find crop
-        crop_path = f"data/face_crops/enroll_{student_id}_face.jpg"
-        if not os.path.exists(crop_path):
-            crop_path = temp_photo
-        
-        # Step 3: Quality assessment
-        results.append("\n## Step 3: Quality Assessment")
-        quality_tool = AssessPhotoQualityTool()
-        quality_result = quality_tool.forward(crop_path)
-        results.append(quality_result)
-        
-        if "[FAIL]" in quality_result:
-            return "\n\n".join(results), ""
-        
-        # Step 4: Align face
-        results.append("\n## Step 4: Align Face")
-        align_tool = AlignFaceTool()
-        align_tool.setup()
-        align_result = align_tool.forward(crop_path, 112)
-        results.append(align_result)
-        
-        if "[FAIL]" in align_result:
-            return "\n\n".join(results), ""
-        
-        # Find aligned face
-        aligned_path = f"data/aligned_faces/enroll_{student_id}_face_aligned.jpg"
-        if not os.path.exists(aligned_path):
-            return "\n\n".join(results), ""
-        
-        # Step 5: Extract embedding
-        results.append("\n## Step 5: Extract Embedding")
-        embed_tool = ExtractEmbeddingTool()
-        embed_result = embed_tool.forward(aligned_path)
-        results.append(embed_result)
-        
-        if "[FAIL]" in embed_result:
-            return "\n\n".join(results), ""
-        
-        # Find embedding
-        embedding_path = f"data/embeddings/enroll_{student_id}_face_aligned.npy"
-        if not os.path.exists(embedding_path):
-            return "\n\n".join(results), ""
-        
-        # Step 6: Update FAISS
-        results.append("\n## Step 6: Update FAISS Index")
-        faiss_tool = UpdateFAISSIndexTool()
-        faiss_result = faiss_tool.forward(student_id, embedding_path, student_name, section)
-        results.append(faiss_result)
-        
-        # Step 7: Verify
-        results.append("\n## Step 7: Verify Enrollment")
-        verify_tool = VerifyEnrollmentTool()
-        verify_result = verify_tool.forward(student_id, embedding_path=embedding_path)
-        results.append(verify_result)
+        for _ in [1]:
+            results.append("## Step 1: Upload Photo")
+            upload_tool = UploadPhotoTool()
+            upload_result = upload_tool.forward(student_id, temp_photo, "portrait")
+            results.append(upload_result)
+            
+            if "[FAIL]" in upload_result:
+                break
+            
+            # Step 2: Detect face
+            results.append("\n## Step 2: Detect Face")
+            detect_tool = DetectEnrollmentFaceTool()
+            detect_tool.setup()
+            detect_result = detect_tool.forward(temp_photo, 80, True)
+            results.append(detect_result)
+            
+            if "[FAIL]" in detect_result:
+                break
+            
+            # Find crop
+            crop_path = f"data/face_crops/enroll_{student_id}_face.jpg"
+            if not os.path.exists(crop_path):
+                crop_path = temp_photo
+            
+            # Step 3: Quality assessment
+            results.append("\n## Step 3: Quality Assessment")
+            quality_tool = AssessPhotoQualityTool()
+            quality_result = quality_tool.forward(crop_path)
+            results.append(quality_result)
+            
+            if "[FAIL]" in quality_result:
+                break
+            
+            # Step 4: Align face
+            results.append("\n## Step 4: Align Face")
+            align_tool = AlignFaceTool()
+            align_tool.setup()
+            align_result = align_tool.forward(crop_path, 112)
+            results.append(align_result)
+            
+            if "[FAIL]" in align_result:
+                break
+            
+            # Find aligned face
+            aligned_path = f"data/aligned_faces/enroll_{student_id}_face_aligned.jpg"
+            if not os.path.exists(aligned_path):
+                break
+            
+            # Step 5: Extract embedding
+            results.append("\n## Step 5: Extract Embedding")
+            embed_tool = ExtractEmbeddingTool()
+            embed_result = embed_tool.forward(aligned_path)
+            results.append(embed_result)
+            
+            if "[FAIL]" in embed_result:
+                break
+            
+            # Find embedding
+            embedding_path = f"data/embeddings/enroll_{student_id}_face_aligned.npy"
+            if not os.path.exists(embedding_path):
+                break
+            
+            # Step 6: Update FAISS
+            results.append("\n## Step 6: Update FAISS Index")
+            faiss_tool = UpdateFAISSIndexTool()
+            faiss_result = faiss_tool.forward(student_id, embedding_path, student_name, section)
+            results.append(faiss_result)
+            
+            # Step 7: Verify
+            results.append("\n## Step 7: Verify Enrollment")
+            verify_tool = VerifyEnrollmentTool()
+            verify_result = verify_tool.forward(student_id, embedding_path=embedding_path)
+            results.append(verify_result)
         
         # Summary
         if "[SUCCESS]" in verify_result:
@@ -377,7 +378,7 @@ The student has been successfully enrolled and verified.
         return "\n\n".join(results), summary
         
     except Exception as e:
-        return "\n\n".join(results) + f"\n\nError: {str(e)}", ""
+        return "\n\n".join(results) + f"\n\nError: {e!s}", ""
 
 
 # ============================================================
@@ -621,10 +622,10 @@ if __name__ == "__main__":
         logger.info(f"Starting enrollment agent with authentication for user: {auth_user}")
     
     # Add health check endpoint
+    import json
     import threading
     import time
-    from http.server import HTTPServer, BaseHTTPRequestHandler
-    import json
+    from http.server import BaseHTTPRequestHandler, HTTPServer
     
     class HealthHandler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -662,6 +663,6 @@ if __name__ == "__main__":
     os.makedirs("data/embeddings", exist_ok=True)
     os.makedirs("data/augmented", exist_ok=True)
     
-    port = int(os.environ.get("PORT", 7861))
+    port = int(os.environ.get("PORT", "7861"))
     demo = build_ui()
     demo.launch(server_name="0.0.0.0", server_port=port, auth=auth)

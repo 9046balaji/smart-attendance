@@ -8,11 +8,9 @@ Covers:
 """
 
 import os
-import tempfile
 
 import pytest
 import yaml
-
 
 # ──────────────────────────────────────────────────────────────────────────────
 # HELPERS
@@ -182,7 +180,7 @@ class TestNewConfigValidation:
 
         bad = {**_MINIMAL_CONFIG, "detector": {"mode": "invalid_detector"}}
         cfg_path = _write_config(bad, str(tmp_path))
-        with pytest.raises(ValueError, match="detector.mode"):
+        with pytest.raises(ValueError, match=r"detector.mode"):
             load_config(cfg_path)
 
     def test_valid_detector_modes(self, tmp_path):
@@ -201,7 +199,7 @@ class TestNewConfigValidation:
 
         bad = {**_MINIMAL_CONFIG, "embedding": {"backend": "unknown_model"}}
         cfg_path = _write_config(bad, str(tmp_path))
-        with pytest.raises(ValueError, match="embedding.backend"):
+        with pytest.raises(ValueError, match=r"embedding.backend"):
             load_config(cfg_path)
 
     def test_valid_embedding_backends(self, tmp_path):
@@ -220,7 +218,7 @@ class TestNewConfigValidation:
 
         bad = {**_MINIMAL_CONFIG, "aggregation": {"weight_mode": "magic"}}
         cfg_path = _write_config(bad, str(tmp_path))
-        with pytest.raises(ValueError, match="aggregation.weight_mode"):
+        with pytest.raises(ValueError, match=r"aggregation.weight_mode"):
             load_config(cfg_path)
 
     def test_valid_aggregation_modes(self, tmp_path):
@@ -239,7 +237,7 @@ class TestNewConfigValidation:
 
         bad = {**_MINIMAL_CONFIG, "restoration": {"apply_on_status": "INVALID"}}
         cfg_path = _write_config(bad, str(tmp_path))
-        with pytest.raises(ValueError, match="restoration.apply_on_status"):
+        with pytest.raises(ValueError, match=r"restoration.apply_on_status"):
             load_config(cfg_path)
 
     def test_restoration_max_sim_drop_out_of_range(self, tmp_path):
@@ -248,7 +246,7 @@ class TestNewConfigValidation:
 
         bad = {**_MINIMAL_CONFIG, "restoration": {"max_similarity_drop": 1.5}}
         cfg_path = _write_config(bad, str(tmp_path))
-        with pytest.raises(ValueError, match="max_similarity_drop"):
+        with pytest.raises(ValueError, match=r"max_similarity_drop"):
             load_config(cfg_path)
 
     def test_restoration_max_sim_drop_negative(self, tmp_path):
@@ -257,6 +255,6 @@ class TestNewConfigValidation:
 
         bad = {**_MINIMAL_CONFIG, "restoration": {"max_similarity_drop": -0.1}}
         cfg_path = _write_config(bad, str(tmp_path))
-        with pytest.raises(ValueError, match="max_similarity_drop"):
+        with pytest.raises(ValueError, match=r"max_similarity_drop"):
             load_config(cfg_path)
 

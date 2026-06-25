@@ -1,13 +1,16 @@
-import subprocess
 import os
+import subprocess
 import sys
 
-def run_script_and_save_log(script_name, args=[]):
+
+def run_script_and_save_log(script_name, args=None):
+    if args is None:
+        args = []
     log_name = script_name.replace('.py', '') + '.log'
     log_path = os.path.join('logs', log_name)
     print(f"Running: python {script_name} {' '.join(args)} -> {log_path}")
     
-    cmd = [sys.executable, script_name] + args
+    cmd = [sys.executable, script_name, *args]
     
     # Run subprocess and capture both stdout and stderr
     result = subprocess.run(cmd, capture_output=True)

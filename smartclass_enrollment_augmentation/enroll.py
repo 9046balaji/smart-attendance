@@ -44,7 +44,7 @@ def _preload_dotenv(dotenv_path: str) -> None:
     if not os.path.isfile(dotenv_path):
         return
     try:
-        with open(dotenv_path, "r", encoding="utf-8") as f:
+        with open(dotenv_path, encoding="utf-8") as f:
             for raw_line in f:
                 line = raw_line.strip()
                 if not line or line.startswith("#") or "=" not in line:
@@ -378,7 +378,7 @@ Examples:
         print(f"[EAP] Continue on error: {args.continue_on_error}")
     if args.save_variants:
         print(f"[EAP] Variants: saving to {args.save_variants}")
-        print(f"[EAP]           folder per student -> {{roll}}_{{name}}/accepted/")
+        print("[EAP]           folder per student -> {roll}_{name}/accepted/")
     if args.compile_edge:
         print(f"[EAP] Edge compile: {args.target} -> {args.edge_output or '<output>/edge_bundle/'}")
     print()
@@ -888,8 +888,8 @@ Examples:
             edge_out = args.edge_output or os.path.join(args.output, "edge_bundle")
             print(f"[EAP] Compiling edge bundle for '{args.target}' -> {edge_out}")
             try:
-                from hub.database_manager import DatabaseManager
                 from edge.edge_compiler import compile_edge_bundle, compile_edge_bundles
+                from hub.database_manager import DatabaseManager
                 db_url = (
                     config.get("database", {}).get("url")
                     or os.environ.get("DATABASE_URL")

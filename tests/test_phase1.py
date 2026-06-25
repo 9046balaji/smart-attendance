@@ -4,12 +4,11 @@ Phase 1 Unit Tests — parse_student_id, timetable XLSX parser, session generato
 Run:  pytest tests/test_phase1.py -v
 """
 
-import json
 import os
 import sys
-from datetime import date, time, timedelta
+from datetime import date
 from io import BytesIO
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -17,12 +16,11 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "services", "api"))
 
 from app.constants import (
-    BRANCH_CODES,
     BRANCH_CODE_ALIASES,
+    BRANCH_CODES,
     PERIOD_TIMES,
     parse_student_id,
 )
-
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  parse_student_id()
@@ -156,7 +154,7 @@ class TestTimetableXlsxParser:
         ]
 
         xlsx = self._make_xlsx(grid)
-        slots, warnings, errors = parse_timetable_xlsx_v2(
+        slots, _warnings, _errors = parse_timetable_xlsx_v2(
             xlsx, "AI", 2, "A", date(2026, 1, 1)
         )
 
@@ -185,7 +183,7 @@ class TestTimetableXlsxParser:
         slots, _, _ = parse_timetable_xlsx_v2(xlsx, "CS", 1, "B", date(2026, 1, 1))
         assert len(slots) == 0
 
-    def test_session_type_defaults_to_L(self):
+    def test_session_type_defaults_to_l(self):
         from app.timetable_v2 import parse_timetable_xlsx_v2
 
         grid = [
@@ -251,7 +249,7 @@ class TestSessionGenerator:
         result = await generate_sessions_for_range(db, sunday, sunday)
 
         # Sunday should be entirely skipped — 0 days processed
-        sessions_created, days_skipped, days_processed = result
+        sessions_created, _days_skipped, days_processed = result
         assert sessions_created == 0
         assert days_processed == 0
 
@@ -459,7 +457,7 @@ class TestConstants:
             assert "school" in info, f"Branch {code} missing 'school'"
 
     def test_period_times_contiguous(self):
-        """Periods should cover 08:15–16:05 with breaks."""
+        """Periods should cover 08:15-16:05 with breaks."""
         first_start = PERIOD_TIMES[1][0]
         last_end = PERIOD_TIMES[8][1]
         assert first_start == "08:15"

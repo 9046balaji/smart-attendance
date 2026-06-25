@@ -4,7 +4,6 @@ Section-specific Student Enrollment Routes
 Provides endpoints for section-scoped face enrollment and attendance.
 """
 
-from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from sqlalchemy import text
@@ -12,8 +11,8 @@ from sqlalchemy import text
 from ..auth import require_role, write_audit_log
 from ..database import get_db
 from ..enrollment_sections.enrollment import _decode_uploaded_image, _get_models
-from ..section_faiss import add_to_section_faiss, build_section_index_from_master
 from ..schemas import FaceEnrollResponse
+from ..section_faiss import add_to_section_faiss, build_section_index_from_master
 
 router = APIRouter(tags=["Section Enrollment"])
 
@@ -192,8 +191,8 @@ async def enroll_face_section(
 @router.get("/api/v1/sections/{section_id}/students")
 async def list_section_students(
     section_id: str,
-    search: Optional[str] = None,
-    has_embedding: Optional[bool] = None,
+    search: str | None = None,
+    has_embedding: bool | None = None,
     current_user=Depends(require_role("superadmin", "admin", "faculty")),
     db=Depends(get_db),
     limit: int = 200,

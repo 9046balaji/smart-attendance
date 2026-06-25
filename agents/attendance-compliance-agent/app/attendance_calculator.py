@@ -1,20 +1,17 @@
 """Attendance percentage calculator with VFSTR R22 rules."""
 
-from collections import defaultdict
 from datetime import date
-from typing import List, Dict, Any
+from typing import Any
 
 from sqlalchemy.orm import Session
 
 from .models import (
-    SessionRecord,
     AttendanceEvent,
     AttendanceStatus,
-    ODRequest,
-    ODStatus,
-    Holiday,
     CondonationRecord,
     CondonationStatus,
+    Holiday,
+    SessionRecord,
     TimetableSlot,
 )
 
@@ -44,7 +41,7 @@ class AttendanceResult:
         self.percentage = percentage
         self.status = status
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "student_id": self.student_id,
             "student_name": self.student_name,
@@ -85,8 +82,8 @@ def calculate_attendance_percentage(
     db: Session,
     student_id: str,
     subject_code: str,
-    start_date: date = None,
-    end_date: date = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
 ) -> AttendanceResult:
     """Calculate attendance % for a single student and subject."""
     from .models import Student, Subject
@@ -192,11 +189,11 @@ def calculate_attendance_percentage(
 def calculate_section_attendance(
     db: Session,
     section: str,
-    start_date: date = None,
-    end_date: date = None,
-) -> List[Dict[str, Any]]:
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> list[dict[str, Any]]:
     """Calculate attendance for all students in a section."""
-    from .models import Student, Subject
+    from .models import Student
 
     students = db.query(Student).filter(Student.section == section).all()
     # Find all subject codes for this section via timetable slots
@@ -226,9 +223,9 @@ def get_defaulting_students(
     db: Session,
     section: str,
     threshold: float = 75.0,
-    start_date: date = None,
-    end_date: date = None,
-) -> List[Dict[str, Any]]:
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> list[dict[str, Any]]:
     """Get students below the attendance threshold."""
     all_data = calculate_section_attendance(db, section, start_date, end_date)
     defaulters = []

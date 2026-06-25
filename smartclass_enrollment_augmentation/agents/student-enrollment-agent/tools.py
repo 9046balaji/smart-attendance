@@ -10,18 +10,18 @@ smolagents tools for complete student enrollment workflow:
 - Enrollment verification
 """
 
-from tools_enrollment import ImportCSVTool, BatchEnrollStudentsTool
-from tools_validation import ValidateCSVFormatTool, VerifyEnrollmentTool
+from tools_enrollment import BatchEnrollStudentsTool, ImportCSVTool
 from tools_face import (
-    UploadPhotoTool,
-    DetectEnrollmentFaceTool,
-    AssessPhotoQualityTool,
     AlignFaceTool,
+    AssessPhotoQualityTool,
+    DetectEnrollmentFaceTool,
     ExtractEmbeddingTool,
     GenerateAugmentationsTool,
-    UpdateFAISSIndexTool
+    UpdateFAISSIndexTool,
+    UploadPhotoTool,
 )
 from tools_reporting import GetEnrollmentStatusTool
+from tools_validation import ValidateCSVFormatTool, VerifyEnrollmentTool
 
 ALL_TOOLS = [
     ImportCSVTool,

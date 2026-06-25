@@ -6,14 +6,12 @@ Shows how to integrate the monitoring system into the main EAP pipeline.
 
 import logging
 import os
-import time
-from datetime import datetime
-from monitoring.metrics import MetricsCollector
-from monitoring.health import HealthMonitor
-from monitoring.profiler import Profiler
-from monitoring.alerts import AlertManager, AlertSeverity
-from monitoring.dashboard import generate_html_dashboard, generate_json_dashboard
 
+from monitoring.alerts import AlertManager
+from monitoring.dashboard import generate_html_dashboard, generate_json_dashboard
+from monitoring.health import HealthMonitor
+from monitoring.metrics import MetricsCollector
+from monitoring.profiler import Profiler
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +43,7 @@ def finalize_monitoring(
     health_monitor: HealthMonitor,
     alert_manager: AlertManager,
     output_dir: str,
-) -> Dict:
+) -> dict:
     """Finalize monitoring and generate reports.
     
     Returns:

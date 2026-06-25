@@ -16,10 +16,11 @@ For 15,000 students college deployment:
 
 import os
 import sys
+from pathlib import Path
+
 import gradio as gr
 import numpy as np
 from PIL import Image
-from pathlib import Path
 
 # Add project root to path for smartclass_common imports
 sys.path.append(str(Path(__file__).parent.parent))
@@ -31,14 +32,13 @@ __version__ = "1.1.0"
 logger = setup_agent_logging("face-quality-agent")
 
 from tools import (
-    FaceDetectionTool,
     BlurDetectionTool,
     BrightnessCheckTool,
-    PoseEstimationTool,
-    OcclusionCheckTool,
+    FaceDetectionTool,
     ImageResolutionTool,
+    OcclusionCheckTool,
+    PoseEstimationTool,
 )
-
 
 # ============================================================
 # OPTION 1: smolagents-based Agent (requires LLM API key)
@@ -46,7 +46,7 @@ from tools import (
 
 def create_agent(api_key=None, model_provider="huggingface"):
     """Create the face quality verification agent using smolagents."""
-    from smolagents import ToolCallingAgent, InferenceClientModel, OpenAIServerModel
+    from smolagents import InferenceClientModel, OpenAIServerModel, ToolCallingAgent
 
     tools = [
         FaceDetectionTool(),
@@ -109,7 +109,7 @@ def run_agent_analysis(image, api_key=None, model_provider="huggingface"):
         )
         return result
     except Exception as e:
-        return f"Agent error: {str(e)}\n\nTry using the standalone analysis mode instead."
+        return f"Agent error: {e!s}\n\nTry using the standalone analysis mode instead."
 
 
 # ============================================================
@@ -325,10 +325,10 @@ if __name__ == "__main__":
         logger.info(f"Starting face quality agent with authentication for user: {auth_user}")
     
     # Add health check endpoint
+    import json
     import threading
     import time
-    from http.server import HTTPServer, BaseHTTPRequestHandler
-    import json
+    from http.server import BaseHTTPRequestHandler, HTTPServer
     
     class HealthHandler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -359,6 +359,6 @@ if __name__ == "__main__":
     health_thread.start()
     logger.info("Health check endpoint available at http://0.0.0.0:8862/health")
     
-    port = int(os.environ.get("PORT", 7860))
+    port = int(os.environ.get("PORT", "7860"))
     demo = build_ui()
     demo.launch(server_name="0.0.0.0", server_port=port, auth=auth)

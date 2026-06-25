@@ -10,13 +10,15 @@ Architecture:
     app.py (this file)    → Gradio UI, chat orchestration, metrics polling
 """
 
-import gradio as gr
 import json
-import time
+import os
 import sys
-from pathlib import Path
+import time
+from collections.abc import Generator
 from datetime import datetime
-from typing import Generator
+from pathlib import Path
+
+import gradio as gr
 
 # Add root to path for smartclass_common imports
 sys.path.append(str(Path(__file__).parent.parent))
@@ -25,8 +27,8 @@ from smartclass_common.logging import setup_agent_logging
 __version__ = "1.1.0"
 logger = setup_agent_logging("edge_node_diagnostics_agent")
 
-from tools import EdgeNodeState, build_tools_registry, determine_tools_to_call, inject_fault
 from src.response_generator import generate_response
+from tools import EdgeNodeState, build_tools_registry, determine_tools_to_call, inject_fault
 
 # ============================================================================
 # SYSTEM PROMPT
@@ -69,7 +71,7 @@ def agent_respond(message: str, history: list) -> Generator:
     """Main agent response function with streaming and tool calls."""
     
     # Add user message
-    history = history + [{"role": "user", "content": message}]
+    history = [*history, {"role": "user", "content": message}]
     yield history
     
     # Determine which tools to call
@@ -83,11 +85,7 @@ def agent_respond(message: str, history: list) -> Generator:
         tool_results[tool_name] = result
         
         # Display tool call in chat
-        history = history + [{
-            "role": "assistant",
-            "content": f"```json\n{json.dumps(result, indent=2, default=str)}\n```",
-            "metadata": {"title": f"🔧 {tool_name}: {tool['description']}"}
-        }]
+        history = [*history, {"role": "assistant", "content": f"```json\n{json.dumps(result, indent=2, default=str)}\n```", "metadata": {"title": f"🔧 {tool_name}: {tool['description']}"}}]
         yield history
         time.sleep(0.3)  # Simulate tool execution time
     
@@ -95,7 +93,7 @@ def agent_respond(message: str, history: list) -> Generator:
     response = generate_response(message, tool_results)
     
     # Stream the response
-    history = history + [{"role": "assistant", "content": ""}]
+    history = [*history, {"role": "assistant", "content": ""}]
     words = response.split(" ")
     for i in range(0, len(words), 3):
         chunk = " ".join(words[i:i+3]) + " "

@@ -7,15 +7,14 @@ attendance is only marked for students within the current section.
 
 import hashlib
 import json
+import logging
 import os
 import struct
 import threading
 from pathlib import Path
-from typing import Optional
 
 import faiss
 import numpy as np
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +22,7 @@ logger = logging.getLogger(__name__)
 _FAISS_UPDATE_CHANNEL = "faiss_update"
 
 # Thread used by subscribe_to_faiss_updates() — kept for single-subscriber enforcement.
-_subscriber_thread: Optional[threading.Thread] = None
+_subscriber_thread: threading.Thread | None = None
 _subscriber_lock = threading.Lock()
 
 # Project paths — handle both Docker (/app/app/...) and local (services/api/app/...) layouts
@@ -67,7 +66,7 @@ def _load_section_student_map(section_id: str) -> list[dict]:
     map_path = _get_section_map_path(section_id)
     if not map_path.exists():
         return []
-    with open(map_path, "r", encoding="utf-8") as f:
+    with open(map_path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -491,7 +490,7 @@ def subscribe_to_faiss_updates(redis_url: str) -> None:
                         if message["type"] != "message":
                             continue
 
-                        section_id: Optional[str] = None
+                        section_id: str | None = None
                         try:
                             payload = json.loads(message["data"])
                             section_id = payload.get("section_id") or payload.get("section")

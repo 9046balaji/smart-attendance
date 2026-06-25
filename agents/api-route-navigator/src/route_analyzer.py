@@ -1,6 +1,5 @@
-﻿import requests
-import json
-from typing import Dict, List, Optional
+
+import requests
 
 # Static route data (fallback)
 ROUTERS = {
@@ -273,21 +272,21 @@ for router_name, router_data in ROUTERS.items():
 
 # Role-based access matrix (list-of-lists for Gradio DataFrame)
 ACCESS_MATRIX = [
-    ["Own attendance", "âœ“", "âœ“", "âœ“", "âœ“", "âœ“"],
-    ["All attendance", "âœ—", "âœ“", "âœ“", "âœ“", "âœ“"],
-    ["Student management", "âœ—", "âœ—", "Read", "âœ“", "âœ“"],
-    ["System config", "âœ—", "âœ—", "âœ—", "âœ“", "âœ“"],
-    ["User management", "âœ—", "âœ—", "âœ—", "âœ—", "âœ“"],
-    ["Reports / Export", "âœ—", "âœ“", "âœ“", "âœ“", "âœ“"],
-    ["Timetable edit", "âœ—", "âœ—", "âœ—", "âœ“", "âœ“"],
-    ["Dashboard view", "âœ—", "âœ“", "âœ“", "âœ“", "âœ“"],
-    ["Edge node webhooks", "âœ—", "âœ—", "âœ—", "Device Key", "Device Key"],
+    ["Own attendance", "Yes", "Yes", "Yes", "Yes", "Yes"],
+    ["All attendance", "No", "Yes", "Yes", "Yes", "Yes"],
+    ["Student management", "No", "No", "Read", "Yes", "Yes"],
+    ["System config", "No", "No", "No", "Yes", "Yes"],
+    ["User management", "No", "No", "No", "No", "Yes"],
+    ["Reports / Export", "No", "Yes", "Yes", "Yes", "Yes"],
+    ["Timetable edit", "No", "No", "No", "Yes", "Yes"],
+    ["Dashboard view", "No", "Yes", "Yes", "Yes", "Yes"],
+    ["Edge node webhooks", "No", "No", "No", "Device Key", "Device Key"],
 ]
 ACCESS_HEADERS = ["Resource", "Student", "Faculty", "HOD", "Admin", "Superadmin"]
 
 
 
-def fetch_routes_from_openapi(api_base_url: str = "http://localhost:8000") -> Optional[Dict]:
+def fetch_routes_from_openapi(api_base_url: str = "http://localhost:8000") -> dict | None:
     """
     Auto-generate route list from live OpenAPI spec.
     
@@ -336,7 +335,7 @@ def fetch_routes_from_openapi(api_base_url: str = "http://localhost:8000") -> Op
         return None
 
 
-def get_routes_with_fallback(api_base_url: str = "http://localhost:8000") -> Dict:
+def get_routes_with_fallback(api_base_url: str = "http://localhost:8000") -> dict:
     """
     Get routes from OpenAPI spec with fallback to static data.
     

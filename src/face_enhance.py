@@ -11,6 +11,7 @@ details natively for deep model processing.
 import cv2
 import numpy as np
 
+
 def single_scale_retinex(img: np.ndarray, sigma: float) -> np.ndarray:
     """Single Scale Retinex. Returns float64 pseudo-image (needs scaling)."""
     retinex = np.log10(img) - np.log10(cv2.GaussianBlur(img, (0, 0), sigma))
@@ -53,7 +54,7 @@ def simplest_color_balance(img: np.ndarray, low_clip: float, high_clip: float) -
         low_val = float(unique[0])
         high_val = float(unique[-1])
         current = 0
-        for u, c in zip(unique, counts):
+        for u, c in zip(unique, counts, strict=False):
             if float(current) / total < low_clip:
                 low_val = u
             if float(current) / total < (1 - high_clip):
@@ -75,7 +76,7 @@ def apply_retinex_to_face(crop: np.ndarray) -> np.ndarray:
     if crop is None or crop.size == 0:
         return crop
 
-    if crop.dtype == np.float32 or crop.dtype == np.float64:
+    if crop.dtype in (np.float32, np.float64):
         if crop.max() <= 1.0:
             crop_uint8 = (crop * 255).clip(0, 255).astype(np.uint8)
         else:

@@ -28,7 +28,6 @@ import logging
 import os
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from typing import Optional
 
 import numpy as np
 
@@ -220,7 +219,7 @@ class SubCenterEmbeddingAggregator:
         augmentation_used: bool,
         embeddings: list[np.ndarray],
         source_quality_score: float,
-        external_weights: Optional[list[float]] = None,
+        external_weights: list[float] | None = None,
     ) -> list[int]:
         """
         Add a student with K-Means sub-center clustering.
@@ -344,7 +343,7 @@ class SubCenterEmbeddingAggregator:
         try:
             faiss.write_index(self.index, index_path)
         except Exception as e:
-            raise IOError(f"Failed to write FAISS index to {index_path}: {e}") from e
+            raise OSError(f"Failed to write FAISS index to {index_path}: {e}") from e
 
         # Build student map payload (schema v2)
         students_list = []
@@ -374,8 +373,8 @@ class SubCenterEmbeddingAggregator:
         try:
             with open(map_path, "w", encoding="utf-8") as f:
                 json.dump(map_payload, f, indent=2, ensure_ascii=False)
-        except IOError as e:
-            raise IOError(f"Failed to write student map to {map_path}: {e}") from e
+        except OSError as e:
+            raise OSError(f"Failed to write student map to {map_path}: {e}") from e
 
         # Compute checksums
         index_checksum = self._file_checksum(index_path)
@@ -403,11 +402,11 @@ class SubCenterEmbeddingAggregator:
         try:
             with open(manifest_path, "w", encoding="utf-8") as f:
                 json.dump(manifest, f, indent=2)
-        except IOError as e:
-            raise IOError(f"Failed to write manifest to {manifest_path}: {e}") from e
+        except OSError as e:
+            raise OSError(f"Failed to write manifest to {manifest_path}: {e}") from e
 
         logger.info(
-            "FAISS bundle (schema v2) saved: %d students × %d sub-centers = %d vectors → %s",
+            "FAISS bundle (schema v2) saved: %d students x %d sub-centers = %d vectors → %s",
             total_students,
             self.k,
             total_vectors,

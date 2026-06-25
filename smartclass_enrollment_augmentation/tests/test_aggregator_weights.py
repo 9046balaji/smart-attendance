@@ -10,12 +10,12 @@ Covers:
     - Deterministic behavior with same inputs
 """
 
-import numpy as np
-import pytest
-
 # Mock faiss before importing aggregator
 import sys
 from unittest.mock import MagicMock
+
+import numpy as np
+import pytest
 
 # Create a mock faiss module for testing without faiss installed
 _mock_faiss = MagicMock()
@@ -43,7 +43,6 @@ def mock_faiss(monkeypatch):
     monkeypatch.setitem(sys.modules, "faiss", mock_module)
 
     # Re-import to pick up mock
-    import importlib
     from pipeline import embedding_aggregator
     monkeypatch.setattr(embedding_aggregator, "_FAISS_AVAILABLE", True)
     monkeypatch.setattr(embedding_aggregator, "faiss", mock_module)
@@ -113,7 +112,7 @@ class TestDefaultWeighting:
     def test_deterministic(self, aggregator):
         """Same inputs should produce same output."""
         embs = _make_embeddings(5, seed=99)
-        idx1 = aggregator.add_student(**_add_student_kwargs(
+        aggregator.add_student(**_add_student_kwargs(
             student_id="S001", embeddings=embs.copy()
         ))
 
@@ -121,7 +120,7 @@ class TestDefaultWeighting:
         from pipeline.embedding_aggregator import EmbeddingAggregator
         agg2 = EmbeddingAggregator(embedding_dim=512)
         agg2.index = MockIndex(512)
-        idx2 = agg2.add_student(**_add_student_kwargs(
+        agg2.add_student(**_add_student_kwargs(
             student_id="S002", embeddings=embs.copy()
         ))
 
@@ -148,7 +147,7 @@ class TestExternalWeights:
         """Wrong-length weights should fallback to centroid_sim."""
         embs = _make_embeddings(5)
         weights = [1.0, 0.5]  # Wrong length
-        idx = aggregator.add_student(**_add_student_kwargs(
+        aggregator.add_student(**_add_student_kwargs(
             embeddings=embs, external_weights=weights,
         ))
         stats = aggregator.get_student_stats()
@@ -158,7 +157,7 @@ class TestExternalWeights:
         """All-zero weights should fallback to centroid_sim."""
         embs = _make_embeddings(3)
         weights = [0.0, 0.0, 0.0]
-        idx = aggregator.add_student(**_add_student_kwargs(
+        aggregator.add_student(**_add_student_kwargs(
             embeddings=embs, external_weights=weights,
         ))
         stats = aggregator.get_student_stats()
@@ -168,7 +167,7 @@ class TestExternalWeights:
         """Negative weights should fallback to centroid_sim."""
         embs = _make_embeddings(3)
         weights = [1.0, -0.5, 0.2]
-        idx = aggregator.add_student(**_add_student_kwargs(
+        aggregator.add_student(**_add_student_kwargs(
             embeddings=embs, external_weights=weights,
         ))
         stats = aggregator.get_student_stats()
@@ -177,7 +176,7 @@ class TestExternalWeights:
     def test_none_weights_default(self, aggregator):
         """None external_weights should use centroid_sim."""
         embs = _make_embeddings(5)
-        idx = aggregator.add_student(**_add_student_kwargs(
+        aggregator.add_student(**_add_student_kwargs(
             embeddings=embs, external_weights=None,
         ))
         stats = aggregator.get_student_stats()
@@ -220,13 +219,13 @@ class TestEdgeCases:
 
     def test_empty_embeddings_raises(self, aggregator):
         """Empty embedding list should raise ValueError."""
-        with pytest.raises(ValueError, match="No valid embeddings"):
+        with pytest.raises(ValueError, match=r"No valid embeddings"):
             aggregator.add_student(**_add_student_kwargs(embeddings=[]))
 
     def test_dimension_mismatch_raises(self, aggregator):
         """Wrong dimension embeddings should raise ValueError."""
         bad_embs = [np.zeros(256, dtype=np.float32)]
-        with pytest.raises(ValueError, match="mismatch"):
+        with pytest.raises(ValueError, match=r"mismatch"):
             aggregator.add_student(**_add_student_kwargs(embeddings=bad_embs))
 
     def test_multiple_students(self, aggregator):

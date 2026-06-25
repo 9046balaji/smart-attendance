@@ -12,11 +12,12 @@ Key addition: track.is_recognized flag + identity fields so the pipeline can
 skip recognition for already-confirmed tracks.
 """
 
-import numpy as np
 import logging
 from dataclasses import dataclass, field
+
+import numpy as np
 from scipy.optimize import linear_sum_assignment
-from typing import Optional
+
 from detector import DetectedFace
 
 logger = logging.getLogger(__name__)
@@ -34,8 +35,8 @@ class Track:
     state: str = "tentative"   # tentative | confirmed | lost
 
     # Identity (set by recognizer once matched)
-    student_id: Optional[str] = None
-    student_name: Optional[str] = None
+    student_id: str | None = None
+    student_name: str | None = None
     recognition_confidence: float = 0.0
     is_recognized: bool = False
     recognition_frames: int = 0  # how many frames this identity was seen
@@ -43,8 +44,8 @@ class Track:
     failed_attempts: int = 0
 
     # Pending identity from fallback-threshold recognition path.
-    pending_fallback_id: Optional[str] = None
-    pending_fallback_name: Optional[str] = None
+    pending_fallback_id: str | None = None
+    pending_fallback_name: str | None = None
     pending_fallback_frames: int = 0
 
     # Temporal identity evidence window (for multi-frame aggregation)
@@ -54,12 +55,12 @@ class Track:
     quality_samples: list = field(default_factory=list)        # quality scores per frame
     bbox_history: list = field(default_factory=list)           # history of tight bounding boxes across frames
     temporal_confirmed: bool = False
-    temporal_student_id: Optional[str] = None
-    temporal_student_name: Optional[str] = None
+    temporal_student_id: str | None = None
+    temporal_student_name: str | None = None
     temporal_confidence: float = 0.0
 
     # Alignment cache (to avoid re-aligning same face)
-    last_aligned_face: Optional[np.ndarray] = None
+    last_aligned_face: np.ndarray | None = None
     last_aligned_ts: float = 0.0
 
     # Kalman state: [cx, cy, s, r, dcx, dcy, ds]
@@ -103,39 +104,28 @@ class Track:
         Returns:
             (confirmed, student_id, student_name, avg_similarity, avg_margin)
         """
+        ans = (False, "", "", 0.0, 0.0)
         if not self.candidate_votes:
-            return False, "", "", 0.0, 0.0
+            return ans
 
-        # Find the candidate with the most votes
         total_votes = sum(len(v) for v in self.candidate_votes.values())
         if total_votes < min_confirm_frames:
-            return False, "", "", 0.0, 0.0
+            return ans
 
         best_id = max(self.candidate_votes, key=lambda sid: len(self.candidate_votes[sid]))
         best_count = len(self.candidate_votes[best_id])
-        best_sims = self.candidate_votes[best_id]
-        best_margins = self.candidate_margins[best_id]
-
-        # Check stability: dominant candidate must have enough share of votes
+        
         stability = best_count / max(total_votes, 1)
-        if stability < id_stability_ratio:
-            return False, "", "", 0.0, 0.0
+        if stability < id_stability_ratio or best_count < min_confirm_frames:
+            return ans
 
-        # Check minimum frames
-        if best_count < min_confirm_frames:
-            return False, "", "", 0.0, 0.0
+        avg_sim = float(np.mean(self.candidate_votes[best_id]))
+        avg_margin = float(np.mean(self.candidate_margins[best_id]))
 
-        # Check similarity and margin thresholds
-        avg_sim = float(np.mean(best_sims))
-        avg_margin = float(np.mean(best_margins))
-
-        if avg_sim < final_similarity_threshold:
-            return False, "", "", avg_sim, avg_margin
-        if avg_margin < final_margin_threshold:
+        if avg_sim < final_similarity_threshold or avg_margin < final_margin_threshold:
             return False, "", "", avg_sim, avg_margin
 
-        student_name = self.candidate_names.get(best_id, best_id)
-        return True, best_id, student_name, avg_sim, avg_margin
+        return True, best_id, self.candidate_names.get(best_id, best_id), avg_sim, avg_margin
 
     @property
     def total_candidate_votes(self) -> int:
@@ -329,7 +319,7 @@ class ByteTracker:
         matched, unmatched_det, unmatched_trk = [], [], []
         matched_det_set, matched_trk_set = set(), set()
 
-        for d_i, t_i in zip(det_indices, trk_indices):
+        for d_i, t_i in zip(det_indices, trk_indices, strict=False):
             if iou_matrix[d_i, t_i] >= self.iou_threshold:
                 matched.append((d_i, t_i))
                 matched_det_set.add(d_i)

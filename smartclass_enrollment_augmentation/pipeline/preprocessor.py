@@ -2,7 +2,7 @@
 SmartClass EAP — Face Preprocessor
 
 Handles face detection (SCRFD), 5-point landmark extraction,
-affine alignment to 112×112 ArcFace canonical crop, and source
+affine alignment to 112x112 ArcFace canonical crop, and source
 image quality assessment.
 
 Uses InsightFace for detection and alignment (internally ONNX-based),
@@ -11,12 +11,12 @@ consistent with the edge pipeline's SCRFD model.
 
 import logging
 import os
-from dataclasses import dataclass
-from typing import Optional
 
 # Workaround for OpenMP multiple runtime conflict caused by insightface on Windows.
 # Only needed on Windows where NumPy and InsightFace may ship conflicting OpenMP runtimes.
 import platform
+from dataclasses import dataclass
+
 if platform.system() == "Windows":
     os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
@@ -26,7 +26,6 @@ import onnxruntime as ort
 
 try:
     import insightface
-    from insightface.app import FaceAnalysis
     from insightface.utils.face_align import norm_crop
 
     _INSIGHTFACE_AVAILABLE = True
@@ -89,7 +88,7 @@ class PreprocessResult:
     """Output of face preprocessing.
 
     Attributes:
-        aligned_face: 112×112 BGR aligned face crop.
+        aligned_face: 112x112 BGR aligned face crop.
         bbox: Detection bounding box [x1, y1, x2, y2, score].
         landmarks: 5-point landmarks [[x,y], ...].
         quality: Quality assessment of the source image.
@@ -222,7 +221,7 @@ class FacePreprocessor:
             img: BGR numpy array of the source photograph.
 
         Returns:
-            PreprocessResult with aligned 112×112 crop and quality assessment.
+            PreprocessResult with aligned 112x112 crop and quality assessment.
 
         Raises:
             ValueError: If no face is detected in the image.
@@ -283,7 +282,7 @@ class FacePreprocessor:
                 f"face_ratio={quality.face_ratio:.3f})"
             )
 
-        # Affine align to 112×112 ArcFace canonical crop
+        # Affine align to 112x112 ArcFace canonical crop
         # norm_crop uses the 5-point landmarks to compute an affine transform
         # that maps the face to the standard ArcFace template
         aligned_face = norm_crop(img, kps)  # shape: (112, 112, 3), dtype: uint8
@@ -432,88 +431,47 @@ class FacePreprocessor:
         estimated_pitch_ratio = dist_eye_nose / max(dist_nose_mouth, 1e-5)
 
         # Determine status based on thresholds
+        # Determine status based on thresholds
+        status = "PASS"
+        reason = None
+
         if confidence < self.CONFIDENCE_REJECT:
-            return QualityAssessment(
-                status="REJECT",
-                confidence=confidence,
-                face_ratio=face_ratio,
-                blur_score=blur_score,
-                estimated_yaw=estimated_yaw,
-                estimated_pitch_ratio=estimated_pitch_ratio,
-                reason="low_detection_confidence",
-            )
+            status = "REJECT"
+            reason = "low_detection_confidence"
+        elif face_ratio < self.FACE_RATIO_REJECT:
+            status = "REJECT"
+            reason = "face_too_small"
+        elif estimated_yaw > self.YAW_REJECT:
+            status = "REJECT"
+            reason = "extreme_side_profile"
+        elif estimated_pitch_ratio > self.PITCH_DOWN_REJECT:
+            status = "REJECT"
+            reason = "extreme_pitch_down"
+        elif estimated_pitch_ratio < self.PITCH_UP_REJECT:
+            status = "REJECT"
+            reason = "extreme_pitch_up"
+        else:
+            # Check for FLAG conditions (degrade augmentation tiers)
+            reason_parts = []
+            if confidence < self.CONFIDENCE_FLAG:
+                reason_parts.append("low_confidence")
+            if face_ratio < self.FACE_RATIO_FLAG:
+                reason_parts.append("small_face")
+            if blur_score < self.BLUR_SCORE_FLAG:
+                reason_parts.append("blurry")
+            if estimated_yaw > self.YAW_FLAG:
+                reason_parts.append("extreme_pose")
 
-        if face_ratio < self.FACE_RATIO_REJECT:
-            return QualityAssessment(
-                status="REJECT",
-                confidence=confidence,
-                face_ratio=face_ratio,
-                blur_score=blur_score,
-                estimated_yaw=estimated_yaw,
-                estimated_pitch_ratio=estimated_pitch_ratio,
-                reason="face_too_small",
-            )
-
-        if estimated_yaw > self.YAW_REJECT:
-            return QualityAssessment(
-                status="REJECT",
-                confidence=confidence,
-                face_ratio=face_ratio,
-                blur_score=blur_score,
-                estimated_yaw=estimated_yaw,
-                estimated_pitch_ratio=estimated_pitch_ratio,
-                reason="extreme_side_profile",
-            )
-            
-        if estimated_pitch_ratio > self.PITCH_DOWN_REJECT:
-            return QualityAssessment(
-                status="REJECT",
-                confidence=confidence,
-                face_ratio=face_ratio,
-                blur_score=blur_score,
-                estimated_yaw=estimated_yaw,
-                estimated_pitch_ratio=estimated_pitch_ratio,
-                reason="extreme_pitch_down",
-            )
-            
-        if estimated_pitch_ratio < self.PITCH_UP_REJECT:
-            return QualityAssessment(
-                status="REJECT",
-                confidence=confidence,
-                face_ratio=face_ratio,
-                blur_score=blur_score,
-                estimated_yaw=estimated_yaw,
-                estimated_pitch_ratio=estimated_pitch_ratio,
-                reason="extreme_pitch_up",
-            )
-
-        # Check for FLAG conditions (degrade augmentation tiers)
-        reason_parts = []
-        if confidence < self.CONFIDENCE_FLAG:
-            reason_parts.append("low_confidence")
-        if face_ratio < self.FACE_RATIO_FLAG:
-            reason_parts.append("small_face")
-        if blur_score < self.BLUR_SCORE_FLAG:
-            reason_parts.append("blurry")
-        if estimated_yaw > self.YAW_FLAG:
-            reason_parts.append("extreme_pose")
-
-        if reason_parts:
-            return QualityAssessment(
-                status="FLAG",
-                confidence=confidence,
-                face_ratio=face_ratio,
-                blur_score=blur_score,
-                estimated_yaw=estimated_yaw,
-                estimated_pitch_ratio=estimated_pitch_ratio,
-                reason=",".join(reason_parts),
-            )
+            if reason_parts:
+                status = "FLAG"
+                reason = ",".join(reason_parts)
 
         return QualityAssessment(
-            status="PASS",
+            status=status,
             confidence=confidence,
             face_ratio=face_ratio,
             blur_score=blur_score,
             estimated_yaw=estimated_yaw,
             estimated_pitch_ratio=estimated_pitch_ratio,
+            reason=reason,
         )

@@ -2,18 +2,17 @@
 
 import os
 import sys
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
-from unittest.mock import MagicMock, patch
 
 PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..")
 SRC_ROOT = os.path.join(PROJECT_ROOT, "src")
 if SRC_ROOT not in sys.path:
     sys.path.insert(0, SRC_ROOT)
 
-from detector import SCRFDDetector, DetectedFace
-
+from detector import DetectedFace, SCRFDDetector
 
 # ── Mock helpers ──────────────────────────────────────────────────────────────
 
@@ -89,7 +88,7 @@ def test_detect_multiscale_returns_superset_of_single():
     face3 = _make_face(500, 500, 560, 560, 0.7)  # Small, only found at 1.5x
 
     def mock_detect(image, conf_threshold=0.45, nms_threshold=0.4):
-        h, w = image.shape[:2]
+        _h, w = image.shape[:2]
         if w > 700:  # This is the 1.5x scale
             return [face1, face2, face3]
         return [face1, face2]
@@ -124,7 +123,7 @@ def test_tile_offset_translates_correctly():
 def test_scale_projection_inverse():
     """Verify that scaling up then dividing by scale factor returns original coords."""
     original_face = _make_face(100, 100, 200, 200, 0.9)
-    original_bbox = original_face.bbox.copy()
+    original_face.bbox.copy()
 
     scale = 1.5
     # Simulate detect_multiscale coord projection

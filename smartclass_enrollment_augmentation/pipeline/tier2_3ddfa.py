@@ -41,7 +41,6 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
-from typing import Optional
 
 import cv2
 import numpy as np
@@ -63,7 +62,6 @@ _3DDFA_AVAILABLE = False
 try:
     from TDDFA import TDDFA
     from TDDFA_ONNX import TDDFA_ONNX
-    from utils.render import render as render_3ddfa
     _3DDFA_AVAILABLE = True
 except ImportError:
     pass
@@ -92,7 +90,7 @@ class ExtremePoseConfig:
         pitch_angles: List of pitch angles (degrees) for extreme variants.
         use_3ddfa: If True and 3DDFA_V2 is available, use full 3DMM fitting.
                    Falls back to PnP-based approach if unavailable.
-        render_size: Output face size (matches pipeline standard 112×112).
+        render_size: Output face size (matches pipeline standard 112x112).
         model_dir: Directory containing 3DMM model files.
         use_onnx: Prefer ONNX 3DDFA backend over PyTorch.
     """
@@ -116,7 +114,7 @@ class ExtremePoseConfig:
 
 # Canonical 3D face model landmarks (68-point format)
 # Based on the mean face shape from 300W-LP dataset.
-# Units are normalized to fit within a 112×112 frame.
+# Units are normalized to fit within a 112x112 frame.
 _CANONICAL_3D_FACE = np.array([
     # These 6 key points are sufficient for Perspective-n-Point (PnP) solving
     [56.0, 40.0, 0.0],      # Nose tip
@@ -177,14 +175,14 @@ class PnPPoseEstimator:
         landmarks_2d: np.ndarray,
         target_yaw: float,
         target_pitch: float = 0.0,
-    ) -> Optional[np.ndarray]:
+    ) -> np.ndarray | None:
         """Re-render face at a new yaw/pitch angle.
 
         Estimates current pose, computes the delta rotation needed,
         and applies an affine warp to approximate the target viewpoint.
 
         Args:
-            face: Input 112×112 BGR face.
+            face: Input 112x112 BGR face.
             landmarks_2d: 6 key landmarks, shape (6, 2).
             target_yaw: Target yaw angle in degrees.
             target_pitch: Target pitch angle in degrees.
@@ -289,11 +287,11 @@ class LandmarkExtractor:
             except Exception as e:
                 logger.warning("Failed to initialize MediaPipe: %s", e)
 
-    def extract(self, face: np.ndarray) -> Optional[np.ndarray]:
+    def extract(self, face: np.ndarray) -> np.ndarray | None:
         """Extract 6 key landmarks from a face image.
 
         Args:
-            face: Aligned 112×112 BGR face.
+            face: Aligned 112x112 BGR face.
 
         Returns:
             Array of shape (6, 2) with pixel coordinates, or None.
@@ -328,7 +326,7 @@ class LandmarkExtractor:
 
     @staticmethod
     def _fallback_landmarks(face: np.ndarray) -> np.ndarray:
-        """Return approximate landmarks for a standard aligned 112×112 face.
+        """Return approximate landmarks for a standard aligned 112x112 face.
 
         Based on the canonical ArcFace alignment geometry.
         """
@@ -367,7 +365,7 @@ class Tier2ExtremePoseSynthesizer:
 
     def __init__(
         self,
-        config: Optional[ExtremePoseConfig] = None,
+        config: ExtremePoseConfig | None = None,
     ) -> None:
         self._config = config or ExtremePoseConfig()
         self._landmark_extractor = LandmarkExtractor()
@@ -421,7 +419,7 @@ class Tier2ExtremePoseSynthesizer:
         """Generate extreme pose variants for a face crop.
 
         Args:
-            face: Aligned 112×112 BGR uint8 face.
+            face: Aligned 112x112 BGR uint8 face.
 
         Returns:
             List of (variant_name, augmented_image) tuples.

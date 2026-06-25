@@ -47,14 +47,12 @@ DEPENDENCIES:
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import time
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Optional
 
 import numpy as np
 
@@ -67,8 +65,7 @@ logger = logging.getLogger(__name__)
 _TORCH_AVAILABLE = False
 try:
     import torch
-    import torch.nn as nn
-    import torch.optim as optim
+    from torch import nn, optim
     _TORCH_AVAILABLE = True
 except ImportError:
     torch = None
@@ -122,11 +119,11 @@ if _TORCH_AVAILABLE:
 
         Architecture:
             Linear(512, hidden) → LayerNorm → GELU → Dropout
-            [× num_layers - 1]
+            [x num_layers - 1]
             Linear(hidden, 512) → L2Norm
 
-        Skip connection: output = normalize(input + adapter_output × α)
-        where α starts at 0.1 and is learnable.
+        Skip connection: output = normalize(input + adapter_output x a)
+        where a starts at 0.1 and is learnable.
         """
 
         def __init__(self, config: AdapterConfig) -> None:
@@ -215,7 +212,7 @@ class NeuralAdapter:
     def __init__(
         self,
         camera_id: str,
-        config: Optional[AdapterConfig] = None,
+        config: AdapterConfig | None = None,
     ) -> None:
         """Initialize the neural adapter for a specific camera.
 
@@ -232,7 +229,7 @@ class NeuralAdapter:
         self._total_updates = 0
 
         # Initialize PyTorch model if available
-        self._model: Optional[AdapterMLP] = None  # type: ignore
+        self._model: AdapterMLP | None = None  # type: ignore
         self._optimizer = None
         self._triplet_loss = None
 

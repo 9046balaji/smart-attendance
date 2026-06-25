@@ -1,13 +1,8 @@
-import os
-import json
 import csv
-import hashlib
-import tempfile
-from datetime import datetime
-from typing import Optional, List, Dict, Any
+import json
+import os
 
 import numpy as np
-from PIL import Image
 from smolagents import Tool
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -50,18 +45,18 @@ class ValidateCSVFormatTool(Tool):
 
         # Read and parse
         try:
-            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            with open(file_path, encoding='utf-8', errors='ignore') as f:
                 content = f.read()
                 stats["total_lines"] = content.count('\n') + 1
 
-            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            with open(file_path, encoding='utf-8', errors='ignore') as f:
                 reader = csv.DictReader(f)
                 columns = reader.fieldnames or []
                 rows = list(reader)
                 stats["total_rows"] = len(rows)
                 stats["columns"] = list(columns)
         except Exception as e:
-            return f"Cannot parse CSV: {str(e)}"
+            return f"Cannot parse CSV: {e!s}"
 
         # Check required columns
         required = ["Student_ID", "Name", "Branch", "Section"]
@@ -94,12 +89,12 @@ class ValidateCSVFormatTool(Tool):
         # Build report
         report = [
             f"CSV Validation Report: `{os.path.basename(file_path)}`",
-            f"",
-            f"Statistics:",
+            "",
+            "Statistics:",
             f"  - File size: {stats.get('file_size_mb', 0):.2f} MB",
             f"  - Total rows: {stats.get('total_rows', 0)}",
             f"  - Columns: {', '.join(stats.get('columns', []))}",
-            f"",
+            "",
         ]
 
         if issues:
@@ -161,24 +156,24 @@ class VerifyEnrollmentTool(Tool):
     output_type = "string"
 
     def forward(self, student_id: str, test_photo_path: str = "", embedding_path: str = "", index_path: str = "", map_path: str = "") -> str:
-        if not student_id:
-            return "[FAIL] Student ID is required"
-
-        index_path = index_path or "data/faiss_index.bin"
-        map_path = map_path or "data/student_map.json"
-
-        if not os.path.exists(index_path):
-            return f"[FAIL] FAISS index not found: {index_path}"
-
-        if not os.path.exists(map_path):
-            return f"[FAIL] Student map not found: {map_path}"
-
         try:
+            if not student_id:
+                raise ValueError("[FAIL] Student ID is required")
+
+            index_path = index_path or "data/faiss_index.bin"
+            map_path = map_path or "data/student_map.json"
+
+            if not os.path.exists(index_path):
+                raise ValueError(f"[FAIL] FAISS index not found: {index_path}")
+
+            if not os.path.exists(map_path):
+                raise ValueError(f"[FAIL] Student map not found: {map_path}")
+
             import faiss
 
             # Load index and map
             index = faiss.read_index(index_path)
-            with open(map_path, 'r') as f:
+            with open(map_path) as f:
                 student_map = json.load(f)
 
             students = student_map.get("students", [])
@@ -191,14 +186,14 @@ class VerifyEnrollmentTool(Tool):
                     break
 
             if student_idx is None:
-                return f"[FAIL] Student {student_id} not found in map"
+                raise ValueError(f"[FAIL] Student {student_id} not found in map")
 
             # Get embedding to test
             if embedding_path and os.path.exists(embedding_path):
                 embedding = np.load(embedding_path)
             elif test_photo_path and os.path.exists(test_photo_path):
                 # Would need to run full pipeline - simplified here
-                return "[WARN] Direct photo testing requires full pipeline. Provide embedding_path."
+                raise ValueError("[WARN] Direct photo testing requires full pipeline. Provide embedding_path.")
             else:
                 # Use the embedding from the index
                 embedding = index.reconstruct(student_idx)
@@ -233,10 +228,11 @@ class VerifyEnrollmentTool(Tool):
                 f"- Match: {'Correct' if is_correct else 'INCORRECT'}\n\n"
                 f"All top {k} matches:\n" +
                 "\n".join([f"  {i+1}. {students[int(idx)].get('id', '?')} (score: {dist:.4f})" 
-                          for i, (idx, dist) in enumerate(zip(indices[0], distances[0])) if int(idx) < len(students)])
+                          for i, (idx, dist) in enumerate(zip(indices[0], distances[0], strict=False)) if int(idx) < len(students)])
             )
-
+        except ValueError as e:
+            return str(e)
         except Exception as e:
-            return f"Error verifying enrollment: {str(e)}"
+            return f"Error verifying enrollment: {e!s}"
 
 

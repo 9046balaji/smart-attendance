@@ -13,9 +13,6 @@ Checkpoint format:
 import json
 import logging
 import os
-from typing import Optional
-
-import numpy as np
 
 try:
     import faiss
@@ -145,13 +142,13 @@ class CheckpointManager:
                 last_student_index + 1,
                 faiss_index.ntotal,
             )
-        except (IOError, OSError) as e:
+        except OSError as e:
             logger.error("Failed to save checkpoint: %s", e)
-            raise IOError(f"Checkpoint save failed: {e}") from e
+            raise OSError(f"Checkpoint save failed: {e}") from e
 
     def load_checkpoint(
         self,
-    ) -> Optional[tuple[int, "faiss.IndexFlatIP", dict, dict]]:
+    ) -> tuple[int, "faiss.IndexFlatIP", dict, dict] | None:
         """Load a previously saved checkpoint if one exists.
 
         Returns:
@@ -168,7 +165,7 @@ class CheckpointManager:
 
         try:
             # Read metadata
-            with open(meta_path, "r", encoding="utf-8") as f:
+            with open(meta_path, encoding="utf-8") as f:
                 meta = json.load(f)
 
             # Read FAISS index
@@ -183,7 +180,7 @@ class CheckpointManager:
             if not os.path.isfile(map_path):
                 logger.warning("Checkpoint metadata found but student map missing")
                 return None
-            with open(map_path, "r", encoding="utf-8") as f:
+            with open(map_path, encoding="utf-8") as f:
                 student_map = json.load(f)
 
             # Validate consistency
@@ -210,7 +207,7 @@ class CheckpointManager:
                 student_map,
                 meta.get("stats", {}),
             )
-        except (json.JSONDecodeError, KeyError, IOError) as e:
+        except (OSError, json.JSONDecodeError, KeyError) as e:
             logger.warning("Failed to load checkpoint: %s. Starting fresh.", e)
             return None
 

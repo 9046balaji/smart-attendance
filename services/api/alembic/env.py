@@ -65,7 +65,7 @@ def run_migrations_online() -> None:
 
         migration_ctx = context.get_context()
 
-        def _raw_exec(sql, execution_options=None):  # noqa: ARG001
+        def _raw_exec(sql, execution_options=None):
             if hasattr(sql, "text"):
                 stmt_text = sql.text
             elif hasattr(sql, "string"):

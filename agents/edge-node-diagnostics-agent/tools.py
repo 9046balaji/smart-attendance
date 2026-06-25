@@ -8,7 +8,6 @@ for troubleshooting face recognition pipelines on classroom edge devices.
 import random
 from datetime import datetime, timedelta
 
-
 # ============================================================================
 # SIMULATED EDGE NODE STATE
 # ============================================================================
@@ -227,35 +226,35 @@ def build_tools_registry(edge_state: EdgeNodeState) -> dict:
     return {
         "get_pipeline_status": {
             "description": "Get overall pipeline status including component health",
-            "fn": lambda: edge_state.get_pipeline_status()
+            "fn": edge_state.get_pipeline_status
         },
         "get_metrics": {
             "description": "Get current Prometheus metrics from the edge node",
-            "fn": lambda: edge_state.get_metrics()
+            "fn": edge_state.get_metrics
         },
         "check_detection": {
             "description": "Check face detection subsystem (SCRFD model status and performance)",
-            "fn": lambda: edge_state.check_detection()
+            "fn": edge_state.check_detection
         },
         "check_recognition": {
             "description": "Check face recognition subsystem (MobileFaceNet, FAISS index)",
-            "fn": lambda: edge_state.check_recognition()
+            "fn": edge_state.check_recognition
         },
         "check_tracking": {
             "description": "Check ByteTrack face tracking subsystem",
-            "fn": lambda: edge_state.check_tracking()
+            "fn": edge_state.check_tracking
         },
         "check_event_transmission": {
             "description": "Check event delivery (Redis Streams, HTTP fallback, offline queue)",
-            "fn": lambda: edge_state.check_event_transmission()
+            "fn": edge_state.check_event_transmission
         },
         "check_identity_engine": {
             "description": "Check identity evidence engine status",
-            "fn": lambda: edge_state.check_identity_engine()
+            "fn": edge_state.check_identity_engine
         },
         "get_error_log": {
             "description": "Get recent error log entries",
-            "fn": lambda: edge_state.get_error_log()
+            "fn": edge_state.get_error_log
         },
         "get_config": {
             "description": "Get current edge_config.yaml configuration",

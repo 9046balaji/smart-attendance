@@ -194,10 +194,10 @@ def generate_section_attendance_report(
 
 def _write_summary_sheet(ws, students, all_subjects, dept, year, section,
                          semester, from_date, to_date):
-    """Summary sheet: student × subject overall %."""
+    """Summary sheet: student x subject overall %."""
     # Headers: S.No, Student ID, Student Name, [Subject_L%, Subject_T%, Subject_P%, Subject_Overall%], Overall%
     headers = ["S.No", "Student ID", "Student Name"]
-    for code, name in all_subjects:
+    for code, _name in all_subjects:
         headers.extend([f"{code}_L%", f"{code}_T%", f"{code}_P%", f"{code}_Overall%"])
     headers.append("Overall%")
 
@@ -245,9 +245,9 @@ def _write_summary_sheet(ws, students, all_subjects, dept, year, section,
 
 def _write_type_sheet(ws, students, all_subjects, type_code, type_name,
                       dept, year, section, semester, from_date, to_date):
-    """Single session-type sheet: student × subject percentage for L, T, or P."""
+    """Single session-type sheet: student x subject percentage for L, T, or P."""
     headers = ["S.No", "Student ID", "Student Name"]
-    for code, name in all_subjects:
+    for code, _name in all_subjects:
         headers.append(f"{code}_%")
     headers.append(f"Overall {type_name}%")
 
@@ -302,7 +302,7 @@ def _write_defaulter_summary_sheet(ws, defaulters, all_subjects, dept, year,
                                     section, semester, from_date, to_date):
     """Defaulter sheet within the section report."""
     headers = ["S.No", "Student ID", "Student Name"]
-    for code, name in all_subjects:
+    for code, _name in all_subjects:
         headers.append(f"{code}_%")
     headers.append("Overall%")
 
@@ -370,7 +370,7 @@ def generate_defaulter_report(
     all_subj_codes.sort()
 
     headers = ["S.No", "Student ID", "Name", "Section"]
-    for code, name in all_subj_codes:
+    for code, _name in all_subj_codes:
         headers.append(f"{code} %")
     headers.append("Overall%")
 
@@ -531,7 +531,7 @@ def generate_semester_summary_report(
         all_subjects.sort()
 
         headers = ["S.No", "Student ID", "Student Name"]
-        for code, name in all_subjects:
+        for code, _name in all_subjects:
             headers.extend([f"{code}_L", f"{code}_T", f"{code}_P", f"{code}_%"])
         headers.append("Overall%")
 
@@ -606,7 +606,7 @@ def generate_exam_eligibility_report(data: ExamEligibilityResponse) -> bytes:
     all_subjects.sort()
 
     headers = ["S.No", "Student ID", "Student Name"]
-    for code, name in all_subjects:
+    for code, _name in all_subjects:
         headers.extend([f"{code} %", f"{code} Status"])
     headers.append("Overall Status")
     max_col = len(headers)

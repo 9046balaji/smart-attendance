@@ -1,6 +1,5 @@
 from datetime import date, datetime, time, timedelta
 from typing import Any
-from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
@@ -19,7 +18,7 @@ class FrontendEventIn(BaseModel):
     event: str
     properties: dict[str, Any] = Field(default_factory=dict)
     timestamp: datetime
-    userId: Optional[str] = None
+    user_id: str | None = Field(default=None, alias="userId")
 
 
 @router.post("/api/v1/audit/frontend-events", status_code=status.HTTP_202_ACCEPTED)
@@ -33,11 +32,11 @@ async def ingest_frontend_event(payload: FrontendEventIn):
 
 @router.get("/api/v1/audit", response_model=list[AuditLogOut])
 async def list_audit_logs(
-    user_id: Optional[UUID] = None,
-    action: Optional[str] = None,
-    resource: Optional[str] = None,
-    from_date: Optional[date] = None,
-    to_date: Optional[date] = None,
+    user_id: UUID | None = None,
+    action: str | None = None,
+    resource: str | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
     limit: int = Query(default=100, le=1000),
     offset: int = 0,
     current_user=Depends(require_role("superadmin")),

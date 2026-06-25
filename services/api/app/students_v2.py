@@ -6,8 +6,8 @@ uses parse_student_id() to auto-resolve department/year/section,
 creates guardian records, and supports face enrollment with JSONB encoding.
 """
 
-import io
 import asyncio
+import io
 import logging
 from datetime import date, datetime
 from pathlib import Path
@@ -26,16 +26,16 @@ PHOTOS_DIR = PROJECT_ROOT / "data" / "photos"
 
 def _decode_uploaded_image(image_bytes: bytes):
     """Decode uploaded bytes into BGR image, honoring EXIF orientation when possible."""
-    import numpy as np
     import cv2
+    import numpy as np
 
     # Prefer Pillow path so orientation tags from mobile captures are respected.
     try:
         from PIL import Image, ImageOps
 
         with Image.open(io.BytesIO(image_bytes)) as pil_img:
-            pil_img = ImageOps.exif_transpose(pil_img).convert("RGB")
-            rgb = np.array(pil_img)
+            processed_img = ImageOps.exif_transpose(pil_img).convert("RGB")
+            rgb = np.array(processed_img)
         return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
     except Exception:
         pass
@@ -69,9 +69,9 @@ def parse_student_import_xlsx(file_bytes: bytes) -> tuple[list[dict], list[dict]
     max_row = ws.max_row or 20
 
     for row_idx in range(1, min(10, max_row + 1)):
-        row_cells = list(ws.iter_rows(
+        row_cells = next(iter(ws.iter_rows(
             min_row=row_idx, max_row=row_idx, values_only=True
-        ))[0]
+        )))
         for col_idx, cell_val in enumerate(row_cells):
             if cell_val is None:
                 continue

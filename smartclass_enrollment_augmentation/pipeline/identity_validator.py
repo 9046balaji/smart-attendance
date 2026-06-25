@@ -19,12 +19,10 @@ GAN/warp failures. See doc 02 §Identity Preservation for calibration data.
 
 import abc
 import logging
-from typing import Optional
 
 import cv2
 import numpy as np
 import onnxruntime as ort
-
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +35,7 @@ class EmbeddingBackend(abc.ABC):
     """Abstract base class for face embedding extraction backends.
 
     Subclasses must implement get_embedding() which takes an aligned
-    112×112 BGR uint8 face and returns a L2-normalized 512-dim float32 vector.
+    112x112 BGR uint8 face and returns a L2-normalized 512-dim float32 vector.
     """
 
     @abc.abstractmethod
@@ -45,7 +43,7 @@ class EmbeddingBackend(abc.ABC):
         """Extract L2-normalized embedding from an aligned face.
 
         Args:
-            face: Aligned 112×112 BGR uint8 numpy array.
+            face: Aligned 112x112 BGR uint8 numpy array.
 
         Returns:
             L2-normalized float32 embedding of shape (512,).
@@ -128,7 +126,7 @@ class MobileFaceNetBackend(EmbeddingBackend):
         return "mobilefacenet"
 
     def get_embedding(self, face: np.ndarray) -> np.ndarray:
-        """Extract L2-normalized 512-dim embedding from an aligned 112×112 face.
+        """Extract L2-normalized 512-dim embedding from an aligned 112x112 face.
 
         Preprocessing pipeline (must match edge node exactly):
         1. BGR → RGB color conversion
@@ -138,7 +136,7 @@ class MobileFaceNetBackend(EmbeddingBackend):
         5. Add batch dimension
 
         Args:
-            face: Aligned 112×112 BGR uint8 numpy array.
+            face: Aligned 112x112 BGR uint8 numpy array.
 
         Returns:
             L2-normalized float32 embedding of shape (512,).
@@ -223,7 +221,7 @@ class AdaFaceBackend(EmbeddingBackend):
         BGR→RGB → /255 → (x-0.5)/0.5 → CHW → batch dim.
 
         Args:
-            face: Aligned 112×112 BGR uint8 numpy array.
+            face: Aligned 112x112 BGR uint8 numpy array.
 
         Returns:
             L2-normalized float32 embedding of shape (512,).
@@ -350,12 +348,12 @@ class IdentityValidator:
         return self._backend.backend_name
 
     def get_embedding(self, face: np.ndarray) -> np.ndarray:
-        """Extract L2-normalized 512-dim embedding from an aligned 112×112 face.
+        """Extract L2-normalized 512-dim embedding from an aligned 112x112 face.
 
         Delegates to the active embedding backend.
 
         Args:
-            face: Aligned 112×112 BGR uint8 numpy array.
+            face: Aligned 112x112 BGR uint8 numpy array.
 
         Returns:
             L2-normalized float32 embedding of shape (512,).
@@ -371,7 +369,7 @@ class IdentityValidator:
 
         Args:
             source_embedding: L2-normalized 512-dim embedding of the original face.
-            candidate_face: Aligned 112×112 BGR image of the augmented variant.
+            candidate_face: Aligned 112x112 BGR image of the augmented variant.
 
         Returns:
             Tuple of (is_valid, cosine_similarity):
