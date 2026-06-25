@@ -1,18 +1,30 @@
 """Comprehensive integration tests for the Attendance Compliance Agent."""
 
-import os
+import sys
 import tempfile
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-import sys
-sys.path.insert(0, "/app/attendance_agent")
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.models import Base, get_db, Student, Subject, TimetableSlot, SessionType, Holiday, HolidayType, SessionRecord
-from datetime import time as dt_time, date as dt_date
+from datetime import date as dt_date
+from datetime import time as dt_time
+
 from app.main import app
+from app.models import (
+    Base,
+    HolidayType,
+    SessionRecord,
+    SessionType,
+    Student,
+    Subject,
+    TimetableSlot,
+    get_db,
+)
 
 # Use file-based SQLite for tests to avoid in-memory thread/connection issues
 SQLALCHEMY_DATABASE_URL = f"sqlite:///{tempfile.mktemp(suffix='.db')}"
@@ -243,8 +255,8 @@ def test_mark_attendance():
 
 def test_attendance_calculation():
     db = TestingSessionLocal()
-    from app.timetable import generate_sessions_for_date, mark_attendance
     from app.attendance_calculator import calculate_attendance_percentage
+    from app.timetable import generate_sessions_for_date, mark_attendance
 
     # Create slot
     db.add(TimetableSlot(
@@ -282,9 +294,9 @@ def test_attendance_calculation():
 
 def test_attendance_calculation_with_holiday():
     db = TestingSessionLocal()
-    from app.timetable import generate_sessions_for_date, mark_attendance
     from app.attendance_calculator import calculate_attendance_percentage
     from app.holidays import add_holiday
+    from app.timetable import generate_sessions_for_date, mark_attendance
 
     db.add(TimetableSlot(
         day_of_week=0,
@@ -328,9 +340,9 @@ def test_attendance_calculation_with_holiday():
 
 def test_od_workflow():
     db = TestingSessionLocal()
-    from app.timetable import generate_sessions_for_date, mark_attendance
-    from app.od_workflow import create_od_request, approve_od_faculty, approve_od_hod
     from app.attendance_calculator import calculate_attendance_percentage
+    from app.od_workflow import approve_od_faculty, approve_od_hod, create_od_request
+    from app.timetable import generate_sessions_for_date, mark_attendance
 
     db.add(TimetableSlot(
         day_of_week=0,
@@ -388,7 +400,7 @@ def test_od_api():
 
 def test_condonation_rules():
     db = TestingSessionLocal()
-    from app.condonation import create_condonation_request, pay_condonation_fee, approve_condonation
+    from app.condonation import approve_condonation, create_condonation_request, pay_condonation_fee
 
     # 68.5% -> first condonation (65-74)
     rec = create_condonation_request(db, "2024CS001", "CS201", 68.5, "S3", fee_paid=False)
@@ -428,7 +440,7 @@ def test_condonation_api():
 
     r2 = client.post(f"/condonation/{rec_id}/pay-fee")
     assert r2.status_code == 200
-    assert r2.json()["fee_paid"] == True
+    assert r2.json()["fee_paid"]
 
     r3 = client.post(f"/condonation/{rec_id}/approve")
     assert r3.status_code == 200
@@ -645,9 +657,9 @@ def test_duplicate_attendance_update():
     generate_sessions_for_date(db, dt_date(2026, 1, 5))
     sess1 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 5)).first()
 
-    r1 = mark_attendance(db, sess1.id, "2024CS001", "absent", "FAC001")
+    mark_attendance(db, sess1.id, "2024CS001", "absent", "FAC001")
     r2 = mark_attendance(db, sess1.id, "2024CS001", "present", "FAC001")
-    assert r2["updated"] == True
+    assert r2["updated"]
     db.close()
 
 

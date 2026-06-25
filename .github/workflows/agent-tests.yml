@@ -68,7 +68,7 @@ jobs:
       - name: Test with pytest
         run: |
           if [ -d ${{ matrix.agent }}/tests ]; then
-            PYTHONPATH=../../:.:${{ matrix.agent }} pytest ${{ matrix.agent }}/tests/ -v
+            PYTHONPATH=../../:.:${{ matrix.agent }} pytest ${{ matrix.agent }}/tests/ -v --import-mode=importlib
           fi
       
       - name: 🚨 Failure Diagnostics

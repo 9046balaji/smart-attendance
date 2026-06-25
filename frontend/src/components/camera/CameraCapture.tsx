@@ -23,27 +23,27 @@ interface CameraCaptureProps {
   } | null;
 }
 
+// Map getUserMedia error codes to actionable messages
+const cameraErrorMessages: Record<string, string> = {
+  NotAllowedError: 'Camera access denied. Enable camera permission in browser settings.',
+  NotReadableError: 'Camera is in use by another application.',
+  OverconstrainedError: 'Camera does not support the required resolution.',
+  AbortError: 'Camera access was interrupted. Please try again.',
+};
+
 export default function CameraCapture({
   onCapture,
   onCancel,
   sectionId,
   label = "Capture Attendance",
   isProcessing = false,
-  result = null,
+  result = null
 }: CameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [permissionGranted, setPermissionGranted] = useState(false);
-
-  // Map getUserMedia error codes to actionable messages
-  const cameraErrorMessages: Record<string, string> = {
-    NotAllowedError: 'Camera access denied. Enable camera permission in browser settings.',
-    NotReadableError: 'Camera is in use by another application.',
-    OverconstrainedError: 'Camera does not support the required resolution.',
-    AbortError: 'Camera access was interrupted. Please try again.',
-  };
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
