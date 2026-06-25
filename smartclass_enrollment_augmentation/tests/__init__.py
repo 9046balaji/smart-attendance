@@ -1,0 +1,1 @@
+# SmartClass EAP Tests Package
