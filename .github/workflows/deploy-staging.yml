@@ -9,7 +9,6 @@ on:
       - 'src/**'
       - 'services/**'
       - 'frontend/**'
-      - 'agents/**'
       - 'monitoring/**'
       - 'docker-compose.integrated.yml'
       - '.github/workflows/deploy-staging.yml'

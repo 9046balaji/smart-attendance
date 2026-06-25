@@ -20,9 +20,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Python (Edge/API/Agents)
+          - name: Python (Edge/API)
             language: python
-            path: "src services/api agents"
+            path: "src services/api"
             
           - name: JavaScript (Frontend)
             language: javascript

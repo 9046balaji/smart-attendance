@@ -93,7 +93,8 @@ export default function SectionAttendanceScanner({
 
   // Cleanup all scheduled timers on unmount
   useEffect(() => {
-    return () => { timerRef.current.forEach(clearTimeout); };
+    const currentTimers = timerRef.current;
+    return () => { currentTimers.forEach(clearTimeout); };
   }, []);
 
   // Helper: schedule a state reset and track it for cleanup
@@ -216,7 +217,7 @@ export default function SectionAttendanceScanner({
     } finally {
       setScanning(false);
     }
-  }, [sectionId, sessionId, onAttendanceMarked, geoCoords]);
+  }, [sectionId, sessionId, onAttendanceMarked, geoCoords, scheduleReset]);
 
   const handleCancelCapture = useCallback(() => {
     setShowCamera(false);
@@ -336,7 +337,7 @@ export default function SectionAttendanceScanner({
       setUploadingImage(false);
       setUploadProgress('');
     }
-  }, [sectionId, sessionId, onAttendanceMarked, geoCoords]);
+  }, [sectionId, sessionId, onAttendanceMarked, geoCoords, scheduleReset, geoStatus, geoDistance]);
 
   const handleManualEntry = async (studentId: string) => {
     if (!studentId.trim()) return;

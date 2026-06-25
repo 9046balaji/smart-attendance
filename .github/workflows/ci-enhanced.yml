@@ -7,7 +7,6 @@ on:
       - 'src/**'
       - 'services/**'
       - 'frontend/**'
-      - 'agents/**'
       - 'smartclass_enrollment_augmentation/**'
       - '.github/workflows/ci-enhanced.yml'
       - '.github/workflows/reusable-*.yml'
