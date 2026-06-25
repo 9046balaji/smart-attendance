@@ -35,8 +35,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Base Setup: Create dependency artifacts (cache)
+  setup-deps:
+    uses: ./.github/workflows/reusable-setup-deps.yml
+
   # Gate 1: Code Integrity & Style
   lint:
+    needs: [setup-deps]
+    if: needs.setup-deps.result == 'success'
     uses: ./.github/workflows/reusable-lint.yml
 
   # Gate 2: Security & Dependency Scanning

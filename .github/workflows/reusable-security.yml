@@ -2,6 +2,11 @@ name: Reusable - Security Scan
 
 on:
   workflow_call:
+    inputs:
+      python-version:
+        required: false
+        type: string
+        default: "3.11"
 
 jobs:
   security:
@@ -24,9 +29,17 @@ jobs:
         uses: github/codeql-action/analyze@v3
         continue-on-error: true
 
+      - name: Cache Python Virtual Environment
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: ${{ runner.os }}-venv-${{ inputs.python-version }}-${{ hashFiles('**/requirements*.txt') }}
+
+      - name: Add venv to PATH
+        run: echo "$PWD/.venv/bin" >> $GITHUB_PATH
+
       - name: Dependency scanning (Python)
         run: |
-          pip install "safety<3.0.0"
           safety check --json > /tmp/safety-report.json || true
           cat /tmp/safety-report.json
 
