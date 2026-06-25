@@ -253,7 +253,9 @@ class EnrollmentOrchestrator:
                 # P1-4: Local GPU-based InstantID (~5s/student, $0 cost)
                 try:
                     from pipeline.tier3_local_instantid import (
-                        LocalInstantIDConfig, Tier3LocalInstantID)
+                        LocalInstantIDConfig,
+                        Tier3LocalInstantID,
+                    )
 
                     local_cfg_dict = tier3_raw.get("local_instantid", {})
                     local_cfg = LocalInstantIDConfig(
@@ -277,7 +279,9 @@ class EnrollmentOrchestrator:
                 # Cloud FLUX API (original mode: 'img2img' or 't2i')
                 try:
                     from pipeline.tier3_generative import (
-                        Tier3Config, Tier3GenerativeAugmentor)
+                        Tier3Config,
+                        Tier3GenerativeAugmentor,
+                    )
 
                     tier3_cfg = Tier3Config(
                         **{
@@ -305,8 +309,9 @@ class EnrollmentOrchestrator:
         }
         if sub_center_cfg.get("enabled", True):
             try:
-                from pipeline.embedding_aggregator_v2_subcenter import \
-                    SubCenterEmbeddingAggregator
+                from pipeline.embedding_aggregator_v2_subcenter import (
+                    SubCenterEmbeddingAggregator,
+                )
 
                 self.aggregator = SubCenterEmbeddingAggregator(
                     model_name=os.path.basename(config["models"]["recognizer"]),

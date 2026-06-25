@@ -14,8 +14,10 @@ from tools_face import (
 # Tool 1: CSV Import
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class ImportCSVTool(Tool):
     """Import students from CSV files in bulk."""
+
     name = "import_csv"
     description = """Import student records from a CSV file.
     Parses CSV, validates required fields, checks for duplicates, and returns student list.
@@ -24,7 +26,7 @@ class ImportCSVTool(Tool):
     inputs = {
         "file_path": {
             "type": "string",
-            "description": "Path to CSV file. Can be relative (e.g., 'data/collage data/B. Tech.. Details - 2024-28.csv') or absolute."
+            "description": "Path to CSV file. Can be relative (e.g., 'data/collage data/B. Tech.. Details - 2024-28.csv') or absolute.",
         },
         "dry_run": {
             "type": "boolean",
@@ -42,7 +44,7 @@ class ImportCSVTool(Tool):
             return f"File not found: {file_path}"
 
         try:
-            with open(file_path, encoding='utf-8', errors='ignore') as f:
+            with open(file_path, encoding="utf-8", errors="ignore") as f:
                 reader = csv.DictReader(f)
                 rows = list(reader)
                 columns = reader.fieldnames or []
@@ -119,7 +121,9 @@ class ImportCSVTool(Tool):
             report.append("")
             report.append("Sample students (first 5):")
             for s in students[:5]:
-                report.append(f"  - {s['student_id']}: {s['name']} ({s['branch']}-{s['section']})")
+                report.append(
+                    f"  - {s['student_id']}: {s['name']} ({s['branch']}-{s['section']})"
+                )
 
         return "\n".join(report)
 
@@ -127,8 +131,10 @@ class ImportCSVTool(Tool):
 # Tool 11: Batch Enrollment
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class BatchEnrollStudentsTool(Tool):
     """Process multiple students through the enrollment pipeline."""
+
     name = "batch_enroll_students"
     description = """Process multiple students through the complete enrollment pipeline.
     Takes a list of students with photo paths and runs: detect -> quality -> align -> embed -> index.
@@ -136,7 +142,7 @@ class BatchEnrollStudentsTool(Tool):
     inputs = {
         "students_json": {
             "type": "string",
-            "description": "JSON array of students with: student_id, name, section, photo_path. Example: '[{\"student_id\":\"2024CS001\",\"name\":\"John\",\"section\":\"AIML-3-A\",\"photo_path\":\"photos/001.jpg\"}]'"
+            "description": 'JSON array of students with: student_id, name, section, photo_path. Example: \'[{"student_id":"2024CS001","name":"John","section":"AIML-3-A","photo_path":"photos/001.jpg"}]\'',
         },
         "skip_quality_check": {
             "type": "boolean",
@@ -151,7 +157,12 @@ class BatchEnrollStudentsTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, students_json: str, skip_quality_check: bool = False, generate_variants: bool = False) -> str:
+    def forward(
+        self,
+        students_json: str,
+        skip_quality_check: bool = False,
+        generate_variants: bool = False,
+    ) -> str:
         try:
             students = json.loads(students_json)
         except json.JSONDecodeError:
@@ -165,7 +176,7 @@ class BatchEnrollStudentsTool(Tool):
             "success": 0,
             "failed": 0,
             "skipped": 0,
-            "details": []
+            "details": [],
         }
 
         # Initialize tools
@@ -187,7 +198,7 @@ class BatchEnrollStudentsTool(Tool):
                 "name": name,
                 "section": section,
                 "status": "pending",
-                "error": None
+                "error": None,
             }
 
             if not photo_path or not os.path.exists(photo_path):
@@ -226,7 +237,9 @@ class BatchEnrollStudentsTool(Tool):
 
                 # Find aligned face
                 aligned_dir = "data/aligned_faces"
-                aligned_path = os.path.join(aligned_dir, f"{base_name}_face_aligned.jpg")
+                aligned_path = os.path.join(
+                    aligned_dir, f"{base_name}_face_aligned.jpg"
+                )
 
                 if not os.path.exists(aligned_path):
                     detail["status"] = "failed"
@@ -246,7 +259,9 @@ class BatchEnrollStudentsTool(Tool):
 
                 # Find embedding
                 embed_dir = "data/embeddings"
-                embedding_path = os.path.join(embed_dir, f"{base_name}_face_aligned.npy")
+                embedding_path = os.path.join(
+                    embed_dir, f"{base_name}_face_aligned.npy"
+                )
 
                 if not os.path.exists(embedding_path):
                     detail["status"] = "failed"
@@ -256,7 +271,9 @@ class BatchEnrollStudentsTool(Tool):
                     continue
 
                 # Step 4: Update FAISS
-                faiss_result = faiss_tool.forward(student_id, embedding_path, name, section)
+                faiss_result = faiss_tool.forward(
+                    student_id, embedding_path, name, section
+                )
                 if "[FAIL]" in faiss_result:
                     detail["status"] = "failed"
                     detail["error"] = "FAISS update failed"
@@ -289,16 +306,18 @@ class BatchEnrollStudentsTool(Tool):
             report.append("Successfully enrolled:")
             for d in results["details"]:
                 if d["status"] == "success":
-                    report.append(f"  + {d['student_id']}: {d['name']} ({d['section']})")
+                    report.append(
+                        f"  + {d['student_id']}: {d['name']} ({d['section']})"
+                    )
             report.append("")
 
         if results["failed"] > 0:
             report.append("Failed:")
             for d in results["details"]:
                 if d["status"] == "failed":
-                    report.append(f"  - {d['student_id']}: {d.get('error', 'Unknown error')}")
+                    report.append(
+                        f"  - {d['student_id']}: {d.get('error', 'Unknown error')}"
+                    )
             report.append("")
 
         return "\n".join(report)
-
-

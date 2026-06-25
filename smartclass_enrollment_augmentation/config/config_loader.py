@@ -155,14 +155,14 @@ def _validate_config(config: dict) -> None:
             f"identity_check_threshold must be in (0, 1), "
             f"got {pipeline['identity_check_threshold']}"
         )
-    
+
     # P0-1: Warn if threshold is too low for production (< 0.48)
     if pipeline["identity_check_threshold"] < 0.48:
         logger.warning(
             "⚠️  CRITICAL: identity_check_threshold=%.2f is below FAR=10^-5 calibration (0.48). "
             "This allows profile faces (±70° yaw) to fail their own identity check. "
             "Recommend updating to >=0.48 for production deployment.",
-            pipeline["identity_check_threshold"]
+            pipeline["identity_check_threshold"],
         )
 
     if pipeline["min_valid_variants"] < 1:
@@ -190,12 +190,12 @@ def _validate_config(config: dict) -> None:
 
     tier3 = config["tier3"]
     if tier3["mode"] not in ("img2img", "t2i"):
-        raise ValueError(
-            f"tier3.mode must be 'img2img' or 't2i', got {tier3['mode']}"
-        )
+        raise ValueError(f"tier3.mode must be 'img2img' or 't2i', got {tier3['mode']}")
 
     if tier3["num_variants"] < 1:
-        raise ValueError(f"tier3.num_variants must be >= 1, got {tier3['num_variants']}")
+        raise ValueError(
+            f"tier3.num_variants must be >= 1, got {tier3['num_variants']}"
+        )
 
     if not 0.0 <= tier3["strength"] <= 1.0:
         raise ValueError(f"tier3.strength must be in [0, 1], got {tier3['strength']}")
@@ -241,9 +241,7 @@ def _validate_config(config: dict) -> None:
         )
     device = restoration.get("device", "cpu")
     if device not in ("cpu", "cuda"):
-        raise ValueError(
-            f"restoration.device must be 'cpu' or 'cuda', got '{device}'"
-        )
+        raise ValueError(f"restoration.device must be 'cpu' or 'cuda', got '{device}'")
 
     # --- Detector mode validation ---
     detector = config.get("detector", {})
@@ -272,7 +270,7 @@ def _validate_config(config: dict) -> None:
             f"aggregation.weight_mode must be one of {valid_weight_modes}, "
             f"got '{weight_mode}'"
         )
-    
+
     # --- Sub-center configuration validation (P0-2) ---
     sub_center = config.get("sub_center", {})
     if sub_center.get("enabled", True):
@@ -283,7 +281,8 @@ def _validate_config(config: dict) -> None:
             logger.warning(
                 "sub_center.k=%d is unusually high (typical: 3). "
                 "This will increase FAISS bundle size by %dx and search time.",
-                k, k,
+                k,
+                k,
             )
         max_iter = sub_center.get("max_iterations", 20)
         if not isinstance(max_iter, int) or max_iter < 1:
@@ -300,7 +299,8 @@ def _validate_config(config: dict) -> None:
         if m_val > 128:
             logger.warning(
                 "hnsw.M=%d is unusually high (typical: 16-64). "
-                "This increases RAM usage significantly.", m_val,
+                "This increases RAM usage significantly.",
+                m_val,
             )
         ef_construction = hnsw.get("efConstruction", 200)
         if not isinstance(ef_construction, int) or ef_construction < 1:
@@ -309,9 +309,7 @@ def _validate_config(config: dict) -> None:
             )
         ef_search = hnsw.get("efSearch", 64)
         if not isinstance(ef_search, int) or ef_search < 1:
-            raise ValueError(
-                f"hnsw.efSearch must be an integer >= 1, got {ef_search}"
-            )
+            raise ValueError(f"hnsw.efSearch must be an integer >= 1, got {ef_search}")
 
 
 def _resolve_project_root(config_path: str) -> str:

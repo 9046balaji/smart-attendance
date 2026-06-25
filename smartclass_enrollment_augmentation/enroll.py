@@ -302,11 +302,16 @@ Examples:
         parser.error(f"--mode {args.mode} requires --student-id")
     if args.mode == "bulk_actions" and not args.changes_csv:
         parser.error("--mode bulk_actions requires --changes-csv")
-    if args.compile_edge and not args.target and args.mode not in (
-        "move_student",
-        "delete_student",
-        "reactivate_student",
-        "bulk_actions",
+    if (
+        args.compile_edge
+        and not args.target
+        and args.mode
+        not in (
+            "move_student",
+            "delete_student",
+            "reactivate_student",
+            "bulk_actions",
+        )
     ):
         parser.error("--compile-edge requires --target (e.g. '2026/CSE/A')")
 
@@ -358,9 +363,15 @@ Examples:
     print(f"[EAP] Mode    : {args.mode}")
     print(f"[EAP] Input   : {args.input or '<not required for this mode>'}")
     print(f"[EAP] Output  : {args.output}")
-    print(f"[EAP] Tier-2  : {'enabled' if config['pipeline'].get('enable_tier2', True) else 'disabled'}")
-    print(f"[EAP] Tier-3  : {'enabled' if config['pipeline'].get('enable_tier3', False) else 'disabled'}")
-    print(f"[EAP] GPU     : {'enabled' if config['pipeline'].get('use_gpu', False) else 'disabled'}")
+    print(
+        f"[EAP] Tier-2  : {'enabled' if config['pipeline'].get('enable_tier2', True) else 'disabled'}"
+    )
+    print(
+        f"[EAP] Tier-3  : {'enabled' if config['pipeline'].get('enable_tier3', False) else 'disabled'}"
+    )
+    print(
+        f"[EAP] GPU     : {'enabled' if config['pipeline'].get('use_gpu', False) else 'disabled'}"
+    )
     print(f"[EAP] Seed    : {config['pipeline']['random_seed']}")
     print(f"[EAP] Session : v{args.session_version}")
     if args.mode == "incremental":
@@ -380,7 +391,9 @@ Examples:
         print(f"[EAP] Variants: saving to {args.save_variants}")
         print("[EAP]           folder per student -> {roll}_{name}/accepted/")
     if args.compile_edge:
-        print(f"[EAP] Edge compile: {args.target} -> {args.edge_output or '<output>/edge_bundle/'}")
+        print(
+            f"[EAP] Edge compile: {args.target} -> {args.edge_output or '<output>/edge_bundle/'}"
+        )
     print()
 
     # ── Warn on Hub-dependent modes without DB ────────────────────────────────
@@ -403,6 +416,7 @@ Examples:
 
     # ── Run pipeline ──────────────────────────────────────────────────────────
     try:
+
         def _parse_bool(value: str | None, default: bool = False) -> bool:
             if value is None:
                 return default
@@ -424,8 +438,11 @@ Examples:
             branch = str(student_data.get("branch", "")).strip()
             section = str(student_data.get("section", "")).strip()
             if not all([year, branch, section]):
-                missing = [k for k in ("year", "branch", "section")
-                           if not str(student_data.get(k, "")).strip()]
+                missing = [
+                    k
+                    for k in ("year", "branch", "section")
+                    if not str(student_data.get(k, "")).strip()
+                ]
                 raise ValueError(
                     f"Cannot build target path: missing {missing} "
                     f"for student {student_data.get('student_id', '?')}"
@@ -462,14 +479,14 @@ Examples:
             try:
                 year = int(year_raw)
             except ValueError as e:
-                raise ValueError(
-                    f"row {row_number}: invalid year '{year_raw}'"
-                ) from e
+                raise ValueError(f"row {row_number}: invalid year '{year_raw}'") from e
 
             # Resolve relative photo paths relative to the changes CSV directory.
             if not os.path.isabs(photo_path):
                 photo_path = os.path.abspath(
-                    os.path.join(os.path.dirname(os.path.abspath(args.changes_csv)), photo_path)
+                    os.path.join(
+                        os.path.dirname(os.path.abspath(args.changes_csv)), photo_path
+                    )
                 )
 
             return {
@@ -487,9 +504,8 @@ Examples:
         if args.mode == "bulk_actions":
             from hub.database_manager import DatabaseManager
 
-            db_url = (
-                config.get("database", {}).get("url")
-                or os.environ.get("DATABASE_URL")
+            db_url = config.get("database", {}).get("url") or os.environ.get(
+                "DATABASE_URL"
             )
             if not db_url:
                 print(
@@ -510,7 +526,10 @@ Examples:
             with open(args.changes_csv, newline="", encoding="utf-8") as f:
                 reader = csv.DictReader(f)
                 if reader.fieldnames is None:
-                    print(f"[ERROR] Changes CSV is empty: {args.changes_csv}", file=sys.stderr)
+                    print(
+                        f"[ERROR] Changes CSV is empty: {args.changes_csv}",
+                        file=sys.stderr,
+                    )
                     sys.exit(1)
 
                 for row_number, row in enumerate(reader, start=2):
@@ -524,13 +543,19 @@ Examples:
 
                     try:
                         if op == "enroll":
-                            student_data = _build_student_from_change_row(row, row_number)
+                            student_data = _build_student_from_change_row(
+                                row, row_number
+                            )
                             enroll_rows.append(student_data)
                             impacted_targets.add(_build_target_path(student_data))
 
                         elif op == "update":
-                            student_data = _build_student_from_change_row(row, row_number)
-                            session_version_raw = (row.get("session_version") or "").strip()
+                            student_data = _build_student_from_change_row(
+                                row, row_number
+                            )
+                            session_version_raw = (
+                                row.get("session_version") or ""
+                            ).strip()
                             if session_version_raw:
                                 session_version = int(session_version_raw)
                             else:
@@ -540,12 +565,16 @@ Examples:
 
                         elif op == "move":
                             student_id = (row.get("student_id") or "").strip()
-                            target_path = (row.get("target_path") or row.get("move_to") or "").strip()
+                            target_path = (
+                                row.get("target_path") or row.get("move_to") or ""
+                            ).strip()
                             if not student_id or not target_path:
                                 raise ValueError(
                                     f"row {row_number}: move requires student_id and target_path"
                                 )
-                            old_path, new_path = db.move_student_to_section(student_id, target_path)
+                            old_path, new_path = db.move_student_to_section(
+                                student_id, target_path
+                            )
                             impacted_targets.add(new_path)
                             if old_path and old_path != new_path:
                                 impacted_targets.add(old_path)
@@ -561,13 +590,19 @@ Examples:
                         elif op == "delete":
                             student_id = (row.get("student_id") or "").strip()
                             if not student_id:
-                                raise ValueError(f"row {row_number}: delete requires student_id")
-                            hard_delete = _parse_bool(row.get("hard_delete"), default=False)
+                                raise ValueError(
+                                    f"row {row_number}: delete requires student_id"
+                                )
+                            hard_delete = _parse_bool(
+                                row.get("hard_delete"), default=False
+                            )
                             old_path = db.get_student_section_path(student_id)
                             if hard_delete:
                                 deleted = db.hard_delete_student(student_id)
                                 if not deleted:
-                                    raise ValueError(f"row {row_number}: student not found: {student_id}")
+                                    raise ValueError(
+                                        f"row {row_number}: student not found: {student_id}"
+                                    )
                                 if audit_logger is not None:
                                     audit_logger.log_student_deactivated(
                                         student_id=student_id,
@@ -601,7 +636,9 @@ Examples:
                         elif op == "reactivate":
                             student_id = (row.get("student_id") or "").strip()
                             if not student_id:
-                                raise ValueError(f"row {row_number}: reactivate requires student_id")
+                                raise ValueError(
+                                    f"row {row_number}: reactivate requires student_id"
+                                )
                             reactivate_embeddings = _parse_bool(
                                 row.get("reactivate_embeddings"),
                                 default=args.reactivate_embeddings,
@@ -614,7 +651,9 @@ Examples:
                                 audit_logger.log_student_reactivated(
                                     student_id=student_id,
                                     source="bulk_actions",
-                                    embeddings_reactivated=reactivate_result["embeddings_reactivated"],
+                                    embeddings_reactivated=reactivate_result[
+                                        "embeddings_reactivated"
+                                    ],
                                 )
                             section_path = db.get_student_section_path(student_id)
                             if section_path:
@@ -725,9 +764,8 @@ Examples:
         if args.mode in ("move_student", "delete_student", "reactivate_student"):
             from hub.database_manager import DatabaseManager
 
-            db_url = (
-                config.get("database", {}).get("url")
-                or os.environ.get("DATABASE_URL")
+            db_url = config.get("database", {}).get("url") or os.environ.get(
+                "DATABASE_URL"
             )
             if not db_url:
                 print(
@@ -764,7 +802,10 @@ Examples:
                 if args.hard_delete:
                     deleted = db.hard_delete_student(args.student_id)
                     if not deleted:
-                        print(f"[ERROR] Student not found: {args.student_id}", file=sys.stderr)
+                        print(
+                            f"[ERROR] Student not found: {args.student_id}",
+                            file=sys.stderr,
+                        )
                         sys.exit(1)
                     if audit_logger is not None:
                         audit_logger.log_student_deactivated(
@@ -820,7 +861,9 @@ Examples:
 
                 edge_out = args.edge_output or os.path.join(args.output, "edge_bundle")
                 if args.target:
-                    explicit_targets = [t.strip() for t in args.target.split(",") if t.strip()]
+                    explicit_targets = [
+                        t.strip() for t in args.target.split(",") if t.strip()
+                    ]
                     if len(explicit_targets) == 1:
                         out = compile_edge_bundle(explicit_targets[0], edge_out, db)
                         print(f"[EAP] Edge bundle compiled -> {out}")
@@ -857,6 +900,7 @@ Examples:
         elif args.mode == "update_student":
             # Load the full CSV and find the matching student row
             from utils.io_helpers import load_student_csv
+
             students = list(load_student_csv(args.input))
             matched = [s for s in students if s["student_id"] == args.student_id]
             if not matched:
@@ -873,7 +917,9 @@ Examples:
                 save_variants_dir=args.save_variants,
             )
             bundle_path = args.output
-            print(f"[EAP] Student {args.student_id} updated (session_v{args.session_version})")
+            print(
+                f"[EAP] Student {args.student_id} updated (session_v{args.session_version})"
+            )
 
         else:
             print(f"[ERROR] Unknown mode: {args.mode}", file=sys.stderr)
@@ -881,7 +927,9 @@ Examples:
 
         print(f"[EAP] FAISS bundle ready at : {bundle_path}")
         if args.save_variants:
-            print(f"[EAP] Variant images saved  : {os.path.abspath(args.save_variants)}")
+            print(
+                f"[EAP] Variant images saved  : {os.path.abspath(args.save_variants)}"
+            )
 
         # ── Post-enrollment edge compilation ──────────────────────────────────
         if args.compile_edge:
@@ -890,9 +938,9 @@ Examples:
             try:
                 from edge.edge_compiler import compile_edge_bundle, compile_edge_bundles
                 from hub.database_manager import DatabaseManager
-                db_url = (
-                    config.get("database", {}).get("url")
-                    or os.environ.get("DATABASE_URL")
+
+                db_url = config.get("database", {}).get("url") or os.environ.get(
+                    "DATABASE_URL"
                 )
                 if not db_url:
                     print(

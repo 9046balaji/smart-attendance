@@ -88,13 +88,22 @@ class TestStudentEntrySchema:
 
         field_names = {f.name for f in dc_fields(StudentEntry)}
         required = {
-            "id", "name", "roll_number", "branch", "year", "section",
-            "dob", "augmentation_used", "embedding_idx", "variant_count",
-            "source_quality_score", "enrollment_timestamp",
+            "id",
+            "name",
+            "roll_number",
+            "branch",
+            "year",
+            "section",
+            "dob",
+            "augmentation_used",
+            "embedding_idx",
+            "variant_count",
+            "source_quality_score",
+            "enrollment_timestamp",
         }
-        assert required.issubset(field_names), (
-            f"Missing required fields: {required - field_names}"
-        )
+        assert required.issubset(
+            field_names
+        ), f"Missing required fields: {required - field_names}"
 
     def test_field_types(self):
         """StudentEntry fields should have correct types."""
@@ -171,12 +180,15 @@ class TestEdgeCompilerImports:
 
     def test_compile_edge_bundle_importable(self):
         from edge.edge_compiler import compile_edge_bundle
+
         assert callable(compile_edge_bundle)
 
     def test_get_reverse_map_importable(self):
         from edge.edge_compiler import get_reverse_map
+
         assert callable(get_reverse_map)
 
     def test_compile_edge_bundles_importable(self):
         from edge.edge_compiler import compile_edge_bundles
+
         assert callable(compile_edge_bundles)

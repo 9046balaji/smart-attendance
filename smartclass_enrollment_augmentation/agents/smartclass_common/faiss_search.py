@@ -33,8 +33,14 @@ class FAISSIndex:
     """
     Thread-safe FAISS index wrapper with encryption and erasure support.
     """
-    def __init__(self, index_path="data/faiss_index.bin", map_path="data/student_map.json",
-                 encryption_key=None, auto_load=True):
+
+    def __init__(
+        self,
+        index_path="data/faiss_index.bin",
+        map_path="data/student_map.json",
+        encryption_key=None,
+        auto_load=True,
+    ):
         self.index_path = index_path
         self.map_path = map_path
         self._encryption_key = encryption_key
@@ -68,6 +74,7 @@ class FAISSIndex:
                     except (AttributeError, RuntimeError):
                         # Fallback to temp file for older FAISS versions, but use delete=True for security
                         import tempfile
+
                         with tempfile.NamedTemporaryFile(delete=True) as tmp:
                             tmp.write(raw_data)
                             tmp.flush()  # Ensure data is written
@@ -80,7 +87,7 @@ class FAISSIndex:
                 if os.path.exists(self.map_path):
                     with open(self.map_path) as f:
                         self._student_map = json.load(f)
-                    
+
                     # Schema version migration
                     self._migrate_schema()
                 else:
@@ -89,7 +96,7 @@ class FAISSIndex:
                 if os.path.exists(self._erasure_log_path):
                     with open(self._erasure_log_path) as f:
                         self._removed_student_ids = set(json.load(f))
-                
+
                 logger.info(f"Index loaded successfully. Vectors: {self._index.ntotal}")
                 return True
             except Exception as e:
@@ -101,65 +108,75 @@ class FAISSIndex:
         with self._lock:
             try:
                 os.makedirs(os.path.dirname(self.index_path) or ".", exist_ok=True)
-                
+
                 # Determine encryption: explicit parameter overrides instance key
-                use_encryption = encrypted if encrypted is not None else bool(self._encryption_key)
-                
+                use_encryption = (
+                    encrypted if encrypted is not None else bool(self._encryption_key)
+                )
+
                 if use_encryption and self._encryption_key:
                     import tempfile
+
                     with tempfile.NamedTemporaryFile(delete=True) as tmp:
                         faiss.write_index(self._index, tmp.name)
                         tmp.flush()  # Ensure data is written
                         from .crypto import encrypt_file
+
                         encrypt_file(tmp.name, self.index_path, self._encryption_key)
                     # Temp file is automatically deleted when exiting the with block
                 else:
                     faiss.write_index(self._index, self.index_path)
 
-                with open(self.map_path, 'w') as f:
+                with open(self.map_path, "w") as f:
                     json.dump(self._student_map, f, indent=2)
 
-                with open(self._erasure_log_path, 'w') as f:
+                with open(self._erasure_log_path, "w") as f:
                     json.dump(list(self._removed_student_ids), f)
-                
+
                 return True
             except Exception as e:
                 logger.error(f"Failed to save index: {e!s}")
                 raise
 
-    def search(self, query_embedding: np.ndarray, k: int = 5, 
-               threshold: float = 0.45) -> list[dict[str, Any]]:
+    def search(
+        self, query_embedding: np.ndarray, k: int = 5, threshold: float = 0.45
+    ) -> list[dict[str, Any]]:
         """Search the index for the given embedding."""
         if self._index is None:
             raise RuntimeError("Index not loaded")
-        
+
         # Ensure correct shape
         if len(query_embedding.shape) == 1:
             query_embedding = query_embedding.reshape(1, -1)
-        
-        distances, indices = self._index.search(query_embedding.astype('float32'), k)
-        
+
+        distances, indices = self._index.search(query_embedding.astype("float32"), k)
+
         results = []
         for dist, idx in zip(distances[0], indices[0], strict=False):
-            if idx == -1: continue
-            
+            if idx == -1:
+                continue
+
             # FAISS returns squared L2 distance usually, or cosine similarity if normalized
             # For Inner Product on normalized vectors, it's cosine similarity
             score = float(dist)
-            if score < threshold: continue
-            
-            student_id = str(idx) # Using index as ID or look up in map
-            if student_id in self._removed_student_ids: continue
-            
+            if score < threshold:
+                continue
+
+            student_id = str(idx)  # Using index as ID or look up in map
+            if student_id in self._removed_student_ids:
+                continue
+
             student_info = self._student_map.get(student_id, {"name": "Unknown"})
-            
-            results.append({
-                "student_id": student_id,
-                "name": student_info["name"],
-                "score": score,
-                "matched": score >= threshold
-            })
-            
+
+            results.append(
+                {
+                    "student_id": student_id,
+                    "name": student_info["name"],
+                    "score": score,
+                    "matched": score >= threshold,
+                }
+            )
+
         return results
 
     def add_student(self, student_id: str, name: str, embedding: np.ndarray):
@@ -167,14 +184,14 @@ class FAISSIndex:
         with self._lock:
             if self._index is None:
                 self._index = faiss.IndexFlatIP(EMBEDDING_DIM)
-            
+
             if len(embedding.shape) == 1:
                 embedding = embedding.reshape(1, -1)
-            
+
             # Normalize for cosine similarity
-            faiss.normalize_L2(embedding.astype('float32'))
-            
-            self._index.add(embedding.astype('float32'))
+            faiss.normalize_L2(embedding.astype("float32"))
+
+            self._index.add(embedding.astype("float32"))
             self._student_map[student_id] = {"name": name}
             if student_id in self._removed_student_ids:
                 self._removed_student_ids.remove(student_id)
@@ -183,7 +200,7 @@ class FAISSIndex:
         """Mark a student for erasure (DPDP compliance)."""
         with self._lock:
             self._removed_student_ids.add(student_id)
-            # In a real system, we would eventually rebuild the index to 
+            # In a real system, we would eventually rebuild the index to
             # physically remove the vectors, but marking is enough for immediate compliance.
 
     def get_info(self) -> dict[str, Any]:
@@ -194,21 +211,23 @@ class FAISSIndex:
             "encrypted": self._encryption_key is not None,
             "student_count": len(self._student_map) if self._student_map else 0,
             "erased_count": len(self._removed_student_ids),
-            "schema_version": SCHEMA_VERSION
+            "schema_version": SCHEMA_VERSION,
         }
-    
+
     def _migrate_schema(self):
         """Migrate student map schema to current version."""
         if not isinstance(self._student_map, dict):
             logger.warning("Invalid student map format, resetting to empty")
             self._student_map = {}
             return
-        
+
         current_version = self._student_map.get("schema_version", 0)
-        
+
         if current_version < SCHEMA_VERSION:
-            logger.info(f"Migrating schema from v{current_version} to v{SCHEMA_VERSION}")
-            
+            logger.info(
+                f"Migrating schema from v{current_version} to v{SCHEMA_VERSION}"
+            )
+
             # Migration from v0 (flat dict) to v1 (structured)
             if current_version == 0:
                 # Old format: {"student_id": "name", ...}
@@ -220,25 +239,27 @@ class FAISSIndex:
                         "model": EXPECTED_MODEL,
                         "embedding_dim": EMBEDDING_DIM,
                         "students": [
-                            {"id": sid, "name": name} 
+                            {"id": sid, "name": name}
                             for sid, name in old_students.items()
-                        ]
+                        ],
                     }
                     logger.info(f"Migrated {len(old_students)} students to v1 schema")
-            
+
             # Future migrations can be added here
             # elif current_version == 1:
             #     # Migration from v1 to v2
             #     pass
-            
+
             # Save migrated schema
             try:
-                with open(self.map_path, 'w') as f:
+                with open(self.map_path, "w") as f:
                     json.dump(self._student_map, f, indent=2)
                 logger.info("Schema migration completed and saved")
             except Exception as e:
                 logger.error(f"Failed to save migrated schema: {e}")
-        
+
         elif current_version > SCHEMA_VERSION:
-            logger.warning(f"Student map schema v{current_version} is newer than supported v{SCHEMA_VERSION}")
+            logger.warning(
+                f"Student map schema v{current_version} is newer than supported v{SCHEMA_VERSION}"
+            )
             logger.warning("Consider updating the smartclass_common library")

@@ -61,8 +61,7 @@ except ImportError:
     logger.warning("SQLAlchemy not installed — DatabaseManager is disabled")
 
 try:
-    from .models import (Base, FaceEmbedding, NodeType, OrganizationNode,
-                         Student)
+    from .models import Base, FaceEmbedding, NodeType, OrganizationNode, Student
 
     _MODELS_OK = True
 except ImportError:

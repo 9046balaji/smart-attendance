@@ -344,18 +344,18 @@ class EventSender:
                     con = self._get_db_conn()
                     if sent_ids:
                         placeholders = ",".join("?" * len(sent_ids))
-                        con.execute(
+                        con.execute(  # nosec B608
                             f"DELETE FROM pending_events WHERE id IN ({placeholders})", sent_ids
                         )
 
                     if dead_ids:
                         ph_d = ",".join("?" * len(dead_ids))
-                        con.execute(
+                        con.execute(  # nosec B608
                             f"INSERT INTO dead_events (payload, created, failed_at) "
                             f"SELECT payload, created, ? FROM pending_events WHERE id IN ({ph_d})",
                             [time.time(), *dead_ids],
                         )
-                        con.execute(f"DELETE FROM pending_events WHERE id IN ({ph_d})", dead_ids)
+                        con.execute(f"DELETE FROM pending_events WHERE id IN ({ph_d})", dead_ids)  # nosec B608
 
                     # Increment retries for remaining rows (not sent, not dead-lettered)
                     remaining_ids = [
@@ -363,7 +363,7 @@ class EventSender:
                     ]
                     if remaining_ids:
                         ph_r = ",".join("?" * len(remaining_ids))
-                        con.execute(
+                        con.execute(  # nosec B608
                             f"UPDATE pending_events SET retries = retries + 1 WHERE id IN ({ph_r})",
                             remaining_ids,
                         )

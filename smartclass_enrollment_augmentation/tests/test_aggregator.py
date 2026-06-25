@@ -106,9 +106,13 @@ class TestAddStudent:
 class TestStudentMap:
     """Test student_map payload schema and id contract."""
 
-    def test_map_contains_required_fields(self, aggregator: EmbeddingAggregator) -> None:
+    def test_map_contains_required_fields(
+        self, aggregator: EmbeddingAggregator
+    ) -> None:
         embeddings = [_make_embedding(0)]
-        aggregator.add_student("STU001", "Test", "22CS001", "CSE", 2, "A", "", False, embeddings, 0.9)
+        aggregator.add_student(
+            "STU001", "Test", "22CS001", "CSE", 2, "A", "", False, embeddings, 0.9
+        )
         entry = aggregator.student_map["0"]
         required_fields = {
             "id",
@@ -128,7 +132,9 @@ class TestStudentMap:
 
     def test_student_id_preserved_as_id(self, aggregator: EmbeddingAggregator) -> None:
         embeddings = [_make_embedding(0)]
-        aggregator.add_student("STU_XYZ", "Test", "22CS001", "CSE", 2, "A", "", False, embeddings, 0.9)
+        aggregator.add_student(
+            "STU_XYZ", "Test", "22CS001", "CSE", 2, "A", "", False, embeddings, 0.9
+        )
         assert aggregator.student_map["0"]["id"] == "STU_XYZ"
 
 
@@ -138,7 +144,9 @@ class TestBundleSave:
     def test_save_creates_all_files(self, aggregator: EmbeddingAggregator) -> None:
         """save_bundle should create faiss_index.bin, student_map.json, bundle_manifest.json."""
         embeddings = [_make_embedding(0)]
-        aggregator.add_student("STU001", "Test", "22CS001", "CSE", 2, "A", "", False, embeddings, 0.9)
+        aggregator.add_student(
+            "STU001", "Test", "22CS001", "CSE", 2, "A", "", False, embeddings, 0.9
+        )
 
         with tempfile.TemporaryDirectory() as tmpdir:
             aggregator.save_bundle(tmpdir)
@@ -150,7 +158,9 @@ class TestBundleSave:
     def test_student_map_json_valid(self, aggregator: EmbeddingAggregator) -> None:
         """student_map.json should be valid envelope JSON."""
         embeddings = [_make_embedding(0)]
-        aggregator.add_student("STU001", "Test", "22CS001", "CSE", 2, "A", "", False, embeddings, 0.9)
+        aggregator.add_student(
+            "STU001", "Test", "22CS001", "CSE", 2, "A", "", False, embeddings, 0.9
+        )
 
         with tempfile.TemporaryDirectory() as tmpdir:
             aggregator.save_bundle(tmpdir)
@@ -164,7 +174,9 @@ class TestBundleSave:
     def test_manifest_has_checksums(self, aggregator: EmbeddingAggregator) -> None:
         """Manifest should contain SHA-256 checksums of index and map."""
         embeddings = [_make_embedding(0)]
-        aggregator.add_student("STU001", "Test", "22CS001", "CSE", 2, "A", "", False, embeddings, 0.9)
+        aggregator.add_student(
+            "STU001", "Test", "22CS001", "CSE", 2, "A", "", False, embeddings, 0.9
+        )
 
         with tempfile.TemporaryDirectory() as tmpdir:
             aggregator.save_bundle(tmpdir)
@@ -180,7 +192,9 @@ class TestBundleSave:
         import faiss
 
         embeddings = [_make_embedding(i) for i in range(5)]
-        aggregator.add_student("STU001", "Test", "22CS001", "CSE", 2, "A", "", True, embeddings, 0.9)
+        aggregator.add_student(
+            "STU001", "Test", "22CS001", "CSE", 2, "A", "", True, embeddings, 0.9
+        )
 
         with tempfile.TemporaryDirectory() as tmpdir:
             aggregator.save_bundle(tmpdir)
@@ -194,15 +208,14 @@ class TestBundleSave:
             _distances, indices = loaded_index.search(query, 1)
             assert indices[0][0] == 0
 
-
-    def test_single_embedding_preserved(
-        self, aggregator: EmbeddingAggregator
-    ) -> None:
+    def test_single_embedding_preserved(self, aggregator: EmbeddingAggregator) -> None:
         """With only 1 embedding, the final should be the embedding itself."""
         import faiss
 
         emb = _make_embedding(42)
-        aggregator.add_student("STU001", "Test", "22CS001", "CSE", 2, "A", "", False, [emb], 0.9)
+        aggregator.add_student(
+            "STU001", "Test", "22CS001", "CSE", 2, "A", "", False, [emb], 0.9
+        )
 
         with tempfile.TemporaryDirectory() as tmpdir:
             aggregator.save_bundle(tmpdir)
@@ -220,7 +233,9 @@ class TestBundleSave:
         import faiss
 
         embeddings = [_make_embedding(i) for i in range(10)]
-        aggregator.add_student("STU001", "Test", "22CS001", "CSE", 2, "A", "", True, embeddings, 0.9)
+        aggregator.add_student(
+            "STU001", "Test", "22CS001", "CSE", 2, "A", "", True, embeddings, 0.9
+        )
 
         with tempfile.TemporaryDirectory() as tmpdir:
             aggregator.save_bundle(tmpdir)

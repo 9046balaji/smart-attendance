@@ -16,15 +16,14 @@ import pytest
 
 try:
     import faiss
+
     _FAISS_AVAILABLE = True
 except ImportError:
     _FAISS_AVAILABLE = False
 
 
 # Skip all tests if faiss is not available
-pytestmark = pytest.mark.skipif(
-    not _FAISS_AVAILABLE, reason="faiss not installed"
-)
+pytestmark = pytest.mark.skipif(not _FAISS_AVAILABLE, reason="faiss not installed")
 
 
 class TestEdgeNodeCompatibility:
@@ -143,15 +142,29 @@ class TestReportGeneration:
         from utils.report_generator import generate_enrollment_report
 
         stats = [
-            {"student_id": "STU001", "name": "A", "roll_number": "R1",
-             "variant_count": 25, "quality_score": 0.9},
-            {"student_id": "STU002", "name": "B", "roll_number": "R2",
-             "variant_count": 8, "quality_score": 0.85},  # flagged
+            {
+                "student_id": "STU001",
+                "name": "A",
+                "roll_number": "R1",
+                "variant_count": 25,
+                "quality_score": 0.9,
+            },
+            {
+                "student_id": "STU002",
+                "name": "B",
+                "roll_number": "R2",
+                "variant_count": 8,
+                "quality_score": 0.85,
+            },  # flagged
         ]
         pipeline_stats = {
-            "total": 2, "enrolled": 2, "failed_detection": 0,
-            "low_variant_count": 1, "total_variants_accepted": 33,
-            "total_variants_rejected": 5, "duration_seconds": 10.5,
+            "total": 2,
+            "enrolled": 2,
+            "failed_detection": 0,
+            "low_variant_count": 1,
+            "total_variants_accepted": 33,
+            "total_variants_rejected": 5,
+            "duration_seconds": 10.5,
         }
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -188,15 +201,17 @@ class TestCSVParsing:
                         "photo_path",
                     ]
                 )
-                writer.writerow([
-                    "STU001",
-                    "Test User",
-                    "22CS001",
-                    "CSE",
-                    "2",
-                    "A",
-                    "photo.jpg",
-                ])
+                writer.writerow(
+                    [
+                        "STU001",
+                        "Test User",
+                        "22CS001",
+                        "CSE",
+                        "2",
+                        "A",
+                        "photo.jpg",
+                    ]
+                )
 
             students = list(load_student_csv(csv_path))
             assert len(students) == 1
@@ -214,7 +229,9 @@ class TestCSVParsing:
             csv_path = os.path.join(tmpdir, "bad.csv")
             with open(csv_path, "w", newline="") as f:
                 writer = csv.writer(f)
-                writer.writerow(["name", "roll_number"])  # missing student_id, photo_path
+                writer.writerow(
+                    ["name", "roll_number"]
+                )  # missing student_id, photo_path
                 writer.writerow(["Test", "22CS001"])
 
             with pytest.raises(ValueError, match=r"required columns"):

@@ -6,8 +6,10 @@ from smolagents import Tool
 # Tool 12: Enrollment Status
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class GetEnrollmentStatusTool(Tool):
     """Check enrollment status and statistics."""
+
     name = "get_enrollment_status"
     description = """Get the current enrollment status and statistics.
     Shows total students enrolled, by section, and index health.
@@ -31,7 +33,9 @@ class GetEnrollmentStatusTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, index_path: str = "", map_path: str = "", section: str = "") -> str:
+    def forward(
+        self, index_path: str = "", map_path: str = "", section: str = ""
+    ) -> str:
         index_path = index_path or "data/faiss_index.bin"
         map_path = map_path or "data/student_map.json"
         section = section or ""
@@ -63,7 +67,9 @@ class GetEnrollmentStatusTool(Tool):
 
                 for s in students:
                     sec = s.get("section", "Unknown")
-                    branch = s.get("branch", sec.split("-")[0] if "-" in sec else "Unknown")
+                    branch = s.get(
+                        "branch", sec.split("-")[0] if "-" in sec else "Unknown"
+                    )
 
                     stats["by_section"][sec] = stats["by_section"].get(sec, 0) + 1
                     stats["by_branch"][branch] = stats["by_branch"].get(branch, 0) + 1
@@ -95,7 +101,9 @@ class GetEnrollmentStatusTool(Tool):
                 for sec, count in sorted(stats["by_section"].items())[:20]:
                     report.append(f"  - {sec}: {count}")
                 if len(stats["by_section"]) > 20:
-                    report.append(f"  - ... and {len(stats['by_section']) - 20} more sections")
+                    report.append(
+                        f"  - ... and {len(stats['by_section']) - 20} more sections"
+                    )
 
             if stats["by_branch"]:
                 report.append("")
@@ -105,13 +113,16 @@ class GetEnrollmentStatusTool(Tool):
 
         # Health check
         report.append("")
-        if stats["total_vectors"] == stats["total_students"] and stats["total_students"] > 0:
+        if (
+            stats["total_vectors"] == stats["total_students"]
+            and stats["total_students"] > 0
+        ):
             report.append("[HEALTHY] Index and map are synchronized")
         elif stats["total_vectors"] != stats["total_students"]:
-            report.append(f"[WARNING] Index/map mismatch: {stats['total_vectors']} vectors vs {stats['total_students']} students")
+            report.append(
+                f"[WARNING] Index/map mismatch: {stats['total_vectors']} vectors vs {stats['total_students']} students"
+            )
         else:
             report.append("[EMPTY] No students enrolled yet")
 
         return "\n".join(report)
-
-

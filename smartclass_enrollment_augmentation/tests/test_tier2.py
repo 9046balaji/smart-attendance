@@ -55,9 +55,7 @@ class TestTier2BasicBehavior:
         for name, img in variants:
             assert img.dtype == np.uint8, f"{name}: dtype {img.dtype}"
 
-    def test_minimum_variants_without_mediapipe(
-        self, sample_face: np.ndarray
-    ) -> None:
+    def test_minimum_variants_without_mediapipe(self, sample_face: np.ndarray) -> None:
         """Even without MediaPipe, should produce illumination + occlusion + distance + roll."""
         synth = Tier2PoseSynthesizer(random_seed=42)
         variants = synth.augment(sample_face)
@@ -151,15 +149,11 @@ class TestTier2Distance:
 class TestTier2InputValidation:
     """Test input validation."""
 
-    def test_rejects_wrong_shape(
-        self, synthesizer: Tier2PoseSynthesizer
-    ) -> None:
+    def test_rejects_wrong_shape(self, synthesizer: Tier2PoseSynthesizer) -> None:
         wrong = np.zeros((64, 64, 3), dtype=np.uint8)
         with pytest.raises(ValueError):
             synthesizer.augment(wrong)
 
-    def test_rejects_none_input(
-        self, synthesizer: Tier2PoseSynthesizer
-    ) -> None:
+    def test_rejects_none_input(self, synthesizer: Tier2PoseSynthesizer) -> None:
         with pytest.raises(ValueError):
             synthesizer.augment(None)

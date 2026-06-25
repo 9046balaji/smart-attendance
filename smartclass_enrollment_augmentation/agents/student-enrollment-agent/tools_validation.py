@@ -9,17 +9,16 @@ from smolagents import Tool
 # Tool 2: CSV Validation
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class ValidateCSVFormatTool(Tool):
     """Validate CSV file format before import."""
+
     name = "validate_csv_format"
     description = """Validate that a CSV file has the correct format for student import.
     Checks: file exists, readable, has required columns, no duplicate IDs, valid data types.
     Returns detailed validation report."""
     inputs = {
-        "file_path": {
-            "type": "string",
-            "description": "Path to CSV file to validate."
-        },
+        "file_path": {"type": "string", "description": "Path to CSV file to validate."},
         "check_duplicates_against": {
             "type": "string",
             "description": "Optional path to existing student database or FAISS map to check for duplicate IDs.",
@@ -45,11 +44,11 @@ class ValidateCSVFormatTool(Tool):
 
         # Read and parse
         try:
-            with open(file_path, encoding='utf-8', errors='ignore') as f:
+            with open(file_path, encoding="utf-8", errors="ignore") as f:
                 content = f.read()
-                stats["total_lines"] = content.count('\n') + 1
+                stats["total_lines"] = content.count("\n") + 1
 
-            with open(file_path, encoding='utf-8', errors='ignore') as f:
+            with open(file_path, encoding="utf-8", errors="ignore") as f:
                 reader = csv.DictReader(f)
                 columns = reader.fieldnames or []
                 rows = list(reader)
@@ -121,17 +120,16 @@ class ValidateCSVFormatTool(Tool):
 # Tool 10: Enrollment Verification
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class VerifyEnrollmentTool(Tool):
     """Verify enrollment by testing recognition on the enrolled photo."""
+
     name = "verify_enrollment"
     description = """Verify that a newly enrolled student can be correctly recognized.
     Tests the embedding against the FAISS index and confirms the top match is the same student.
     Returns verification status with confidence score."""
     inputs = {
-        "student_id": {
-            "type": "string",
-            "description": "Student ID to verify."
-        },
+        "student_id": {"type": "string", "description": "Student ID to verify."},
         "test_photo_path": {
             "type": "string",
             "description": "Path to a test photo (can be the original enrollment photo).",
@@ -155,7 +153,14 @@ class VerifyEnrollmentTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, student_id: str, test_photo_path: str = "", embedding_path: str = "", index_path: str = "", map_path: str = "") -> str:
+    def forward(
+        self,
+        student_id: str,
+        test_photo_path: str = "",
+        embedding_path: str = "",
+        index_path: str = "",
+        map_path: str = "",
+    ) -> str:
         try:
             if not student_id:
                 raise ValueError("[FAIL] Student ID is required")
@@ -193,7 +198,9 @@ class VerifyEnrollmentTool(Tool):
                 embedding = np.load(embedding_path)
             elif test_photo_path and os.path.exists(test_photo_path):
                 # Would need to run full pipeline - simplified here
-                raise ValueError("[WARN] Direct photo testing requires full pipeline. Provide embedding_path.")
+                raise ValueError(
+                    "[WARN] Direct photo testing requires full pipeline. Provide embedding_path."
+                )
             else:
                 # Use the embedding from the index
                 embedding = index.reconstruct(student_idx)
@@ -218,7 +225,9 @@ class VerifyEnrollmentTool(Tool):
 
             # Check if correct
             is_correct = top_match_id == student_id
-            status = "[SUCCESS] VERIFIED" if is_correct else "[FAIL] VERIFICATION FAILED"
+            status = (
+                "[SUCCESS] VERIFIED" if is_correct else "[FAIL] VERIFICATION FAILED"
+            )
 
             return (
                 f"{status}\n\n"
@@ -226,13 +235,18 @@ class VerifyEnrollmentTool(Tool):
                 f"- Top match: {top_match_id} ({top_match_name})\n"
                 f"- Similarity score: {top_match_score:.4f}\n"
                 f"- Match: {'Correct' if is_correct else 'INCORRECT'}\n\n"
-                f"All top {k} matches:\n" +
-                "\n".join([f"  {i+1}. {students[int(idx)].get('id', '?')} (score: {dist:.4f})" 
-                          for i, (idx, dist) in enumerate(zip(indices[0], distances[0], strict=False)) if int(idx) < len(students)])
+                f"All top {k} matches:\n"
+                + "\n".join(
+                    [
+                        f"  {i+1}. {students[int(idx)].get('id', '?')} (score: {dist:.4f})"
+                        for i, (idx, dist) in enumerate(
+                            zip(indices[0], distances[0], strict=False)
+                        )
+                        if int(idx) < len(students)
+                    ]
+                )
             )
         except ValueError as e:
             return str(e)
         except Exception as e:
             return f"Error verifying enrollment: {e!s}"
-
-

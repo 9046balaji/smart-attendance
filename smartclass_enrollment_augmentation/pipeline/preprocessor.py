@@ -11,6 +11,7 @@ consistent with the edge pipeline's SCRFD model.
 
 import logging
 import os
+
 # Workaround for OpenMP multiple runtime conflict caused by insightface on Windows.
 # Only needed on Windows where NumPy and InsightFace may ship conflicting OpenMP runtimes.
 import platform

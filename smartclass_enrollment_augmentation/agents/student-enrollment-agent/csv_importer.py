@@ -16,6 +16,7 @@ from datetime import datetime
 @dataclass
 class StudentRecord:
     """Student record from CSV."""
+
     student_id: str
     name: str
     branch: str
@@ -31,6 +32,7 @@ class StudentRecord:
 @dataclass
 class ImportResult:
     """Result of CSV import operation."""
+
     success: bool
     total_rows: int
     valid_students: int
@@ -43,7 +45,7 @@ class ImportResult:
 class CSVImporter:
     """
     CSV importer for bulk student enrollment.
-    
+
     Expected CSV format:
     - Student_ID (required)
     - Name (required)
@@ -55,53 +57,53 @@ class CSVImporter:
     - Semester (optional)
     - Year (optional)
     """
-    
+
     REQUIRED_COLUMNS = ["Student_ID", "Name", "Branch", "Section"]
     OPTIONAL_COLUMNS = ["Roll_Number", "Email", "Phone", "Semester", "Year"]
-    
+
     def __init__(self):
         """Initialize CSV importer."""
         pass
-    
+
     def validate_format(self, file_path: str) -> tuple[bool, list[str]]:
         """
         Validate CSV file format.
-        
+
         Args:
             file_path: Path to CSV file
-            
+
         Returns:
             Tuple of (is_valid, error_messages)
         """
         errors = []
-        
+
         if not os.path.exists(file_path):
             return False, [f"File not found: {file_path}"]
-        
-        if not file_path.lower().endswith('.csv'):
+
+        if not file_path.lower().endswith(".csv"):
             errors.append("File must have .csv extension")
-        
+
         try:
-            with open(file_path, encoding='utf-8', errors='ignore') as f:
+            with open(file_path, encoding="utf-8", errors="ignore") as f:
                 reader = csv.DictReader(f)
                 columns = reader.fieldnames or []
-                
+
                 # Check required columns
                 missing = [col for col in self.REQUIRED_COLUMNS if col not in columns]
                 if missing:
                     errors.append(f"Missing required columns: {', '.join(missing)}")
-                
+
                 # Check if file is empty
                 try:
                     next(reader)
                 except StopIteration:
                     errors.append("CSV file is empty (no data rows)")
-        
+
         except Exception as e:
             errors.append(f"Error reading CSV: {e!s}")
-        
+
         return len(errors) == 0, errors
-    
+
     def import_csv(
         self,
         file_path: str,
@@ -110,12 +112,12 @@ class CSVImporter:
     ) -> ImportResult:
         """
         Import students from CSV file.
-        
+
         Args:
             file_path: Path to CSV file
             check_duplicates: Check for duplicate Student_IDs
             existing_ids: Set of existing student IDs to check against
-            
+
         Returns:
             ImportResult with students and validation info
         """
@@ -131,68 +133,70 @@ class CSVImporter:
                 students=[],
                 file_path=file_path,
             )
-        
+
         students = []
         errors = []
         warnings = []
         seen_ids = set()
-        
+
         if existing_ids is None:
             existing_ids = set()
-        
+
         try:
-            with open(file_path, encoding='utf-8', errors='ignore') as f:
+            with open(file_path, encoding="utf-8", errors="ignore") as f:
                 reader = csv.DictReader(f)
                 rows = list(reader)
                 total_rows = len(rows)
-                
+
                 for i, row in enumerate(rows, start=2):  # Start at 2 (header is row 1)
                     # Extract and validate required fields
                     student_id = row.get("Student_ID", "").strip()
                     name = row.get("Name", "").strip()
                     branch = row.get("Branch", "").strip()
                     section = row.get("Section", "").strip()
-                    
+
                     # Validate required fields
                     if not student_id:
                         errors.append(f"Row {i}: Missing Student_ID")
                         continue
-                    
+
                     if not name:
                         errors.append(f"Row {i} ({student_id}): Missing Name")
                         continue
-                    
+
                     if not branch:
                         errors.append(f"Row {i} ({student_id}): Missing Branch")
                         continue
-                    
+
                     if not section:
                         errors.append(f"Row {i} ({student_id}): Missing Section")
                         continue
-                    
+
                     # Check for duplicates within file
                     if check_duplicates and student_id in seen_ids:
                         errors.append(f"Row {i}: Duplicate Student_ID '{student_id}'")
                         continue
-                    
+
                     # Check against existing IDs
                     if student_id in existing_ids:
-                        warnings.append(f"Row {i}: Student_ID '{student_id}' already exists in database")
+                        warnings.append(
+                            f"Row {i}: Student_ID '{student_id}' already exists in database"
+                        )
                         continue
-                    
+
                     seen_ids.add(student_id)
-                    
+
                     # Extract optional fields
                     roll_number = row.get("Roll_Number", "").strip() or None
                     email = row.get("Email", "").strip() or None
                     phone = row.get("Phone", "").strip() or None
                     semester = row.get("Semester", "").strip() or None
                     year = row.get("Year", "").strip() or None
-                    
+
                     # Validate email format (basic)
                     if email and "@" not in email:
                         warnings.append(f"Row {i} ({student_id}): Invalid email format")
-                    
+
                     # Create student record
                     student = StudentRecord(
                         student_id=student_id,
@@ -206,9 +210,9 @@ class CSVImporter:
                         year=year,
                         row_number=i,
                     )
-                    
+
                     students.append(student)
-                
+
                 return ImportResult(
                     success=len(errors) == 0,
                     total_rows=total_rows,
@@ -218,7 +222,7 @@ class CSVImporter:
                     students=students,
                     file_path=file_path,
                 )
-        
+
         except Exception as e:
             return ImportResult(
                 success=False,
@@ -229,30 +233,30 @@ class CSVImporter:
                 students=[],
                 file_path=file_path,
             )
-    
+
     def get_existing_ids(self, student_map_path: str = "data/student_map.json") -> set:
         """
         Get existing student IDs from FAISS student map.
-        
+
         Args:
             student_map_path: Path to student map JSON
-            
+
         Returns:
             Set of existing student IDs
         """
         if not os.path.exists(student_map_path):
             return set()
-        
+
         try:
             with open(student_map_path) as f:
                 student_map = json.load(f)
-            
+
             students = student_map.get("students", [])
             return {s.get("id") for s in students if s.get("id")}
-        
+
         except Exception:
             return set()
-    
+
     def export_to_json(
         self,
         students: list[StudentRecord],
@@ -260,11 +264,11 @@ class CSVImporter:
     ) -> bool:
         """
         Export student records to JSON format.
-        
+
         Args:
             students: List of student records
             output_path: Output JSON file path
-            
+
         Returns:
             True if successful
         """
@@ -285,24 +289,24 @@ class CSVImporter:
                         "year": s.year,
                     }
                     for s in students
-                ]
+                ],
             }
-            
-            with open(output_path, 'w') as f:
+
+            with open(output_path, "w") as f:
                 json.dump(data, f, indent=2)
-            
+
             return True
-        
+
         except Exception:
             return False
-    
+
     def get_statistics(self, students: list[StudentRecord]) -> dict:
         """
         Get statistics about imported students.
-        
+
         Args:
             students: List of student records
-            
+
         Returns:
             Dict with statistics
         """
@@ -315,18 +319,24 @@ class CSVImporter:
             "with_phone": 0,
             "with_roll_number": 0,
         }
-        
+
         for student in students:
             # By branch
-            stats["by_branch"][student.branch] = stats["by_branch"].get(student.branch, 0) + 1
-            
+            stats["by_branch"][student.branch] = (
+                stats["by_branch"].get(student.branch, 0) + 1
+            )
+
             # By section
-            stats["by_section"][student.section] = stats["by_section"].get(student.section, 0) + 1
-            
+            stats["by_section"][student.section] = (
+                stats["by_section"].get(student.section, 0) + 1
+            )
+
             # By year
             if student.year:
-                stats["by_year"][student.year] = stats["by_year"].get(student.year, 0) + 1
-            
+                stats["by_year"][student.year] = (
+                    stats["by_year"].get(student.year, 0) + 1
+                )
+
             # Optional fields
             if student.email:
                 stats["with_email"] += 1
@@ -334,16 +344,16 @@ class CSVImporter:
                 stats["with_phone"] += 1
             if student.roll_number:
                 stats["with_roll_number"] += 1
-        
+
         return stats
-    
+
     def generate_report(self, result: ImportResult) -> str:
         """
         Generate a human-readable import report.
-        
+
         Args:
             result: ImportResult from import operation
-            
+
         Returns:
             Formatted report string
         """
@@ -362,7 +372,7 @@ class CSVImporter:
             f"  - Warnings: {len(result.warnings)}",
             "",
         ]
-        
+
         if result.errors:
             lines.append("Errors:")
             for error in result.errors[:20]:  # Limit to first 20
@@ -370,7 +380,7 @@ class CSVImporter:
             if len(result.errors) > 20:
                 lines.append(f"  - ... and {len(result.errors) - 20} more errors")
             lines.append("")
-        
+
         if result.warnings:
             lines.append("Warnings:")
             for warning in result.warnings[:20]:
@@ -378,36 +388,40 @@ class CSVImporter:
             if len(result.warnings) > 20:
                 lines.append(f"  - ... and {len(result.warnings) - 20} more warnings")
             lines.append("")
-        
+
         if result.students:
             stats = self.get_statistics(result.students)
             lines.append("Statistics:")
             lines.append(f"  - Total students: {stats['total']}")
             lines.append("")
-            
+
             lines.append("  By Branch:")
             for branch, count in sorted(stats["by_branch"].items()):
                 lines.append(f"    - {branch}: {count}")
             lines.append("")
-            
+
             lines.append("  By Section:")
             for section, count in sorted(stats["by_section"].items())[:10]:
                 lines.append(f"    - {section}: {count}")
             if len(stats["by_section"]) > 10:
-                lines.append(f"    - ... and {len(stats['by_section']) - 10} more sections")
+                lines.append(
+                    f"    - ... and {len(stats['by_section']) - 10} more sections"
+                )
             lines.append("")
-            
+
             lines.append("  Optional Fields:")
             lines.append(f"    - With email: {stats['with_email']}")
             lines.append(f"    - With phone: {stats['with_phone']}")
             lines.append(f"    - With roll number: {stats['with_roll_number']}")
             lines.append("")
-            
+
             lines.append("Sample Students (first 5):")
             for student in result.students[:5]:
-                lines.append(f"  - {student.student_id}: {student.name} ({student.branch}-{student.section})")
-        
+                lines.append(
+                    f"  - {student.student_id}: {student.name} ({student.branch}-{student.section})"
+                )
+
         lines.append("")
         lines.append("=" * 60)
-        
+
         return "\n".join(lines)

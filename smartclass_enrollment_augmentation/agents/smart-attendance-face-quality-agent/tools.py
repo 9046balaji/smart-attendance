@@ -12,6 +12,7 @@ from smolagents import Tool
 
 class FaceDetectionTool(Tool):
     """Detects faces in an image using OpenCV Haar cascades + DNN fallback."""
+
     name = "detect_faces"
     description = (
         "Detects faces in the student photo. Returns number of faces found, "
@@ -21,23 +22,25 @@ class FaceDetectionTool(Tool):
     inputs = {
         "image": {
             "type": "image",
-            "description": "Student photo to analyze for face detection."
+            "description": "Student photo to analyze for face detection.",
         }
     }
     output_type = "string"
 
     def setup(self):
         import cv2
+
         self.cv2 = cv2
         self.face_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
         )
 
     def forward(self, image: Image.Image) -> str:
         import cv2
-        if not hasattr(self, 'face_cascade'):
+
+        if not hasattr(self, "face_cascade"):
             self.setup()
-        img_array = np.array(image.convert('RGB'))
+        img_array = np.array(image.convert("RGB"))
         gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
         h, w = gray.shape
 
@@ -70,11 +73,15 @@ class FaceDetectionTool(Tool):
 
         issues = []
         if face_area_ratio < 0.04:
-            issues.append("Face is too small (less than 4% of image). Please move closer to the camera.")
+            issues.append(
+                "Face is too small (less than 4% of image). Please move closer to the camera."
+            )
         if face_area_ratio > 0.85:
             issues.append("Face is too close/cropped. Please move back slightly.")
         if center_x < 0.2 or center_x > 0.8:
-            issues.append("Face is not centered horizontally. Please center your face in the frame.")
+            issues.append(
+                "Face is not centered horizontally. Please center your face in the frame."
+            )
         if center_y < 0.15 or center_y > 0.75:
             issues.append("Face is not centered vertically.")
 
@@ -97,6 +104,7 @@ class FaceDetectionTool(Tool):
 
 class BlurDetectionTool(Tool):
     """Checks if an image is blurry using Laplacian variance."""
+
     name = "check_blur"
     description = (
         "Checks if the student photo is blurry or sharp enough for face recognition. "
@@ -105,22 +113,19 @@ class BlurDetectionTool(Tool):
     inputs = {
         "image": {
             "type": "image",
-            "description": "Student photo to check for blur/sharpness."
+            "description": "Student photo to check for blur/sharpness.",
         }
     }
     output_type = "string"
 
     def forward(self, image: Image.Image) -> str:
-        gray = np.array(image.convert('L'), dtype=np.float64)
+        gray = np.array(image.convert("L"), dtype=np.float64)
 
-        laplacian = np.array([
-            [0, 1, 0],
-            [1, -4, 1],
-            [0, 1, 0]
-        ], dtype=np.float64)
+        laplacian = np.array([[0, 1, 0], [1, -4, 1], [0, 1, 0]], dtype=np.float64)
 
         from scipy.signal import convolve2d
-        lap = convolve2d(gray, laplacian, mode='valid')
+
+        lap = convolve2d(gray, laplacian, mode="valid")
         variance = float(lap.var())
 
         if variance < 50:
@@ -148,6 +153,7 @@ class BlurDetectionTool(Tool):
 
 class BrightnessCheckTool(Tool):
     """Checks image brightness and contrast for face recognition suitability."""
+
     name = "check_lighting"
     description = (
         "Checks the lighting conditions of the student photo - brightness, contrast, "
@@ -156,13 +162,13 @@ class BrightnessCheckTool(Tool):
     inputs = {
         "image": {
             "type": "image",
-            "description": "Student photo to check for lighting quality."
+            "description": "Student photo to check for lighting quality.",
         }
     }
     output_type = "string"
 
     def forward(self, image: Image.Image) -> str:
-        gray = np.array(image.convert('L'))
+        gray = np.array(image.convert("L"))
         avg_brightness = float(gray.mean())
         std_brightness = float(gray.std())
 
@@ -172,20 +178,32 @@ class BrightnessCheckTool(Tool):
 
         issues = []
         if avg_brightness < 50:
-            issues.append("TOO_DARK: Average brightness is very low. Use better lighting or move to a well-lit area.")
+            issues.append(
+                "TOO_DARK: Average brightness is very low. Use better lighting or move to a well-lit area."
+            )
         elif avg_brightness < 80:
-            issues.append("SLIGHTLY_DARK: Image could use more light. Try facing a window or light source.")
+            issues.append(
+                "SLIGHTLY_DARK: Image could use more light. Try facing a window or light source."
+            )
 
         if avg_brightness > 220:
-            issues.append("OVEREXPOSED: Image is too bright/washed out. Avoid direct sunlight or flash reflecting on face.")
+            issues.append(
+                "OVEREXPOSED: Image is too bright/washed out. Avoid direct sunlight or flash reflecting on face."
+            )
         elif avg_brightness > 200:
-            issues.append("SLIGHTLY_BRIGHT: Image is a bit bright. Move away from direct light behind you.")
+            issues.append(
+                "SLIGHTLY_BRIGHT: Image is a bit bright. Move away from direct light behind you."
+            )
 
         if std_brightness < 25:
-            issues.append("LOW_CONTRAST: Image has very low contrast. Ensure even, diffused lighting on your face.")
+            issues.append(
+                "LOW_CONTRAST: Image has very low contrast. Ensure even, diffused lighting on your face."
+            )
 
         if dark_pixels > 0.4:
-            issues.append("SHADOWS: Large dark areas detected. Ensure even lighting without strong shadows on face.")
+            issues.append(
+                "SHADOWS: Large dark areas detected. Ensure even lighting without strong shadows on face."
+            )
 
         if bright_pixels > 0.4:
             issues.append("HIGHLIGHTS: Large overexposed areas. Reduce backlighting.")
@@ -211,6 +229,7 @@ class BrightnessCheckTool(Tool):
 
 class PoseEstimationTool(Tool):
     """Estimates head pose from facial landmarks to check if face is frontal."""
+
     name = "check_pose"
     description = (
         "Estimates the head pose (yaw, pitch) from facial landmarks. "
@@ -220,27 +239,29 @@ class PoseEstimationTool(Tool):
     inputs = {
         "image": {
             "type": "image",
-            "description": "Student photo to check for head pose/angle."
+            "description": "Student photo to check for head pose/angle.",
         }
     }
     output_type = "string"
 
     def setup(self):
         import cv2
+
         self.cv2 = cv2
         self.face_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
         )
         self.eye_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_eye.xml'
+            cv2.data.haarcascades + "haarcascade_eye.xml"
         )
 
     def forward(self, image: Image.Image) -> str:
         import cv2
-        if not hasattr(self, 'face_cascade'):
+
+        if not hasattr(self, "face_cascade"):
             self.setup()
 
-        img_array = np.array(image.convert('RGB'))
+        img_array = np.array(image.convert("RGB"))
         gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
         _h, _w = gray.shape
 
@@ -249,7 +270,7 @@ class PoseEstimationTool(Tool):
             return "RESULT: CANNOT_ASSESS\nStatus: SKIP\nReason: No face detected for pose estimation."
 
         x, y, fw, fh = faces[0]
-        face_roi = gray[y:y+fh, x:x+fw]
+        face_roi = gray[y : y + fh, x : x + fw]
 
         eyes = self.eye_cascade.detectMultiScale(face_roi, 1.1, 5, minSize=(20, 20))
 
@@ -280,15 +301,23 @@ class PoseEstimationTool(Tool):
 
         left_space = le_cx
         right_space = 1.0 - re_cx
-        symmetry_ratio = min(left_space, right_space) / (max(left_space, right_space) + 1e-5)
+        symmetry_ratio = min(left_space, right_space) / (
+            max(left_space, right_space) + 1e-5
+        )
 
         issues = []
         if yaw_deviation > 0.12:
-            issues.append(f"Head appears turned to one side (yaw deviation: {yaw_deviation:.2f}). Please face the camera directly.")
+            issues.append(
+                f"Head appears turned to one side (yaw deviation: {yaw_deviation:.2f}). Please face the camera directly."
+            )
         if abs(roll_angle) > 15:
-            issues.append(f"Head is tilted (roll: {roll_angle:.1f} degrees). Please keep your head straight/level.")
+            issues.append(
+                f"Head is tilted (roll: {roll_angle:.1f} degrees). Please keep your head straight/level."
+            )
         if symmetry_ratio < 0.4:
-            issues.append("Face appears asymmetric in frame - may indicate significant head turn.")
+            issues.append(
+                "Face appears asymmetric in frame - may indicate significant head turn."
+            )
 
         if not issues:
             return (
@@ -300,7 +329,11 @@ class PoseEstimationTool(Tool):
                 f"Assessment: Good frontal pose - suitable for face recognition enrollment."
             )
         else:
-            severity = "REJECT" if yaw_deviation > 0.2 or abs(roll_angle) > 25 else "NEEDS_IMPROVEMENT"
+            severity = (
+                "REJECT"
+                if yaw_deviation > 0.2 or abs(roll_angle) > 25
+                else "NEEDS_IMPROVEMENT"
+            )
             return (
                 f"RESULT: NON_FRONTAL_POSE\n"
                 f"Status: {severity}\n"
@@ -311,6 +344,7 @@ class PoseEstimationTool(Tool):
 
 class OcclusionCheckTool(Tool):
     """Checks for face occlusions like masks, sunglasses, hands covering face."""
+
     name = "check_occlusion"
     description = (
         "Checks if the face is partially occluded by objects like sunglasses, masks, "
@@ -320,30 +354,32 @@ class OcclusionCheckTool(Tool):
     inputs = {
         "image": {
             "type": "image",
-            "description": "Student photo to check for face occlusions."
+            "description": "Student photo to check for face occlusions.",
         }
     }
     output_type = "string"
 
     def setup(self):
         import cv2
+
         self.cv2 = cv2
         self.face_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
         )
         self.eye_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_eye.xml'
+            cv2.data.haarcascades + "haarcascade_eye.xml"
         )
         self.mouth_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_smile.xml'
+            cv2.data.haarcascades + "haarcascade_smile.xml"
         )
 
     def forward(self, image: Image.Image) -> str:
         import cv2
-        if not hasattr(self, 'face_cascade'):
+
+        if not hasattr(self, "face_cascade"):
             self.setup()
 
-        img_array = np.array(image.convert('RGB'))
+        img_array = np.array(image.convert("RGB"))
         gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
 
         faces = self.face_cascade.detectMultiScale(gray, 1.05, 6, minSize=(80, 80))
@@ -351,23 +387,31 @@ class OcclusionCheckTool(Tool):
             return "RESULT: CANNOT_ASSESS\nStatus: SKIP\nReason: No face detected."
 
         x, y, fw, fh = faces[0]
-        face_roi = gray[y:y+fh, x:x+fw]
+        face_roi = gray[y : y + fh, x : x + fw]
 
-        upper_face = face_roi[:fh//2, :]
+        upper_face = face_roi[: fh // 2, :]
         eyes = self.eye_cascade.detectMultiScale(upper_face, 1.1, 5, minSize=(15, 15))
 
-        lower_face = face_roi[fh//2:, :]
-        mouth = self.mouth_cascade.detectMultiScale(lower_face, 1.7, 20, minSize=(25, 15))
+        lower_face = face_roi[fh // 2 :, :]
+        mouth = self.mouth_cascade.detectMultiScale(
+            lower_face, 1.7, 20, minSize=(25, 15)
+        )
 
         face_std = float(face_roi.std())
 
         issues = []
         if len(eyes) < 2:
-            issues.append("Eyes may be occluded (sunglasses, hair, or looking away). Both eyes must be clearly visible.")
+            issues.append(
+                "Eyes may be occluded (sunglasses, hair, or looking away). Both eyes must be clearly visible."
+            )
         if len(mouth) == 0:
-            issues.append("Lower face region unclear - possible mask or hand covering mouth area.")
+            issues.append(
+                "Lower face region unclear - possible mask or hand covering mouth area."
+            )
         if face_std < 20:
-            issues.append("Very low variation in face region - possible uniform occlusion (mask, hand).")
+            issues.append(
+                "Very low variation in face region - possible uniform occlusion (mask, hand)."
+            )
 
         if not issues:
             return (
@@ -394,6 +438,7 @@ class OcclusionCheckTool(Tool):
 
 class ImageResolutionTool(Tool):
     """Checks if image resolution is adequate for face recognition."""
+
     name = "check_resolution"
     description = (
         "Checks the image resolution and face pixel count to ensure it meets "
@@ -401,10 +446,7 @@ class ImageResolutionTool(Tool):
         "Face recognition needs at least 112x112 pixel face area."
     )
     inputs = {
-        "image": {
-            "type": "image",
-            "description": "Student photo to check resolution."
-        }
+        "image": {"type": "image", "description": "Student photo to check resolution."}
     }
     output_type = "string"
 
@@ -414,13 +456,17 @@ class ImageResolutionTool(Tool):
         megapixels = total_pixels / 1_000_000
 
         estimated_face_pixels = int(total_pixels * 0.15)
-        estimated_face_side = int(estimated_face_pixels ** 0.5)
+        estimated_face_side = int(estimated_face_pixels**0.5)
 
         issues = []
         if w < 320 or h < 320:
-            issues.append(f"Image is too small ({w}x{h}). Minimum recommended: 640x480.")
+            issues.append(
+                f"Image is too small ({w}x{h}). Minimum recommended: 640x480."
+            )
         if total_pixels < 300_000:
-            issues.append(f"Very low resolution ({megapixels:.2f}MP). Use at least 1MP camera.")
+            issues.append(
+                f"Very low resolution ({megapixels:.2f}MP). Use at least 1MP camera."
+            )
         if estimated_face_side < 112:
             issues.append(
                 f"Estimated face resolution (~{estimated_face_side}x{estimated_face_side}px) "

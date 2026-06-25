@@ -17,20 +17,24 @@ logger = logging.getLogger(__name__)
 
 class SmartClassAPIClient:
     """HTTP client for SmartClass backend API integration."""
-    
-    def __init__(self, base_url: str | None = None, api_key: str | None = None, timeout: int = 30):
+
+    def __init__(
+        self, base_url: str | None = None, api_key: str | None = None, timeout: int = 30
+    ):
         """
         Initialize API client.
-        
+
         Args:
             base_url: Base URL of the API (default from env var)
             api_key: API key for authentication (default from env var)
             timeout: Request timeout in seconds
         """
-        self.base_url = base_url or os.environ.get("SMARTCLASS_API_URL", "http://localhost:8000")
+        self.base_url = base_url or os.environ.get(
+            "SMARTCLASS_API_URL", "http://localhost:8000"
+        )
         self.api_key = api_key or os.environ.get("SMARTCLASS_API_KEY")
         self.timeout = timeout
-        
+
         # Configure session with retries
         self.session = requests.Session()
         retry_strategy = Retry(
@@ -41,18 +45,15 @@ class SmartClassAPIClient:
         adapter = HTTPAdapter(max_retries=retry_strategy)
         self.session.mount("http://", adapter)
         self.session.mount("https://", adapter)
-        
+
         # Set default headers
-        self.session.headers.update({
-            "Content-Type": "application/json",
-            "User-Agent": "SmartClass-Agent/1.1.0"
-        })
-        
+        self.session.headers.update(
+            {"Content-Type": "application/json", "User-Agent": "SmartClass-Agent/1.1.0"}
+        )
+
         if self.api_key:
-            self.session.headers.update({
-                "Authorization": f"Bearer {self.api_key}"
-            })
-    
+            self.session.headers.update({"Authorization": f"Bearer {self.api_key}"})
+
     def health_check(self) -> dict[str, Any]:
         """Check API health status."""
         try:
@@ -61,7 +62,7 @@ class SmartClassAPIClient:
             return {"status": "healthy", "data": response.json()}
         except Exception as e:
             return {"status": "unhealthy", "error": str(e)}
-    
+
     def get_faiss_bundle(self, section_id: str) -> dict[str, Any]:
         """Download FAISS bundle for a section."""
         try:
@@ -72,8 +73,10 @@ class SmartClassAPIClient:
         except Exception as e:
             logger.error(f"Failed to get FAISS bundle for {section_id}: {e}")
             return {"success": False, "error": str(e)}
-    
-    def upload_faiss_bundle(self, section_id: str, bundle_data: bytes) -> dict[str, Any]:
+
+    def upload_faiss_bundle(
+        self, section_id: str, bundle_data: bytes
+    ) -> dict[str, Any]:
         """Upload FAISS bundle for a section."""
         try:
             url = f"{self.base_url}/api/v1/faiss/bundles/{section_id}"
@@ -84,14 +87,16 @@ class SmartClassAPIClient:
         except Exception as e:
             logger.error(f"Failed to upload FAISS bundle for {section_id}: {e}")
             return {"success": False, "error": str(e)}
-    
-    def get_students(self, section: str | None = None, limit: int = 100) -> dict[str, Any]:
+
+    def get_students(
+        self, section: str | None = None, limit: int = 100
+    ) -> dict[str, Any]:
         """Get student list from backend."""
         try:
             params = {"limit": limit}
             if section:
                 params["section"] = section
-            
+
             url = f"{self.base_url}/api/v1/students"
             response = self.session.get(url, params=params, timeout=self.timeout)
             response.raise_for_status()
@@ -99,22 +104,20 @@ class SmartClassAPIClient:
         except Exception as e:
             logger.error(f"Failed to get students: {e}")
             return {"success": False, "error": str(e)}
-    
+
     def submit_attendance_events(self, events: list) -> dict[str, Any]:
         """Submit attendance events to backend."""
         try:
             url = f"{self.base_url}/api/v1/attendance/events"
             response = self.session.post(
-                url, 
-                json={"events": events}, 
-                timeout=self.timeout
+                url, json={"events": events}, timeout=self.timeout
             )
             response.raise_for_status()
             return {"success": True, "data": response.json()}
         except Exception as e:
             logger.error(f"Failed to submit attendance events: {e}")
             return {"success": False, "error": str(e)}
-    
+
     def get_system_status(self) -> dict[str, Any]:
         """Get overall system status."""
         try:
@@ -125,7 +128,7 @@ class SmartClassAPIClient:
         except Exception as e:
             logger.error(f"Failed to get system status: {e}")
             return {"success": False, "error": str(e)}
-    
+
     def authenticate(self, username: str, password: str) -> dict[str, Any]:
         """Authenticate with the backend and get access token."""
         try:
@@ -133,18 +136,16 @@ class SmartClassAPIClient:
             response = self.session.post(
                 url,
                 json={"username": username, "password": password},
-                timeout=self.timeout
+                timeout=self.timeout,
             )
             response.raise_for_status()
             data = response.json()
-            
+
             # Update session with new token
             if "access_token" in data:
                 self.api_key = data["access_token"]
-                self.session.headers.update({
-                    "Authorization": f"Bearer {self.api_key}"
-                })
-            
+                self.session.headers.update({"Authorization": f"Bearer {self.api_key}"})
+
             return {"success": True, "data": data}
         except Exception as e:
             logger.error(f"Authentication failed: {e}")

@@ -8,8 +8,7 @@ import logging
 import os
 
 from monitoring.alerts import AlertManager
-from monitoring.dashboard import (generate_html_dashboard,
-                                  generate_json_dashboard)
+from monitoring.dashboard import generate_html_dashboard, generate_json_dashboard
 from monitoring.health import HealthMonitor
 from monitoring.metrics import MetricsCollector
 from monitoring.profiler import Profiler

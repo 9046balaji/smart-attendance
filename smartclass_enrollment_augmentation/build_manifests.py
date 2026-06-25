@@ -173,7 +173,9 @@ def process_student(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build EAP enrollment CSV from VFSTR data")
+    parser = argparse.ArgumentParser(
+        description="Build EAP enrollment CSV from VFSTR data"
+    )
     parser.add_argument(
         "--data-files",
         nargs="+",

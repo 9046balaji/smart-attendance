@@ -19,6 +19,7 @@ from hub.drift_healer import DriftHealer, DriftHealerConfig
 # FIXTURES
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 def _make_cluster(center: np.ndarray, n: int, noise_std: float = 0.02) -> list:
     """Generate n embeddings near a center point on the unit sphere."""
     rng = np.random.RandomState(42)
@@ -63,6 +64,7 @@ class MockDBManager:
 # TEST: HEALTHY STUDENT
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class TestHealthyStudent:
     """Student with tight, well-clustered embeddings."""
 
@@ -74,7 +76,9 @@ class TestHealthyStudent:
 
         db = MockDBManager({"STU001": _emb_rows_from_vectors(vectors)})
         config = DriftHealerConfig(
-            eps=0.30, min_samples=3, report_dir=str(tmp_path),
+            eps=0.30,
+            min_samples=3,
+            report_dir=str(tmp_path),
         )
         healer = DriftHealer(db_manager=db, config=config)
         result = healer.heal_section("2026/CSE/A", dry_run=True)
@@ -91,7 +95,10 @@ class TestHealthyStudent:
 
         db = MockDBManager({"STU002": _emb_rows_from_vectors(vectors)})
         config = DriftHealerConfig(
-            eps=0.30, min_samples=3, min_embeddings=5, report_dir=str(tmp_path),
+            eps=0.30,
+            min_samples=3,
+            min_embeddings=5,
+            report_dir=str(tmp_path),
         )
         healer = DriftHealer(db_manager=db, config=config)
         result = healer.heal_section("2026/CSE/A", dry_run=True)
@@ -103,6 +110,7 @@ class TestHealthyStudent:
 # ──────────────────────────────────────────────────────────────────────────────
 # TEST: DRIFTED STUDENT
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class TestDriftedStudent:
     """Student with some outlier embeddings mixed in."""
@@ -119,7 +127,9 @@ class TestDriftedStudent:
 
         db = MockDBManager({"STU003": _emb_rows_from_vectors(all_vectors)})
         config = DriftHealerConfig(
-            eps=0.30, min_samples=3, report_dir=str(tmp_path),
+            eps=0.30,
+            min_samples=3,
+            report_dir=str(tmp_path),
         )
         healer = DriftHealer(db_manager=db, config=config)
         result = healer.heal_section("2026/CSE/A", dry_run=True)
@@ -142,7 +152,9 @@ class TestDriftedStudent:
 
         db = MockDBManager({"STU004": _emb_rows_from_vectors(all_vectors)})
         config = DriftHealerConfig(
-            eps=0.30, min_samples=3, max_drift_ratio=0.40,
+            eps=0.30,
+            min_samples=3,
+            max_drift_ratio=0.40,
             report_dir=str(tmp_path),
         )
         healer = DriftHealer(db_manager=db, config=config)
@@ -156,6 +168,7 @@ class TestDriftedStudent:
 # ──────────────────────────────────────────────────────────────────────────────
 # TEST: CONFIG SENSITIVITY
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class TestConfigSensitivity:
     """Tests that DBSCAN parameters affect detection as expected."""
@@ -206,6 +219,7 @@ class TestConfigSensitivity:
 # TEST: REPORT GENERATION
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class TestReportGeneration:
     """Tests that JSONL audit reports are written correctly."""
 
@@ -239,10 +253,12 @@ class TestReportGeneration:
         c2 = np.random.randn(512).astype(np.float32)
         c2 /= np.linalg.norm(c2)
 
-        db = MockDBManager({
-            "STU_A": _emb_rows_from_vectors(_make_cluster(c1, 8)),
-            "STU_B": _emb_rows_from_vectors(_make_cluster(c2, 10)),
-        })
+        db = MockDBManager(
+            {
+                "STU_A": _emb_rows_from_vectors(_make_cluster(c1, 8)),
+                "STU_B": _emb_rows_from_vectors(_make_cluster(c2, 10)),
+            }
+        )
         config = DriftHealerConfig(report_dir=str(tmp_path))
         healer = DriftHealer(db, config)
         result = healer.heal_section("ALL", dry_run=True)

@@ -60,9 +60,11 @@ jobs:
       REGISTRY: ghcr.io
       IMAGE_NAMESPACE: ${{ github.repository_owner }}/smartclass
       DOCKER_CONFIG: /tmp/.docker
-      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD || 'staging_postgres_pw' }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://smartclass:staging_postgres_pw@localhost:5432/smartclass' }}
+      JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY || 'staging-jwt-secret-key-not-for-production' }}
+      GRAFANA_ADMIN_USER: ${{ secrets.GRAFANA_ADMIN_USER || 'admin' }}
+      GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD || 'staging_grafana_pw' }}
     
     steps:
       - name: Checkout Repository
@@ -182,7 +184,7 @@ jobs:
           retention-days: 7
 
       - name: Send Deployment Slack Notification
-        if: always()
+        if: always() && secrets.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}

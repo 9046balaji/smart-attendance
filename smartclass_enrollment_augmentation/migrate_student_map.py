@@ -15,13 +15,27 @@ from utils.bundle_migration import migrate_student_map_payload
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Migrate student_map.json to schema envelope v1")
+    parser = argparse.ArgumentParser(
+        description="Migrate student_map.json to schema envelope v1"
+    )
     parser.add_argument("--map", required=True, help="Path to student_map.json")
-    parser.add_argument("--dim", type=int, default=512, help="Embedding dimension (default 512)")
-    parser.add_argument("--model", default="w600k_mbf.onnx", help="Model name to embed in payload")
-    parser.add_argument("--output", default="", help="Output path (default: overwrite input)")
-    parser.add_argument("--backup", action="store_true", help="Create timestamped backup before overwrite")
-    parser.add_argument("--dry-run", action="store_true", help="Validate/migrate without writing file")
+    parser.add_argument(
+        "--dim", type=int, default=512, help="Embedding dimension (default 512)"
+    )
+    parser.add_argument(
+        "--model", default="w600k_mbf.onnx", help="Model name to embed in payload"
+    )
+    parser.add_argument(
+        "--output", default="", help="Output path (default: overwrite input)"
+    )
+    parser.add_argument(
+        "--backup",
+        action="store_true",
+        help="Create timestamped backup before overwrite",
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Validate/migrate without writing file"
+    )
     return parser.parse_args()
 
 

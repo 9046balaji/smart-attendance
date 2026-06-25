@@ -75,6 +75,7 @@ Examples:
     # Connect to Hub database
     try:
         from hub.database_manager import DatabaseManager
+
         db = DatabaseManager(args.db_url)
     except ImportError as e:
         print(
@@ -90,6 +91,7 @@ Examples:
     # Compile the bundle
     try:
         from edge.edge_compiler import compile_edge_bundle
+
         out_path = compile_edge_bundle(args.target, args.output, db)
         print(f"[EAP] Edge bundle compiled -> {out_path}")
     except Exception as e:

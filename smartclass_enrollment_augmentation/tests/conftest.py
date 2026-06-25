@@ -46,29 +46,29 @@ def tmp_config(tmp_path_factory) -> dict:
 
     return {
         "pipeline": {
-            "enable_tier2":             False,
-            "enable_tier3":             False,
-            "use_gpu":                  False,
-            "random_seed":              42,
-            "checkpoint_every":         50,
-            "min_valid_variants":       5,
+            "enable_tier2": False,
+            "enable_tier3": False,
+            "use_gpu": False,
+            "random_seed": 42,
+            "checkpoint_every": 50,
+            "min_valid_variants": 5,
             "identity_check_threshold": 0.35,
         },
         "models": {
-            "detector":   "models/scrfd_2.5g_bnkps.onnx",
+            "detector": "models/scrfd_2.5g_bnkps.onnx",
             "recognizer": "models/w600k_mbf.onnx",
         },
         "tier1": {
             "brightness_range": [0.7, 1.3],
-            "contrast_range":   [0.8, 1.2],
-            "num_variants":     10,
+            "contrast_range": [0.8, 1.2],
+            "num_variants": 10,
         },
         "tier2": {},
         "tier3": {},
         "compositor": {"enabled": False},
-        "database":   {"url": ""},
+        "database": {"url": ""},
         "logging": {
-            "log_level":      "WARNING",
+            "log_level": "WARNING",
             "audit_log_path": audit_path,
         },
     }

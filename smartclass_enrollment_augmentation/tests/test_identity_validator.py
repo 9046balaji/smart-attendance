@@ -109,9 +109,7 @@ class TestValidation:
         assert is_valid
         assert abs(sim - 1.0) < 1e-5
 
-    def test_threshold_boundary(
-        self, mock_validator: IdentityValidator
-    ) -> None:
+    def test_threshold_boundary(self, mock_validator: IdentityValidator) -> None:
         """Test threshold boundary: exactly at threshold should pass."""
         source_emb = np.zeros(512, dtype=np.float32)
         source_emb[0] = 1.0
@@ -146,9 +144,7 @@ class TestValidation:
     ) -> None:
         """Accepted entries should be (name, image, similarity) tuples."""
         source_emb = mock_validator.get_embedding(sample_face)
-        accepted, _ = mock_validator.batch_validate(
-            source_emb, [("test", sample_face)]
-        )
+        accepted, _ = mock_validator.batch_validate(source_emb, [("test", sample_face)])
         if accepted:
             name, img, sim = accepted[0]
             assert isinstance(name, str)

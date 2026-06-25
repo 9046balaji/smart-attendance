@@ -33,7 +33,8 @@ except ImportError:
     )
 
 # MediaPipe FaceMesh landmark indices for Eye Aspect Ratio (EAR)
-# Reference: https://github.com/google/mediapipe/blob/master/mediapipe/modules/face_geometry/data/canonical_face_model_uv_visualization.png
+# Reference:
+# https://github.com/google/mediapipe/blob/master/mediapipe/modules/face_geometry/data/canonical_face_model_uv_visualization.png
 # Each eye has 6 key points arranged as:
 #   p1 (outer corner) -- p2 (upper outer) -- p3 (upper inner) -- p4 (inner corner)
 #                     -- p6 (lower outer) -- p5 (lower inner) --

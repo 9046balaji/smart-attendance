@@ -17,6 +17,7 @@ Dependencies (optional — restoration disabled when absent):
     # OR: pip install git+https://github.com/sczhou/CodeFormer.git
 """
 
+import importlib.util
 import logging
 from dataclasses import dataclass
 
@@ -26,7 +27,6 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 # Lazy import — restoration is optional
-import importlib.util
 
 _CODEFORMER_AVAILABLE = importlib.util.find_spec("torch") is not None
 

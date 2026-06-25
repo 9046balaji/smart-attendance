@@ -27,20 +27,42 @@ def _as_cli(cmd: list[str]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run SmartClass EAP on Colab with safe defaults")
+    parser = argparse.ArgumentParser(
+        description="Run SmartClass EAP on Colab with safe defaults"
+    )
     parser.add_argument("--input", required=True, help="Path to enrollment CSV")
-    parser.add_argument("--output", default="./faiss_bundle_colab/", help="Output bundle directory")
-    parser.add_argument("--config", default="config/eap_config.yaml", help="Path to EAP config")
+    parser.add_argument(
+        "--output", default="./faiss_bundle_colab/", help="Output bundle directory"
+    )
+    parser.add_argument(
+        "--config", default="config/eap_config.yaml", help="Path to EAP config"
+    )
 
-    parser.add_argument("--mode", choices=["full", "incremental", "update_student"], default="full")
-    parser.add_argument("--student-id", default=None, help="Required for --mode update_student")
-    parser.add_argument("--session-version", type=int, default=1, help="Temporal session version")
+    parser.add_argument(
+        "--mode", choices=["full", "incremental", "update_student"], default="full"
+    )
+    parser.add_argument(
+        "--student-id", default=None, help="Required for --mode update_student"
+    )
+    parser.add_argument(
+        "--session-version", type=int, default=1, help="Temporal session version"
+    )
 
-    parser.add_argument("--target", default=None, help="Hierarchy target for edge compile")
-    parser.add_argument("--compile-edge", action="store_true", help="Compile edge bundle after enrollment")
-    parser.add_argument("--edge-output", default=None, help="Edge bundle output directory")
+    parser.add_argument(
+        "--target", default=None, help="Hierarchy target for edge compile"
+    )
+    parser.add_argument(
+        "--compile-edge",
+        action="store_true",
+        help="Compile edge bundle after enrollment",
+    )
+    parser.add_argument(
+        "--edge-output", default=None, help="Edge bundle output directory"
+    )
 
-    parser.add_argument("--save-variants", default=None, help="Optional variant output directory")
+    parser.add_argument(
+        "--save-variants", default=None, help="Optional variant output directory"
+    )
     parser.add_argument("--tier3", action="store_true", help="Enable Tier-3")
     parser.add_argument("--no-tier2", action="store_true", help="Disable Tier-2")
     parser.add_argument("--resume", action="store_true", help="Resume from checkpoint")
@@ -71,7 +93,14 @@ def main() -> None:
         parser.error("--compile-edge requires --target")
 
     # 1) Optional runtime setup check.
-    setup_cmd = [sys.executable, "colab_gpu_setup.py", "--config", args.config, "--models-dir", "models"]
+    setup_cmd = [
+        sys.executable,
+        "colab_gpu_setup.py",
+        "--config",
+        args.config,
+        "--models-dir",
+        "models",
+    ]
     if args.write_config:
         setup_cmd.append("--write-config")
 

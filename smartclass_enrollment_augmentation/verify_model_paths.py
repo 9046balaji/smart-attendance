@@ -84,5 +84,6 @@ def main() -> None:
     print("\n[SUCCESS] All configured model paths verified and present.")
     sys.exit(0)
 
+
 if __name__ == "__main__":
     main()

@@ -73,16 +73,20 @@ def main() -> None:
         description="Generate synthetic test data for the EAP pipeline"
     )
     parser.add_argument(
-        "--count", type=int, default=5,
-        help="Number of synthetic students to generate (default: 5)"
+        "--count",
+        type=int,
+        default=5,
+        help="Number of synthetic students to generate (default: 5)",
     )
     parser.add_argument(
-        "--output-dir", default="test_photos",
-        help="Directory for generated images (default: test_photos)"
+        "--output-dir",
+        default="test_photos",
+        help="Directory for generated images (default: test_photos)",
     )
     parser.add_argument(
-        "--csv-path", default="students_test.csv",
-        help="Path for the output CSV manifest (default: students_test.csv)"
+        "--csv-path",
+        default="students_test.csv",
+        help="Path for the output CSV manifest (default: students_test.csv)",
     )
     args = parser.parse_args()
 
@@ -96,12 +100,14 @@ def main() -> None:
         img = make_synthetic_face(seed=i)
         cv2.imwrite(photo_path, img)
 
-        students.append({
-            "student_id": student_id,
-            "name": f"Student {i + 1}",
-            "roll_number": f"R{i + 1:03d}",
-            "photo_path": photo_path,
-        })
+        students.append(
+            {
+                "student_id": student_id,
+                "name": f"Student {i + 1}",
+                "roll_number": f"R{i + 1:03d}",
+                "photo_path": photo_path,
+            }
+        )
         print(f"  Created: {photo_path}")
 
     # Write CSV manifest

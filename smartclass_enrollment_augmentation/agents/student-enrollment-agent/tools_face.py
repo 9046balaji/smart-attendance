@@ -10,8 +10,10 @@ from smolagents import Tool
 # Tool 3: Photo Upload
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class UploadPhotoTool(Tool):
     """Handle student photo upload and validation."""
+
     name = "upload_photo"
     description = """Process a student photo for enrollment.
     Validates format (JPEG/PNG), resolution, and basic properties.
@@ -19,11 +21,11 @@ class UploadPhotoTool(Tool):
     inputs = {
         "student_id": {
             "type": "string",
-            "description": "Student ID to associate with this photo."
+            "description": "Student ID to associate with this photo.",
         },
         "photo_path": {
             "type": "string",
-            "description": "Path to the photo file (JPEG or PNG)."
+            "description": "Path to the photo file (JPEG or PNG).",
         },
         "photo_type": {
             "type": "string",
@@ -38,7 +40,13 @@ class UploadPhotoTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, student_id: str, photo_path: str, photo_type: str = "portrait", output_dir: str = "") -> str:
+    def forward(
+        self,
+        student_id: str,
+        photo_path: str,
+        photo_type: str = "portrait",
+        output_dir: str = "",
+    ) -> str:
         if not student_id:
             return "Student ID is required"
 
@@ -100,8 +108,10 @@ class UploadPhotoTool(Tool):
 # Tool 4: Face Detection for Enrollment
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class DetectEnrollmentFaceTool(Tool):
     """Detect and validate face in enrollment photo."""
+
     name = "detect_enrollment_face"
     description = """Detect face(s) in a student enrollment photo using SCRFD or Haar cascades.
     Validates: exactly one face, face size, position, and framing.
@@ -109,7 +119,7 @@ class DetectEnrollmentFaceTool(Tool):
     inputs = {
         "photo_path": {
             "type": "string",
-            "description": "Path to the enrollment photo."
+            "description": "Path to the enrollment photo.",
         },
         "min_face_size": {
             "type": "integer",
@@ -131,14 +141,22 @@ class DetectEnrollmentFaceTool(Tool):
 
     def setup(self):
         import cv2
+
         self.cv2 = cv2
         self.face_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
         )
 
-    def forward(self, photo_path: str, min_face_size: int = 80, save_crop: bool = True, output_dir: str = "") -> str:
+    def forward(
+        self,
+        photo_path: str,
+        min_face_size: int = 80,
+        save_crop: bool = True,
+        output_dir: str = "",
+    ) -> str:
         import cv2
-        if not hasattr(self, 'face_cascade'):
+
+        if not hasattr(self, "face_cascade"):
             self.setup()
 
         if not os.path.exists(photo_path):
@@ -150,13 +168,16 @@ class DetectEnrollmentFaceTool(Tool):
         try:
             # Load image
             img = Image.open(photo_path)
-            img_array = np.array(img.convert('RGB'))
+            img_array = np.array(img.convert("RGB"))
             gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
             h, w = gray.shape
 
             # Detect faces
             faces = self.face_cascade.detectMultiScale(
-                gray, scaleFactor=1.05, minNeighbors=6, minSize=(min_face_size, min_face_size)
+                gray,
+                scaleFactor=1.05,
+                minNeighbors=6,
+                minSize=(min_face_size, min_face_size),
             )
 
             if len(faces) == 0:
@@ -197,7 +218,7 @@ class DetectEnrollmentFaceTool(Tool):
                 os.makedirs(output_dir, exist_ok=True)
                 base_name = os.path.splitext(os.path.basename(photo_path))[0]
                 crop_path = os.path.join(output_dir, f"{base_name}_face.jpg")
-                face_crop = img_array[y:y+fh, x:x+fw]
+                face_crop = img_array[y : y + fh, x : x + fw]
                 cv2.imwrite(crop_path, cv2.cvtColor(face_crop, cv2.COLOR_RGB2BGR))
 
             result = [
@@ -221,7 +242,9 @@ class DetectEnrollmentFaceTool(Tool):
                 result.append(f"Face crop saved to: `{crop_path}`")
                 result.append("")
 
-            result.append("Next step: Use assess_photo_quality to verify photo quality.")
+            result.append(
+                "Next step: Use assess_photo_quality to verify photo quality."
+            )
 
             return "\n".join(result)
 
@@ -233,8 +256,10 @@ class DetectEnrollmentFaceTool(Tool):
 # Tool 5: Photo Quality Assessment
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class AssessPhotoQualityTool(Tool):
     """Assess face photo quality using FIQA metrics."""
+
     name = "assess_photo_quality"
     description = """Assess the quality of a face photo for enrollment using FIQA metrics.
     Checks: blur/sharpness, lighting, pose, occlusion, and resolution.
@@ -242,7 +267,7 @@ class AssessPhotoQualityTool(Tool):
     inputs = {
         "photo_path": {
             "type": "string",
-            "description": "Path to the face photo or face crop."
+            "description": "Path to the face photo or face crop.",
         },
         "min_blur_score": {
             "type": "number",
@@ -257,7 +282,9 @@ class AssessPhotoQualityTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, photo_path: str, min_blur_score: float = 100, check_occlusion: bool = True) -> str:
+    def forward(
+        self, photo_path: str, min_blur_score: float = 100, check_occlusion: bool = True
+    ) -> str:
         if not os.path.exists(photo_path):
             return f"Photo not found: {photo_path}"
 
@@ -266,44 +293,89 @@ class AssessPhotoQualityTool(Tool):
 
         try:
             img = Image.open(photo_path)
-            gray = np.array(img.convert('L'), dtype=np.float64)
+            gray = np.array(img.convert("L"), dtype=np.float64)
             w, h = img.size
 
             # 1. Resolution check
             if w >= 640 and h >= 480:
-                results["resolution"] = {"status": "PASS", "value": f"{w}x{h}", "message": "Resolution adequate"}
+                results["resolution"] = {
+                    "status": "PASS",
+                    "value": f"{w}x{h}",
+                    "message": "Resolution adequate",
+                }
             elif w >= 320 and h >= 240:
-                results["resolution"] = {"status": "WARN", "value": f"{w}x{h}", "message": "Resolution acceptable"}
+                results["resolution"] = {
+                    "status": "WARN",
+                    "value": f"{w}x{h}",
+                    "message": "Resolution acceptable",
+                }
             else:
-                results["resolution"] = {"status": "FAIL", "value": f"{w}x{h}", "message": "Resolution too low"}
+                results["resolution"] = {
+                    "status": "FAIL",
+                    "value": f"{w}x{h}",
+                    "message": "Resolution too low",
+                }
 
             # 2. Blur check (Laplacian variance)
             from scipy.signal import convolve2d
+
             laplacian = np.array([[0, 1, 0], [1, -4, 1], [0, 1, 0]], dtype=np.float64)
-            lap = convolve2d(gray, laplacian, mode='valid')
+            lap = convolve2d(gray, laplacian, mode="valid")
             blur_score = float(lap.var())
 
             if blur_score >= 300:
-                results["blur"] = {"status": "PASS", "value": f"{blur_score:.1f}", "message": "Sharp"}
+                results["blur"] = {
+                    "status": "PASS",
+                    "value": f"{blur_score:.1f}",
+                    "message": "Sharp",
+                }
             elif blur_score >= min_blur_score:
-                results["blur"] = {"status": "PASS", "value": f"{blur_score:.1f}", "message": "Acceptable sharpness"}
+                results["blur"] = {
+                    "status": "PASS",
+                    "value": f"{blur_score:.1f}",
+                    "message": "Acceptable sharpness",
+                }
             elif blur_score >= 50:
-                results["blur"] = {"status": "WARN", "value": f"{blur_score:.1f}", "message": "Slightly blurry"}
+                results["blur"] = {
+                    "status": "WARN",
+                    "value": f"{blur_score:.1f}",
+                    "message": "Slightly blurry",
+                }
             else:
-                results["blur"] = {"status": "FAIL", "value": f"{blur_score:.1f}", "message": "Too blurry"}
+                results["blur"] = {
+                    "status": "FAIL",
+                    "value": f"{blur_score:.1f}",
+                    "message": "Too blurry",
+                }
 
             # 3. Lighting check
             avg_brightness = float(gray.mean())
             std_brightness = float(gray.std())
 
             if 80 <= avg_brightness <= 180 and std_brightness >= 30:
-                results["lighting"] = {"status": "PASS", "value": f"{avg_brightness:.1f}", "message": "Good lighting"}
+                results["lighting"] = {
+                    "status": "PASS",
+                    "value": f"{avg_brightness:.1f}",
+                    "message": "Good lighting",
+                }
             elif avg_brightness < 50:
-                results["lighting"] = {"status": "FAIL", "value": f"{avg_brightness:.1f}", "message": "Too dark"}
+                results["lighting"] = {
+                    "status": "FAIL",
+                    "value": f"{avg_brightness:.1f}",
+                    "message": "Too dark",
+                }
             elif avg_brightness > 220:
-                results["lighting"] = {"status": "FAIL", "value": f"{avg_brightness:.1f}", "message": "Overexposed"}
+                results["lighting"] = {
+                    "status": "FAIL",
+                    "value": f"{avg_brightness:.1f}",
+                    "message": "Overexposed",
+                }
             else:
-                results["lighting"] = {"status": "WARN", "value": f"{avg_brightness:.1f}", "message": "Lighting could be better"}
+                results["lighting"] = {
+                    "status": "WARN",
+                    "value": f"{avg_brightness:.1f}",
+                    "message": "Lighting could be better",
+                }
 
             # Compile report
             report = [
@@ -315,16 +387,24 @@ class AssessPhotoQualityTool(Tool):
 
             overall_pass = True
             for metric, data in results.items():
-                icon = {"PASS": "[PASS]", "WARN": "[WARN]", "FAIL": "[FAIL]"}.get(data["status"], "[?]")
-                report.append(f"{icon} {metric.capitalize()}: {data['message']} (score: {data['value']})")
+                icon = {"PASS": "[PASS]", "WARN": "[WARN]", "FAIL": "[FAIL]"}.get(
+                    data["status"], "[?]"
+                )
+                report.append(
+                    f"{icon} {metric.capitalize()}: {data['message']} (score: {data['value']})"
+                )
                 if data["status"] == "FAIL":
                     overall_pass = False
 
             report.append("")
 
             if overall_pass:
-                report.append("[SUCCESS] OVERALL: PASSED - Photo is suitable for enrollment.")
-                report.append("Next step: Use align_face to align the face for embedding extraction.")
+                report.append(
+                    "[SUCCESS] OVERALL: PASSED - Photo is suitable for enrollment."
+                )
+                report.append(
+                    "Next step: Use align_face to align the face for embedding extraction."
+                )
             else:
                 report.append("[FAIL] OVERALL: FAILED - Photo quality issues detected.")
 
@@ -338,8 +418,10 @@ class AssessPhotoQualityTool(Tool):
 # Tool 6: Face Alignment
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class AlignFaceTool(Tool):
     """Align face to canonical pose for embedding extraction."""
+
     name = "align_face"
     description = """Align a detected face to canonical pose (112x112 pixels).
     Uses facial landmarks to correct rotation and scale.
@@ -347,7 +429,7 @@ class AlignFaceTool(Tool):
     inputs = {
         "photo_path": {
             "type": "string",
-            "description": "Path to the face photo or face crop."
+            "description": "Path to the face photo or face crop.",
         },
         "output_size": {
             "type": "integer",
@@ -363,27 +445,34 @@ class AlignFaceTool(Tool):
     output_type = "string"
 
     # Canonical 5-point landmark positions for 112x112
-    CANONICAL_LANDMARKS = np.array([
-        [38.2946, 51.6963],  # Left eye
-        [73.5318, 51.5014],  # Right eye
-        [56.0252, 71.7366],  # Nose tip
-        [41.5493, 92.3655],  # Left mouth corner
-        [70.7299, 92.2041],  # Right mouth corner
-    ], dtype=np.float32)
+    CANONICAL_LANDMARKS = np.array(
+        [
+            [38.2946, 51.6963],  # Left eye
+            [73.5318, 51.5014],  # Right eye
+            [56.0252, 71.7366],  # Nose tip
+            [41.5493, 92.3655],  # Left mouth corner
+            [70.7299, 92.2041],  # Right mouth corner
+        ],
+        dtype=np.float32,
+    )
 
     def setup(self):
         import cv2
+
         self.cv2 = cv2
         self.face_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
         )
         self.eye_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + 'haarcascade_eye.xml'
+            cv2.data.haarcascades + "haarcascade_eye.xml"
         )
 
-    def forward(self, photo_path: str, output_size: int = 112, output_path: str = "") -> str:
+    def forward(
+        self, photo_path: str, output_size: int = 112, output_path: str = ""
+    ) -> str:
         import cv2
-        if not hasattr(self, 'face_cascade'):
+
+        if not hasattr(self, "face_cascade"):
             self.setup()
 
         if not os.path.exists(photo_path):
@@ -393,7 +482,7 @@ class AlignFaceTool(Tool):
 
         try:
             img = Image.open(photo_path)
-            img_array = np.array(img.convert('RGB'))
+            img_array = np.array(img.convert("RGB"))
             h, w = img_array.shape[:2]
             gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
 
@@ -403,7 +492,7 @@ class AlignFaceTool(Tool):
                 return "[FAIL] No face detected for alignment"
 
             x, y, fw, fh = faces[0]
-            face_roi = gray[y:y+fh, x:x+fw]
+            face_roi = gray[y : y + fh, x : x + fw]
 
             # Detect eyes for alignment
             eyes = self.eye_cascade.detectMultiScale(face_roi, 1.1, 5, minSize=(20, 20))
@@ -424,8 +513,10 @@ class AlignFaceTool(Tool):
                 angle = np.degrees(np.arctan2(re_cy - le_cy, re_cx - le_cx))
 
                 # Calculate scale and translation
-                eye_distance = np.sqrt((re_cx - le_cx)**2 + (re_cy - le_cy)**2)
-                desired_eye_distance = self.CANONICAL_LANDMARKS[1][0] - self.CANONICAL_LANDMARKS[0][0]
+                eye_distance = np.sqrt((re_cx - le_cx) ** 2 + (re_cy - le_cy) ** 2)
+                desired_eye_distance = (
+                    self.CANONICAL_LANDMARKS[1][0] - self.CANONICAL_LANDMARKS[0][0]
+                )
                 scale = desired_eye_distance / eye_distance
 
                 # Rotation center (between eyes)
@@ -435,14 +526,20 @@ class AlignFaceTool(Tool):
                 M = cv2.getRotationMatrix2D(center, angle, scale)
 
                 # Adjust translation
-                target_eye_center_y = (self.CANONICAL_LANDMARKS[0][1] + self.CANONICAL_LANDMARKS[1][1]) / 2
-                target_eye_center_x = (self.CANONICAL_LANDMARKS[0][0] + self.CANONICAL_LANDMARKS[1][0]) / 2
+                target_eye_center_y = (
+                    self.CANONICAL_LANDMARKS[0][1] + self.CANONICAL_LANDMARKS[1][1]
+                ) / 2
+                target_eye_center_x = (
+                    self.CANONICAL_LANDMARKS[0][0] + self.CANONICAL_LANDMARKS[1][0]
+                ) / 2
 
                 M[0, 2] += target_eye_center_x - center[0]
                 M[1, 2] += target_eye_center_y - center[1]
 
                 # Apply transformation
-                aligned = cv2.warpAffine(img_array, M, (output_size, output_size), flags=cv2.INTER_LINEAR)
+                aligned = cv2.warpAffine(
+                    img_array, M, (output_size, output_size), flags=cv2.INTER_LINEAR
+                )
             else:
                 # Fallback: simple center crop and resize
                 cx, cy = x + fw / 2, y + fh / 2
@@ -480,8 +577,10 @@ class AlignFaceTool(Tool):
 # Tool 7: Embedding Extraction
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class ExtractEmbeddingTool(Tool):
     """Extract face embedding using MobileFaceNet."""
+
     name = "extract_embedding"
     description = """Extract a 512-dimensional face embedding from an aligned face image.
     Uses MobileFaceNet ONNX model for inference.
@@ -489,7 +588,7 @@ class ExtractEmbeddingTool(Tool):
     inputs = {
         "aligned_face_path": {
             "type": "string",
-            "description": "Path to the aligned face image (112x112)."
+            "description": "Path to the aligned face image (112x112).",
         },
         "model_path": {
             "type": "string",
@@ -508,6 +607,7 @@ class ExtractEmbeddingTool(Tool):
 
     def setup(self, model_path: str = ""):
         import onnxruntime as ort
+
         model_path = model_path or "models/w600k_mbf.onnx"
         if os.path.exists(model_path):
             self.session = ort.InferenceSession(model_path)
@@ -516,13 +616,15 @@ class ExtractEmbeddingTool(Tool):
         else:
             self.session = None
 
-    def forward(self, aligned_face_path: str, model_path: str = "", normalize: bool = True) -> str:
+    def forward(
+        self, aligned_face_path: str, model_path: str = "", normalize: bool = True
+    ) -> str:
         if not os.path.exists(aligned_face_path):
             return f"[FAIL] Aligned face not found: {aligned_face_path}"
 
         model_path = model_path or "models/w600k_mbf.onnx"
 
-        if not hasattr(self, 'session') or self.session is None:
+        if not hasattr(self, "session") or self.session is None:
             self.setup(model_path)
 
         if self.session is None:
@@ -534,7 +636,7 @@ class ExtractEmbeddingTool(Tool):
 
         try:
             # Load and preprocess image
-            img = Image.open(aligned_face_path).convert('RGB')
+            img = Image.open(aligned_face_path).convert("RGB")
             img_array = np.array(img, dtype=np.float32)
 
             # Normalize to [-1, 1]
@@ -544,7 +646,9 @@ class ExtractEmbeddingTool(Tool):
             img_array = np.expand_dims(img_array, 0)
 
             # Run inference
-            embedding = self.session.run([self.output_name], {self.input_name: img_array})[0]
+            embedding = self.session.run(
+                [self.output_name], {self.input_name: img_array}
+            )[0]
 
             # Flatten and normalize
             embedding = embedding.flatten()
@@ -578,8 +682,10 @@ class ExtractEmbeddingTool(Tool):
 # Tool 8: Face Augmentation
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class GenerateAugmentationsTool(Tool):
     """Generate augmented variants of a face for robust recognition."""
+
     name = "generate_augmentations"
     description = """Generate lighting, pose, and blur variants of an aligned face.
     Creates multiple embeddings per student for robust recognition under varying conditions.
@@ -587,7 +693,7 @@ class GenerateAugmentationsTool(Tool):
     inputs = {
         "aligned_face_path": {
             "type": "string",
-            "description": "Path to the aligned face image (112x112)."
+            "description": "Path to the aligned face image (112x112).",
         },
         "num_variants": {
             "type": "integer",
@@ -607,7 +713,13 @@ class GenerateAugmentationsTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, aligned_face_path: str, num_variants: int = 5, augmentation_types: str = "", output_dir: str = "") -> str:
+    def forward(
+        self,
+        aligned_face_path: str,
+        num_variants: int = 5,
+        augmentation_types: str = "",
+        output_dir: str = "",
+    ) -> str:
         if not os.path.exists(aligned_face_path):
             return f"[FAIL] Aligned face not found: {aligned_face_path}"
 
@@ -616,7 +728,7 @@ class GenerateAugmentationsTool(Tool):
         output_dir = output_dir or "data/augmented"
 
         try:
-            img = Image.open(aligned_face_path).convert('RGB')
+            img = Image.open(aligned_face_path).convert("RGB")
             img_array = np.array(img, dtype=np.float32)
 
             os.makedirs(output_dir, exist_ok=True)
@@ -645,7 +757,9 @@ class GenerateAugmentationsTool(Tool):
                 for factor in [0.8, 1.2]:
                     if variant_idx >= num_variants:
                         break
-                    contrast = np.clip((img_array - 127.5) * factor + 127.5, 0, 255).astype(np.uint8)
+                    contrast = np.clip(
+                        (img_array - 127.5) * factor + 127.5, 0, 255
+                    ).astype(np.uint8)
                     path = os.path.join(output_dir, f"{base_name}_contrast{factor}.jpg")
                     Image.fromarray(contrast).save(path, quality=95)
                     variants.append(path)
@@ -654,6 +768,7 @@ class GenerateAugmentationsTool(Tool):
             # Blur variations (simulating motion blur)
             if "blur" in types and variant_idx < num_variants:
                 from scipy.ndimage import gaussian_filter
+
                 for sigma in [0.5, 1.0]:
                     if variant_idx >= num_variants:
                         break
@@ -668,7 +783,9 @@ class GenerateAugmentationsTool(Tool):
                 for _ in range(min(2, num_variants - variant_idx)):
                     noise = np.random.normal(0, 10, img_array.shape)
                     noisy = np.clip(img_array + noise, 0, 255).astype(np.uint8)
-                    path = os.path.join(output_dir, f"{base_name}_noise{variant_idx}.jpg")
+                    path = os.path.join(
+                        output_dir, f"{base_name}_noise{variant_idx}.jpg"
+                    )
                     Image.fromarray(noisy).save(path, quality=95)
                     variants.append(path)
                     variant_idx += 1
@@ -677,9 +794,13 @@ class GenerateAugmentationsTool(Tool):
                 f"[SUCCESS] Generated {len(variants)} augmentation variants\n\n"
                 f"- Input: `{aligned_face_path}`\n"
                 f"- Output directory: `{output_dir}`\n"
-                f"- Variants created:\n" +
-                "\n".join([f"  - {v}" for v in variants[:10]]) +
-                (f"\n  - ... and {len(variants) - 10} more" if len(variants) > 10 else "")
+                f"- Variants created:\n"
+                + "\n".join([f"  - {v}" for v in variants[:10]])
+                + (
+                    f"\n  - ... and {len(variants) - 10} more"
+                    if len(variants) > 10
+                    else ""
+                )
             )
 
         except Exception as e:
@@ -690,20 +811,19 @@ class GenerateAugmentationsTool(Tool):
 # Tool 9: FAISS Index Update
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class UpdateFAISSIndexTool(Tool):
     """Update FAISS index with new student embedding."""
+
     name = "update_faiss_index"
     description = """Add a student embedding to the FAISS index.
     Updates both the index file (.bin) and student map (.json).
     Optionally publishes update to Redis for section index rebuild."""
     inputs = {
-        "student_id": {
-            "type": "string",
-            "description": "Student ID to add."
-        },
+        "student_id": {"type": "string", "description": "Student ID to add."},
         "embedding_path": {
             "type": "string",
-            "description": "Path to the .npy embedding file."
+            "description": "Path to the .npy embedding file.",
         },
         "student_name": {
             "type": "string",
@@ -728,7 +848,15 @@ class UpdateFAISSIndexTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, student_id: str, embedding_path: str, student_name: str = "", section: str = "", index_path: str = "", map_path: str = "") -> str:
+    def forward(
+        self,
+        student_id: str,
+        embedding_path: str,
+        student_name: str = "",
+        section: str = "",
+        index_path: str = "",
+        map_path: str = "",
+    ) -> str:
         if not student_id:
             return "[FAIL] Student ID is required"
 
@@ -762,7 +890,7 @@ class UpdateFAISSIndexTool(Tool):
                     "schema_version": 1,
                     "model": "w600k_mbf.onnx",
                     "embedding_dim": 512,
-                    "students": []
+                    "students": [],
                 }
 
             # Check for duplicate
@@ -774,11 +902,13 @@ class UpdateFAISSIndexTool(Tool):
             index.add(embedding)
 
             # Add to map
-            student_map["students"].append({
-                "id": student_id,
-                "name": student_name or student_id,
-                "section": section or "Unknown"
-            })
+            student_map["students"].append(
+                {
+                    "id": student_id,
+                    "name": student_name or student_id,
+                    "section": section or "Unknown",
+                }
+            )
 
             # Save index atomically
             temp_index = index_path + ".new"
@@ -786,7 +916,7 @@ class UpdateFAISSIndexTool(Tool):
             os.replace(temp_index, index_path)
 
             # Save map
-            with open(map_path, 'w') as f:
+            with open(map_path, "w") as f:
                 json.dump(student_map, f, indent=2)
 
             return (
@@ -804,5 +934,3 @@ class UpdateFAISSIndexTool(Tool):
             return "[FAIL] FAISS not installed. Run: pip install faiss-cpu"
         except Exception as e:
             return f"Error updating FAISS index: {e!s}"
-
-

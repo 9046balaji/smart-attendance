@@ -69,11 +69,13 @@ class TestEmbeddingBackendABC:
 
     def test_default_embedding_dim(self):
         """EmbeddingBackend.embedding_dim should default to 512."""
+
         # Create a minimal concrete subclass for testing
         class TestBackend(EmbeddingBackend):
             @property
             def backend_name(self) -> str:
                 return "test"
+
             def get_embedding(self, face):
                 return np.zeros(512, dtype=np.float32)
 
@@ -92,6 +94,7 @@ class TestIdentityValidatorInterface:
     def test_init_signature_has_backend_name(self):
         """IdentityValidator should accept backend_name kwarg."""
         import inspect
+
         sig = inspect.signature(IdentityValidator.__init__)
         assert "backend_name" in sig.parameters
         assert sig.parameters["backend_name"].default == "mobilefacenet"
@@ -99,6 +102,7 @@ class TestIdentityValidatorInterface:
     def test_init_signature_has_threshold(self):
         """IdentityValidator should accept threshold kwarg."""
         import inspect
+
         sig = inspect.signature(IdentityValidator.__init__)
         assert "threshold" in sig.parameters
         assert sig.parameters["threshold"].default == 0.35
@@ -106,6 +110,7 @@ class TestIdentityValidatorInterface:
     def test_batch_validate_signature(self):
         """batch_validate should have unchanged signature."""
         import inspect
+
         sig = inspect.signature(IdentityValidator.batch_validate)
         params = list(sig.parameters.keys())
         assert "self" in params
@@ -115,6 +120,7 @@ class TestIdentityValidatorInterface:
     def test_validate_signature(self):
         """validate should have unchanged signature."""
         import inspect
+
         sig = inspect.signature(IdentityValidator.validate)
         params = list(sig.parameters.keys())
         assert "self" in params
@@ -124,6 +130,7 @@ class TestIdentityValidatorInterface:
     def test_get_embedding_signature(self):
         """get_embedding should have unchanged signature."""
         import inspect
+
         sig = inspect.signature(IdentityValidator.get_embedding)
         params = list(sig.parameters.keys())
         assert "self" in params

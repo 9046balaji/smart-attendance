@@ -24,6 +24,7 @@ _mock_faiss.IndexFlatIP = MagicMock
 
 class MockIndex:
     """Mock FAISS IndexFlatIP for testing."""
+
     def __init__(self, dim=512):
         self.dim = dim
         self.vectors = []
@@ -44,6 +45,7 @@ def mock_faiss(monkeypatch):
 
     # Re-import to pick up mock
     from pipeline import embedding_aggregator
+
     monkeypatch.setattr(embedding_aggregator, "_FAISS_AVAILABLE", True)
     monkeypatch.setattr(embedding_aggregator, "faiss", mock_module)
 
@@ -54,6 +56,7 @@ def mock_faiss(monkeypatch):
 def aggregator(mock_faiss):
     """Create an EmbeddingAggregator with mocked faiss."""
     from pipeline.embedding_aggregator import EmbeddingAggregator
+
     agg = EmbeddingAggregator(embedding_dim=512)
     # Replace with our mock index
     agg.index = MockIndex(512)
@@ -112,17 +115,18 @@ class TestDefaultWeighting:
     def test_deterministic(self, aggregator):
         """Same inputs should produce same output."""
         embs = _make_embeddings(5, seed=99)
-        aggregator.add_student(**_add_student_kwargs(
-            student_id="S001", embeddings=embs.copy()
-        ))
+        aggregator.add_student(
+            **_add_student_kwargs(student_id="S001", embeddings=embs.copy())
+        )
 
         # Create a second aggregator
         from pipeline.embedding_aggregator import EmbeddingAggregator
+
         agg2 = EmbeddingAggregator(embedding_dim=512)
         agg2.index = MockIndex(512)
-        agg2.add_student(**_add_student_kwargs(
-            student_id="S002", embeddings=embs.copy()
-        ))
+        agg2.add_student(
+            **_add_student_kwargs(student_id="S002", embeddings=embs.copy())
+        )
 
         vec1 = aggregator.index.vectors[0][0]
         vec2 = agg2.index.vectors[0][0]
@@ -136,9 +140,12 @@ class TestExternalWeights:
         """Valid external weights should be used instead of centroid-sim."""
         embs = _make_embeddings(3)
         weights = [1.0, 0.5, 0.2]
-        idx = aggregator.add_student(**_add_student_kwargs(
-            embeddings=embs, external_weights=weights,
-        ))
+        idx = aggregator.add_student(
+            **_add_student_kwargs(
+                embeddings=embs,
+                external_weights=weights,
+            )
+        )
         assert idx == 0
         stats = aggregator.get_student_stats()
         assert stats[0]["weight_mode"] == "external"
@@ -147,9 +154,12 @@ class TestExternalWeights:
         """Wrong-length weights should fallback to centroid_sim."""
         embs = _make_embeddings(5)
         weights = [1.0, 0.5]  # Wrong length
-        aggregator.add_student(**_add_student_kwargs(
-            embeddings=embs, external_weights=weights,
-        ))
+        aggregator.add_student(
+            **_add_student_kwargs(
+                embeddings=embs,
+                external_weights=weights,
+            )
+        )
         stats = aggregator.get_student_stats()
         assert stats[0]["weight_mode"] == "centroid_sim"
 
@@ -157,9 +167,12 @@ class TestExternalWeights:
         """All-zero weights should fallback to centroid_sim."""
         embs = _make_embeddings(3)
         weights = [0.0, 0.0, 0.0]
-        aggregator.add_student(**_add_student_kwargs(
-            embeddings=embs, external_weights=weights,
-        ))
+        aggregator.add_student(
+            **_add_student_kwargs(
+                embeddings=embs,
+                external_weights=weights,
+            )
+        )
         stats = aggregator.get_student_stats()
         assert stats[0]["weight_mode"] == "centroid_sim"
 
@@ -167,18 +180,24 @@ class TestExternalWeights:
         """Negative weights should fallback to centroid_sim."""
         embs = _make_embeddings(3)
         weights = [1.0, -0.5, 0.2]
-        aggregator.add_student(**_add_student_kwargs(
-            embeddings=embs, external_weights=weights,
-        ))
+        aggregator.add_student(
+            **_add_student_kwargs(
+                embeddings=embs,
+                external_weights=weights,
+            )
+        )
         stats = aggregator.get_student_stats()
         assert stats[0]["weight_mode"] == "centroid_sim"
 
     def test_none_weights_default(self, aggregator):
         """None external_weights should use centroid_sim."""
         embs = _make_embeddings(5)
-        aggregator.add_student(**_add_student_kwargs(
-            embeddings=embs, external_weights=None,
-        ))
+        aggregator.add_student(
+            **_add_student_kwargs(
+                embeddings=embs,
+                external_weights=None,
+            )
+        )
         stats = aggregator.get_student_stats()
         assert stats[0]["weight_mode"] == "centroid_sim"
 
@@ -211,7 +230,11 @@ class TestWeightDiagnostics:
         embs = _make_embeddings(5)
         aggregator.add_student(**_add_student_kwargs(embeddings=embs))
         stats = aggregator.get_student_stats()
-        assert stats[0]["weight_mode"] in ("centroid_sim", "external", "uniform_fallback")
+        assert stats[0]["weight_mode"] in (
+            "centroid_sim",
+            "external",
+            "uniform_fallback",
+        )
 
 
 class TestEdgeCases:
@@ -231,9 +254,11 @@ class TestEdgeCases:
     def test_multiple_students(self, aggregator):
         """Adding multiple students should increment index correctly."""
         for i in range(3):
-            idx = aggregator.add_student(**_add_student_kwargs(
-                student_id=f"S{i:03d}",
-                embeddings=_make_embeddings(5, seed=i),
-            ))
+            idx = aggregator.add_student(
+                **_add_student_kwargs(
+                    student_id=f"S{i:03d}",
+                    embeddings=_make_embeddings(5, seed=i),
+                )
+            )
             assert idx == i
         assert aggregator.index.ntotal == 3

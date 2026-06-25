@@ -44,6 +44,7 @@ from tools import (
 # OPTION 1: smolagents-based Agent (requires LLM API key)
 # ============================================================
 
+
 def create_agent(api_key=None, model_provider="huggingface"):
     """Create the face quality verification agent using smolagents."""
     from smolagents import InferenceClientModel, OpenAIServerModel, ToolCallingAgent
@@ -116,6 +117,7 @@ def run_agent_analysis(image, api_key=None, model_provider="huggingface"):
 # OPTION 2: Standalone Rule-Based Analysis (no LLM needed)
 # ============================================================
 
+
 def run_standalone_analysis(image):
     """Run all quality checks without needing an LLM - pure rule-based."""
     if image is None:
@@ -168,7 +170,7 @@ def run_standalone_analysis(image):
 
     for key, result in results.items():
         status = "UNKNOWN"
-        for line in result.split('\n'):
+        for line in result.split("\n"):
             if "Status:" in line:
                 status = line.split("Status:")[1].strip()
                 break
@@ -196,7 +198,9 @@ def run_standalone_analysis(image):
     else:
         verdict = "❌ **REJECTED** - Photo does not meet requirements. Please retake."
         report += verdict + "\n\n"
-        report += "Please address the issues marked with ❌ above and upload a new photo.\n"
+        report += (
+            "Please address the issues marked with ❌ above and upload a new photo.\n"
+        )
 
     report += "\n---\n"
     report += "*Smart Attendance System - Photo Quality Verification*\n"
@@ -208,6 +212,7 @@ def run_standalone_analysis(image):
 # ============================================================
 # GRADIO UI
 # ============================================================
+
 
 def analyze_image(image, mode, api_key):
     """Main analysis function called by Gradio."""
@@ -282,7 +287,10 @@ def build_ui():
                 )
                 with gr.Accordion("⚙️ Settings", open=False):
                     mode = gr.Radio(
-                        choices=["📊 Standalone (No API key needed)", "🤖 AI Agent (requires API key)"],
+                        choices=[
+                            "📊 Standalone (No API key needed)",
+                            "🤖 AI Agent (requires API key)",
+                        ],
                         value="📊 Standalone (No API key needed)",
                         label="Analysis Mode",
                     )
@@ -292,7 +300,9 @@ def build_ui():
                         type="password",
                         visible=True,
                     )
-                analyze_btn = gr.Button("🔍 Analyze Photo", variant="primary", size="lg")
+                analyze_btn = gr.Button(
+                    "🔍 Analyze Photo", variant="primary", size="lg"
+                )
 
             with gr.Column(scale=1):
                 output = gr.Markdown(
@@ -316,49 +326,51 @@ if __name__ == "__main__":
     # Get auth credentials from environment
     auth_user = os.environ.get("AGENT_UI_USER", "admin")
     auth_password = os.environ.get("AGENT_UI_PASSWORD")
-    
+
     if not auth_password:
         logger.warning("No AGENT_UI_PASSWORD set - agent will be unprotected!")
         auth = None
     else:
         auth = (auth_user, auth_password)
-        logger.info(f"Starting face quality agent with authentication for user: {auth_user}")
-    
+        logger.info(
+            f"Starting face quality agent with authentication for user: {auth_user}"
+        )
+
     # Add health check endpoint
     import json
     import threading
     import time
     from http.server import BaseHTTPRequestHandler, HTTPServer
-    
+
     class HealthHandler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/health":
                 self.send_response(200)
-                self.send_header('Content-type', 'application/json')
+                self.send_header("Content-type", "application/json")
                 self.end_headers()
                 health_data = {
                     "status": "healthy",
                     "service": "face-quality-agent",
                     "version": __version__,
-                    "timestamp": time.time()
+                    "timestamp": time.time(),
                 }
                 self.wfile.write(json.dumps(health_data).encode())
             else:
                 self.send_response(404)
                 self.end_headers()
-        
+
         def log_message(self, format, *args):
             pass  # Suppress HTTP logs
-    
+
     def start_health_server():
-        server = HTTPServer(('0.0.0.0', 8862), HealthHandler)
+        server = HTTPServer(("0.0.0.0", 8862), HealthHandler)
         server.serve_forever()
-    
+
     # Start health check server in background
     health_thread = threading.Thread(target=start_health_server, daemon=True)
     health_thread.start()
     logger.info("Health check endpoint available at http://0.0.0.0:8862/health")
-    
+
     port = int(os.environ.get("PORT", "7860"))
     demo = build_ui()
     demo.launch(server_name="0.0.0.0", server_port=port, auth=auth)

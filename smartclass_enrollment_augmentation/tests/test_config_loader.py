@@ -16,6 +16,7 @@ import yaml
 # HELPERS
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 def _write_config(d: dict, tmp_dir: str) -> str:
     """Write a YAML dict to a temp file and return the path."""
     path = os.path.join(tmp_dir, "eap_config.yaml")
@@ -32,7 +33,7 @@ _MINIMAL_CONFIG = {
         "min_valid_variants": 5,
     },
     "models": {
-        "detector":   "models/scrfd_2.5g_bnkps.onnx",
+        "detector": "models/scrfd_2.5g_bnkps.onnx",
         "recognizer": "models/w600k_mbf.onnx",
     },
     "logging": {
@@ -45,6 +46,7 @@ _MINIMAL_CONFIG = {
 # TESTS
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class TestLoadConfigDefaults:
     """load_config should silently apply defaults for optional keys."""
 
@@ -53,7 +55,7 @@ class TestLoadConfigDefaults:
         from config.config_loader import load_config
 
         cfg_path = _write_config(_MINIMAL_CONFIG, str(tmp_path))
-        config   = load_config(cfg_path)
+        config = load_config(cfg_path)
 
         # Tier-2 is on by default unless explicitly disabled
         assert config["pipeline"].get("enable_tier2", True) is True
@@ -63,7 +65,7 @@ class TestLoadConfigDefaults:
         from config.config_loader import load_config
 
         cfg_path = _write_config(_MINIMAL_CONFIG, str(tmp_path))
-        config   = load_config(cfg_path)
+        config = load_config(cfg_path)
 
         assert config["pipeline"].get("enable_tier3", False) is False
 
@@ -72,7 +74,7 @@ class TestLoadConfigDefaults:
         from config.config_loader import load_config
 
         cfg_path = _write_config(_MINIMAL_CONFIG, str(tmp_path))
-        config   = load_config(cfg_path)
+        config = load_config(cfg_path)
 
         assert config["pipeline"]["random_seed"] == 42
 
@@ -84,8 +86,13 @@ class TestLoadConfigValidation:
         """identity_check_threshold < 0 must be rejected."""
         from config.config_loader import load_config
 
-        bad = {**_MINIMAL_CONFIG, "pipeline": {**_MINIMAL_CONFIG["pipeline"],
-                                               "identity_check_threshold": -0.1}}
+        bad = {
+            **_MINIMAL_CONFIG,
+            "pipeline": {
+                **_MINIMAL_CONFIG["pipeline"],
+                "identity_check_threshold": -0.1,
+            },
+        }
         cfg_path = _write_config(bad, str(tmp_path))
         with pytest.raises((ValueError, TypeError, KeyError)):
             load_config(cfg_path)
@@ -94,13 +101,16 @@ class TestLoadConfigValidation:
         """identity_check_threshold > 1 must be rejected."""
         from config.config_loader import load_config
 
-        bad = {**_MINIMAL_CONFIG, "pipeline": {**_MINIMAL_CONFIG["pipeline"],
-                                               "identity_check_threshold": 1.5}}
+        bad = {
+            **_MINIMAL_CONFIG,
+            "pipeline": {
+                **_MINIMAL_CONFIG["pipeline"],
+                "identity_check_threshold": 1.5,
+            },
+        }
         cfg_path = _write_config(bad, str(tmp_path))
         with pytest.raises((ValueError, TypeError, KeyError)):
             load_config(cfg_path)
-
-
 
 
 class TestLoadConfigFileHandling:
@@ -118,11 +128,11 @@ class TestLoadConfigFileHandling:
         from config.config_loader import load_config
 
         cfg_path = _write_config(_MINIMAL_CONFIG, str(tmp_path))
-        config   = load_config(cfg_path)
+        config = load_config(cfg_path)
 
         assert isinstance(config, dict)
         assert "pipeline" in config
-        assert "models"   in config
+        assert "models" in config
 
 
 class TestNewConfigDefaults:
@@ -257,4 +267,3 @@ class TestNewConfigValidation:
         cfg_path = _write_config(bad, str(tmp_path))
         with pytest.raises(ValueError, match=r"max_similarity_drop"):
             load_config(cfg_path)
-
