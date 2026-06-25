@@ -29,12 +29,9 @@ from datetime import datetime, timezone
 
 import cv2
 import numpy as np
-from hub.cvlface_validator import CVLFaceValidator
 from tqdm import tqdm
-from utils.audit_logger import AuditLogger
-from utils.io_helpers import compute_image_hash, load_student_csv, safe_imread
-from utils.report_generator import generate_enrollment_report
 
+from hub.cvlface_validator import CVLFaceValidator
 from pipeline.checkpoint_manager import CheckpointManager
 from pipeline.embedding_aggregator import EmbeddingAggregator
 from pipeline.identity_validator import IdentityValidator
@@ -42,10 +39,14 @@ from pipeline.preprocessor import FacePreprocessor
 from pipeline.restoration import FaceRestorer
 from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
 from pipeline.tier2_pose import Tier2Config, Tier2PoseSynthesizer
+from utils.audit_logger import AuditLogger
+from utils.io_helpers import compute_image_hash, load_student_csv, safe_imread
+from utils.report_generator import generate_enrollment_report
 
 # Optional Hub DB — imported lazily to avoid hard dependency
 try:
     from hub.database_manager import DatabaseManager as _DatabaseManager
+
     _DB_AVAILABLE = True
 except ImportError:
     _DatabaseManager = None  # type: ignore[assignment,misc]
@@ -64,6 +65,7 @@ class QualityRejectionError(ValueError):
     Distinct from generic ValueError so the orchestrator can track
     quality rejections separately from face-detection failures (M-3).
     """
+
     pass
 
 
@@ -85,8 +87,8 @@ def _safe_folder_name(roll: str, name: str, student_id: str) -> str:
     prefix = re.sub(r"[^\w\-]", "_", prefix)
 
     if name.strip():
-        safe_name = re.sub(r"\s+", "-", name.strip())          # spaces → hyphens
-        safe_name = re.sub(r"[^\w\-]", "", safe_name)          # strip special chars
+        safe_name = re.sub(r"\s+", "-", name.strip())  # spaces → hyphens
+        safe_name = re.sub(r"[^\w\-]", "", safe_name)  # strip special chars
         safe_name = safe_name[:_MAX_NAME_LEN]
         return f"{prefix}_{safe_name}"
 
@@ -134,7 +136,8 @@ class EnrollmentOrchestrator:
                 logger.info("Hub database connected — dual-write enabled")
             except Exception as e:
                 logger.warning(
-                    "Hub database connection failed (%s) — running flat FAISS-only mode", e
+                    "Hub database connection failed (%s) — running flat FAISS-only mode",
+                    e,
                 )
                 self._db = None
         elif _resolved_url and not _DB_AVAILABLE:
@@ -177,7 +180,9 @@ class EnrollmentOrchestrator:
         )
         cvlface_required = cvlface_config.get("required", True)
         if self.cvlface_validator.is_available():
-            logger.info("CVLFace secondary validator enabled (required=%s)", cvlface_required)
+            logger.info(
+                "CVLFace secondary validator enabled (required=%s)", cvlface_required
+            )
         elif cvlface_required:
             raise RuntimeError(
                 "CVLFace ViT-Base KP-RPE is REQUIRED for enrollment but not available. "
@@ -191,26 +196,31 @@ class EnrollmentOrchestrator:
             )
 
         # Initialize Tier-1 augmentor
-        tier1_cfg = Tier1Config(**{
-            k: v for k, v in config.get("tier1", {}).items()
-            if k in Tier1Config.__dataclass_fields__
-        })
+        tier1_cfg = Tier1Config(
+            **{
+                k: v
+                for k, v in config.get("tier1", {}).items()
+                if k in Tier1Config.__dataclass_fields__
+            }
+        )
         self.tier1 = Tier1Augmentor(config=tier1_cfg, random_seed=self._seed)
 
         # Initialize Tier-2 augmentor
         self.tier2: Tier2PoseSynthesizer | None = None
         if pipeline_cfg.get("enable_tier2", True):
-            tier2_cfg = Tier2Config(**{
-                k: v for k, v in config.get("tier2", {}).items()
-                if k in Tier2Config.__dataclass_fields__
-            })
-            self.tier2 = Tier2PoseSynthesizer(
-                config=tier2_cfg, random_seed=self._seed
+            tier2_cfg = Tier2Config(
+                **{
+                    k: v
+                    for k, v in config.get("tier2", {}).items()
+                    if k in Tier2Config.__dataclass_fields__
+                }
             )
+            self.tier2 = Tier2PoseSynthesizer(config=tier2_cfg, random_seed=self._seed)
 
         # Initialize Background Compositor
         try:
             from pipeline.background_compositor import BackgroundCompositor
+
             comp_cfg = config.get("compositor", {})
             if comp_cfg.get("enabled", True):
                 refs_dir = comp_cfg.get("refs_dir", "assets/classroom_refs/")
@@ -227,7 +237,9 @@ class EnrollmentOrchestrator:
             else:
                 self.compositor = None
         except (ImportError, Exception) as e:
-            logger.warning("BackgroundCompositor unavailable or failed to initialize: %s", e)
+            logger.warning(
+                "BackgroundCompositor unavailable or failed to initialize: %s", e
+            )
             self.compositor = None
 
         # Initialize Tier-3 augmentor (optional, GPU required)
@@ -241,14 +253,16 @@ class EnrollmentOrchestrator:
                 # P1-4: Local GPU-based InstantID (~5s/student, $0 cost)
                 try:
                     from pipeline.tier3_local_instantid import (
-                        LocalInstantIDConfig,
-                        Tier3LocalInstantID,
-                    )
+                        LocalInstantIDConfig, Tier3LocalInstantID)
+
                     local_cfg_dict = tier3_raw.get("local_instantid", {})
-                    local_cfg = LocalInstantIDConfig(**{
-                        k: v for k, v in local_cfg_dict.items()
-                        if k in LocalInstantIDConfig.__dataclass_fields__
-                    })
+                    local_cfg = LocalInstantIDConfig(
+                        **{
+                            k: v
+                            for k, v in local_cfg_dict.items()
+                            if k in LocalInstantIDConfig.__dataclass_fields__
+                        }
+                    )
                     # Forward shared settings
                     if "num_variants" in tier3_raw:
                         local_cfg.num_variants = tier3_raw["num_variants"]
@@ -262,11 +276,16 @@ class EnrollmentOrchestrator:
             else:
                 # Cloud FLUX API (original mode: 'img2img' or 't2i')
                 try:
-                    from pipeline.tier3_generative import Tier3Config, Tier3GenerativeAugmentor
-                    tier3_cfg = Tier3Config(**{
-                        k: v for k, v in tier3_raw.items()
-                        if k in Tier3Config.__dataclass_fields__
-                    })
+                    from pipeline.tier3_generative import (
+                        Tier3Config, Tier3GenerativeAugmentor)
+
+                    tier3_cfg = Tier3Config(
+                        **{
+                            k: v
+                            for k, v in tier3_raw.items()
+                            if k in Tier3Config.__dataclass_fields__
+                        }
+                    )
                     self.tier3 = Tier3GenerativeAugmentor(config=tier3_cfg)
                     logger.info("Tier-3 mode: cloud FLUX (%s)", tier3_mode)
                 except (ImportError, NotImplementedError) as e:
@@ -286,7 +305,9 @@ class EnrollmentOrchestrator:
         }
         if sub_center_cfg.get("enabled", True):
             try:
-                from pipeline.embedding_aggregator_v2_subcenter import SubCenterEmbeddingAggregator
+                from pipeline.embedding_aggregator_v2_subcenter import \
+                    SubCenterEmbeddingAggregator
+
                 self.aggregator = SubCenterEmbeddingAggregator(
                     model_name=os.path.basename(config["models"]["recognizer"]),
                     k_sub_centers=sub_center_cfg.get("k", 3),
@@ -301,7 +322,8 @@ class EnrollmentOrchestrator:
             except ImportError as e:
                 logger.warning(
                     "SubCenterEmbeddingAggregator unavailable (%s) — "
-                    "falling back to single-centroid EmbeddingAggregator", e,
+                    "falling back to single-centroid EmbeddingAggregator",
+                    e,
                 )
                 self.aggregator = EmbeddingAggregator(
                     model_name=os.path.basename(config["models"]["recognizer"]),
@@ -317,7 +339,9 @@ class EnrollmentOrchestrator:
         restoration_cfg = config.get("restoration", {})
         self._restoration_enabled = restoration_cfg.get("enabled", False)
         self._restoration_apply_on = restoration_cfg.get("apply_on_status", "FLAG")
-        self._restoration_max_sim_drop = restoration_cfg.get("max_similarity_drop", 0.03)
+        self._restoration_max_sim_drop = restoration_cfg.get(
+            "max_similarity_drop", 0.03
+        )
         self.restorer: FaceRestorer | None = None
         if self._restoration_enabled:
             model_path = restoration_cfg.get("model_path", "")
@@ -329,9 +353,13 @@ class EnrollmentOrchestrator:
                 device=restoration_cfg.get("device", "cpu"),
             )
             if self.restorer.is_available():
-                logger.info("Face restoration enabled (apply_on=%s)", self._restoration_apply_on)
+                logger.info(
+                    "Face restoration enabled (apply_on=%s)", self._restoration_apply_on
+                )
             else:
-                logger.warning("Face restoration enabled in config but model unavailable")
+                logger.warning(
+                    "Face restoration enabled in config but model unavailable"
+                )
                 self.restorer = None
                 self._restoration_enabled = False
 
@@ -478,7 +506,9 @@ class EnrollmentOrchestrator:
                 self.stats["failed_detection"] += 1
                 self.stats["source_quality_reject"] += 1
                 self.audit.log_enrollment_failed(student["student_id"], str(e))
-                logger.warning("Student %s quality-rejected: %s", student["student_id"], e)
+                logger.warning(
+                    "Student %s quality-rejected: %s", student["student_id"], e
+                )
             except ValueError as e:
                 self.stats["failed_detection"] += 1
                 self.audit.log_enrollment_failed(student["student_id"], str(e))
@@ -540,7 +570,9 @@ class EnrollmentOrchestrator:
         self._print_summary()
 
         if save_variants_dir:
-            print(f"[EAP] Variant images saved to: {os.path.abspath(save_variants_dir)}")
+            print(
+                f"[EAP] Variant images saved to: {os.path.abspath(save_variants_dir)}"
+            )
 
         return bundle_path
 
@@ -569,23 +601,23 @@ class EnrollmentOrchestrator:
         Raises:
             ValueError: If the source image fails preprocessing.
         """
-        student_id   = student["student_id"]
-        photo_path   = student["photo_path"]
-        name         = student.get("name", "")
-        roll_number  = student.get("roll_number", "")
-        branch       = student.get("branch", "")
-        year         = student.get("year", 0)
-        section      = student.get("section", "")
-        dob          = student.get("dob", "")
+        student_id = student["student_id"]
+        photo_path = student["photo_path"]
+        name = student.get("name", "")
+        roll_number = student.get("roll_number", "")
+        branch = student.get("branch", "")
+        year = student.get("year", 0)
+        section = student.get("section", "")
+        dob = student.get("dob", "")
 
         # Log enrollment start (image hash only — no PII in audit trail)
         image_hash = compute_image_hash(photo_path)
         self.audit.log_enrollment_start(student_id, image_hash)
 
         # --- Stage 1: Preprocess ---
-        img    = safe_imread(photo_path)
+        img = safe_imread(photo_path)
         result = self.preprocessor.preprocess(img)
-        aligned_face = result.aligned_face        # 112x112 BGR, RAM only
+        aligned_face = result.aligned_face  # 112x112 BGR, RAM only
         quality_flagged = result.quality.status == "FLAG"
         if quality_flagged:
             logger.debug(
@@ -614,7 +646,9 @@ class EnrollmentOrchestrator:
             rest_result = self.restorer.restore(aligned_face)
             if rest_result.applied and rest_result.restored_face is not None:
                 # Identity guardrail: check if restoration preserves identity
-                restored_embedding = self.validator.get_embedding(rest_result.restored_face)
+                restored_embedding = self.validator.get_embedding(
+                    rest_result.restored_face
+                )
                 # C-5: Renamed from 'sim_drop' to 'cosine_sim' to prevent
                 # semantic confusion — this is the raw similarity, not the drop.
                 cosine_sim = float(np.dot(source_embedding, restored_embedding))
@@ -627,14 +661,18 @@ class EnrollmentOrchestrator:
                     self.stats["restoration_applied"] += 1
                     logger.debug(
                         "Restoration applied for %s (cosine_sim=%.3f, drop=%.4f)",
-                        student_id, cosine_sim, identity_drop,
+                        student_id,
+                        cosine_sim,
+                        identity_drop,
                     )
                 else:
                     # Rollback: identity degradation too high
                     self.stats["restoration_rollback"] += 1
                     logger.debug(
                         "Restoration rolled back for %s (cosine_sim=%.3f, drop=%.4f > max %.4f)",
-                        student_id, cosine_sim, identity_drop,
+                        student_id,
+                        cosine_sim,
+                        identity_drop,
                         self._restoration_max_sim_drop,
                     )
 
@@ -659,7 +697,8 @@ class EnrollmentOrchestrator:
             except Exception as e:
                 logger.warning(
                     "Tier-2 failed for %s: %s — continuing with Tier-1 only",
-                    student_id, e,
+                    student_id,
+                    e,
                 )
 
         # Background Compositor — student face composited onto classroom reference photos
@@ -670,12 +709,14 @@ class EnrollmentOrchestrator:
                 all_candidates.extend(bg_variants)
                 logger.debug(
                     "BackgroundCompositor: %d variants for student %s",
-                    len(bg_variants), student_id,
+                    len(bg_variants),
+                    student_id,
                 )
             except Exception as e:
                 logger.warning(
                     "BackgroundCompositor failed for %s: %s — continuing without background variants",
-                    student_id, e,
+                    student_id,
+                    e,
                 )
 
         # Tier-3: ~20 generative variants (if enabled and available)
@@ -687,7 +728,8 @@ class EnrollmentOrchestrator:
             except Exception as e:
                 logger.warning(
                     "Tier-3 failed for %s: %s — continuing without generative variants",
-                    student_id, e,
+                    student_id,
+                    e,
                 )
 
         # --- Stage 3: Validate identity (primary MobileFaceNet) ---
@@ -704,16 +746,18 @@ class EnrollmentOrchestrator:
                 # Apply secondary validation only on primary-accepted candidates
                 # Format: list of (name, image, primary_similarity)
                 accepted_with_sim = list(accepted)
-                still_accepted, additionally_rejected = self.cvlface_validator.batch_validate_secondary(
-                    source_embedding_cvl, accepted_with_sim
+                still_accepted, additionally_rejected = (
+                    self.cvlface_validator.batch_validate_secondary(
+                        source_embedding_cvl, accepted_with_sim
+                    )
                 )
                 # Move additionally rejected to rejected list
                 rejected.extend(additionally_rejected)
                 # Keep (name, image, similarity) tuple shape intact for downstream logic
                 accepted = still_accepted
                 logger.debug(
-                    "CVLFace secondary validation: %d additionally rejected", 
-                    len(additionally_rejected)
+                    "CVLFace secondary validation: %d additionally rejected",
+                    len(additionally_rejected),
                 )
 
         num_accepted = len(accepted)
@@ -728,7 +772,9 @@ class EnrollmentOrchestrator:
             self.audit.log_low_variant_alert(student_id, num_accepted, min_variants)
             logger.warning(
                 "Student %s: only %d valid variants (< %d minimum)",
-                student_id, num_accepted, min_variants,
+                student_id,
+                num_accepted,
+                min_variants,
             )
 
         if num_accepted == 0:
@@ -806,13 +852,16 @@ class EnrollmentOrchestrator:
                 )
                 logger.debug(
                     "Hub dual-write: stored %d embeddings for %s (session_v%d)",
-                    count, student_id, self._session_version,
+                    count,
+                    student_id,
+                    self._session_version,
                 )
             except Exception as e:
                 # Hub write failure is non-fatal — FAISS bundle is still valid
                 logger.warning(
                     "Hub dual-write failed for %s: %s — FAISS bundle unaffected",
-                    student_id, e,
+                    student_id,
+                    e,
                 )
 
         # Compute mean similarity for audit log
@@ -873,7 +922,9 @@ class EnrollmentOrchestrator:
             )
             # M-2: Forward resume flag to prevent silent data loss
             return self.enroll_batch(
-                csv_path, output_dir, resume=resume,
+                csv_path,
+                output_dir,
+                resume=resume,
                 save_variants_dir=save_variants_dir,
             )
 
@@ -882,15 +933,14 @@ class EnrollmentOrchestrator:
 
         # Q-3: Single batch query instead of N individual get_student() calls
         enrolled_ids = self._db.get_enrolled_student_ids()
-        new_students = [
-            s for s in students
-            if s["student_id"] not in enrolled_ids
-        ]
+        new_students = [s for s in students if s["student_id"] not in enrolled_ids]
         skipped = total - len(new_students)
         logger.info(
             "Incremental enrollment: %d total, %d already enrolled (skipping), "
             "%d new students to process",
-            total, skipped, len(new_students),
+            total,
+            skipped,
+            len(new_students),
         )
 
         if not new_students:
@@ -957,17 +1007,21 @@ class EnrollmentOrchestrator:
         min_variants = self.cfg["pipeline"]["min_valid_variants"]
         try:
             self._enroll_single_student(
-                student_data, min_variants,
+                student_data,
+                min_variants,
                 save_variants_dir=save_variants_dir,
             )
             logger.info(
                 "Student %s updated (session_v%d)",
-                student_data["student_id"], session_version,
+                student_data["student_id"],
+                session_version,
             )
         except Exception as e:
             logger.error(
                 "Failed to update student %s: %s",
-                student_data["student_id"], e, exc_info=True,
+                student_data["student_id"],
+                e,
+                exc_info=True,
             )
             raise
         finally:
@@ -1003,7 +1057,9 @@ class EnrollmentOrchestrator:
             except cv2.error as e:
                 logger.warning(
                     "Could not save variant %s for %s: %s",
-                    variant_name, student_id, e,
+                    variant_name,
+                    student_id,
+                    e,
                 )
 
         # --- Write rejected variants ---
@@ -1046,7 +1102,9 @@ class EnrollmentOrchestrator:
 
         logger.debug(
             "Saved %d accepted variant images for %s -> %s",
-            len(accepted), student_id, student_dir,
+            len(accepted),
+            student_id,
+            student_dir,
         )
 
     # =========================================================================
@@ -1057,9 +1115,9 @@ class EnrollmentOrchestrator:
         """Print enrollment summary to console."""
         s = self.stats
         total_variants = s["total_variants_accepted"] + s["total_variants_rejected"]
-        accept_rate  = s["total_variants_accepted"] / max(1, total_variants)
+        accept_rate = s["total_variants_accepted"] / max(1, total_variants)
         avg_variants = s["total_variants_accepted"] / max(1, s["enrolled"])
-        duration     = s.get("duration_seconds", 0)
+        duration = s.get("duration_seconds", 0)
 
         mins = int(duration // 60)
         secs = int(duration % 60)

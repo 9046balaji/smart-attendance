@@ -81,8 +81,12 @@ async def mooc_enroll(
     row = result.mappings().first()
 
     await write_audit_log(
-        db, current_user["id"], "mooc_enroll", "mooc_enrollments",
-        resource_id=str(row["id"]), request=request,
+        db,
+        current_user["id"],
+        "mooc_enroll",
+        "mooc_enrollments",
+        resource_id=str(row["id"]),
+        request=request,
     )
     await db.commit()
 
@@ -138,8 +142,12 @@ async def mooc_complete(
     await db.commit()
 
     await write_audit_log(
-        db, current_user["id"], "mooc_complete", "mooc_enrollments",
-        resource_id=str(enrollment_id), request=request,
+        db,
+        current_user["id"],
+        "mooc_complete",
+        "mooc_enrollments",
+        resource_id=str(enrollment_id),
+        request=request,
     )
     await db.commit()
 
@@ -217,21 +225,22 @@ async def mooc_summary_report(
 
         total_credits_enrolled = sum(e.credits or 0 for e in enrollments)
         total_credits_completed = sum(
-            e.credits or 0 for e in enrollments
-            if e.completion_status == "completed"
+            e.credits or 0 for e in enrollments if e.completion_status == "completed"
         )
 
         if total_credits_completed >= 9:
             met_9_credits += 1
 
-        summary_students.append(MOOCSummaryStudent(
-            student_id=stu["id"],
-            student_name=stu["name"],
-            section=stu["section"] or "",
-            enrollments=enrollments,
-            total_credits_enrolled=total_credits_enrolled,
-            total_credits_completed=total_credits_completed,
-        ))
+        summary_students.append(
+            MOOCSummaryStudent(
+                student_id=stu["id"],
+                student_name=stu["name"],
+                section=stu["section"] or "",
+                enrollments=enrollments,
+                total_credits_enrolled=total_credits_enrolled,
+                total_credits_completed=total_credits_completed,
+            )
+        )
 
     resp = MOOCSummaryResponse(
         department_code=department_code,
@@ -274,13 +283,27 @@ def _generate_mooc_xlsx(data: MOOCSummaryResponse) -> bytes:
     ws = wb.active
     ws.title = "MOOC Summary"
 
-    headers = ["S.No", "Student ID", "Student Name", "Section",
-               "Courses Enrolled", "Credits Enrolled", "Credits Completed", "Status"]
+    headers = [
+        "S.No",
+        "Student ID",
+        "Student Name",
+        "Section",
+        "Courses Enrolled",
+        "Credits Enrolled",
+        "Credits Completed",
+        "Status",
+    ]
     max_col = len(headers)
 
-    start_row = _write_vfstr_header(ws, max_col, data.department_code,
-                                     data.year, None, data.semester,
-                                     title="MOOC/Swayam Summary Report (R22 - 9 Credits Required)")
+    start_row = _write_vfstr_header(
+        ws,
+        max_col,
+        data.department_code,
+        data.year,
+        None,
+        data.semester,
+        title="MOOC/Swayam Summary Report (R22 - 9 Credits Required)",
+    )
 
     for c, h in enumerate(headers, 1):
         cell = ws.cell(row=start_row, column=c, value=h)
@@ -309,8 +332,11 @@ def _generate_mooc_xlsx(data: MOOCSummaryResponse) -> bytes:
     # Summary row
     summary_row = start_row + len(data.students) + 2
     ws.cell(row=summary_row, column=1, value=f"Total Students: {data.total_students}")
-    ws.cell(row=summary_row + 1, column=1,
-            value=f"Students Met 9 Credits: {data.students_met_9_credits}")
+    ws.cell(
+        row=summary_row + 1,
+        column=1,
+        value=f"Students Met 9 Credits: {data.students_met_9_credits}",
+    )
     pct = (data.students_met_9_credits / data.total_students * 100) if data.total_students else 0
     ws.cell(row=summary_row + 2, column=1, value=f"Completion Rate: {pct:.1f}%")
 

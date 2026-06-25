@@ -40,9 +40,9 @@ class SearchResult:
     roll_number: str
     branch: str
     section: str
-    cosine_similarity: float   # 0.0 → 1.0 (1.0 = perfect match)
-    confidence: float          # Normalized confidence derived from cosine distance
-    matched: bool              # True if above threshold
+    cosine_similarity: float  # 0.0 → 1.0 (1.0 = perfect match)
+    confidence: float  # Normalized confidence derived from cosine distance
+    matched: bool  # True if above threshold
 
 
 @dataclass
@@ -110,20 +110,24 @@ class FAISSIndex:
         except Exception as exc:
             logger.error("Failed to persist erasure log to %s: %s", path, exc)
 
-    def __init__(self, index_path: str, student_map_path: str,
-                 cosine_threshold: float = 0.65,
-                 expected_model: str | None = None,
-                 expected_embedding_dim: int | None = None):
-        self._index_path       = index_path
+    def __init__(
+        self,
+        index_path: str,
+        student_map_path: str,
+        cosine_threshold: float = 0.65,
+        expected_model: str | None = None,
+        expected_embedding_dim: int | None = None,
+    ):
+        self._index_path = index_path
         self._student_map_path = student_map_path
-        self._threshold        = cosine_threshold
-        self._expected_model   = expected_model
-        self._expected_dim     = int(expected_embedding_dim) if expected_embedding_dim else None
-        self._lock             = threading.RLock()
-        self._key_path         = os.getenv("FAISS_KEY_PATH", _default_key_path())
+        self._threshold = cosine_threshold
+        self._expected_model = expected_model
+        self._expected_dim = int(expected_embedding_dim) if expected_embedding_dim else None
+        self._lock = threading.RLock()
+        self._key_path = os.getenv("FAISS_KEY_PATH", _default_key_path())
 
         self._index: faiss.Index | None = None
-        self._student_ids:   list[str] = []
+        self._student_ids: list[str] = []
         self._student_names: list[str] = []
         self._student_roll_numbers: list[str] = []
         self._student_branches: list[str] = []
@@ -173,7 +177,7 @@ class FAISSIndex:
                 return SearchResult("", "", "", "", "", 0.0, 0.0, False)
 
             query = embedding.astype(np.float32).reshape(1, -1)
-            faiss.normalize_L2(query)          # ensure unit norm
+            faiss.normalize_L2(query)  # ensure unit norm
 
             # Try section-scoped index first when loaded; fallback to global.
             if self._section_index is not None and self._section_index.ntotal > 0:
@@ -218,7 +222,8 @@ class FAISSIndex:
                 if far_result.matched:
                     logger.debug(
                         "Far-distance index resolved borderline: %s (sim=%.3f)",
-                        far_result.student_id, far_result.cosine_similarity,
+                        far_result.student_id,
+                        far_result.cosine_similarity,
                     )
                     return far_result
 
@@ -270,8 +275,10 @@ class FAISSIndex:
         """
         with self._lock:
             if self._index is None or self._index.ntotal == 0:
-                return [BatchSearchResult(candidates=[])
-                        for _ in range(len(embeddings) if embeddings is not None else 0)]
+                return [
+                    BatchSearchResult(candidates=[])
+                    for _ in range(len(embeddings) if embeddings is not None else 0)
+                ]
 
             if embeddings is None or embeddings.size == 0:
                 return []
@@ -317,12 +324,14 @@ class FAISSIndex:
                 top_k,
             )
 
-    def _run_batch_search(self,
-                          index: faiss.Index,
-                          student_ids: list[str],
-                          student_names: list[str],
-                          queries: np.ndarray,
-                          top_k: int) -> list[BatchSearchResult]:
+    def _run_batch_search(
+        self,
+        index: faiss.Index,
+        student_ids: list[str],
+        student_names: list[str],
+        queries: np.ndarray,
+        top_k: int,
+    ) -> list[BatchSearchResult]:
         # For multi-variant indices, search more broadly to find distinct students.
         # If index has many embeddings per student, we need a larger search window.
         unique_students = len(set(student_ids))
@@ -392,22 +401,25 @@ class FAISSIndex:
                 self._far_student_ids = [s["id"] for s in normalized]
                 self._far_student_names = [s.get("name", s["id"]) for s in normalized]
                 self._far_student_roll_numbers = [s.get("roll_number", "") for s in normalized]
-                self._far_student_branches = [s.get("branch", s.get("department", "")) for s in normalized]
+                self._far_student_branches = [
+                    s.get("branch", s.get("department", "")) for s in normalized
+                ]
                 self._far_student_sections = [s.get("section", "") for s in normalized]
                 logger.info(
                     "Far-distance FAISS loaded: %d vectors, source=%s",
-                    raw_idx.ntotal, index_path,
+                    raw_idx.ntotal,
+                    index_path,
                 )
             except Exception as exc:
                 logger.error("Failed to load far-distance FAISS: %s", exc)
                 self._far_index = None
 
-    def load_section_scope(self,
-                           section_index_path: str,
-                           section_student_map_path: str) -> None:
+    def load_section_scope(self, section_index_path: str, section_student_map_path: str) -> None:
         """Load a section-scoped index; global index remains as fallback."""
         try:
-            section_index, smap = self._read_index_and_map(section_index_path, section_student_map_path)
+            section_index, smap = self._read_index_and_map(
+                section_index_path, section_student_map_path
+            )
             normalized = self._normalize_student_map(smap, int(section_index.d))
             sec_ids = [s["id"] for s in normalized]
             sec_names = [s.get("name", s["id"]) for s in normalized]
@@ -431,9 +443,9 @@ class FAISSIndex:
         except Exception as exc:
             logger.error("Failed to load section-scoped FAISS index: %s", exc)
 
-    def load(self,
-             candidate_index_path: str | None = None,
-             candidate_student_map_path: str | None = None) -> None:
+    def load(
+        self, candidate_index_path: str | None = None, candidate_student_map_path: str | None = None
+    ) -> None:
         """
         Load / reload index and student map from disk using candidate-first swap.
 
@@ -480,7 +492,9 @@ class FAISSIndex:
                 index_path,
             )
         except Exception as exc:
-            logger.error("Failed to load FAISS candidate index (%s, %s): %s", index_path, map_path, exc)
+            logger.error(
+                "Failed to load FAISS candidate index (%s, %s): %s", index_path, map_path, exc
+            )
 
     def _normalize_student_map(self, raw_map, index_dim: int) -> list[dict]:
         """
@@ -513,9 +527,7 @@ class FAISSIndex:
         if embedding_dim <= 0:
             raise ValueError("student_map envelope requires embedding_dim > 0")
         if embedding_dim != int(index_dim):
-            raise ValueError(
-                f"FAISS dim mismatch: index={index_dim} map={embedding_dim}"
-            )
+            raise ValueError(f"FAISS dim mismatch: index={index_dim} map={embedding_dim}")
         if self._expected_dim and embedding_dim != self._expected_dim:
             raise ValueError(
                 f"Embedding dim mismatch: expected={self._expected_dim} got={embedding_dim}"
@@ -535,7 +547,11 @@ class FAISSIndex:
         entirely in RAM before deserialization.
         """
         if index_path.endswith(".enc") or map_path.endswith(".enc"):
-            if os.path.exists(index_path) and os.path.exists(map_path) and os.path.exists(self._key_path):
+            if (
+                os.path.exists(index_path)
+                and os.path.exists(map_path)
+                and os.path.exists(self._key_path)
+            ):
                 with open(self._key_path, "rb") as f:
                     aes_key = f.read()
 
@@ -571,11 +587,13 @@ class FAISSIndex:
         candidate = base_path + ".new"
         return candidate if os.path.exists(candidate) else base_path
 
-    def build_from_embeddings(self,
-                              embeddings: np.ndarray,
-                              student_ids: list[str],
-                              student_names: list[str],
-                              model_name: str | None = None) -> None:
+    def build_from_embeddings(
+        self,
+        embeddings: np.ndarray,
+        student_ids: list[str],
+        student_names: list[str],
+        model_name: str | None = None,
+    ) -> None:
         """
         Build a new Flat inner-product index and write to disk.
         Called by enrollment pipeline / sync script.
@@ -589,14 +607,16 @@ class FAISSIndex:
         dim = embeddings.shape[1]
 
         with self._lock:
-            index = faiss.IndexFlatIP(dim)       # Inner Product = cosine for L2-normalized
-            vecs  = embeddings.astype(np.float32)
+            index = faiss.IndexFlatIP(dim)  # Inner Product = cosine for L2-normalized
+            vecs = embeddings.astype(np.float32)
             faiss.normalize_L2(vecs)
             index.add(vecs)
 
             faiss.write_index(index, self._index_path)
-            students = [{"id": sid, "name": sname}
-                        for sid, sname in zip(student_ids, student_names, strict=False)]
+            students = [
+                {"id": sid, "name": sname}
+                for sid, sname in zip(student_ids, student_names, strict=False)
+            ]
             smap = {
                 "schema_version": 1,
                 "model": model_name or self._expected_model or "unknown",
@@ -606,8 +626,8 @@ class FAISSIndex:
             with open(self._student_map_path, "w", encoding="utf-8") as f:
                 json.dump(smap, f, ensure_ascii=False, indent=2)
 
-            self._index        = index
-            self._student_ids  = list(student_ids)
+            self._index = index
+            self._student_ids = list(student_ids)
             self._student_names = list(student_names)
             # Keep all metadata vectors aligned with FAISS row order.
             self._student_roll_numbers = ["" for _ in student_ids]

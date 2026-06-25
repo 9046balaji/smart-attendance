@@ -72,12 +72,14 @@ _INSIGHTFACE_OK = False
 try:
     import torch
     from diffusers import StableDiffusionXLPipeline
+
     _DIFFUSERS_OK = True
 except ImportError:
     pass
 
 try:
     from insightface.app import FaceAnalysis
+
     _INSIGHTFACE_OK = True
 except ImportError:
     pass
@@ -86,6 +88,7 @@ except ImportError:
 # ──────────────────────────────────────────────────────────────────────────────
 # CONFIGURATION
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 @dataclass
 class LocalInstantIDConfig:
@@ -105,6 +108,7 @@ class LocalInstantIDConfig:
         height: Output image height.
         half_precision: Use float16 for GPU memory efficiency.
     """
+
     device: str = "cuda"
     model_cache_dir: str = "./models/instantid/"
     num_inference_steps: int = 5
@@ -214,6 +218,7 @@ _LOCAL_PROMPTS: list[dict] = [
 # MAIN CLASS
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class Tier3LocalInstantID:
     """Local GPU-based identity-preserving augmentation using InstantID.
 
@@ -262,8 +267,10 @@ class Tier3LocalInstantID:
         logger.info(
             "Tier-3 Local InstantID configured: device=%s, steps=%d, "
             "ip_scale=%.2f, %d prompts",
-            self.cfg.device, self.cfg.num_inference_steps,
-            self.cfg.ip_adapter_scale, len(self._prompts),
+            self.cfg.device,
+            self.cfg.num_inference_steps,
+            self.cfg.ip_adapter_scale,
+            len(self._prompts),
         )
 
     def _lazy_load(self) -> None:
@@ -344,16 +351,21 @@ class Tier3LocalInstantID:
                 if img_bgr is not None:
                     name = f"tier3_instantid_{prompt_data['name']}"
                     variants.append((name, img_bgr))
-                    logger.debug("InstantID variant '%s' generated", prompt_data["name"])
+                    logger.debug(
+                        "InstantID variant '%s' generated", prompt_data["name"]
+                    )
 
             except Exception as e:
                 logger.warning(
-                    "InstantID variant '%s' failed: %s", prompt_data["name"], e,
+                    "InstantID variant '%s' failed: %s",
+                    prompt_data["name"],
+                    e,
                 )
 
         logger.debug(
             "Tier-3 Local generated %d / %d variants",
-            len(variants), len(self._prompts),
+            len(variants),
+            len(self._prompts),
         )
         return variants
 
@@ -483,8 +495,11 @@ if __name__ == "__main__":
         aug = Tier3LocalInstantID(config=cfg)
     except ImportError as e:
         print(f"Dependencies not available: {e}")
-        print("Install with: pip install diffusers transformers accelerate torch insightface")
+        print(
+            "Install with: pip install diffusers transformers accelerate torch insightface"
+        )
         import sys
+
         sys.exit(1)
 
     dummy_face = np.zeros((112, 112, 3), dtype=np.uint8)

@@ -33,12 +33,14 @@ import numpy as np
 
 try:
     import faiss
+
     _FAISS_AVAILABLE = True
 except (ImportError, RuntimeError):
     _FAISS_AVAILABLE = False
 
 try:
     from sklearn.cluster import KMeans
+
     _SKLEARN_AVAILABLE = True
 except ImportError:
     _SKLEARN_AVAILABLE = False
@@ -84,7 +86,7 @@ class SubCenterEmbeddingAggregator:
 
     At inference (edge node), lookup uses:
       max(sim(probe, sub_0), sim(probe, sub_1), sim(probe, sub_2))
-    
+
     This ensures profile faces achieve high similarity with at least one
     sub-center cluster, avoiding false rejection.
     """
@@ -137,7 +139,9 @@ class SubCenterEmbeddingAggregator:
 
         # P0-3: Use IndexHNSWFlat for O(log N) approximate nearest-neighbor search
         if use_hnsw:
-            self.index = faiss.IndexHNSWFlat(embedding_dim, hnsw_M, faiss.METRIC_INNER_PRODUCT)
+            self.index = faiss.IndexHNSWFlat(
+                embedding_dim, hnsw_M, faiss.METRIC_INNER_PRODUCT
+            )
             self.index.hnsw.efConstruction = hnsw_efConstruction
             self.index.hnsw.efSearch = hnsw_efSearch
             self._index_type = "IndexHNSWFlat"
@@ -151,10 +155,14 @@ class SubCenterEmbeddingAggregator:
 
         logger.info(
             "SubCenterEmbeddingAggregator initialized: dim=%d, k=%d sub-centers/student, %s",
-            embedding_dim, k_sub_centers, self._index_type,
+            embedding_dim,
+            k_sub_centers,
+            self._index_type,
         )
 
-    def _apply_spherical_kmeans(self, embeddings: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def _apply_spherical_kmeans(
+        self, embeddings: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
         """
         Apply Spherical K-Means clustering to embeddings.
 
@@ -177,12 +185,15 @@ class SubCenterEmbeddingAggregator:
         if n_samples <= self.k:
             logger.warning(
                 "Fewer embeddings (%d) than sub-centers (%d); using all as sub-centers",
-                n_samples, self.k,
+                n_samples,
+                self.k,
             )
             # Pad to K with repeated centroid
             centroid = embeddings.mean(axis=0)
             centroid = centroid / np.linalg.norm(centroid)
-            sub_centers = np.vstack([embeddings, np.tile(centroid, (self.k - n_samples, 1))])
+            sub_centers = np.vstack(
+                [embeddings, np.tile(centroid, (self.k - n_samples, 1))]
+            )
             cluster_labels = np.arange(n_samples)
             return sub_centers, cluster_labels
 
@@ -289,20 +300,22 @@ class SubCenterEmbeddingAggregator:
 
         # Track stats for enrollment report
         cluster_sizes = {i: int((cluster_labels == i).sum()) for i in range(self.k)}
-        self._student_stats.append({
-            "student_id": student_id,
-            "name": name,
-            "roll_number": roll_number,
-            "branch": branch,
-            "year": int(year),
-            "section": section,
-            "augmentation_used": bool(augmentation_used),
-            "variant_count": len(embeddings),
-            "sub_center_count": self.k,
-            "cluster_sizes": cluster_sizes,
-            "embedding_indices": embedding_indices,
-            "quality_score": round(float(source_quality_score), 4),
-        })
+        self._student_stats.append(
+            {
+                "student_id": student_id,
+                "name": name,
+                "roll_number": roll_number,
+                "branch": branch,
+                "year": int(year),
+                "section": section,
+                "augmentation_used": bool(augmentation_used),
+                "variant_count": len(embeddings),
+                "sub_center_count": self.k,
+                "cluster_sizes": cluster_sizes,
+                "embedding_indices": embedding_indices,
+                "quality_score": round(float(source_quality_score), 4),
+            }
+        )
 
         logger.debug(
             "Student %s: clustered %d variants into %d sub-centers (sizes: %s)",

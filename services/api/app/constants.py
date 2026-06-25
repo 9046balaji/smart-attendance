@@ -14,27 +14,37 @@ IST = timezone(timedelta(hours=5, minutes=30))
 PERIOD_TIMES: dict[int, tuple[str, str]] = {
     1: ("08:15", "09:05"),
     2: ("09:05", "09:55"),
-    3: ("10:10", "11:00"),   # Break: 09:55-10:10
+    3: ("10:10", "11:00"),  # Break: 09:55-10:10
     4: ("11:00", "11:50"),
     5: ("11:50", "12:40"),
-    6: ("13:30", "14:20"),   # Lunch: 12:40-13:30
+    6: ("13:30", "14:20"),  # Lunch: 12:40-13:30
     7: ("14:20", "15:10"),
     8: ("15:15", "16:05"),
 }
 
 # ── Day-of-week mapping (1=Monday … 6=Saturday per new schema) ───────────────
 DAY_MAP_V2: dict[str, int] = {
-    "MON": 1, "MONDAY": 1,
-    "TUE": 2, "TUESDAY": 2,
-    "WED": 3, "WEDNESDAY": 3,
-    "THU": 4, "THURSDAY": 4,
-    "FRI": 5, "FRIDAY": 5,
-    "SAT": 6, "SATURDAY": 6,
+    "MON": 1,
+    "MONDAY": 1,
+    "TUE": 2,
+    "TUESDAY": 2,
+    "WED": 3,
+    "WEDNESDAY": 3,
+    "THU": 4,
+    "THURSDAY": 4,
+    "FRI": 5,
+    "FRIDAY": 5,
+    "SAT": 6,
+    "SATURDAY": 6,
 }
 
 DAY_NAMES_V2: dict[int, str] = {
-    1: "Monday", 2: "Tuesday", 3: "Wednesday",
-    4: "Thursday", 5: "Friday", 6: "Saturday",
+    1: "Monday",
+    2: "Tuesday",
+    3: "Wednesday",
+    4: "Thursday",
+    5: "Friday",
+    6: "Saturday",
 }
 
 
@@ -46,6 +56,7 @@ def python_weekday_to_dow(weekday: int) -> int:
     if weekday == 6:
         return -1
     return weekday + 1
+
 
 # ── VFSTR Branch-code mapping (18 B.Tech programmes) ────────────────────────
 BRANCH_CODES: dict[str, dict[str, str]] = {
@@ -71,7 +82,7 @@ BRANCH_CODES: dict[str, dict[str, str]] = {
 
 # Branch-code aliases for legacy / alternative codes used in older XLSX sheets
 BRANCH_CODE_ALIASES: dict[str, str] = {
-    "FA": "AI",   # 'FA' prefix used in some student IDs for AI & ML
+    "FA": "AI",  # 'FA' prefix used in some student IDs for AI & ML
     "FC": "CS",
     "FY": "CY",
     "FD": "DS",
@@ -111,15 +122,12 @@ def parse_student_id(student_id: str) -> dict:
 
     sid = student_id.strip().upper()
     if len(sid) != 10:
-        raise ValueError(
-            f"Invalid student ID '{sid}': expected 10 characters, got {len(sid)}"
-        )
+        raise ValueError(f"Invalid student ID '{sid}': expected 10 characters, got {len(sid)}")
 
     m = _STUDENT_ID_PATTERN.match(sid)
     if not m:
         raise ValueError(
-            f"Invalid student ID '{sid}': does not match pattern YYXBBSSNNN "
-            f"(e.g. 241FA18001)"
+            f"Invalid student ID '{sid}': does not match pattern YYXBBSSNNN (e.g. 241FA18001)"
         )
 
     admission_yy = int(m.group("admission_year"))
@@ -130,9 +138,7 @@ def parse_student_id(student_id: str) -> dict:
 
     # Validate study year
     if study_year < 1 or study_year > 4:
-        raise ValueError(
-            f"Invalid study year '{study_year}' in student ID '{sid}': must be 1-4"
-        )
+        raise ValueError(f"Invalid study year '{study_year}' in student ID '{sid}': must be 1-4")
 
     # Resolve branch code alias
     resolved_branch = BRANCH_CODE_ALIASES.get(branch_code, branch_code)

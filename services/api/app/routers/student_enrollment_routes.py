@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,14 +49,20 @@ async def import_students(
 
     counts = await bulk_upsert_students(db, students)
 
-    sections_found = sorted({f"{s.year or '?'} {s.department or '?'}-{s.section or '?'}" for s in students})
+    sections_found = sorted(
+        {f"{s.year or '?'} {s.department or '?'}-{s.section or '?'}" for s in students}
+    )
 
     await write_audit_log(
         db,
         current_user["id"],
         "student_import",
         "students",
-        details={"total": len(students), "inserted": counts["inserted"], "updated": counts["updated"]},
+        details={
+            "total": len(students),
+            "inserted": counts["inserted"],
+            "updated": counts["updated"],
+        },
         request=request,
     )
 

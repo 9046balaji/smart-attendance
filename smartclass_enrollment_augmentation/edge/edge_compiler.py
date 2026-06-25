@@ -46,10 +46,11 @@ logger = logging.getLogger(__name__)
 # CORE COMPILE FUNCTION
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 def compile_edge_bundle(
     target_path: str,
     output_dir: str,
-    db: Any,                      # hub.database_manager.DatabaseManager
+    db: Any,  # hub.database_manager.DatabaseManager
     include_inactive: bool = False,
     aggregation_mode: str = "session-centroid",
     hnsw_M: int = 32,
@@ -126,7 +127,9 @@ def compile_edge_bundle(
         index.hnsw.efSearch = hnsw_efSearch
         logger.info(
             "HNSW index: M=%d, efConstruction=%d, efSearch=%d",
-            hnsw_M, hnsw_efConstruction, hnsw_efSearch,
+            hnsw_M,
+            hnsw_efConstruction,
+            hnsw_efSearch,
         )
     else:
         index = faiss.IndexFlatIP(512)
@@ -158,7 +161,8 @@ def compile_edge_bundle(
                 if vec.shape != (512,):
                     logger.warning(
                         "Bad embedding shape %s for %s — skipping",
-                        vec.shape, student.student_id,
+                        vec.shape,
+                        student.student_id,
                     )
                     continue
                 by_session[session_version].append(vec)
@@ -187,33 +191,39 @@ def compile_edge_bundle(
             if arr.shape != (512,):
                 logger.warning(
                     "Bad embedding shape %s for %s — skipping",
-                    arr.shape, student.student_id,
+                    arr.shape,
+                    student.student_id,
                 )
                 continue
 
             index.add(arr.reshape(1, -1))
             embedding_indices.append(faiss_pos)
-            sessions.append({
-                "version": int(row.get("session_version", 1)),
-                "faiss_index": faiss_pos,
-                "timestamp": row.get("timestamp") or datetime.now(timezone.utc).isoformat(),
-                "source_count": int(row.get("source_count", 1)),
-            })
+            sessions.append(
+                {
+                    "version": int(row.get("session_version", 1)),
+                    "faiss_index": faiss_pos,
+                    "timestamp": row.get("timestamp")
+                    or datetime.now(timezone.utc).isoformat(),
+                    "source_count": int(row.get("source_count", 1)),
+                }
+            )
             faiss_pos += 1
 
         if not embedding_indices:
             continue
 
-        student_records.append({
-            "id":               student.student_id,
-            "name":             student.name,
-            "roll_number":      student.roll_number,
-            # Schema v2: list of indices (multi-session support)
-            "embedding_indices": embedding_indices,
-            # Schema v1 backward compat: single int (first index)
-            "embedding_idx":    embedding_indices[0],
-            "sessions":         sessions,
-        })
+        student_records.append(
+            {
+                "id": student.student_id,
+                "name": student.name,
+                "roll_number": student.roll_number,
+                # Schema v2: list of indices (multi-session support)
+                "embedding_indices": embedding_indices,
+                # Schema v1 backward compat: single int (first index)
+                "embedding_idx": embedding_indices[0],
+                "sessions": sessions,
+            }
+        )
         enrolled_count += 1
 
     logger.info(
@@ -222,19 +232,19 @@ def compile_edge_bundle(
 
     # ── 3. Build student_map schema v2 ───────────────────────────────────────
     student_map = {
-        "schema_version":  2,
-        "embedding_dim":   512,
-        "compiled_at":     datetime.now(timezone.utc).isoformat(),
-        "target_path":     target_path,
+        "schema_version": 2,
+        "embedding_dim": 512,
+        "compiled_at": datetime.now(timezone.utc).isoformat(),
+        "target_path": target_path,
         "aggregation_mode": aggregation_mode,
-        "total_students":  enrolled_count,
-        "total_vectors":   faiss_pos,
-        "students":        student_records,
+        "total_students": enrolled_count,
+        "total_vectors": faiss_pos,
+        "students": student_records,
     }
 
     # ── 4. Write bundle files ─────────────────────────────────────────────────
-    index_path    = os.path.join(output_dir, "faiss_index.bin")
-    map_path      = os.path.join(output_dir, "student_map.json")
+    index_path = os.path.join(output_dir, "faiss_index.bin")
+    map_path = os.path.join(output_dir, "student_map.json")
     manifest_path = os.path.join(output_dir, "bundle_manifest.json")
 
     faiss.write_index(index, index_path)
@@ -265,7 +275,9 @@ def compile_edge_bundle(
     abs_output = os.path.abspath(output_dir)
     logger.info(
         "Edge bundle compiled → %s  (%d students, %d FAISS vectors)",
-        abs_output, enrolled_count, faiss_pos,
+        abs_output,
+        enrolled_count,
+        faiss_pos,
     )
     return abs_output
 
@@ -301,6 +313,7 @@ def compile_edge_bundles(
 # ──────────────────────────────────────────────────────────────────────────────
 # REVERSE MAP (for runtime edge node lookups)
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 def get_reverse_map(student_map: dict) -> dict[int, dict]:
     """Build a FAISS-position → student-record reverse lookup dict.
@@ -339,6 +352,7 @@ def get_reverse_map(student_map: dict) -> dict[int, dict]:
 # HELPERS
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 def _sha256(path: str) -> str:
     """Compute SHA-256 hex digest of a file."""
     h = hashlib.sha256()
@@ -366,6 +380,7 @@ def _compute_session_centroid(embeddings: list[np.ndarray]) -> np.ndarray:
 # ──────────────────────────────────────────────────────────────────────────────
 # CLI
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 def _cli() -> None:
     """Command-line interface for the edge compiler."""
@@ -427,6 +442,7 @@ Examples:
 
     try:
         from hub.database_manager import DatabaseManager
+
         db = DatabaseManager(args.db_url)
     except Exception as e:
         print(f"[ERROR] Could not connect to database: {e}")

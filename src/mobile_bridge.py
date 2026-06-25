@@ -51,7 +51,9 @@ class MobileBridge:
         self.max_image_size_bytes = int(self.config.get("max_image_size_bytes", 2 * 1024 * 1024))
         self.attendance_cooldown_sec = int(self.config.get("attendance_cooldown_sec", 30))
         self.cooldown_ttl_sec = int(self.config.get("cooldown_ttl_sec", 2 * 60 * 60))
-        self.match_threshold = float(self.config.get("match_threshold", self.config.get("cosine_threshold", 0.65)))
+        self.match_threshold = float(
+            self.config.get("match_threshold", self.config.get("cosine_threshold", 0.65))
+        )
 
         self._session_marks: dict[str, dict[str, float]] = {}
         self._cooldown_lock = threading.Lock()
@@ -117,29 +119,43 @@ class MobileBridge:
             def _read_json_body(self) -> dict[str, Any]:
                 content_length = self.headers.get("Content-Length")
                 if content_length is None:
-                    raise _BridgeHTTPError(HTTPStatus.BAD_REQUEST, "invalid_request", "Missing Content-Length")
+                    raise _BridgeHTTPError(
+                        HTTPStatus.BAD_REQUEST, "invalid_request", "Missing Content-Length"
+                    )
 
                 try:
                     length = int(content_length)
                 except ValueError as exc:
-                    raise _BridgeHTTPError(HTTPStatus.BAD_REQUEST, "invalid_request", "Invalid Content-Length") from exc
+                    raise _BridgeHTTPError(
+                        HTTPStatus.BAD_REQUEST, "invalid_request", "Invalid Content-Length"
+                    ) from exc
 
                 if length <= 0:
-                    raise _BridgeHTTPError(HTTPStatus.BAD_REQUEST, "invalid_request", "Empty request body")
+                    raise _BridgeHTTPError(
+                        HTTPStatus.BAD_REQUEST, "invalid_request", "Empty request body"
+                    )
 
                 # Base64 expands bytes by ~4/3. Keep a safe body cap to reject obvious oversized requests early.
                 body_cap = int(bridge.max_image_size_bytes * 1.6) + 65536
                 if length > body_cap:
-                    raise _BridgeHTTPError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "image_too_large", "Request body too large")
+                    raise _BridgeHTTPError(
+                        HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                        "image_too_large",
+                        "Request body too large",
+                    )
 
                 raw = self.rfile.read(length)
                 try:
                     decoded = json.loads(raw.decode("utf-8"))
                 except Exception as exc:
-                    raise _BridgeHTTPError(HTTPStatus.BAD_REQUEST, "invalid_json", "Body must be valid JSON") from exc
+                    raise _BridgeHTTPError(
+                        HTTPStatus.BAD_REQUEST, "invalid_json", "Body must be valid JSON"
+                    ) from exc
 
                 if not isinstance(decoded, dict):
-                    raise _BridgeHTTPError(HTTPStatus.BAD_REQUEST, "invalid_json", "JSON body must be an object")
+                    raise _BridgeHTTPError(
+                        HTTPStatus.BAD_REQUEST, "invalid_json", "JSON body must be an object"
+                    )
 
                 return decoded
 
@@ -167,7 +183,9 @@ class MobileBridge:
         required_fields = ["room_id", "session_id", "camera_id", "image_b64"]
         for field in required_fields:
             if field not in payload:
-                raise _BridgeHTTPError(HTTPStatus.BAD_REQUEST, "missing_field", f"Missing field: {field}")
+                raise _BridgeHTTPError(
+                    HTTPStatus.BAD_REQUEST, "missing_field", f"Missing field: {field}"
+                )
 
         student_hint = payload.get("student_id")
         room_id = _ensure_str(payload.get("room_id"), "room_id")
@@ -276,7 +294,9 @@ class MobileBridge:
         try:
             image_bytes = base64.b64decode(image_b64, validate=True)
         except Exception as exc:
-            raise _BridgeHTTPError(HTTPStatus.BAD_REQUEST, "invalid_image", "Invalid base64 image data") from exc
+            raise _BridgeHTTPError(
+                HTTPStatus.BAD_REQUEST, "invalid_image", "Invalid base64 image data"
+            ) from exc
 
         if len(image_bytes) > self.max_image_size_bytes:
             raise _BridgeHTTPError(
@@ -288,7 +308,9 @@ class MobileBridge:
         arr = np.frombuffer(image_bytes, dtype=np.uint8)
         image = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if image is None:
-            raise _BridgeHTTPError(HTTPStatus.BAD_REQUEST, "invalid_image", "Unable to decode image")
+            raise _BridgeHTTPError(
+                HTTPStatus.BAD_REQUEST, "invalid_image", "Unable to decode image"
+            )
 
         return image
 
@@ -330,5 +352,7 @@ class _BridgeHTTPError(Exception):
 
 def _ensure_str(value: Any, field_name: str) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise _BridgeHTTPError(HTTPStatus.BAD_REQUEST, "invalid_field", f"Field must be non-empty string: {field_name}")
+        raise _BridgeHTTPError(
+            HTTPStatus.BAD_REQUEST, "invalid_field", f"Field must be non-empty string: {field_name}"
+        )
     return value.strip()

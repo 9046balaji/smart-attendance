@@ -105,7 +105,9 @@ async def create_session(
     )
     row = result.mappings().first()
     await db.commit()
-    return SessionOut(id=str(row["id"]), event_count=0, **{k: row[k] for k in row.keys() if k != "id"})
+    return SessionOut(
+        id=str(row["id"]), event_count=0, **{k: row[k] for k in row.keys() if k != "id"}
+    )
 
 
 @router.patch("/api/v1/sessions/{session_id}/end")

@@ -54,6 +54,7 @@ logger = logging.getLogger(__name__)
 _TORCH_AVAILABLE = False
 try:
     import torch
+
     _TORCH_AVAILABLE = True
 except ImportError:
     torch = None
@@ -62,6 +63,7 @@ _3DDFA_AVAILABLE = False
 try:
     from TDDFA import TDDFA
     from TDDFA_ONNX import TDDFA_ONNX
+
     _3DDFA_AVAILABLE = True
 except ImportError:
     pass
@@ -72,6 +74,7 @@ except ImportError:
 _MEDIAPIPE_AVAILABLE = False
 try:
     import mediapipe as mp
+
     _MEDIAPIPE_AVAILABLE = True
 except ImportError:
     pass
@@ -80,6 +83,7 @@ except ImportError:
 # ──────────────────────────────────────────────────────────────────────────────
 # CONFIGURATION
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 @dataclass
 class ExtremePoseConfig:
@@ -94,6 +98,7 @@ class ExtremePoseConfig:
         model_dir: Directory containing 3DMM model files.
         use_onnx: Prefer ONNX 3DDFA backend over PyTorch.
     """
+
     yaw_angles: list[float] = None
     pitch_angles: list[float] = None
     use_3ddfa: bool = True
@@ -115,15 +120,18 @@ class ExtremePoseConfig:
 # Canonical 3D face model landmarks (68-point format)
 # Based on the mean face shape from 300W-LP dataset.
 # Units are normalized to fit within a 112x112 frame.
-_CANONICAL_3D_FACE = np.array([
-    # These 6 key points are sufficient for Perspective-n-Point (PnP) solving
-    [56.0, 40.0, 0.0],      # Nose tip
-    [56.0, 65.0, -10.0],    # Chin
-    [36.0, 36.0, -15.0],    # Left eye outer corner
-    [76.0, 36.0, -15.0],    # Right eye outer corner
-    [40.0, 55.0, -8.0],     # Left mouth corner
-    [72.0, 55.0, -8.0],     # Right mouth corner
-], dtype=np.float64)
+_CANONICAL_3D_FACE = np.array(
+    [
+        # These 6 key points are sufficient for Perspective-n-Point (PnP) solving
+        [56.0, 40.0, 0.0],  # Nose tip
+        [56.0, 65.0, -10.0],  # Chin
+        [36.0, 36.0, -15.0],  # Left eye outer corner
+        [76.0, 36.0, -15.0],  # Right eye outer corner
+        [40.0, 55.0, -8.0],  # Left mouth corner
+        [72.0, 55.0, -8.0],  # Right mouth corner
+    ],
+    dtype=np.float64,
+)
 
 
 class PnPPoseEstimator:
@@ -139,15 +147,19 @@ class PnPPoseEstimator:
         # Camera intrinsics (assuming centered pinhole camera)
         focal_length = face_size * 1.0
         cx, cy = face_size / 2.0, face_size / 2.0
-        self._camera_matrix = np.array([
-            [focal_length, 0, cx],
-            [0, focal_length, cy],
-            [0, 0, 1],
-        ], dtype=np.float64)
+        self._camera_matrix = np.array(
+            [
+                [focal_length, 0, cx],
+                [0, focal_length, cy],
+                [0, 0, 1],
+            ],
+            dtype=np.float64,
+        )
         self._dist_coeffs = np.zeros((4, 1), dtype=np.float64)
 
     def estimate_pose(
-        self, landmarks_2d: np.ndarray,
+        self,
+        landmarks_2d: np.ndarray,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Estimate 3D head pose from 2D landmarks.
 
@@ -201,8 +213,9 @@ class PnPPoseEstimator:
         # Compute current Euler angles
         current_yaw = np.degrees(np.arctan2(R_current[1, 0], R_current[0, 0]))
         current_pitch = np.degrees(
-            np.arctan2(-R_current[2, 0],
-                       np.sqrt(R_current[2, 1]**2 + R_current[2, 2]**2))
+            np.arctan2(
+                -R_current[2, 0], np.sqrt(R_current[2, 1] ** 2 + R_current[2, 2] ** 2)
+            )
         )
 
         # Delta angles
@@ -213,16 +226,20 @@ class PnPPoseEstimator:
         cy, sy = np.cos(delta_yaw), np.sin(delta_yaw)
         cp, sp = np.cos(delta_pitch), np.sin(delta_pitch)
 
-        R_yaw = np.array([
-            [cy,  0, sy],
-            [0,   1,  0],
-            [-sy, 0, cy],
-        ])
-        R_pitch = np.array([
-            [1,  0,   0],
-            [0,  cp, -sp],
-            [0,  sp,  cp],
-        ])
+        R_yaw = np.array(
+            [
+                [cy, 0, sy],
+                [0, 1, 0],
+                [-sy, 0, cy],
+            ]
+        )
+        R_pitch = np.array(
+            [
+                [1, 0, 0],
+                [0, cp, -sp],
+                [0, sp, cp],
+            ]
+        )
 
         # Combined rotation
         R_delta = R_yaw @ R_pitch
@@ -246,7 +263,9 @@ class PnPPoseEstimator:
 
         M = cv2.getAffineTransform(src_pts, dst_pts)
         warped = cv2.warpAffine(
-            face, M, (self._face_size, self._face_size),
+            face,
+            M,
+            (self._face_size, self._face_size),
             borderMode=cv2.BORDER_REPLICATE,
         )
 
@@ -256,6 +275,7 @@ class PnPPoseEstimator:
 # ──────────────────────────────────────────────────────────────────────────────
 # MEDIAPIPE LANDMARK EXTRACTOR
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class LandmarkExtractor:
     """Extract 6 key face landmarks from aligned face crops.
@@ -307,20 +327,35 @@ class LandmarkExtractor:
             return self._fallback_landmarks(face)
 
         lm = results.multi_face_landmarks[0].landmark
-        points = np.array([
-            [lm[self._KEY_INDICES["nose_tip"]].x * w,
-             lm[self._KEY_INDICES["nose_tip"]].y * h],
-            [lm[self._KEY_INDICES["chin"]].x * w,
-             lm[self._KEY_INDICES["chin"]].y * h],
-            [lm[self._KEY_INDICES["left_eye_outer"]].x * w,
-             lm[self._KEY_INDICES["left_eye_outer"]].y * h],
-            [lm[self._KEY_INDICES["right_eye_outer"]].x * w,
-             lm[self._KEY_INDICES["right_eye_outer"]].y * h],
-            [lm[self._KEY_INDICES["left_mouth"]].x * w,
-             lm[self._KEY_INDICES["left_mouth"]].y * h],
-            [lm[self._KEY_INDICES["right_mouth"]].x * w,
-             lm[self._KEY_INDICES["right_mouth"]].y * h],
-        ], dtype=np.float64)
+        points = np.array(
+            [
+                [
+                    lm[self._KEY_INDICES["nose_tip"]].x * w,
+                    lm[self._KEY_INDICES["nose_tip"]].y * h,
+                ],
+                [
+                    lm[self._KEY_INDICES["chin"]].x * w,
+                    lm[self._KEY_INDICES["chin"]].y * h,
+                ],
+                [
+                    lm[self._KEY_INDICES["left_eye_outer"]].x * w,
+                    lm[self._KEY_INDICES["left_eye_outer"]].y * h,
+                ],
+                [
+                    lm[self._KEY_INDICES["right_eye_outer"]].x * w,
+                    lm[self._KEY_INDICES["right_eye_outer"]].y * h,
+                ],
+                [
+                    lm[self._KEY_INDICES["left_mouth"]].x * w,
+                    lm[self._KEY_INDICES["left_mouth"]].y * h,
+                ],
+                [
+                    lm[self._KEY_INDICES["right_mouth"]].x * w,
+                    lm[self._KEY_INDICES["right_mouth"]].y * h,
+                ],
+            ],
+            dtype=np.float64,
+        )
 
         return points
 
@@ -330,14 +365,17 @@ class LandmarkExtractor:
 
         Based on the canonical ArcFace alignment geometry.
         """
-        return np.array([
-            [56.0, 48.0],    # nose tip
-            [56.0, 90.0],    # chin
-            [32.0, 36.0],    # left eye outer
-            [80.0, 36.0],    # right eye outer
-            [38.0, 68.0],    # left mouth
-            [74.0, 68.0],    # right mouth
-        ], dtype=np.float64)
+        return np.array(
+            [
+                [56.0, 48.0],  # nose tip
+                [56.0, 90.0],  # chin
+                [32.0, 36.0],  # left eye outer
+                [80.0, 36.0],  # right eye outer
+                [38.0, 68.0],  # left mouth
+                [74.0, 68.0],  # right mouth
+            ],
+            dtype=np.float64,
+        )
 
     def close(self) -> None:
         """Release resources."""
@@ -349,6 +387,7 @@ class LandmarkExtractor:
 # ──────────────────────────────────────────────────────────────────────────────
 # EXTREME POSE SYNTHESIZER
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class Tier2ExtremePoseSynthesizer:
     """Generates extreme-yaw face variants using 3D face model projection.
@@ -381,7 +420,8 @@ class Tier2ExtremePoseSynthesizer:
                 logger.info("3DDFA_V2 initialized for extreme pose synthesis")
             except Exception as e:
                 logger.info(
-                    "3DDFA_V2 not initialized (%s) — using PnP fallback", e,
+                    "3DDFA_V2 not initialized (%s) — using PnP fallback",
+                    e,
                 )
 
         logger.info(
@@ -414,7 +454,8 @@ class Tier2ExtremePoseSynthesizer:
         return True  # PnP always works with OpenCV
 
     def augment(
-        self, face: np.ndarray,
+        self,
+        face: np.ndarray,
     ) -> list[tuple[str, np.ndarray]]:
         """Generate extreme pose variants for a face crop.
 
@@ -448,7 +489,9 @@ class Tier2ExtremePoseSynthesizer:
             name = f"yaw_extreme_{direction}_{abs(int(yaw))}"
 
             warped = self._pose_estimator.render_at_pose(
-                face, landmarks_2d, target_yaw=yaw,
+                face,
+                landmarks_2d,
+                target_yaw=yaw,
             )
             if warped is not None:
                 variants.append((name, warped))
@@ -459,7 +502,8 @@ class Tier2ExtremePoseSynthesizer:
             name = f"pitch_extreme_{direction}_{abs(int(pitch))}"
 
             warped = self._pose_estimator.render_at_pose(
-                face, landmarks_2d,
+                face,
+                landmarks_2d,
                 target_yaw=0.0,
                 target_pitch=pitch,
             )

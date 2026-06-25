@@ -66,6 +66,7 @@ _TORCH_AVAILABLE = False
 try:
     import torch
     from torch import nn, optim
+
     _TORCH_AVAILABLE = True
 except ImportError:
     torch = None
@@ -76,6 +77,7 @@ except ImportError:
 # ──────────────────────────────────────────────────────────────────────────────
 # CONFIGURATION
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 @dataclass
 class AdapterConfig:
@@ -95,6 +97,7 @@ class AdapterConfig:
         checkpoint_dir: Directory for saving/loading adapter checkpoints.
         device: Torch device ("cpu" or "cuda").
     """
+
     embedding_dim: int = 512
     hidden_dim: int = 256
     num_layers: int = 2
@@ -114,6 +117,7 @@ class AdapterConfig:
 # ──────────────────────────────────────────────────────────────────────────────
 
 if _TORCH_AVAILABLE:
+
     class AdapterMLP(nn.Module):
         """Lightweight MLP adapter for embedding space adjustment.
 
@@ -135,7 +139,8 @@ if _TORCH_AVAILABLE:
 
             for i in range(config.num_layers):
                 out_dim = (
-                    config.hidden_dim if i < config.num_layers - 1
+                    config.hidden_dim
+                    if i < config.num_layers - 1
                     else config.embedding_dim
                 )
                 layers.append(nn.Linear(in_dim, out_dim))
@@ -165,6 +170,7 @@ if _TORCH_AVAILABLE:
             # L2 normalize
             output = torch.nn.functional.normalize(output, p=2, dim=-1)
             return output
+
 else:
     AdapterMLP = None  # type: ignore
 
@@ -172,6 +178,7 @@ else:
 # ──────────────────────────────────────────────────────────────────────────────
 # PSEUDO-LABEL BUFFER
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 @dataclass
 class PseudoLabel:
@@ -183,6 +190,7 @@ class PseudoLabel:
         enrolled_template: The student's enrolled anchor embedding.
         timestamp: When the confirmation was recorded.
     """
+
     face_embedding: np.ndarray
     student_id: str
     enrolled_template: np.ndarray
@@ -196,6 +204,7 @@ class PseudoLabel:
 # ──────────────────────────────────────────────────────────────────────────────
 # NEURAL ADAPTER
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class NeuralAdapter:
     """Per-camera contrastive neural adapter.
@@ -249,8 +258,7 @@ class NeuralAdapter:
             self._load_checkpoint()
 
             logger.info(
-                "NeuralAdapter initialized for camera '%s' "
-                "(params=%d, device=%s)",
+                "NeuralAdapter initialized for camera '%s' " "(params=%d, device=%s)",
                 camera_id,
                 sum(p.numel() for p in self._model.parameters()),
                 self._device,
@@ -298,7 +306,8 @@ class NeuralAdapter:
         self._model.eval()
         with torch.no_grad():
             x = torch.tensor(
-                embedding.reshape(1, -1), dtype=torch.float32,
+                embedding.reshape(1, -1),
+                dtype=torch.float32,
             ).to(self._device)
             y = self._model(x)
             result = y.cpu().numpy().flatten()
@@ -358,8 +367,10 @@ class NeuralAdapter:
         }
 
         # Trigger training if enough labels have accumulated
-        if (self._training_count >= self._config.update_interval
-                and self._model is not None):
+        if (
+            self._training_count >= self._config.update_interval
+            and self._model is not None
+        ):
             train_result = self._train_step()
             result.update(train_result)
             self._training_count = 0
@@ -405,13 +416,9 @@ class NeuralAdapter:
 
         for _ in range(batch_size):
             # Random anchor student
-            anchor_student = student_ids[
-                np.random.randint(len(student_ids))
-            ]
+            anchor_student = student_ids[np.random.randint(len(student_ids))]
             anchor_labels = student_groups[anchor_student]
-            anchor_label = anchor_labels[
-                np.random.randint(len(anchor_labels))
-            ]
+            anchor_label = anchor_labels[np.random.randint(len(anchor_labels))]
 
             # Positive: enrolled template
             anchors.append(anchor_label.face_embedding)
@@ -420,22 +427,23 @@ class NeuralAdapter:
             # Hard negative: enrolled template from closest different student
             neg_student = anchor_student
             while neg_student == anchor_student:
-                neg_student = student_ids[
-                    np.random.randint(len(student_ids))
-                ]
+                neg_student = student_ids[np.random.randint(len(student_ids))]
             neg_labels = student_groups[neg_student]
             neg_label = neg_labels[np.random.randint(len(neg_labels))]
             negatives.append(neg_label.enrolled_template)
 
         # Convert to tensors
         anchor_t = torch.tensor(
-            np.array(anchors), dtype=torch.float32,
+            np.array(anchors),
+            dtype=torch.float32,
         ).to(self._device)
         positive_t = torch.tensor(
-            np.array(positives), dtype=torch.float32,
+            np.array(positives),
+            dtype=torch.float32,
         ).to(self._device)
         negative_t = torch.tensor(
-            np.array(negatives), dtype=torch.float32,
+            np.array(negatives),
+            dtype=torch.float32,
         ).to(self._device)
 
         # Forward pass through adapter
@@ -496,17 +504,20 @@ class NeuralAdapter:
 
         path = self._checkpoint_path()
         try:
-            torch.save({
-                "model_state_dict": self._model.state_dict(),
-                "optimizer_state_dict": self._optimizer.state_dict(),
-                "total_updates": self._total_updates,
-                "camera_id": self._camera_id,
-                "config": {
-                    "embedding_dim": self._config.embedding_dim,
-                    "hidden_dim": self._config.hidden_dim,
-                    "num_layers": self._config.num_layers,
+            torch.save(
+                {
+                    "model_state_dict": self._model.state_dict(),
+                    "optimizer_state_dict": self._optimizer.state_dict(),
+                    "total_updates": self._total_updates,
+                    "camera_id": self._camera_id,
+                    "config": {
+                        "embedding_dim": self._config.embedding_dim,
+                        "hidden_dim": self._config.hidden_dim,
+                        "num_layers": self._config.num_layers,
+                    },
                 },
-            }, path)
+                path,
+            )
             logger.debug("Adapter checkpoint saved: %s", path)
         except Exception as e:
             logger.error("Failed to save adapter checkpoint: %s", e)
@@ -525,12 +536,12 @@ class NeuralAdapter:
 
             # Verify architecture compatibility
             saved_config = checkpoint.get("config", {})
-            if (saved_config.get("embedding_dim") != self._config.embedding_dim
-                    or saved_config.get("hidden_dim") != self._config.hidden_dim
-                    or saved_config.get("num_layers") != self._config.num_layers):
-                logger.warning(
-                    "Adapter architecture mismatch — ignoring checkpoint"
-                )
+            if (
+                saved_config.get("embedding_dim") != self._config.embedding_dim
+                or saved_config.get("hidden_dim") != self._config.hidden_dim
+                or saved_config.get("num_layers") != self._config.num_layers
+            ):
+                logger.warning("Adapter architecture mismatch — ignoring checkpoint")
                 return
 
             self._model.load_state_dict(checkpoint["model_state_dict"])
@@ -539,7 +550,8 @@ class NeuralAdapter:
 
             logger.info(
                 "Loaded adapter checkpoint: %s (updates=%d)",
-                path, self._total_updates,
+                path,
+                self._total_updates,
             )
         except Exception as e:
             logger.warning("Failed to load adapter checkpoint: %s", e)

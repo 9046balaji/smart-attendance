@@ -47,7 +47,9 @@ def _build_ort_session(model_path: str, session_opts: dict):
 
         graph_opt = session_opts.get("graph_optimization_level", "ORT_ENABLE_ALL")
         if isinstance(graph_opt, str):
-            graph_opt = getattr(ort.GraphOptimizationLevel, graph_opt, ort.GraphOptimizationLevel.ORT_ENABLE_ALL)
+            graph_opt = getattr(
+                ort.GraphOptimizationLevel, graph_opt, ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            )
         opts.graph_optimization_level = graph_opt
 
         opts.enable_mem_pattern = bool(session_opts.get("enable_mem_pattern", True))
@@ -76,19 +78,19 @@ class FaRLRecognizer:
     """
 
     _MEAN = np.array([0.5, 0.5, 0.5], dtype=np.float32)
-    _STD  = np.array([0.5, 0.5, 0.5], dtype=np.float32)
+    _STD = np.array([0.5, 0.5, 0.5], dtype=np.float32)
 
     def __init__(
         self,
         model_path: str,
         session_opts: dict,
-        input_name:  str = "input",
+        input_name: str = "input",
         output_name: str = "output",
     ):
-        self._model_path   = model_path
-        self._session      = None
-        self._input_name   = input_name
-        self._output_name  = output_name
+        self._model_path = model_path
+        self._session = None
+        self._input_name = input_name
+        self._output_name = output_name
 
         if os.path.exists(model_path):
             self._session = _build_ort_session(model_path, session_opts)
@@ -115,7 +117,7 @@ class FaRLRecognizer:
         if crop_bgr.dtype in (np.float32, np.float64):
             img = crop_bgr.astype(np.float32)
             if img.max() <= 1.0:
-                img = (img * 255.0)
+                img = img * 255.0
         else:
             img = crop_bgr.astype(np.float32)
 
@@ -145,7 +147,7 @@ class FaRLRecognizer:
             inp = self._preprocess(crop_bgr)
 
             # Resolve actual I/O node names (tolerates renamed exports)
-            input_node  = self._session.get_inputs()[0].name
+            input_node = self._session.get_inputs()[0].name
             output_node = self._session.get_outputs()[0].name
 
             emb = self._session.run([output_node], {input_node: inp})[0]

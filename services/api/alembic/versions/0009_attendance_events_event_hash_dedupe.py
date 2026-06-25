@@ -4,6 +4,7 @@ Revision ID: 0009_attendance_events_event_hash_dedupe
 Revises: 0008_missing_indexes
 Create Date: 2026-03-22
 """
+
 from collections.abc import Sequence
 
 from alembic import op

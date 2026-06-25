@@ -17,6 +17,7 @@ _running = False
 
 try:
     import redis.asyncio as aioredis
+
     _REDIS_AVAILABLE = True
 except Exception:
     _REDIS_AVAILABLE = False
@@ -24,14 +25,16 @@ except Exception:
 
 def _build_event_hash(evt: dict) -> str:
     ts = float(evt.get("timestamp", 0.0))
-    key = "|".join([
-        str(evt.get("device_id", "")),
-        str(evt.get("room_id", "")),
-        str(evt.get("student_id", "")),
-        str(evt.get("session_id", "")),
-        str(evt.get("camera_id", "")),
-        f"{ts:.6f}",
-    ])
+    key = "|".join(
+        [
+            str(evt.get("device_id", "")),
+            str(evt.get("room_id", "")),
+            str(evt.get("student_id", "")),
+            str(evt.get("session_id", "")),
+            str(evt.get("camera_id", "")),
+            f"{ts:.6f}",
+        ]
+    )
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
@@ -51,9 +54,7 @@ async def _consume(pool) -> None:
 
     while _running:
         try:
-            entries = await pool.xreadgroup(
-                group, consumer, {stream: ">"}, count=50, block=2000
-            )
+            entries = await pool.xreadgroup(group, consumer, {stream: ">"}, count=50, block=2000)
             if not entries:
                 continue
 
@@ -69,7 +70,9 @@ async def _consume(pool) -> None:
                         try:
                             payload_str = fields.get("payload") or fields.get(b"payload")
                             if not payload_str:
-                                logger.warning("Skipping Redis event with empty payload: %s", msg_id)
+                                logger.warning(
+                                    "Skipping Redis event with empty payload: %s", msg_id
+                                )
                                 await pool.xack(stream, group, msg_id)
                                 continue
                             if isinstance(payload_str, bytes):
@@ -77,7 +80,9 @@ async def _consume(pool) -> None:
 
                             evt = json.loads(payload_str)
                             if (evt.get("edge_sig_algo") or "HMAC-SHA256") != "HMAC-SHA256":
-                                logger.warning("Skipping event %s due to unsupported signature algo", msg_id)
+                                logger.warning(
+                                    "Skipping event %s due to unsupported signature algo", msg_id
+                                )
                                 await pool.xack(stream, group, msg_id)
                                 continue
 
@@ -199,13 +204,15 @@ async def start_redis_consumer() -> None:
         _running = False
 
 
-
 async def stop_redis_consumer() -> None:
     global _running
     _running = False
 
+
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+    )
     try:
         asyncio.run(start_redis_consumer())
     except KeyboardInterrupt:

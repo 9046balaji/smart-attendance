@@ -30,21 +30,23 @@ logger = logging.getLogger(__name__)
 # Lazy import mediapipe — support both old (mp.solutions) and new (mp.tasks) API
 _MEDIAPIPE_AVAILABLE = False
 _MEDIAPIPE_LEGACY = False  # True if using mp.solutions (< 0.10.18)
-_MEDIAPIPE_TASKS = False   # True if using mp.tasks (>= 0.10.18)
+_MEDIAPIPE_TASKS = False  # True if using mp.tasks (>= 0.10.18)
 
 try:
     import mediapipe as mp
+
     # Prefer new tasks API (mediapipe >= 0.10.18)
-    if hasattr(mp, 'tasks'):
+    if hasattr(mp, "tasks"):
         try:
             from mediapipe.tasks import python as mp_tasks
             from mediapipe.tasks.python import vision as mp_vision
+
             _MEDIAPIPE_TASKS = True
             _MEDIAPIPE_AVAILABLE = True
         except ImportError:
             pass
     # Fallback to legacy solutions API
-    if not _MEDIAPIPE_AVAILABLE and hasattr(mp, 'solutions'):
+    if not _MEDIAPIPE_AVAILABLE and hasattr(mp, "solutions"):
         _MEDIAPIPE_LEGACY = True
         _MEDIAPIPE_AVAILABLE = True
 except ImportError:
@@ -103,7 +105,7 @@ class Tier2PoseSynthesizer:
                 # FaceLandmarker needs a .task model file
                 import tempfile
                 import urllib.request
-                
+
                 # Check local models directory first
                 local_model_path = os.path.join("models", "face_landmarker.task")
                 if os.path.isfile(local_model_path):
@@ -118,12 +120,12 @@ class Tier2PoseSynthesizer:
                         tempfile.gettempdir(), "face_landmarker.task"
                     )
                     if not os.path.isfile(model_path):
-                        logger.info("Downloading MediaPipe FaceLandmarker model to temp...")
+                        logger.info(
+                            "Downloading MediaPipe FaceLandmarker model to temp..."
+                        )
                         urllib.request.urlretrieve(model_url, model_path)
 
-                base_options = mp_tasks.BaseOptions(
-                    model_asset_path=model_path
-                )
+                base_options = mp_tasks.BaseOptions(model_asset_path=model_path)
                 options = mp_vision.FaceLandmarkerOptions(
                     base_options=base_options,
                     output_face_blendshapes=False,
@@ -133,9 +135,7 @@ class Tier2PoseSynthesizer:
                 self._face_landmarker = mp_vision.FaceLandmarker.create_from_options(
                     options
                 )
-                logger.info(
-                    "MediaPipe FaceLandmarker (tasks API) initialized"
-                )
+                logger.info("MediaPipe FaceLandmarker (tasks API) initialized")
             except Exception as e:
                 logger.warning(
                     "Failed to initialize MediaPipe tasks API: %s — "
@@ -154,9 +154,7 @@ class Tier2PoseSynthesizer:
                 )
                 logger.info("MediaPipe Face Mesh (legacy API) initialized")
             except Exception as e:
-                logger.warning(
-                    "Failed to initialize MediaPipe legacy API: %s", e
-                )
+                logger.warning("Failed to initialize MediaPipe legacy API: %s", e)
                 self._face_mesh = None
         else:
             logger.warning(
@@ -165,9 +163,7 @@ class Tier2PoseSynthesizer:
             )
 
         # Load glasses library
-        self._glasses_cache = self._load_glasses_library(
-            self.cfg.glasses_library
-        )
+        self._glasses_cache = self._load_glasses_library(self.cfg.glasses_library)
         if self._glasses_cache:
             logger.info(
                 "Loaded %d glasses overlays from %s",
@@ -282,12 +278,14 @@ class Tier2PoseSynthesizer:
         # Index 33 = left eye outer corner
         # Index 263 = right eye outer corner
         # Index 152 = chin
-        src_pts = np.float32([
-            [lm[1].x * w, lm[1].y * h],        # nose tip
-            [lm[33].x * w, lm[33].y * h],      # left eye outer
-            [lm[263].x * w, lm[263].y * h],     # right eye outer
-            [lm[152].x * w, lm[152].y * h],     # chin
-        ])
+        src_pts = np.float32(
+            [
+                [lm[1].x * w, lm[1].y * h],  # nose tip
+                [lm[33].x * w, lm[33].y * h],  # left eye outer
+                [lm[263].x * w, lm[263].y * h],  # right eye outer
+                [lm[152].x * w, lm[152].y * h],  # chin
+            ]
+        )
 
         # Define yaw configurations
         # The warp factor is a normalized shift: sin(angle) x face_width x scale
@@ -297,10 +295,12 @@ class Tier2PoseSynthesizer:
             ("yaw_right_soft", self.cfg.yaw_soft_deg),
         ]
         if not skip_hard:
-            yaw_configs.extend([
-                ("yaw_left_hard", -self.cfg.yaw_hard_deg),
-                ("yaw_right_hard", self.cfg.yaw_hard_deg),
-            ])
+            yaw_configs.extend(
+                [
+                    ("yaw_left_hard", -self.cfg.yaw_hard_deg),
+                    ("yaw_right_hard", self.cfg.yaw_hard_deg),
+                ]
+            )
 
         for name, yaw_deg in yaw_configs:
             # Convert angle to horizontal pixel shift
@@ -376,9 +376,7 @@ class Tier2PoseSynthesizer:
             ("roll_right", self.cfg.roll_deg),
         ]:
             M = cv2.getRotationMatrix2D(center, angle, 1.0)
-            rotated = cv2.warpAffine(
-                face, M, (w, h), borderMode=cv2.BORDER_REPLICATE
-            )
+            rotated = cv2.warpAffine(face, M, (w, h), borderMode=cv2.BORDER_REPLICATE)
             variants.append((name, rotated))
 
         return variants
@@ -387,9 +385,7 @@ class Tier2PoseSynthesizer:
     # DISTANCE SIMULATION
     # =========================================================================
 
-    def _distance_variants(
-        self, face: np.ndarray
-    ) -> list[tuple[str, np.ndarray]]:
+    def _distance_variants(self, face: np.ndarray) -> list[tuple[str, np.ndarray]]:
         """Simulate distance variation (front row vs back row students).
 
         - Far: Downscale → upscale to 112x112 (simulates smaller face + blur)
@@ -427,10 +423,8 @@ class Tier2PoseSynthesizer:
         if crop_h > 10 and crop_w > 10:
             y_start = (h - crop_h) // 2
             x_start = (w - crop_w) // 2
-            cropped = face[y_start:y_start + crop_h, x_start:x_start + crop_w]
-            close_img = cv2.resize(
-                cropped, (w, h), interpolation=cv2.INTER_LANCZOS4
-            )
+            cropped = face[y_start : y_start + crop_h, x_start : x_start + crop_w]
+            close_img = cv2.resize(cropped, (w, h), interpolation=cv2.INTER_LANCZOS4)
             variants.append(("distance_close", close_img))
 
         return variants
@@ -439,9 +433,7 @@ class Tier2PoseSynthesizer:
     # SYNTHETIC ILLUMINATION
     # =========================================================================
 
-    def _illumination_variants(
-        self, face: np.ndarray
-    ) -> list[tuple[str, np.ndarray]]:
+    def _illumination_variants(self, face: np.ndarray) -> list[tuple[str, np.ndarray]]:
         """Generate synthetic directional lighting variants.
 
         Applies multiplicative gradient masks to simulate:
@@ -465,33 +457,37 @@ class Tier2PoseSynthesizer:
         # Left side illumination: left side bright, right side dark
         grad_lr = np.linspace(bright, dark, w, dtype=np.float32)
         mask_left = np.tile(grad_lr, (h, 1))
-        variants.append((
-            "illum_side_left",
-            self._apply_illumination_mask(face, mask_left),
-        ))
+        variants.append(
+            (
+                "illum_side_left",
+                self._apply_illumination_mask(face, mask_left),
+            )
+        )
 
         # Right side illumination
         grad_rl = np.linspace(dark, bright, w, dtype=np.float32)
         mask_right = np.tile(grad_rl, (h, 1))
-        variants.append((
-            "illum_side_right",
-            self._apply_illumination_mask(face, mask_right),
-        ))
+        variants.append(
+            (
+                "illum_side_right",
+                self._apply_illumination_mask(face, mask_right),
+            )
+        )
 
         # Top-down illumination: top bright, bottom dark
         grad_tb = np.linspace(bright + 0.05, dark + 0.05, h, dtype=np.float32)
         mask_top = np.tile(grad_tb.reshape(-1, 1), (1, w))
-        variants.append((
-            "illum_top",
-            self._apply_illumination_mask(face, mask_top),
-        ))
+        variants.append(
+            (
+                "illum_top",
+                self._apply_illumination_mask(face, mask_top),
+            )
+        )
 
         return variants
 
     @staticmethod
-    def _apply_illumination_mask(
-        img: np.ndarray, mask: np.ndarray
-    ) -> np.ndarray:
+    def _apply_illumination_mask(img: np.ndarray, mask: np.ndarray) -> np.ndarray:
         """Apply a 2D multiplicative illumination mask to an image.
 
         Args:
@@ -508,9 +504,7 @@ class Tier2PoseSynthesizer:
     # OCCLUSION MASKS
     # =========================================================================
 
-    def _occlusion_variants(
-        self, face: np.ndarray
-    ) -> list[tuple[str, np.ndarray]]:
+    def _occlusion_variants(self, face: np.ndarray) -> list[tuple[str, np.ndarray]]:
         """Generate partial occlusion variants.
 
         Simulates:
@@ -533,32 +527,53 @@ class Tier2PoseSynthesizer:
         # 1. Mask Variants (covers from y=65 down to chin)
         # We draw a polygon to simulate a mask over the lower face.
         mask_colors = {
-            "mask_blue": (230, 210, 170),   # Light blue surgical mask
+            "mask_blue": (230, 210, 170),  # Light blue surgical mask
             "mask_white": (240, 240, 240),  # N95 white mask
-            "mask_black": (30, 30, 30),     # Black cloth mask
+            "mask_black": (30, 30, 30),  # Black cloth mask
         }
-        
+
         for name, color in mask_colors.items():
             img = face.copy()
             # Draw a polygon representing the mask
-            pts = np.array([
-                [w * 0.15, h * 0.55],  # left cheek high
-                [w * 0.85, h * 0.55],  # right cheek high
-                [w * 0.90, h * 0.90],  # right jaw
-                [w * 0.50, h * 1.00],  # chin bottom
-                [w * 0.10, h * 0.90],  # left jaw
-            ], np.int32)
+            pts = np.array(
+                [
+                    [w * 0.15, h * 0.55],  # left cheek high
+                    [w * 0.85, h * 0.55],  # right cheek high
+                    [w * 0.90, h * 0.90],  # right jaw
+                    [w * 0.50, h * 1.00],  # chin bottom
+                    [w * 0.10, h * 0.90],  # left jaw
+                ],
+                np.int32,
+            )
             pts = pts.reshape((-1, 1, 2))
             # Draw the mask polygon
             cv2.fillPoly(img, [pts], color)
             # Add ear loops
-            cv2.line(img, (int(w * 0.15), int(h * 0.55)), (0, int(h * 0.50)), (200, 200, 200), 2)
-            cv2.line(img, (int(w * 0.85), int(h * 0.55)), (w, int(h * 0.50)), (200, 200, 200), 2)
-            
+            cv2.line(
+                img,
+                (int(w * 0.15), int(h * 0.55)),
+                (0, int(h * 0.50)),
+                (200, 200, 200),
+                2,
+            )
+            cv2.line(
+                img,
+                (int(w * 0.85), int(h * 0.55)),
+                (w, int(h * 0.50)),
+                (200, 200, 200),
+                2,
+            )
+
             # Add horizontal folds for surgical masks
             if name in {"mask_blue", "mask_white"}:
                 for y_fold in [int(h * 0.65), int(h * 0.75), int(h * 0.85)]:
-                    cv2.line(img, (int(w * 0.2), y_fold), (int(w * 0.8), y_fold), (200, 200, 200) if name == "mask_white" else (200, 180, 150), 1)
+                    cv2.line(
+                        img,
+                        (int(w * 0.2), y_fold),
+                        (int(w * 0.8), y_fold),
+                        (200, 200, 200) if name == "mask_white" else (200, 180, 150),
+                        1,
+                    )
 
             variants.append((name, img))
 
@@ -568,18 +583,45 @@ class Tier2PoseSynthesizer:
             "cap_red": (30, 30, 180),
             "cap_blue": (180, 50, 30),
         }
-        
+
         for name, color in cap_colors.items():
             img = face.copy()
             # Draw cap dome
-            cv2.ellipse(img, (int(w * 0.5), int(h * 0.25)), (int(w * 0.45), int(h * 0.25)), 0, 180, 360, color, -1)
+            cv2.ellipse(
+                img,
+                (int(w * 0.5), int(h * 0.25)),
+                (int(w * 0.45), int(h * 0.25)),
+                0,
+                180,
+                360,
+                color,
+                -1,
+            )
             # Draw cap brim
-            cv2.ellipse(img, (int(w * 0.5), int(h * 0.25)), (int(w * 0.45), int(h * 0.1)), 0, 0, 180, color, -1)
+            cv2.ellipse(
+                img,
+                (int(w * 0.5), int(h * 0.25)),
+                (int(w * 0.45), int(h * 0.1)),
+                0,
+                0,
+                180,
+                color,
+                -1,
+            )
             # Add a slight shadow under the brim
             overlay = img.copy()
-            cv2.ellipse(overlay, (int(w * 0.5), int(h * 0.25)), (int(w * 0.45), int(h * 0.15)), 0, 0, 180, (0, 0, 0), -1)
+            cv2.ellipse(
+                overlay,
+                (int(w * 0.5), int(h * 0.25)),
+                (int(w * 0.45), int(h * 0.15)),
+                0,
+                0,
+                180,
+                (0, 0, 0),
+                -1,
+            )
             cv2.addWeighted(overlay, 0.3, img, 0.7, 0, img)
-            
+
             variants.append((name, img))
 
         return variants
@@ -612,9 +654,7 @@ class Tier2PoseSynthesizer:
                 if img is not None and img.ndim == 3 and img.shape[2] == 4:
                     glasses.append(img)
                 else:
-                    logger.warning(
-                        "Skipping glasses file (not BGRA): %s", path
-                    )
+                    logger.warning("Skipping glasses file (not BGRA): %s", path)
             except cv2.error as e:
                 logger.warning("Failed to load glasses file %s: %s", path, e)
 
@@ -664,10 +704,12 @@ class Tier2PoseSynthesizer:
             result = face.copy()
             alpha = glasses_resized[:, :, 3:4].astype(np.float32) / 255.0
             bgr = glasses_resized[:, :, :3].astype(np.float32)
-            roi = result[y_start:y_start + gh, x_start:x_start + gw].astype(np.float32)
+            roi = result[y_start : y_start + gh, x_start : x_start + gw].astype(
+                np.float32
+            )
 
-            blended = (alpha * bgr + (1.0 - alpha) * roi)
-            result[y_start:y_start + gh, x_start:x_start + gw] = np.clip(
+            blended = alpha * bgr + (1.0 - alpha) * roi
+            result[y_start : y_start + gh, x_start : x_start + gw] = np.clip(
                 blended, 0, 255
             ).astype(np.uint8)
 

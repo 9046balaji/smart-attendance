@@ -5,6 +5,7 @@ Revision ID: 0002_phase2_attendance
 Revises: 0001_phase1_vfstr
 Create Date: 2026-03-12
 """
+
 from collections.abc import Sequence
 
 from alembic import op

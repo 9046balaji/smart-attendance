@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 #  XLSX Parser — pipe-delimited cells
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def _parse_pipe_cell(raw: str | None) -> dict | None:
     """Parse a timetable cell: 'SUBJECT_CODE | FACULTY_NAME | ROOM | TYPE'.
 
@@ -102,9 +103,7 @@ def parse_timetable_xlsx_v2(
 
     if header_row is None:
         # Fallback: assume first row is header, columns 2-7 are Mon-Sat
-        warnings.append(
-            "Could not find day headers; assuming columns 2-7 = Mon-Sat"
-        )
+        warnings.append("Could not find day headers; assuming columns 2-7 = Mon-Sat")
         header_row = 1
         for idx, dow in enumerate(range(1, 7), start=2):
             day_col_map[idx] = dow
@@ -124,8 +123,14 @@ def parse_timetable_xlsx_v2(
         else:
             # Try roman numeral
             roman_map = {
-                "I": 1, "II": 2, "III": 3, "IV": 4,
-                "V": 5, "VI": 6, "VII": 7, "VIII": 8,
+                "I": 1,
+                "II": 2,
+                "III": 3,
+                "IV": 4,
+                "V": 5,
+                "VI": 6,
+                "VII": 7,
+                "VIII": 8,
             }
             roman_match = re.match(r"^(VIII|VII|VI|V|IV|III|II|I)$", first_col.upper())
             if roman_match:
@@ -151,18 +156,20 @@ def parse_timetable_xlsx_v2(
             if parsed is None:
                 continue
 
-            slots.append({
-                "department_code": department_code.upper(),
-                "year": year,
-                "section": section.upper(),
-                "day_of_week": dow,
-                "period_number": period_num,
-                "start_time": times[0],
-                "end_time": times[1],
-                "session_type": parsed["session_type"],
-                "effective_from": effective_from,
-                **parsed,
-            })
+            slots.append(
+                {
+                    "department_code": department_code.upper(),
+                    "year": year,
+                    "section": section.upper(),
+                    "day_of_week": dow,
+                    "period_number": period_num,
+                    "start_time": times[0],
+                    "end_time": times[1],
+                    "session_type": parsed["session_type"],
+                    "effective_from": effective_from,
+                    **parsed,
+                }
+            )
 
     wb.close()
 
@@ -176,9 +183,8 @@ def parse_timetable_xlsx_v2(
 #  Faculty fuzzy-match helper
 # ═══════════════════════════════════════════════════════════════════════════════
 
-async def _resolve_faculty(
-    db: AsyncSession, faculty_name: str
-) -> tuple[str | None, str | None]:
+
+async def _resolve_faculty(db: AsyncSession, faculty_name: str) -> tuple[str | None, str | None]:
     """Fuzzy-match faculty name against users table.
 
     Returns (user_id, matched_name) or (None, None).
@@ -213,9 +219,7 @@ async def _resolve_faculty(
     if not all_faculty:
         return None, None
 
-    matches = get_close_matches(
-        faculty_name, all_faculty.keys(), n=1, cutoff=0.6
-    )
+    matches = get_close_matches(faculty_name, all_faculty.keys(), n=1, cutoff=0.6)
     if matches:
         matched = matches[0]
         return all_faculty[matched], matched
@@ -226,6 +230,7 @@ async def _resolve_faculty(
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Resolve / upsert helpers
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 async def _resolve_or_create_subject(
     db: AsyncSession, code: str, department_id: int | None = None
@@ -277,6 +282,7 @@ async def _get_department_id(db: AsyncSession, code: str) -> int | None:
 #  Store timetable slots
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 async def store_timetable_slots_v2(
     db: AsyncSession,
     slots: list[dict],
@@ -295,13 +301,9 @@ async def store_timetable_slots_v2(
             dept_code = slot["department_code"]
             dept_id = await _get_department_id(db, dept_code)
 
-            subject_id = await _resolve_or_create_subject(
-                db, slot["subject_code"], dept_id
-            )
+            subject_id = await _resolve_or_create_subject(db, slot["subject_code"], dept_id)
 
-            faculty_id, matched_faculty = await _resolve_faculty(
-                db, slot.get("faculty_name")
-            )
+            faculty_id, matched_faculty = await _resolve_faculty(db, slot.get("faculty_name"))
             if slot.get("faculty_name") and not faculty_id:
                 warnings.append(
                     f"Faculty '{slot['faculty_name']}' not found "
@@ -423,14 +425,19 @@ async def store_timetable_slots_v2(
             logger.warning("Slot insert error: %s", exc, exc_info=True)
 
     await db.commit()
-    logger.info("Timetable v2 import: %d created, %d warnings, %d errors",
-                created, len(warnings), len(errors))
+    logger.info(
+        "Timetable v2 import: %d created, %d warnings, %d errors",
+        created,
+        len(warnings),
+        len(errors),
+    )
     return created, warnings, errors
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Session Generation
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 async def generate_sessions_for_range(
     db: AsyncSession,
@@ -457,13 +464,12 @@ async def generate_sessions_for_range(
     holidays_result = await db.execute(
         text(f"""
             SELECT holiday_date, name FROM holidays
-            WHERE {' AND '.join(holiday_conditions)}
+            WHERE {" AND ".join(holiday_conditions)}
         """),
         holiday_params,
     )
     holidays_by_date: dict[date, str] = {
-        row["holiday_date"]: row["name"]
-        for row in holidays_result.mappings().all()
+        row["holiday_date"]: row["name"] for row in holidays_result.mappings().all()
     }
 
     current = from_date
@@ -475,9 +481,7 @@ async def generate_sessions_for_range(
 
         # Skip holidays
         if current in holidays_by_date:
-            days_skipped_holiday.append(
-                f"{current.isoformat()} ({holidays_by_date[current]})"
-            )
+            days_skipped_holiday.append(f"{current.isoformat()} ({holidays_by_date[current]})")
             current += timedelta(days=1)
             continue
 
@@ -509,7 +513,7 @@ async def generate_sessions_for_range(
                        ts.faculty_id, ts.room_id_fk, ts.department_id,
                        ts.session_type, ts.campus_id
                 FROM timetable_slots ts
-                WHERE {' AND '.join(slot_conditions)}
+                WHERE {" AND ".join(slot_conditions)}
             """),
             slot_params,
         )
@@ -535,6 +539,7 @@ async def generate_sessions_for_range(
                 from datetime import datetime
 
                 from .constants import IST
+
                 start_dt = datetime.combine(current, slot["start_time"], tzinfo=IST)
 
             session_type_val = slot.get("session_type") or "L"
@@ -581,7 +586,9 @@ async def generate_sessions_for_range(
     await db.commit()
     logger.info(
         "Session generation: %d created, %d days processed, %d holidays skipped",
-        sessions_created, days_processed, len(days_skipped_holiday),
+        sessions_created,
+        days_processed,
+        len(days_skipped_holiday),
     )
     return sessions_created, days_skipped_holiday, days_processed
 
@@ -589,6 +596,7 @@ async def generate_sessions_for_range(
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Timetable grid query
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 async def get_timetable_week(
     db: AsyncSession,
@@ -663,13 +671,15 @@ async def get_timetable_week(
             for s in slots
             if s["day_of_week"] == dow
         ]
-        days.append({
-            "date": current_date.isoformat(),
-            "day_name": DAY_NAMES_V2.get(dow, str(dow)),
-            "day_of_week": dow,
-            "is_holiday": current_date in holiday_dates,
-            "periods": day_slots,
-        })
+        days.append(
+            {
+                "date": current_date.isoformat(),
+                "day_name": DAY_NAMES_V2.get(dow, str(dow)),
+                "day_of_week": dow,
+                "is_holiday": current_date in holiday_dates,
+                "periods": day_slots,
+            }
+        )
 
     return {
         "department_code": department_code.upper(),

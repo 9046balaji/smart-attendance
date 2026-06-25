@@ -49,6 +49,7 @@ logger = logging.getLogger(__name__)
 # CONFIGURATION
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 @dataclass
 class DriftHealerConfig:
     """Configuration for the DBSCAN drift healer.
@@ -67,6 +68,7 @@ class DriftHealerConfig:
                         (DBSCAN needs enough points to cluster meaningfully).
         report_dir: Directory for healing reports (JSONL).
     """
+
     eps: float = 0.30
     min_samples: int = 3
     max_drift_ratio: float = 0.40
@@ -78,6 +80,7 @@ class DriftHealerConfig:
 # ──────────────────────────────────────────────────────────────────────────────
 # DRIFT HEALER
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class DriftHealer:
     """DBSCAN-based self-healing worker for identity template drift.
@@ -103,7 +106,9 @@ class DriftHealer:
         self._ensure_report_dir()
         logger.info(
             "DriftHealer initialized (eps=%.2f, min_samples=%d, auto_heal=%s)",
-            self._config.eps, self._config.min_samples, self._config.auto_heal,
+            self._config.eps,
+            self._config.min_samples,
+            self._config.auto_heal,
         )
 
     def _ensure_report_dir(self) -> None:
@@ -126,14 +131,19 @@ class DriftHealer:
         """
         from sklearn.cluster import DBSCAN
 
-        effective_dry_run = dry_run if dry_run is not None else (not self._config.auto_heal)
+        effective_dry_run = (
+            dry_run if dry_run is not None else (not self._config.auto_heal)
+        )
         logger.info(
             "Starting drift healing for '%s' (dry_run=%s)",
-            section_path, effective_dry_run,
+            section_path,
+            effective_dry_run,
         )
 
         # Fetch all active embeddings for target
-        embeddings_by_student = self._db.get_active_embedding_rows_for_target(section_path)
+        embeddings_by_student = self._db.get_active_embedding_rows_for_target(
+            section_path
+        )
 
         results = []
         total_drifted = 0
@@ -147,20 +157,22 @@ class DriftHealer:
             if n_embeddings < self._config.min_embeddings:
                 logger.debug(
                     "Skipping %s: only %d embeddings (min=%d)",
-                    student_id, n_embeddings, self._config.min_embeddings,
+                    student_id,
+                    n_embeddings,
+                    self._config.min_embeddings,
                 )
-                results.append({
-                    "student_id": student_id,
-                    "status": "skipped",
-                    "reason": "too_few_embeddings",
-                    "n_embeddings": n_embeddings,
-                })
+                results.append(
+                    {
+                        "student_id": student_id,
+                        "status": "skipped",
+                        "reason": "too_few_embeddings",
+                        "n_embeddings": n_embeddings,
+                    }
+                )
                 continue
 
             # Extract vectors and run DBSCAN
-            vectors = np.array(
-                [row["vector"] for row in emb_rows], dtype=np.float32
-            )
+            vectors = np.array([row["vector"] for row in emb_rows], dtype=np.float32)
 
             # DBSCAN with cosine metric — eps in cosine distance space
             # cosine_distance = 1 - cosine_similarity
@@ -199,7 +211,10 @@ class DriftHealer:
                 total_flagged += 1
                 logger.warning(
                     "Student %s flagged for re-enrollment: %d/%d (%.1f%%) drifted",
-                    student_id, n_outliers, n_embeddings, drift_ratio * 100,
+                    student_id,
+                    n_outliers,
+                    n_embeddings,
+                    drift_ratio * 100,
                 )
 
             else:
@@ -214,7 +229,9 @@ class DriftHealer:
                 else:
                     # Deactivate drifted embeddings in DB
                     deactivated = self._deactivate_outlier_embeddings(
-                        student_id, emb_rows, outlier_indices,
+                        student_id,
+                        emb_rows,
+                        outlier_indices,
                     )
                     total_deactivated += deactivated
                     student_result["status"] = "healed"
@@ -222,7 +239,8 @@ class DriftHealer:
                     student_result["deactivated_count"] = deactivated
                     logger.info(
                         "Healed %s: deactivated %d drifted embeddings",
-                        student_id, deactivated,
+                        student_id,
+                        deactivated,
                     )
 
             results.append(student_result)
@@ -282,12 +300,16 @@ class DriftHealer:
 
             with SASession(self._db._engine) as session:
                 # Get all active embedding IDs for this student
-                stmt = select(FaceEmbedding).where(
-                    and_(
-                        FaceEmbedding.student_id == student_id,
-                        FaceEmbedding.is_active == True,  # noqa: E712
+                stmt = (
+                    select(FaceEmbedding)
+                    .where(
+                        and_(
+                            FaceEmbedding.student_id == student_id,
+                            FaceEmbedding.is_active == True,  # noqa: E712
+                        )
                     )
-                ).order_by(FaceEmbedding.session_version, FaceEmbedding.id)
+                    .order_by(FaceEmbedding.session_version, FaceEmbedding.id)
+                )
 
                 rows = session.execute(stmt).scalars().all()
 
@@ -301,7 +323,9 @@ class DriftHealer:
 
         except Exception as e:
             logger.error(
-                "Failed to deactivate embeddings for %s: %s", student_id, e,
+                "Failed to deactivate embeddings for %s: %s",
+                student_id,
+                e,
             )
 
         return deactivated
@@ -316,10 +340,15 @@ class DriftHealer:
         try:
             with open(filepath, "w", encoding="utf-8") as f:
                 # Write summary line
-                f.write(json.dumps({
-                    "type": "summary",
-                    **{k: v for k, v in summary.items() if k != "students"},
-                }) + "\n")
+                f.write(
+                    json.dumps(
+                        {
+                            "type": "summary",
+                            **{k: v for k, v in summary.items() if k != "students"},
+                        }
+                    )
+                    + "\n"
+                )
 
                 # Write per-student lines
                 for student in summary.get("students", []):
@@ -334,6 +363,7 @@ class DriftHealer:
 # ──────────────────────────────────────────────────────────────────────────────
 # CLI ENTRYPOINT
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 def main():
     """CLI entrypoint for drift healing."""
@@ -350,21 +380,39 @@ Examples:
         """,
     )
     parser.add_argument(
-        "--target", required=True,
+        "--target",
+        required=True,
         help="Section path (e.g. 2026/CSE/A) or ALL",
     )
     parser.add_argument(
-        "--dry-run", action="store_true", default=False,
+        "--dry-run",
+        action="store_true",
+        default=False,
         help="Report drift without deactivating (default)",
     )
     parser.add_argument(
-        "--auto-heal", action="store_true", default=False,
+        "--auto-heal",
+        action="store_true",
+        default=False,
         help="Automatically deactivate drifted embeddings",
     )
-    parser.add_argument("--eps", type=float, default=0.30, help="DBSCAN eps (default: 0.30)")
-    parser.add_argument("--min-samples", type=int, default=3, help="DBSCAN min_samples (default: 3)")
-    parser.add_argument("--max-drift-ratio", type=float, default=0.40, help="Max outlier ratio before flagging (default: 0.40)")
-    parser.add_argument("--report-dir", default="./faiss_bundle/healing_reports/", help="Healing report output dir")
+    parser.add_argument(
+        "--eps", type=float, default=0.30, help="DBSCAN eps (default: 0.30)"
+    )
+    parser.add_argument(
+        "--min-samples", type=int, default=3, help="DBSCAN min_samples (default: 3)"
+    )
+    parser.add_argument(
+        "--max-drift-ratio",
+        type=float,
+        default=0.40,
+        help="Max outlier ratio before flagging (default: 0.40)",
+    )
+    parser.add_argument(
+        "--report-dir",
+        default="./faiss_bundle/healing_reports/",
+        help="Healing report output dir",
+    )
 
     args = parser.parse_args()
 
@@ -376,6 +424,7 @@ Examples:
 
     # Initialize database
     from hub.database_manager import DatabaseManager
+
     db = DatabaseManager()  # Uses DATABASE_URL env var
 
     config = DriftHealerConfig(

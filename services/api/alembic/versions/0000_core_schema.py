@@ -4,6 +4,7 @@ Revision ID: 0000_core_schema
 Revises: None
 Create Date: 2026-03-20
 """
+
 from collections.abc import Sequence
 
 from alembic import op

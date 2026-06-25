@@ -100,13 +100,18 @@ class EmbeddingAggregator:
 
         # P0-3: Use IndexHNSWFlat for O(log N) approximate nearest-neighbor search
         if use_hnsw:
-            self.index = faiss.IndexHNSWFlat(embedding_dim, hnsw_M, faiss.METRIC_INNER_PRODUCT)
+            self.index = faiss.IndexHNSWFlat(
+                embedding_dim, hnsw_M, faiss.METRIC_INNER_PRODUCT
+            )
             self.index.hnsw.efConstruction = hnsw_efConstruction
             self.index.hnsw.efSearch = hnsw_efSearch
             self._index_type = "IndexHNSWFlat"
             logger.info(
                 "EmbeddingAggregator initialized: dim=%d, IndexHNSWFlat (M=%d, efC=%d, efS=%d)",
-                embedding_dim, hnsw_M, hnsw_efConstruction, hnsw_efSearch,
+                embedding_dim,
+                hnsw_M,
+                hnsw_efConstruction,
+                hnsw_efSearch,
             )
         else:
             self.index = faiss.IndexFlatIP(embedding_dim)
@@ -197,7 +202,9 @@ class EmbeddingAggregator:
                 logger.warning(
                     "Student %s: invalid external_weights (len=%d vs %d embeddings, "
                     "sum=%.4f) — falling back to centroid_sim",
-                    student_id, len(external_weights), len(embeddings),
+                    student_id,
+                    len(external_weights),
+                    len(embeddings),
                     sum(external_weights) if external_weights else 0.0,
                 )
 
@@ -259,25 +266,31 @@ class EmbeddingAggregator:
         self.student_map[str(idx)] = asdict(entry)
 
         # Track stats for enrollment report (with weight diagnostics)
-        weight_stats = {
-            "mean": float(np.mean(weights)),
-            "min": float(np.min(weights)),
-            "max": float(np.max(weights)),
-        } if weights is not None else {}
+        weight_stats = (
+            {
+                "mean": float(np.mean(weights)),
+                "min": float(np.min(weights)),
+                "max": float(np.max(weights)),
+            }
+            if weights is not None
+            else {}
+        )
 
-        self._student_stats.append({
-            "student_id": student_id,
-            "name": name,
-            "roll_number": roll_number,
-            "branch": branch,
-            "year": int(year),
-            "section": section,
-            "augmentation_used": bool(augmentation_used),
-            "variant_count": len(embeddings),
-            "quality_score": round(float(source_quality_score), 4),
-            "weight_mode": weight_mode,
-            "weight_diagnostics": weight_stats,
-        })
+        self._student_stats.append(
+            {
+                "student_id": student_id,
+                "name": name,
+                "roll_number": roll_number,
+                "branch": branch,
+                "year": int(year),
+                "section": section,
+                "augmentation_used": bool(augmentation_used),
+                "variant_count": len(embeddings),
+                "quality_score": round(float(source_quality_score), 4),
+                "weight_mode": weight_mode,
+                "weight_diagnostics": weight_stats,
+            }
+        )
 
         self._current_idx += 1
         return idx
@@ -361,9 +374,7 @@ class EmbeddingAggregator:
             with open(manifest_path, "w", encoding="utf-8") as f:
                 json.dump(manifest, f, indent=2)
         except OSError as e:
-            raise OSError(
-                f"Failed to write manifest to {manifest_path}: {e}"
-            ) from e
+            raise OSError(f"Failed to write manifest to {manifest_path}: {e}") from e
 
         logger.info(
             "FAISS bundle saved: %d students → %s",

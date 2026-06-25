@@ -19,26 +19,28 @@ def generate_html_dashboard(
     output_path: str = "monitoring_dashboard.html",
 ) -> str:
     """Generate a comprehensive HTML monitoring dashboard.
-    
+
     Args:
         batch_metrics: Metrics dict from MetricsCollector.export_batch_metrics_json()
         health_report: Health report dict
         profiler_summary: Profiler summary dict
         output_path: Where to write the HTML file
-    
+
     Returns:
         Absolute path to the generated dashboard.
     """
-    
+
     enrollment = batch_metrics.get("enrollment", {})
     variants = batch_metrics.get("variants", {})
     quality = batch_metrics.get("quality", {})
     restoration = batch_metrics.get("restoration", {})
     tiers = batch_metrics.get("tiers", {})
     hub_io = batch_metrics.get("hub_io", {})
-    
+
     # Color coding for metrics
-    def get_metric_color(value: float, warning: float, critical: float, higher_better: bool = True):
+    def get_metric_color(
+        value: float, warning: float, critical: float, higher_better: bool = True
+    ):
         if higher_better:
             if value < critical:
                 return "#dc3545"  # Red
@@ -52,20 +54,24 @@ def generate_html_dashboard(
             return "#ffc107"  # Yellow
         else:
             return "#28a745"  # Green
-    
-    enrollment_color = get_metric_color(
-        enrollment.get("success_rate", 0.0), 0.90, 0.70
-    )
-    variant_color = get_metric_color(
-        variants.get("acceptance_rate", 0.0), 0.65, 0.45
-    )
+
+    enrollment_color = get_metric_color(enrollment.get("success_rate", 0.0), 0.90, 0.70)
+    variant_color = get_metric_color(variants.get("acceptance_rate", 0.0), 0.65, 0.45)
     quality_pass_rate = (
-        quality.get("pass_count", 0) /
-        (quality.get("pass_count", 0) + quality.get("flag_count", 0) + quality.get("reject_count", 0))
-        if sum([quality.get(k, 0) for k in ["pass_count", "flag_count", "reject_count"]]) > 0 else 0.0
+        quality.get("pass_count", 0)
+        / (
+            quality.get("pass_count", 0)
+            + quality.get("flag_count", 0)
+            + quality.get("reject_count", 0)
+        )
+        if sum(
+            [quality.get(k, 0) for k in ["pass_count", "flag_count", "reject_count"]]
+        )
+        > 0
+        else 0.0
     )
     quality_color = get_metric_color(quality_pass_rate, 0.80, 0.60)
-    
+
     # Tier table rows
     tier_rows = ""
     for tier_name, tier_data in tiers.items():
@@ -81,7 +87,7 @@ def generate_html_dashboard(
             <td>{tier_data.get('total_variants', 0)}</td>
         </tr>
         """
-    
+
     # Bottleneck tiers (from profiler if available)
     bottleneck_section = ""
     if profiler_summary:
@@ -93,7 +99,7 @@ def generate_html_dashboard(
                 <td style="color: #dc3545;">{bottleneck.get('mean_latency_sec', 0):.2f}s</td>
             </tr>
             """
-        
+
         if bottleneck_rows:
             bottleneck_section = f"""
             <div style="margin-top: 20px;">
@@ -111,7 +117,7 @@ def generate_html_dashboard(
                 </table>
             </div>
             """
-    
+
     # Health report section
     health_section = ""
     if health_report:
@@ -123,7 +129,7 @@ def generate_html_dashboard(
                 "degraded": "#ffc107",
                 "critical": "#dc3545",
             }.get(check.get("status"), "#6c757d")
-            
+
             check_rows += f"""
             <tr>
                 <td>{check.get('check_name')}</td>
@@ -131,7 +137,7 @@ def generate_html_dashboard(
                 <td>{check.get('message')}</td>
             </tr>
             """
-        
+
         if check_rows:
             health_section = f"""
             <div style="margin-top: 20px;">
@@ -150,7 +156,7 @@ def generate_html_dashboard(
                 </table>
             </div>
             """
-    
+
     html_content = f"""
     <!DOCTYPE html>
     <html>
@@ -324,7 +330,7 @@ def generate_html_dashboard(
     </body>
     </html>
     """
-    
+
     try:
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(html_content)
@@ -342,24 +348,24 @@ def generate_json_dashboard(
     output_path: str = "monitoring_dashboard.json",
 ) -> str:
     """Generate a comprehensive JSON monitoring report.
-    
+
     Args:
         batch_metrics: Metrics dict
         health_report: Health report dict
         profiler_summary: Profiler summary dict
         output_path: Where to write the JSON file
-    
+
     Returns:
         Absolute path to the generated report.
     """
-    
+
     report = {
         "timestamp": datetime.now().isoformat(),
         "batch_metrics": batch_metrics,
         "health_report": health_report or {},
         "profiler_summary": profiler_summary or {},
     }
-    
+
     try:
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2, ensure_ascii=False)

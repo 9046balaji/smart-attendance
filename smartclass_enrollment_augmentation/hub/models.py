@@ -21,24 +21,16 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import (
-    Boolean,
-    DateTime,
-    Float,
-    ForeignKey,
-    Index,
-    Integer,
-    String,
-    UniqueConstraint,
-)
-from sqlalchemy import (
-    Enum as SAEnum,
-)
+from sqlalchemy import Boolean, DateTime
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy import (Float, ForeignKey, Index, Integer, String,
+                        UniqueConstraint)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 try:
     from pgvector.sqlalchemy import Vector
+
     _PGVECTOR_OK = True
 except ImportError:
     # Fallback: store embeddings as text if pgvector not installed.
@@ -51,6 +43,7 @@ except ImportError:
 # DECLARATIVE BASE
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class Base(DeclarativeBase):
     pass
 
@@ -59,16 +52,18 @@ class Base(DeclarativeBase):
 # ENUMS
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class NodeType(enum.Enum):
     university = "university"
-    year       = "year"
-    branch     = "branch"
-    section    = "section"
+    year = "year"
+    branch = "branch"
+    section = "section"
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # ORGANIZATION NODE (self-referencing hierarchy)
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class OrganizationNode(Base):
     """Hierarchical node: university → year → branch → section.
@@ -79,6 +74,7 @@ class OrganizationNode(Base):
     Self-referencing: each node has an optional parent_id pointing to another
     OrganizationNode. Root nodes (university level) have parent_id=None.
     """
+
     __tablename__ = "organization_node"
     __table_args__ = (
         UniqueConstraint("full_path", name="uq_org_node_path"),
@@ -119,14 +115,13 @@ class OrganizationNode(Base):
         remote_side="OrganizationNode.id",
         foreign_keys=[parent_id],
     )
-    students: Mapped[list[Student]] = relationship(
-        "Student", back_populates="section"
-    )
+    students: Mapped[list[Student]] = relationship("Student", back_populates="section")
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # STUDENT
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class Student(Base):
     """Enrolled student.
@@ -134,6 +129,7 @@ class Student(Base):
     student_id is the institution's identifier (e.g. "CS2026001"), distinct
     from the internal UUID primary key. All external lookups use student_id.
     """
+
     __tablename__ = "student"
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -172,12 +168,14 @@ class Student(Base):
 # FACE EMBEDDING (one row per variant embedding)
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 def _build_vector_column() -> mapped_column:  # type: ignore[return]
     """Return the correct column type based on pgvector availability."""
     if _PGVECTOR_OK and Vector is not None:
         return mapped_column(Vector(512), nullable=False)
     # Fallback: JSON-serialised list stored as text (limited — for dev without PG)
     from sqlalchemy import Text
+
     return mapped_column(Text, nullable=False)
 
 
@@ -200,6 +198,7 @@ class FaceEmbedding(Base):
       Embedding spaces are model-specific — never mix embeddings from
       different model versions in the same FAISS index.
     """
+
     __tablename__ = "face_embedding"
     __table_args__ = (
         Index("ix_fe_student_active", "student_id", "is_active"),
@@ -228,14 +227,10 @@ class FaceEmbedding(Base):
     quality_score: Mapped[float] = mapped_column(Float, default=0.0)
     variant_count: Mapped[int] = mapped_column(Integer, default=0)
     source_img_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    model_version: Mapped[str] = mapped_column(
-        String(100), default="w600k_mbf.onnx"
-    )
+    model_version: Mapped[str] = mapped_column(String(100), default="w600k_mbf.onnx")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     # Temporal session identifier (1=initial, 2=6mo update, 3=next-year, ...)
     session_version: Mapped[int] = mapped_column(Integer, default=1)
 
     # Relationship
-    student_rel: Mapped[Student] = relationship(
-        "Student", back_populates="embeddings"
-    )
+    student_rel: Mapped[Student] = relationship("Student", back_populates="embeddings")

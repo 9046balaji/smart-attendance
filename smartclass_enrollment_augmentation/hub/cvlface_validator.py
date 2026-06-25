@@ -46,6 +46,7 @@ logger = logging.getLogger(__name__)
 
 try:
     import torch
+
     _TORCH_OK = True
 except ImportError:
     torch = None  # type: ignore[assignment]
@@ -53,6 +54,7 @@ except ImportError:
 
 try:
     from PIL import Image as _PIL_Image
+
     _PIL_OK = True
 except ImportError:
     _PIL_Image = None  # type: ignore[assignment]
@@ -105,7 +107,8 @@ class CVLFaceValidator:
             self._load_model(model_cache_dir)
         except Exception as e:
             logger.warning(
-                "CVLFaceValidator: model load failed (%s) — secondary validator disabled", e
+                "CVLFaceValidator: model load failed (%s) — secondary validator disabled",
+                e,
             )
 
     # ──────────────────────────────────────────────────────────────────────────
@@ -130,12 +133,13 @@ class CVLFaceValidator:
 
         try:
             import cv2 as _cv2  # noqa: F401
-            face_rgb = face_bgr_112[:, :, ::-1]           # BGR → RGB
-            pil_img  = _PIL_Image.fromarray(face_rgb)     # type: ignore[union-attr]
-            tensor   = self._transform(pil_img).unsqueeze(0).to(self._device)  # type: ignore[operator]
+
+            face_rgb = face_bgr_112[:, :, ::-1]  # BGR → RGB
+            pil_img = _PIL_Image.fromarray(face_rgb)  # type: ignore[union-attr]
+            tensor = self._transform(pil_img).unsqueeze(0).to(self._device)  # type: ignore[operator]
 
             with torch.no_grad():  # type: ignore[union-attr]
-                emb = self._model(tensor)                  # type: ignore[operator]
+                emb = self._model(tensor)  # type: ignore[operator]
                 if hasattr(emb, "embeddings"):
                     emb = emb.embeddings
                 emb_np = emb.squeeze().cpu().numpy().astype(np.float32)
@@ -151,8 +155,8 @@ class CVLFaceValidator:
 
     def batch_validate_secondary(
         self,
-        source_emb_cvl:  np.ndarray | None,
-        candidates:      list[tuple[str, np.ndarray, float]],  # (name, img, primary_sim)
+        source_emb_cvl: np.ndarray | None,
+        candidates: list[tuple[str, np.ndarray, float]],  # (name, img, primary_sim)
     ) -> tuple[list, list]:
         """Secondary filter on already-primary-accepted candidates.
 
@@ -173,7 +177,7 @@ class CVLFaceValidator:
         if not self._available or source_emb_cvl is None:
             return list(candidates), []
 
-        still_accepted: list  = []
+        still_accepted: list = []
         additionally_rejected: list = []
 
         for name, img_var, primary_sim in candidates:
@@ -189,13 +193,17 @@ class CVLFaceValidator:
             else:
                 logger.debug(
                     "CVLFace secondary rejected '%s': primary=%.3f, cvl=%.3f < %.3f",
-                    name, primary_sim, secondary_sim, self._threshold,
+                    name,
+                    primary_sim,
+                    secondary_sim,
+                    self._threshold,
                 )
                 additionally_rejected.append((name, img_var, primary_sim))
 
         logger.info(
             "CVLFace secondary gate: %d accepted, %d additionally rejected",
-            len(still_accepted), len(additionally_rejected),
+            len(still_accepted),
+            len(additionally_rejected),
         )
         return still_accepted, additionally_rejected
 
@@ -217,7 +225,9 @@ class CVLFaceValidator:
         try:
             from transformers import AutoFeatureExtractor, AutoModel
         except ImportError:
-            raise ImportError("transformers not installed. Install: pip install transformers timm")
+            raise ImportError(
+                "transformers not installed. Install: pip install transformers timm"
+            )
 
         hf_cache_dir = self._resolve_hf_cache_dir(cache_dir)
         model_source, is_local = self._resolve_model_source(cache_dir)
@@ -225,7 +235,9 @@ class CVLFaceValidator:
 
         # Prefer direct local wrapper loading when bundled assets are present.
         if is_local:
-            logger.info("Loading CVLFace model via direct local wrapper: %s", model_source)
+            logger.info(
+                "Loading CVLFace model via direct local wrapper: %s", model_source
+            )
             model = self._load_local_wrapper_model(model_source)
             model.eval()
             model.to(self._device)
@@ -272,7 +284,7 @@ class CVLFaceValidator:
                     model = AutoModel.from_pretrained(
                         self._MODEL_ID,
                         cache_dir=hf_cache_dir,
-                        trust_remote_code=True,   # CVLFace uses custom modeling code
+                        trust_remote_code=True,  # CVLFace uses custom modeling code
                     )
             model.eval()
             model.to(self._device)
@@ -281,19 +293,24 @@ class CVLFaceValidator:
         # Standard 112x112 normalization for ArcFace-aligned crops
         try:
             from torchvision import transforms
-            self._transform = transforms.Compose([
-                transforms.Resize((112, 112)),
-                transforms.ToTensor(),
-                transforms.Normalize(
-                    mean=[0.5, 0.5, 0.5],
-                    std=[0.5, 0.5, 0.5],
-                ),
-            ])
+
+            self._transform = transforms.Compose(
+                [
+                    transforms.Resize((112, 112)),
+                    transforms.ToTensor(),
+                    transforms.Normalize(
+                        mean=[0.5, 0.5, 0.5],
+                        std=[0.5, 0.5, 0.5],
+                    ),
+                ]
+            )
         except ImportError:
             # Fallback: try AutoFeatureExtractor
             if is_local:
                 try:
-                    self._transform = self._load_local_model(model_source, AutoFeatureExtractor)
+                    self._transform = self._load_local_model(
+                        model_source, AutoFeatureExtractor
+                    )
                 except Exception:
                     with self._legacy_wrapper_context(support_dir):
                         self._transform = AutoFeatureExtractor.from_pretrained(
@@ -310,7 +327,11 @@ class CVLFaceValidator:
                     )
 
         self._available = True
-        logger.info("CVLFace ViT-Base loaded (device=%s, threshold=%.2f)", self._device, self._threshold)
+        logger.info(
+            "CVLFace ViT-Base loaded (device=%s, threshold=%.2f)",
+            self._device,
+            self._threshold,
+        )
 
     @staticmethod
     def _load_local_model(model_dir: str, loader_cls: object) -> object:
@@ -351,7 +372,9 @@ class CVLFaceValidator:
             raise FileNotFoundError(f"wrapper.py not found in {model_dir}")
 
         with CVLFaceValidator._legacy_wrapper_context(model_dir):
-            spec = importlib.util.spec_from_file_location("cvlface_local_wrapper", wrapper_path)
+            spec = importlib.util.spec_from_file_location(
+                "cvlface_local_wrapper", wrapper_path
+            )
             if spec is None or spec.loader is None:
                 raise RuntimeError(f"Could not create import spec for {wrapper_path}")
             module = importlib.util.module_from_spec(spec)
@@ -379,7 +402,9 @@ class CVLFaceValidator:
         stdout_backup = os.dup(1)
         stderr_backup = os.dup(2)
         with warnings.catch_warnings():
-            warnings.filterwarnings("ignore", message="Importing from timm.models.layers is deprecated")
+            warnings.filterwarnings(
+                "ignore", message="Importing from timm.models.layers is deprecated"
+            )
             warnings.filterwarnings("ignore", category=FutureWarning)
             warnings.filterwarnings("ignore", category=UserWarning)
             try:
@@ -404,6 +429,7 @@ class CVLFaceValidator:
             - source is either a local folder path or HF model id.
             - is_local indicates whether source is a local folder.
         """
+
         def _is_model_dir(path: str) -> bool:
             return (
                 os.path.isdir(path)
@@ -453,7 +479,9 @@ class CVLFaceValidator:
     def _resolve_legacy_support_dir() -> str | None:
         """Locate optional local CVLFace support files for wrapper compatibility."""
         project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        candidate = os.path.join(project_root, "models", "cvlface_adaface_vit_base_kprpe_webface12m")
+        candidate = os.path.join(
+            project_root, "models", "cvlface_adaface_vit_base_kprpe_webface12m"
+        )
         if (
             os.path.isdir(candidate)
             and os.path.isdir(os.path.join(candidate, "models"))
@@ -497,6 +525,8 @@ class CVLFaceValidator:
         if device == "cuda":
             if _TORCH_OK and torch.cuda.is_available():  # type: ignore[union-attr]
                 return "cuda"
-            logger.warning("CVLFace requested device=cuda but CUDA is unavailable; using CPU")
+            logger.warning(
+                "CVLFace requested device=cuda but CUDA is unavailable; using CPU"
+            )
             return "cpu"
         return device

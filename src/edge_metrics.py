@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 try:
     from prometheus_client import REGISTRY, Counter, Gauge, start_http_server
+
     _PROM_AVAILABLE = True
 except ImportError:
     _PROM_AVAILABLE = False
@@ -31,17 +32,20 @@ except ImportError:
 
 try:
     import psutil
+
     _PSUTIL_AVAILABLE = True
 except ImportError:
     _PSUTIL_AVAILABLE = False
 
 try:
     import redis
+
     _REDIS_AVAILABLE = True
 except ImportError:
     _REDIS_AVAILABLE = False
 
 # ── Metric Definitions ────────────────────────────────────────────────────────
+
 
 def _gauge(name, doc):
     """Create or reuse a Gauge, safe for re-import."""
@@ -51,6 +55,7 @@ def _gauge(name, doc):
     except ValueError:
         return REGISTRY._names_to_collectors.get(name)
 
+
 def _counter(name, doc):
     """Create or reuse a Counter, safe for re-import."""
     try:
@@ -59,57 +64,47 @@ def _counter(name, doc):
     except ValueError:
         return REGISTRY._names_to_collectors.get(name)
 
+
 if _PROM_AVAILABLE:
-    fps_gauge = _gauge(
-        "smartclass_edge_fps",
-        "Current pipeline FPS"
-    )
+    fps_gauge = _gauge("smartclass_edge_fps", "Current pipeline FPS")
     faces_detected_counter = _counter(
-        "smartclass_faces_detected_total",
-        "Total faces detected across all frames"
+        "smartclass_faces_detected_total", "Total faces detected across all frames"
     )
     faces_recognized_counter = _counter(
-        "smartclass_faces_recognized_total",
-        "Total confirmed student identifications"
+        "smartclass_faces_recognized_total", "Total confirmed student identifications"
     )
     fallback_recognitions_total = _counter(
         "smartclass_fallback_recognitions_total",
-        "Total confirmed recognitions that required fallback threshold"
+        "Total confirmed recognitions that required fallback threshold",
     )
     recognition_latency_gauge = _gauge(
-        "smartclass_recognition_latency_ms",
-        "Last recognition inference latency in ms"
+        "smartclass_recognition_latency_ms", "Last recognition inference latency in ms"
     )
     detection_latency_gauge = _gauge(
-        "smartclass_detection_latency_ms",
-        "Last detection inference latency in ms"
+        "smartclass_detection_latency_ms", "Last detection inference latency in ms"
     )
-    cpu_temp_gauge = _gauge(
-        "smartclass_cpu_temp_celsius",
-        "CPU temperature in Celsius"
-    )
-    memory_usage_gauge = _gauge(
-        "smartclass_memory_usage_percent",
-        "System memory usage %"
-    )
+    cpu_temp_gauge = _gauge("smartclass_cpu_temp_celsius", "CPU temperature in Celsius")
+    memory_usage_gauge = _gauge("smartclass_memory_usage_percent", "System memory usage %")
     offline_queue_gauge = _gauge(
-        "smartclass_offline_queue_depth",
-        "Number of events pending in SQLite offline queue"
+        "smartclass_offline_queue_depth", "Number of events pending in SQLite offline queue"
     )
     active_tracks_gauge = _gauge(
-        "smartclass_active_tracks",
-        "Number of currently active face tracks"
+        "smartclass_active_tracks", "Number of currently active face tracks"
     )
     pipeline_frames_counter = _counter(
-        "smartclass_pipeline_frames_total",
-        "Total frames processed by the pipeline"
+        "smartclass_pipeline_frames_total", "Total frames processed by the pipeline"
     )
 else:
     # No-op stubs so the rest of the code doesn't need guards
     class _Noop:
-        def set(self, *a, **kw): pass
-        def inc(self, *a, **kw): pass
-        def observe(self, *a, **kw): pass
+        def set(self, *a, **kw):
+            pass
+
+        def inc(self, *a, **kw):
+            pass
+
+        def observe(self, *a, **kw):
+            pass
 
     fps_gauge = _Noop()
     faces_detected_counter = _Noop()
@@ -197,7 +192,9 @@ class HealthServer:
                         "faiss_enrolled": int(snap["faiss_enrolled"]),
                         "last_recognition_ts": float(snap["last_recognition_ts"]),
                         "clock_valid": bool(snap.get("clock_valid", True)),
-                        "clock_state": "clock_valid" if bool(snap.get("clock_valid", True)) else "clock_invalid",
+                        "clock_state": "clock_valid"
+                        if bool(snap.get("clock_valid", True))
+                        else "clock_invalid",
                     }
                     self._write_json(
                         HTTPStatus.SERVICE_UNAVAILABLE if degraded else HTTPStatus.OK,
@@ -213,6 +210,7 @@ class HealthServer:
                         )
                         return
                     from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+
                     payload = generate_latest()
                     self.send_response(HTTPStatus.OK)
                     self.send_header("Content-Type", CONTENT_TYPE_LATEST)
@@ -292,6 +290,7 @@ class RedisHeartbeat:
 
 # ── System Metrics Collector ──────────────────────────────────────────────────
 
+
 def _collect_system_metrics() -> None:
     """Background thread: update CPU temp + memory every 5 s."""
     while True:
@@ -299,7 +298,9 @@ def _collect_system_metrics() -> None:
             if _PSUTIL_AVAILABLE:
                 memory_usage_gauge.set(psutil.virtual_memory().percent)
 
-                temps = psutil.sensors_temperatures() if hasattr(psutil, "sensors_temperatures") else {}
+                temps = (
+                    psutil.sensors_temperatures() if hasattr(psutil, "sensors_temperatures") else {}
+                )
                 for key in ("cpu_thermal", "coretemp", "k10temp", "acpitz"):
                     if temps.get(key):
                         cpu_temp_gauge.set(temps[key][0].current)
@@ -309,11 +310,13 @@ def _collect_system_metrics() -> None:
         time.sleep(5)
 
 
-def start_metrics_server(port: int = 9100,
-                         health_port: int = 8081,
-                         device_id: str = "UNKNOWN",
-                         room_id: str = "UNKNOWN",
-                         redis_cfg: dict | None = None) -> None:
+def start_metrics_server(
+    port: int = 9100,
+    health_port: int = 8081,
+    device_id: str = "UNKNOWN",
+    room_id: str = "UNKNOWN",
+    redis_cfg: dict | None = None,
+) -> None:
     """Start Prometheus HTTP endpoint and background system metrics collector."""
     if not _PROM_AVAILABLE:
         logger.info("Prometheus metrics disabled (prometheus_client not installed).")
@@ -333,10 +336,7 @@ def start_metrics_server(port: int = 9100,
     )
 
 
-def start_health_server(port: int,
-                        device_id: str,
-                        room_id: str,
-                        redis_cfg: dict) -> None:
+def start_health_server(port: int, device_id: str, room_id: str, redis_cfg: dict) -> None:
     """Start health HTTP server and Redis heartbeat publisher once."""
     global _health_server_instance, _heartbeat_instance
 
@@ -353,12 +353,14 @@ def start_health_server(port: int,
         _heartbeat_instance.start()
 
 
-def update_pipeline_metrics(fps: float,
-                             num_faces: int,
-                             num_recognized: int,
-                             detect_ms: float,
-                             recog_ms: float,
-                             active_tracks: int) -> None:
+def update_pipeline_metrics(
+    fps: float,
+    num_faces: int,
+    num_recognized: int,
+    detect_ms: float,
+    recog_ms: float,
+    active_tracks: int,
+) -> None:
     """
     Called by main_pipeline.py every frame.
     Ref: Performance Upgrade Plan §Edge Prometheus Exporter
@@ -382,12 +384,14 @@ def increment_fallback_recognitions(count: int = 1) -> None:
     fallback_recognitions_total.inc(count)
 
 
-def update_health_state(fps: float,
-                        queue_depth: int,
-                        active_tracks: int,
-                        faiss_enrolled: int,
-                        last_recognition_ts: float,
-                        clock_valid: bool = True) -> None:
+def update_health_state(
+    fps: float,
+    queue_depth: int,
+    active_tracks: int,
+    faiss_enrolled: int,
+    last_recognition_ts: float,
+    clock_valid: bool = True,
+) -> None:
     """Update health snapshot used by /health and Redis heartbeat."""
     now = time.time()
     with _health_lock:

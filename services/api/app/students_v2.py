@@ -48,6 +48,7 @@ def _decode_uploaded_image(image_bytes: bytes):
 #  XLSX Parser — extended student import format
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def parse_student_import_xlsx(file_bytes: bytes) -> tuple[list[dict], list[dict]]:
     """Parse student import XLSX with columns:
     student_id, name, email, phone, dob, section, enrollment_date,
@@ -69,9 +70,7 @@ def parse_student_import_xlsx(file_bytes: bytes) -> tuple[list[dict], list[dict]
     max_row = ws.max_row or 20
 
     for row_idx in range(1, min(10, max_row + 1)):
-        row_cells = next(iter(ws.iter_rows(
-            min_row=row_idx, max_row=row_idx, values_only=True
-        )))
+        row_cells = next(iter(ws.iter_rows(min_row=row_idx, max_row=row_idx, values_only=True)))
         for col_idx, cell_val in enumerate(row_cells):
             if cell_val is None:
                 continue
@@ -117,7 +116,13 @@ def parse_student_import_xlsx(file_bytes: bytes) -> tuple[list[dict], list[dict]
 
     if header_row_idx is None:
         wb.close()
-        return [], [{"row": 0, "student_id": None, "reason": "No header row with student_id and name columns found"}]
+        return [], [
+            {
+                "row": 0,
+                "student_id": None,
+                "reason": "No header row with student_id and name columns found",
+            }
+        ]
 
     rows: list[dict] = []
     errors: list[dict] = []
@@ -213,6 +218,7 @@ def parse_student_import_xlsx(file_bytes: bytes) -> tuple[list[dict], list[dict]
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Bulk upsert students + guardians
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 async def bulk_import_students_v2(
     db: AsyncSession, rows: list[dict]
@@ -352,17 +358,21 @@ async def bulk_import_students_v2(
                 )
 
         except Exception as exc:
-            errors.append({
-                "row": row_idx,
-                "student_id": row.get("student_id"),
-                "reason": str(exc),
-            })
-            logger.warning("Student import error for %s: %s",
-                           row.get("student_id"), exc, exc_info=True)
+            errors.append(
+                {
+                    "row": row_idx,
+                    "student_id": row.get("student_id"),
+                    "reason": str(exc),
+                }
+            )
+            logger.warning(
+                "Student import error for %s: %s", row.get("student_id"), exc, exc_info=True
+            )
 
     await db.commit()
-    logger.info("Student v2 import: %d created, %d updated, %d errors",
-                created, updated, len(errors))
+    logger.info(
+        "Student v2 import: %d created, %d updated, %d errors", created, updated, len(errors)
+    )
     return created, updated, errors
 
 
@@ -370,9 +380,8 @@ async def bulk_import_students_v2(
 #  Face enrollment (v2 — JSONB encoding)
 # ═══════════════════════════════════════════════════════════════════════════════
 
-async def face_enroll_student_v2(
-    db: AsyncSession, student_id: str, image_bytes: bytes
-) -> dict:
+
+async def face_enroll_student_v2(db: AsyncSession, student_id: str, image_bytes: bytes) -> dict:
     """Process face enrollment: detect face, extract embedding, and dual-write.
 
     Writes both JSONB (face_encoding) and BYTEA (embedding) for compatibility.
@@ -411,6 +420,7 @@ async def face_enroll_student_v2(
         # Try to use the ML pipeline if available
         try:
             from .enrollment_sections.enrollment import _get_models
+
             detector, recognizer = _get_models()
             faces = detector.detect(img, threshold=0.5)
             if not faces:
@@ -428,8 +438,8 @@ async def face_enroll_student_v2(
         except ImportError:
             # ML models not available — generate a placeholder 128-dim encoding
             logger.warning(
-                "ML models not available for face enrollment; "
-                "storing placeholder encoding for %s", student_id
+                "ML models not available for face enrollment; storing placeholder encoding for %s",
+                student_id,
             )
             is_face_placeholder = True
             encoding_list = [0.0] * 128
@@ -440,6 +450,7 @@ async def face_enroll_student_v2(
         # If cv2 is not available or any error, store placeholder
         logger.warning("Face encoding failed for %s: %s", student_id, exc)
         import numpy as np
+
         is_face_placeholder = True
         encoding_list = [0.0] * 128
         encoding_dim = 128
@@ -451,6 +462,7 @@ async def face_enroll_student_v2(
             embedding = embedding[:512]
         else:
             import numpy as np
+
             embedding = np.pad(embedding, (0, 512 - embedding.shape[0]), mode="constant")
 
     # IndexFlatIP expects unit-norm vectors for cosine similarity behavior.
@@ -513,6 +525,7 @@ async def face_enroll_student_v2(
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Student listing with v2 filters
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 async def list_students_v2(
     db: AsyncSession,

@@ -34,6 +34,7 @@ INT_TO_ROMAN = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI"}
 
 # ── Data containers ──────────────────────────────────────────────────────────
 
+
 @dataclass
 class SubjectAttendanceData:
     attended: int = 0
@@ -173,7 +174,9 @@ async def compute_attendance_summary(
         if sid not in student_map:
             student_map[sid] = StudentSummaryData(id=sid, name=row["student_name"], subjects={})
         student_map[sid].subjects[scode] = SubjectAttendanceData(
-            attended=attended, conducted=conducted, percentage=pct,
+            attended=attended,
+            conducted=conducted,
+            percentage=pct,
         )
 
     # Compute total percentage per student
@@ -181,9 +184,7 @@ async def compute_attendance_summary(
         total_attended = sum(sa.attended for sa in student.subjects.values())
         total_conducted = sum(sa.conducted for sa in student.subjects.values())
         student.total_percentage = (
-            round(100.0 * total_attended / total_conducted, 1)
-            if total_conducted > 0
-            else 0.0
+            round(100.0 * total_attended / total_conducted, 1) if total_conducted > 0 else 0.0
         )
 
     students_list = sorted(student_map.values(), key=lambda s: s.name)
@@ -210,6 +211,7 @@ async def compute_attendance_summary(
 
 # ── Redis caching ────────────────────────────────────────────────────────────
 
+
 def _cache_key(dept: str, year: int, section: str, from_d: date, to_d: date) -> str:
     return f"summary:{dept}:{year}:{section}:{from_d}:{to_d}"
 
@@ -235,13 +237,13 @@ def _deserialize(raw: str) -> AttendanceSummaryData:
     subjects = [SubjectInfoData(**s) for s in d.get("subjects", [])]
     students = []
     for st in d.get("students", []):
-        subs = {
-            k: SubjectAttendanceData(**v) for k, v in st.get("subjects", {}).items()
-        }
+        subs = {k: SubjectAttendanceData(**v) for k, v in st.get("subjects", {}).items()}
         students.append(
             StudentSummaryData(
-                id=st["id"], name=st["name"],
-                subjects=subs, total_percentage=st["total_percentage"],
+                id=st["id"],
+                name=st["name"],
+                subjects=subs,
+                total_percentage=st["total_percentage"],
             )
         )
     return AttendanceSummaryData(
@@ -361,6 +363,7 @@ async def compute_absent_insertions(db: AsyncSession, session_id: UUID) -> int:
 
 # ── Alerts ───────────────────────────────────────────────────────────────────
 
+
 async def get_attendance_alerts(
     db: AsyncSession,
     threshold: float = 75.0,
@@ -436,15 +439,17 @@ async def get_attendance_alerts(
                     for code, sa in student.subjects.items()
                     if sa.percentage < threshold
                 ]
-                alerts.append(AlertStudentData(
-                    student_id=student.id,
-                    student_name=student.name,
-                    department=sec_row["department"],
-                    year=sec_row["year"],
-                    section=sec_row["section"],
-                    overall_percentage=student.total_percentage,
-                    subjects_below=subjects_below,
-                ))
+                alerts.append(
+                    AlertStudentData(
+                        student_id=student.id,
+                        student_name=student.name,
+                        department=sec_row["department"],
+                        year=sec_row["year"],
+                        section=sec_row["section"],
+                        overall_percentage=student.total_percentage,
+                        subjects_below=subjects_below,
+                    )
+                )
 
     return AlertsData(
         threshold=threshold,

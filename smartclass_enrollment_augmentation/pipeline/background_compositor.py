@@ -70,6 +70,7 @@ logger = logging.getLogger(__name__)
 # DATA STRUCTURES
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class SeatZone:
     """Defines one seat position within a classroom reference photo.
@@ -82,6 +83,7 @@ class SeatZone:
         face_radius: Half-width of a typical face in that zone (pixels).
                     front row ≈ 35-50px, mid ≈ 22-34px, back ≈ 12-22px.
     """
+
     row: str
     col: str
     cx: int
@@ -99,6 +101,7 @@ class ClassroomRef:
         zones:      List of SeatZone defining where students sit.
         room_type:  "standard" | "seminar" | "auditorium" | "lab"
     """
+
     name: str
     photo_path: str
     zones: list[SeatZone]
@@ -111,6 +114,7 @@ class ClassroomRef:
 # Replace with calibrated values from calibrate_seats.py for precision.
 # ---------------------------------------------------------------------------
 
+
 def _vignan_defaults(photo_path: str, name: str, room_type: str) -> ClassroomRef:
     """Return a ClassroomRef with default seat zones for a given room type."""
 
@@ -120,46 +124,46 @@ def _vignan_defaults(photo_path: str, name: str, room_type: str) -> ClassroomRef
         # Rows at roughly y=40%, 60%, 75% of photo height
         # Columns at x=20%, 50%, 80% of photo width
         zones = [
-            SeatZone("front", "left",   cx_frac(0.20), cy_frac(0.40), 44),
+            SeatZone("front", "left", cx_frac(0.20), cy_frac(0.40), 44),
             SeatZone("front", "centre", cx_frac(0.50), cy_frac(0.40), 44),
-            SeatZone("front", "right",  cx_frac(0.80), cy_frac(0.40), 44),
-            SeatZone("mid",   "left",   cx_frac(0.20), cy_frac(0.60), 30),
-            SeatZone("mid",   "centre", cx_frac(0.50), cy_frac(0.60), 30),
-            SeatZone("mid",   "right",  cx_frac(0.80), cy_frac(0.60), 30),
-            SeatZone("back",  "left",   cx_frac(0.20), cy_frac(0.75), 18),
-            SeatZone("back",  "centre", cx_frac(0.50), cy_frac(0.75), 18),
-            SeatZone("back",  "right",  cx_frac(0.80), cy_frac(0.75), 18),
+            SeatZone("front", "right", cx_frac(0.80), cy_frac(0.40), 44),
+            SeatZone("mid", "left", cx_frac(0.20), cy_frac(0.60), 30),
+            SeatZone("mid", "centre", cx_frac(0.50), cy_frac(0.60), 30),
+            SeatZone("mid", "right", cx_frac(0.80), cy_frac(0.60), 30),
+            SeatZone("back", "left", cx_frac(0.20), cy_frac(0.75), 18),
+            SeatZone("back", "centre", cx_frac(0.50), cy_frac(0.75), 18),
+            SeatZone("back", "right", cx_frac(0.80), cy_frac(0.75), 18),
         ]
     elif room_type == "seminar":
         # Type 2 — bench rows, more even positions
         zones = [
-            SeatZone("front", "left",   cx_frac(0.25), cy_frac(0.45), 40),
+            SeatZone("front", "left", cx_frac(0.25), cy_frac(0.45), 40),
             SeatZone("front", "centre", cx_frac(0.50), cy_frac(0.45), 40),
-            SeatZone("front", "right",  cx_frac(0.75), cy_frac(0.45), 40),
-            SeatZone("mid",   "left",   cx_frac(0.25), cy_frac(0.62), 28),
-            SeatZone("mid",   "centre", cx_frac(0.50), cy_frac(0.62), 28),
-            SeatZone("mid",   "right",  cx_frac(0.75), cy_frac(0.62), 28),
-            SeatZone("back",  "centre", cx_frac(0.50), cy_frac(0.78), 16),
+            SeatZone("front", "right", cx_frac(0.75), cy_frac(0.45), 40),
+            SeatZone("mid", "left", cx_frac(0.25), cy_frac(0.62), 28),
+            SeatZone("mid", "centre", cx_frac(0.50), cy_frac(0.62), 28),
+            SeatZone("mid", "right", cx_frac(0.75), cy_frac(0.62), 28),
+            SeatZone("back", "centre", cx_frac(0.50), cy_frac(0.78), 16),
         ]
     elif room_type == "auditorium":
         # Type 3 — tiered, only use front 3 rows (back rows too small)
         zones = [
-            SeatZone("front", "left",   cx_frac(0.20), cy_frac(0.38), 42),
+            SeatZone("front", "left", cx_frac(0.20), cy_frac(0.38), 42),
             SeatZone("front", "centre", cx_frac(0.50), cy_frac(0.38), 42),
-            SeatZone("front", "right",  cx_frac(0.80), cy_frac(0.38), 42),
-            SeatZone("mid",   "left",   cx_frac(0.25), cy_frac(0.56), 26),
-            SeatZone("mid",   "centre", cx_frac(0.50), cy_frac(0.56), 26),
-            SeatZone("mid",   "right",  cx_frac(0.75), cy_frac(0.56), 26),
+            SeatZone("front", "right", cx_frac(0.80), cy_frac(0.38), 42),
+            SeatZone("mid", "left", cx_frac(0.25), cy_frac(0.56), 26),
+            SeatZone("mid", "centre", cx_frac(0.50), cy_frac(0.56), 26),
+            SeatZone("mid", "right", cx_frac(0.75), cy_frac(0.56), 26),
         ]
     else:  # lab
         # Type 4 — individual workstations
         zones = [
-            SeatZone("front", "left",   cx_frac(0.20), cy_frac(0.40), 38),
+            SeatZone("front", "left", cx_frac(0.20), cy_frac(0.40), 38),
             SeatZone("front", "centre", cx_frac(0.50), cy_frac(0.40), 38),
-            SeatZone("front", "right",  cx_frac(0.80), cy_frac(0.40), 38),
-            SeatZone("mid",   "left",   cx_frac(0.25), cy_frac(0.60), 26),
-            SeatZone("mid",   "centre", cx_frac(0.50), cy_frac(0.60), 26),
-            SeatZone("mid",   "right",  cx_frac(0.75), cy_frac(0.60), 26),
+            SeatZone("front", "right", cx_frac(0.80), cy_frac(0.40), 38),
+            SeatZone("mid", "left", cx_frac(0.25), cy_frac(0.60), 26),
+            SeatZone("mid", "centre", cx_frac(0.50), cy_frac(0.60), 26),
+            SeatZone("mid", "right", cx_frac(0.75), cy_frac(0.60), 26),
         ]
 
     return ClassroomRef(
@@ -183,6 +187,7 @@ def cy_frac(frac: float, photo_h: int = 1080) -> int:
 # ---------------------------------------------------------------------------
 # MAIN CLASS
 # ---------------------------------------------------------------------------
+
 
 class BackgroundCompositor:
     """Composites student faces into real Vignan classroom reference photos.
@@ -219,7 +224,7 @@ class BackgroundCompositor:
                           Capped to prevent the variant set from growing
                           too large. Recommended: 8-15.
         """
-        self.refs_dir   = refs_dir
+        self.refs_dir = refs_dir
         self.max_variants = max_variants
         self._refs: list[ClassroomRef] = []
         self._loaded_photos: dict[str, np.ndarray] = {}
@@ -230,7 +235,8 @@ class BackgroundCompositor:
             logger.info(
                 "BackgroundCompositor ready: %d reference rooms, "
                 "max %d variants per student",
-                len(self._refs), max_variants,
+                len(self._refs),
+                max_variants,
             )
         else:
             logger.warning(
@@ -278,15 +284,16 @@ class BackgroundCompositor:
                 except Exception as e:
                     logger.debug(
                         "Composite failed for %s zone %s/%s: %s",
-                        ref.name, zone.row, zone.col, e,
+                        ref.name,
+                        zone.row,
+                        zone.col,
+                        e,
                     )
 
             if len(variants) >= self.max_variants:
                 break
 
-        logger.debug(
-            "BackgroundCompositor produced %d variants", len(variants)
-        )
+        logger.debug("BackgroundCompositor produced %d variants", len(variants))
         return variants
 
     def is_available(self) -> bool:
@@ -304,7 +311,7 @@ class BackgroundCompositor:
         zone: SeatZone,
     ) -> np.ndarray:
         """Composite face onto classroom background.
-        
+
         Extracts the seat's background region from the reference photo,
         resizes it to 112x112, and blends the aligned source face over it.
         This ensures the output is a perfectly aligned 112x112 face crop,
@@ -316,8 +323,8 @@ class BackgroundCompositor:
         scale_y = ph / 1080.0
         cx = int(zone.cx * scale_x)
         cy = int(zone.cy * scale_y)
-        r  = int(zone.face_radius * min(scale_x, scale_y))
-        r  = max(r, 8)
+        r = int(zone.face_radius * min(scale_x, scale_y))
+        r = max(r, 8)
 
         face_diam = r * 2
         px0 = cx - face_diam // 2
@@ -340,7 +347,9 @@ class BackgroundCompositor:
             bg_patch[fy0:fy1, fx0:fx1] = photo[cy0:cy1, cx0:cx1]
 
         # Resize background patch to 112x112
-        bg_112 = cv2.resize(bg_patch, (self.OUT_SIZE, self.OUT_SIZE), interpolation=cv2.INTER_CUBIC)
+        bg_112 = cv2.resize(
+            bg_patch, (self.OUT_SIZE, self.OUT_SIZE), interpolation=cv2.INTER_CUBIC
+        )
 
         # Removed background-tinting logic. Adapting face colour to background
         # wall textures caused extreme discolouration (e.g. black faces on chalkboards).
@@ -365,7 +374,9 @@ class BackgroundCompositor:
         mask3 = mask[:, :, np.newaxis]
 
         # Blend
-        blended = mask3 * face_lit.astype(np.float32) + (1.0 - mask3) * bg_112.astype(np.float32)
+        blended = mask3 * face_lit.astype(np.float32) + (1.0 - mask3) * bg_112.astype(
+            np.float32
+        )
         return blended.clip(0, 255).astype(np.uint8)
 
     # ------------------------------------------------------------------
@@ -417,9 +428,7 @@ class BackgroundCompositor:
 
             if filename in custom_zones:
                 # Build from custom JSON
-                zones = [
-                    SeatZone(**z) for z in custom_zones[filename]
-                ]
+                zones = [SeatZone(**z) for z in custom_zones[filename]]
                 ref = ClassroomRef(
                     name=filename,
                     photo_path=photo_path,
@@ -456,7 +465,9 @@ class BackgroundCompositor:
             self._loaded_photos[photo_path] = photo
             logger.debug(
                 "Loaded classroom ref: %s (%dx%d)",
-                os.path.basename(photo_path), photo.shape[1], photo.shape[0],
+                os.path.basename(photo_path),
+                photo.shape[1],
+                photo.shape[0],
             )
             return photo
         except cv2.error as e:
@@ -468,7 +479,10 @@ class BackgroundCompositor:
 # SEAT CALIBRATION HELPER (run this script directly to pick seat zones)
 # ---------------------------------------------------------------------------
 
-def calibrate_seats(photo_path: str, output_json: str = "assets/seat_configs.json") -> None:
+
+def calibrate_seats(
+    photo_path: str, output_json: str = "assets/seat_configs.json"
+) -> None:
     """Interactive tool to click on student head positions in a classroom photo.
 
     Run as:
@@ -506,8 +520,13 @@ def calibrate_seats(photo_path: str, output_json: str = "assets/seat_configs.jso
             for i, (px, py) in enumerate(points):
                 cv2.circle(display, (px, py), 8, (0, 255, 0), 2)
                 cv2.putText(
-                    display, str(i + 1), (px + 10, py),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1,
+                    display,
+                    str(i + 1),
+                    (px + 10, py),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5,
+                    (0, 255, 0),
+                    1,
                 )
         elif event == cv2.EVENT_RBUTTONDOWN:
             if points:
@@ -516,8 +535,13 @@ def calibrate_seats(photo_path: str, output_json: str = "assets/seat_configs.jso
                 for i, (px, py) in enumerate(points):
                     cv2.circle(display, (px, py), 8, (0, 255, 0), 2)
                     cv2.putText(
-                        display, str(i + 1), (px + 10, py),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1,
+                        display,
+                        str(i + 1),
+                        (px + 10, py),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.5,
+                        (0, 255, 0),
+                        1,
                     )
 
     cv2.namedWindow("Calibrate Seats", cv2.WINDOW_NORMAL)
@@ -542,19 +566,23 @@ def calibrate_seats(photo_path: str, output_json: str = "assets/seat_configs.jso
     # Convert clicked points to SeatZone dicts
     photo_key = os.path.splitext(os.path.basename(photo_path))[0]
     zones = []
-    for (x, y) in points:
+    for x, y in points:
         x_frac = x / pw
         y_frac = y / ph
         row = "front" if y_frac < 0.45 else ("mid" if y_frac < 0.68 else "back")
-        col = "left"  if x_frac < 0.38 else ("right" if x_frac > 0.62 else "centre")
+        col = "left" if x_frac < 0.38 else ("right" if x_frac > 0.62 else "centre")
         # Face radius heuristic based on y (further back = smaller)
         face_radius = int(48 * (1.0 - y_frac * 0.6))
         face_radius = max(face_radius, 10)
-        zones.append({
-            "row": row, "col": col,
-            "cx": x, "cy": y,
-            "face_radius": face_radius,
-        })
+        zones.append(
+            {
+                "row": row,
+                "col": col,
+                "cx": x,
+                "cy": y,
+                "face_radius": face_radius,
+            }
+        )
 
     # Load existing config or start fresh
     existing: dict = {}
@@ -573,4 +601,6 @@ def calibrate_seats(photo_path: str, output_json: str = "assets/seat_configs.jso
     print(f"\nSaved {len(zones)} seat zones for '{photo_key}' -> {output_json}")
     print("Zones:")
     for z in zones:
-        print(f"  {z['row']:5s} {z['col']:7s}  cx={z['cx']:4d}  cy={z['cy']:4d}  r={z['face_radius']}")
+        print(
+            f"  {z['row']:5s} {z['col']:7s}  cx={z['cx']:4d}  cy={z['cy']:4d}  r={z['face_radius']}"
+        )

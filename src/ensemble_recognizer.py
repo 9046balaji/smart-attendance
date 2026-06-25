@@ -29,45 +29,66 @@ from recognizer import MobileFaceNetRecognizer
 logger = logging.getLogger(__name__)
 
 # Standard 112x112 ArcFace reference keypoints
-REF_KPS = np.array([
-    [38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366],
-    [41.5493, 92.3655], [70.7299, 92.2041],
-], dtype=np.float32)
+REF_KPS = np.array(
+    [
+        [38.2946, 51.6963],
+        [73.5318, 51.5014],
+        [56.0252, 71.7366],
+        [41.5493, 92.3655],
+        [70.7299, 92.2041],
+    ],
+    dtype=np.float32,
+)
+
 
 class MatchResult:
-    def __init__(self, matched: bool, student_id: str = "", student_name: str = "",
-                 cosine_similarity: float = 0.0, error_margin: float = 0.0):
+    def __init__(
+        self,
+        matched: bool,
+        student_id: str = "",
+        student_name: str = "",
+        cosine_similarity: float = 0.0,
+        error_margin: float = 0.0,
+    ):
         self.matched = matched
         self.student_id = student_id
         self.student_name = student_name
         self.cosine_similarity = cosine_similarity
         self.error_margin = error_margin
 
+
 class EnsembleFaceSystem:
-    def __init__(self, adaface_dir: str, mfn_model_path: str, ort_session_opts: dict,
-                 variants_dir: str, student_csv: str = "", farl_model_path: str = ""):
+    def __init__(
+        self,
+        adaface_dir: str,
+        mfn_model_path: str,
+        ort_session_opts: dict,
+        variants_dir: str,
+        student_csv: str = "",
+        farl_model_path: str = "",
+    ):
         self.adaface = self._load_adaface(adaface_dir)
         self.mfn = MobileFaceNetRecognizer(mfn_model_path, ort_session_opts)
         # Phase 2: FaRL as 3rd backbone for 2-of-3 majority vote
         self.farl = FaRLRecognizer(farl_model_path, ort_session_opts)
-        self._ada_transform = Compose([ToTensor(), Normalize([0.5]*3, [0.5]*3)])
-        
+        self._ada_transform = Compose([ToTensor(), Normalize([0.5] * 3, [0.5] * 3)])
+
         self.student_meta = {}
         self.student_csv = student_csv
         if os.path.exists(student_csv):
-            with open(student_csv, encoding='utf-8') as f:
+            with open(student_csv, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     sid = row.get("student_id", "")
                     if sid:
                         self.student_meta[sid] = row.get("name", row.get("student_name", sid))
-                        
+
         self.indices, self.student_ids = self._build_dual_faiss(variants_dir)
 
     def reload_index(self):
         """Standard reload interface for edge node."""
         # MI-5 fix: validate variants_dir before rebuilding to prevent accidentally
         # clearing the active index when the path is empty or non-existent.
-        variants_dir = getattr(self, 'variants_dir', None)
+        variants_dir = getattr(self, "variants_dir", None)
         if not variants_dir:
             logger.warning("reload_index: variants_dir not set — skipping rebuild")
             return
@@ -77,8 +98,9 @@ class EnsembleFaceSystem:
                 variants_dir,
             )
             return
-        npy_files = [f for f in os.listdir(variants_dir)
-                     if os.path.isdir(os.path.join(variants_dir, f))]
+        npy_files = [
+            f for f in os.listdir(variants_dir) if os.path.isdir(os.path.join(variants_dir, f))
+        ]
         if not npy_files:
             logger.warning(
                 "reload_index: variants_dir '%s' is empty — skipping rebuild to avoid clearing index",
@@ -87,7 +109,7 @@ class EnsembleFaceSystem:
             return
         self.indices, self.student_ids = self._build_dual_faiss(variants_dir)
         if os.path.exists(self.student_csv):
-            with open(self.student_csv, encoding='utf-8') as f:
+            with open(self.student_csv, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     sid = row.get("student_id", "")
                     if sid:
@@ -101,10 +123,11 @@ class EnsembleFaceSystem:
 
         model_dir = os.path.abspath(str(model_dir))
         model_yaml = os.path.join(model_dir, "pretrained_model", "model.yaml")
-        model_pt   = os.path.join(model_dir, "pretrained_model", "model.pt")
+        model_pt = os.path.join(model_dir, "pretrained_model", "model.pt")
 
         # Use importlib to load from explicit path — no CWD mutation
         import importlib.util
+
         try:
             # Load the models module from the adaface directory
             models_init_path = os.path.join(model_dir, "models", "__init__.py")
@@ -124,6 +147,7 @@ class EnsembleFaceSystem:
 
             # Now import and use get_model
             from omegaconf import OmegaConf
+
             cfg = OmegaConf.load(model_yaml)
             model = adaface_models.get_model(cfg)
             model.load_state_dict_from_path(model_pt)
@@ -144,14 +168,19 @@ class EnsembleFaceSystem:
                 pass  # Already removed or not present
 
     def _embed_ada(self, crop_bgr: np.ndarray, kps=None) -> np.ndarray:
-        if self.adaface is None: return None
-        if kps is None: kps = REF_KPS
+        if self.adaface is None:
+            return None
+        if kps is None:
+            kps = REF_KPS
         rgb = crop_bgr[:, :, ::-1].astype(np.uint8)
-        if rgb.shape[:2] != (112, 112): rgb = cv2.resize(rgb, (112, 112))
+        if rgb.shape[:2] != (112, 112):
+            rgb = cv2.resize(rgb, (112, 112))
         t = self._ada_transform(Image.fromarray(rgb)).unsqueeze(0)
         kp_t = torch.tensor(kps, dtype=torch.float32).unsqueeze(0)
-        if torch.cuda.is_available(): t, kp_t = t.cuda(), kp_t.cuda()
-        with torch.no_grad(): out = self.adaface(t, kp_t)
+        if torch.cuda.is_available():
+            t, kp_t = t.cuda(), kp_t.cuda()
+        with torch.no_grad():
+            out = self.adaface(t, kp_t)
         e = out.cpu().numpy().flatten().astype(np.float32)
         return e / max(np.linalg.norm(e), 1e-6)
 
@@ -159,21 +188,27 @@ class EnsembleFaceSystem:
         variants_root = Path(variants_dir)
         ada_embs, mfn_embs, farl_embs, sids = [], [], [], []
         self.variants_dir = variants_dir
-        
+
         if not variants_root.exists():
             logger.warning(f"Variants dir {variants_dir} not found. FAISS empty.")
             return {}, []
-            
+
         for sdir in sorted(d for d in variants_root.iterdir() if d.is_dir()):
             sid = sdir.name.split("_", 1)[0]
             acc = sdir / "accepted"
-            if not acc.exists(): continue
-            imgs = sorted(p for p in acc.iterdir() if p.suffix.lower() in {".jpg",".jpeg",".png"})[:max_variants]
-            if not imgs: continue
+            if not acc.exists():
+                continue
+            imgs = sorted(
+                p for p in acc.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"}
+            )[:max_variants]
+            if not imgs:
+                continue
             for ip in imgs:
                 img = cv2.imread(str(ip))
-                if img is None: continue
-                if img.shape[:2] != (112, 112): img = cv2.resize(img, (112, 112))
+                if img is None:
+                    continue
+                if img.shape[:2] != (112, 112):
+                    img = cv2.resize(img, (112, 112))
                 if self.adaface is not None:
                     ada_embs.append(self._embed_ada(img))
                 if self.mfn is not None:
@@ -185,22 +220,33 @@ class EnsembleFaceSystem:
         indices = {}
         self.total_enrolled = len(sids)
         if ada_embs:
-            a = np.vstack(ada_embs).astype(np.float32); faiss.normalize_L2(a)
-            idx = faiss.IndexFlatIP(512); idx.add(a); indices["adaface"] = idx
+            a = np.vstack(ada_embs).astype(np.float32)
+            faiss.normalize_L2(a)
+            idx = faiss.IndexFlatIP(512)
+            idx.add(a)
+            indices["adaface"] = idx
         if mfn_embs:
-            a = np.vstack(mfn_embs).astype(np.float32); faiss.normalize_L2(a)
-            idx = faiss.IndexFlatIP(512); idx.add(a); indices["mobilefacenet"] = idx
+            a = np.vstack(mfn_embs).astype(np.float32)
+            faiss.normalize_L2(a)
+            idx = faiss.IndexFlatIP(512)
+            idx.add(a)
+            indices["mobilefacenet"] = idx
         if farl_embs:
-            a = np.vstack(farl_embs).astype(np.float32); faiss.normalize_L2(a)
-            idx = faiss.IndexFlatIP(512); idx.add(a); indices["farl"] = idx
+            a = np.vstack(farl_embs).astype(np.float32)
+            faiss.normalize_L2(a)
+            idx = faiss.IndexFlatIP(512)
+            idx.add(a)
+            indices["farl"] = idx
 
-        logger.info(f"Built Triple FAISS: {', '.join(f'{k}={v.ntotal}' for k,v in indices.items())}")
+        logger.info(
+            f"Built Triple FAISS: {', '.join(f'{k}={v.ntotal}' for k, v in indices.items())}"
+        )
         return indices, sids
 
     def _embed_tta(self, crop: np.ndarray, has_kps=False, kps_arr=None):
         """TTA: original + horizontal flip."""
         flipped = crop[:, ::-1, :].copy()
-        
+
         kps_flip = None
         if has_kps and kps_arr is not None:
             kps_flip = kps_arr.copy()
@@ -229,18 +275,24 @@ class EnsembleFaceSystem:
         return results
 
     def _search_index(self, index, emb, top_k=3):
-        q = emb.reshape(1, -1).astype(np.float32); faiss.normalize_L2(q)
+        q = emb.reshape(1, -1).astype(np.float32)
+        faiss.normalize_L2(q)
         k = min(100, index.ntotal)
-        if k == 0: return {}
-        
+        if k == 0:
+            return {}
+
         D, I = index.search(q, k)
         seen = {}
         for r in range(k):
-            i = int(I[0][r]); s = float(D[0][r])
-            if i < 0 or i >= len(self.student_ids): continue
+            i = int(I[0][r])
+            s = float(D[0][r])
+            if i < 0 or i >= len(self.student_ids):
+                continue
             sid = self.student_ids[i]
-            if sid not in seen: seen[sid] = s
-            if len(seen) >= top_k: break
+            if sid not in seen:
+                seen[sid] = s
+            if len(seen) >= top_k:
+                break
         return seen
 
     def process_face(self, aligned_bgr: np.ndarray, threshold: float, face_bbox_kps=None, top_k=2):
@@ -257,7 +309,7 @@ class EnsembleFaceSystem:
             aligned_enh = enhance_face(aligned_bgr.copy())
         else:
             aligned_enh = aligned_bgr  # well-lit: skip enhancement, use raw embedding
-        
+
         # Calculate keypoints in 112 space if face_bbox_kps is provided
         kps_112 = None
         has_kps = False
@@ -265,10 +317,10 @@ class EnsembleFaceSystem:
             face_kps, bbox = face_bbox_kps
             x1, y1, x2, y2 = bbox
             w, h = max(x2 - x1, 1), max(y2 - y1, 1)
-            kps_112 = np.array([
-                [(kp[0] - x1) / w * 112, (kp[1] - y1) / h * 112]
-                for kp in face_kps
-            ], dtype=np.float32)
+            kps_112 = np.array(
+                [[(kp[0] - x1) / w * 112, (kp[1] - y1) / h * 112] for kp in face_kps],
+                dtype=np.float32,
+            )
             has_kps = True
 
         embeddings_raw = self._embed_tta(aligned_bgr, has_kps, kps_112)
@@ -289,7 +341,9 @@ class EnsembleFaceSystem:
             for embs in [embeddings_raw, embeddings_enh]:
                 if model_name not in embs:
                     continue
-                matches = self._search_index(self.indices[model_name], embs[model_name], top_k=top_k*2)
+                matches = self._search_index(
+                    self.indices[model_name], embs[model_name], top_k=top_k * 2
+                )
                 for sid, sim in matches.items():
                     if sid not in all_matches or sim > all_matches[sid]:
                         all_matches[sid] = sim
@@ -311,24 +365,27 @@ class EnsembleFaceSystem:
 
         # Sort all discovered candidates by highest similarity
         sorted_sids = sorted(all_matches.items(), key=lambda x: x[1], reverse=True)[:top_k]
-        
+
         candidates = []
         for sid, sim in sorted_sids:
-            candidates.append(SearchCandidate(
-                student_id=sid,
-                student_name=self.student_meta.get(sid, sid),
-                cosine_similarity=sim,
-                confidence=sim, # Map sim to confidence
-                matched=(sim >= threshold)
-            ))
-            
+            candidates.append(
+                SearchCandidate(
+                    student_id=sid,
+                    student_name=self.student_meta.get(sid, sid),
+                    cosine_similarity=sim,
+                    confidence=sim,  # Map sim to confidence
+                    matched=(sim >= threshold),
+                )
+            )
+
         return candidates
 
-    def process_batch(self, aligned_faces: list[np.ndarray], threshold: float, face_bbox_kps_list=None, top_k=2):
+    def process_batch(
+        self, aligned_faces: list[np.ndarray], threshold: float, face_bbox_kps_list=None, top_k=2
+    ):
         results = []
         for i, face in enumerate(aligned_faces):
             kps = face_bbox_kps_list[i] if face_bbox_kps_list else None
             candidates = self.process_face(face, threshold, kps, top_k=top_k)
             results.append(BatchSearchResult(candidates=candidates))
         return results
-

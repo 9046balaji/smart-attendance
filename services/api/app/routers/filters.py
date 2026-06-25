@@ -87,10 +87,7 @@ async def filter_subjects(
         ),
         {"dept": department, "year": year, "sec": section},
     )
-    return [
-        {"code": r["subject_code"], "name": r["subject_name"]}
-        for r in result.mappings().all()
-    ]
+    return [{"code": r["subject_code"], "name": r["subject_name"]} for r in result.mappings().all()]
 
 
 @router.get("/api/v1/filters/rooms", response_model=list[str])

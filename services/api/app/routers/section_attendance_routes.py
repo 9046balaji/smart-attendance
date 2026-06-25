@@ -27,10 +27,10 @@ GEOFENCE_RADIUS_METERS = 150
 # Authorised campus anchor points as (latitude, longitude) pairs
 CAMPUS_LOCATIONS: list[tuple[float, float]] = [
     (16.232381113047342, 80.54866841967524),
-    (16.23326820421903,  80.54832393530162),
+    (16.23326820421903, 80.54832393530162),
     (16.230727479197988, 80.55052741129848),
     (16.233406130074854, 80.55091310886696),
-    (16.2326263795635,   80.55036652219601),
+    (16.2326263795635, 80.55036652219601),
 ]
 
 _EARTH_RADIUS_M = 6_371_000.0
@@ -39,22 +39,22 @@ _EARTH_RADIUS_M = 6_371_000.0
 # Add entries as new department codes are discovered from enrollment data.
 _DEPARTMENT_ALIASES = {
     "AIANDML": "AIML",
-    "AI&ML":   "AIML",
-    "AI_ML":   "AIML",
-    "AIML":    "AIML",
-    "CSE":     "CSE",
-    "CSBS":    "CSBS",
-    "CS":      "CSE",
-    "ECE":     "ECE",
-    "EEE":     "EEE",
-    "MECH":    "MECH",
-    "CIVIL":   "CIVIL",
-    "IT":      "IT",
-    "DS":      "DS",
-    "CSD":     "CSD",
-    "CSM":     "CSM",
-    "IOT":     "IOT",
-    "AIDS":    "AIDS",
+    "AI&ML": "AIML",
+    "AI_ML": "AIML",
+    "AIML": "AIML",
+    "CSE": "CSE",
+    "CSBS": "CSBS",
+    "CS": "CSE",
+    "ECE": "ECE",
+    "EEE": "EEE",
+    "MECH": "MECH",
+    "CIVIL": "CIVIL",
+    "IT": "IT",
+    "DS": "DS",
+    "CSD": "CSD",
+    "CSM": "CSM",
+    "IOT": "IOT",
+    "AIDS": "AIDS",
 }
 
 
@@ -76,9 +76,7 @@ def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> flo
     d_lon = math.radians(lon2 - lon1)
     a = (
         math.sin(d_lat / 2) ** 2
-        + math.cos(math.radians(lat1))
-        * math.cos(math.radians(lat2))
-        * math.sin(d_lon / 2) ** 2
+        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(d_lon / 2) ** 2
     )
     return _EARTH_RADIUS_M * 2 * math.asin(math.sqrt(a))
 
@@ -93,10 +91,7 @@ def _is_within_campus(lat: float, lon: float) -> bool:
 
 def _nearest_campus_meters(lat: float, lon: float) -> float:
     """Distance in metres to the nearest campus anchor."""
-    return min(
-        _haversine_meters(lat, lon, a_lat, a_lon)
-        for a_lat, a_lon in CAMPUS_LOCATIONS
-    )
+    return min(_haversine_meters(lat, lon, a_lat, a_lon) for a_lat, a_lon in CAMPUS_LOCATIONS)
 
 
 def _canonicalize_section_id(section_id: str) -> str:
@@ -129,25 +124,30 @@ def _canonicalize_section_id(section_id: str) -> str:
 
     return department
 
+
 # ── Request models ────────────────────────────────────────────────────────────
+
 
 class SectionMarkRequest(BaseModel):
     """Payload for manually marking a student present in a section."""
+
     student_id: str
-    session_id: str | None = None   # UUID string; will look up active session if omitted
+    session_id: str | None = None  # UUID string; will look up active session if omitted
     confidence: float | None = None
 
 
 class RecognizeRequest(BaseModel):
     """Payload for face-recognition-based attendance in a section."""
-    image: str                          # base64-encoded JPEG/PNG (may include data-URL prefix)
-    session_id: str | None = None   # UUID string; will look up active session if omitted
-    section_id: str | None = None   # optional echo of path param
-    latitude: float | None = None   # device latitude for geofence validation
+
+    image: str  # base64-encoded JPEG/PNG (may include data-URL prefix)
+    session_id: str | None = None  # UUID string; will look up active session if omitted
+    section_id: str | None = None  # optional echo of path param
+    latitude: float | None = None  # device latitude for geofence validation
     longitude: float | None = None  # device longitude for geofence validation
 
 
 # ── Helper ────────────────────────────────────────────────────────────────────
+
 
 def _parse_section(section_id: str):
     """Return (department, year_or_None, section) from 'DEPT-YEAR-SEC' or 'DEPT-SEC'."""
@@ -346,7 +346,7 @@ async def verify_section_attendance(
 ):
     """
     Verify if a student has attendance in a section for a session.
-    
+
     Returns attendance status and section membership info.
     """
     # Verify student belongs to section
@@ -359,7 +359,7 @@ async def verify_section_attendance(
         {"id": student_id},
     )
     student_row = result.mappings().first()
-    
+
     if not student_row:
         return {
             "valid": False,
@@ -378,7 +378,7 @@ async def verify_section_attendance(
         and (expected_year is None or expected_year == actual_year)
         and expected_sec == actual_section
     )
-    
+
     # Check attendance
     attendance_result = await db.execute(
         text("""
@@ -395,7 +395,9 @@ async def verify_section_attendance(
         "student_id": student_id,
         "student_name": student_row["name"],
         "section_id": section_id,
-        "student_section": f"{actual_dept}-{actual_year}-{actual_section}" if actual_year else f"{actual_dept}-{actual_section}",
+        "student_section": f"{actual_dept}-{actual_year}-{actual_section}"
+        if actual_year
+        else f"{actual_dept}-{actual_section}",
         "matches_section": is_member,
         "has_attendance": attendance_row is not None,
         "attendance_status": attendance_row["status"] if attendance_row else None,
@@ -436,8 +438,11 @@ async def recognize_section_attendance(
     import asyncio as _asyncio
 
     from ..section_faiss import build_section_index_from_master, section_exists
+
     if not section_exists(canonical_section_id):
-        logger.info("Section index missing for '%s' — auto-building in background", canonical_section_id)
+        logger.info(
+            "Section index missing for '%s' — auto-building in background", canonical_section_id
+        )
         loop = _asyncio.get_event_loop()
         loop.run_in_executor(None, build_section_index_from_master, canonical_section_id)
 
@@ -491,11 +496,14 @@ async def recognize_section_attendance(
     if len(faces) > MAX_FACES_PER_REQUEST:
         logger.warning(
             "Detected %d faces — capping to %d for this request",
-            len(faces), MAX_FACES_PER_REQUEST,
+            len(faces),
+            MAX_FACES_PER_REQUEST,
         )
+
         def face_area(f):
-            bbox = f.get('bbox', f[:4] if hasattr(f, '__len__') else [0, 0, 1, 1])
+            bbox = f.get("bbox", f[:4] if hasattr(f, "__len__") else [0, 0, 1, 1])
             return (bbox[2] - bbox[0]) * (bbox[3] - bbox[1])
+
         faces = sorted(faces, key=face_area, reverse=True)[:MAX_FACES_PER_REQUEST]
 
     scan_details = []
@@ -511,13 +519,15 @@ async def recognize_section_attendance(
 
             # ── Section-scoped FAISS search ───────────────────────────────────
             results = search_in_section(canonical_section_id, embedding, top_k=1)
-            
+
             if not results:
-                scan_details.append({
-                    "face_index": i,
-                    "status": "not_recognized",
-                    "message": "No matching student found."
-                })
+                scan_details.append(
+                    {
+                        "face_index": i,
+                        "status": "not_recognized",
+                        "message": "No matching student found.",
+                    }
+                )
                 continue
 
             top_match = results[0]
@@ -525,22 +535,26 @@ async def recognize_section_attendance(
             confidence = float(top_match["distance"])
 
             if confidence < MIN_CONFIDENCE:
-                scan_details.append({
-                    "face_index": i,
-                    "status": "low_confidence",
-                    "confidence": confidence,
-                    "message": f"Confidence too low ({confidence:.2f})."
-                })
+                scan_details.append(
+                    {
+                        "face_index": i,
+                        "status": "low_confidence",
+                        "confidence": confidence,
+                        "message": f"Confidence too low ({confidence:.2f}).",
+                    }
+                )
                 continue
 
             # ── Deduplication check ───────────────────────────────────────────
             if matched_student_id in seen_student_ids:
-                scan_details.append({
-                    "face_index": i,
-                    "status": "duplicate",
-                    "student_id": matched_student_id,
-                    "message": "Already marked in this scan."
-                })
+                scan_details.append(
+                    {
+                        "face_index": i,
+                        "status": "duplicate",
+                        "student_id": matched_student_id,
+                        "message": "Already marked in this scan.",
+                    }
+                )
                 continue
             seen_student_ids.add(matched_student_id)
 
@@ -556,12 +570,14 @@ async def recognize_section_attendance(
             student_row = res.mappings().first()
 
             if not student_row:
-                scan_details.append({
-                    "face_index": i,
-                    "status": "error",
-                    "student_id": matched_student_id,
-                    "message": "Student not found in database."
-                })
+                scan_details.append(
+                    {
+                        "face_index": i,
+                        "status": "error",
+                        "student_id": matched_student_id,
+                        "message": "Student not found in database.",
+                    }
+                )
                 continue
 
             expected_dept, expected_year, expected_sec = _parse_section(canonical_section_id)
@@ -575,14 +591,16 @@ async def recognize_section_attendance(
             is_member = dept_match and year_match and sec_match
 
             if not is_member:
-                scan_details.append({
-                    "face_index": i,
-                    "status": "wrong_section",
-                    "student_id": matched_student_id,
-                    "student_name": student_row["name"],
-                    "student_section": f"{actual_dept}-{actual_year}-{actual_sec}",
-                    "message": f"Belongs to {actual_dept}-{actual_year}-{actual_sec}."
-                })
+                scan_details.append(
+                    {
+                        "face_index": i,
+                        "status": "wrong_section",
+                        "student_id": matched_student_id,
+                        "student_name": student_row["name"],
+                        "student_section": f"{actual_dept}-{actual_year}-{actual_sec}",
+                        "message": f"Belongs to {actual_dept}-{actual_year}-{actual_sec}.",
+                    }
+                )
                 continue
 
             # ── Upsert attendance record ──────────────────────────────────────
@@ -611,14 +629,16 @@ async def recognize_section_attendance(
                     "confidence": confidence,
                 },
             )
-            
-            scan_details.append({
-                "face_index": i,
-                "status": "marked",
-                "student_id": matched_student_id,
-                "student_name": student_row["name"],
-                "confidence": confidence
-            })
+
+            scan_details.append(
+                {
+                    "face_index": i,
+                    "status": "marked",
+                    "student_id": matched_student_id,
+                    "student_name": student_row["name"],
+                    "confidence": confidence,
+                }
+            )
             marked_count += 1
 
             await write_audit_log(
@@ -631,7 +651,7 @@ async def recognize_section_attendance(
                     "section_id": canonical_section_id,
                     "session_id": session_id,
                     "confidence": confidence,
-                    "face_index": i
+                    "face_index": i,
                 },
                 request=None,
             )
@@ -645,7 +665,9 @@ async def recognize_section_attendance(
     # Determine overall response status
     if marked_count > 0:
         main_status = "marked"
-        student_name = scan_details[0].get("student_name") if marked_count == 1 else f"{marked_count} students"
+        student_name = (
+            scan_details[0].get("student_name") if marked_count == 1 else f"{marked_count} students"
+        )
         message = f"Attendance marked for {student_name}."
     elif any(d["status"] == "wrong_section" for d in scan_details):
         main_status = "wrong_section"
@@ -670,7 +692,6 @@ async def recognize_section_attendance(
         "student_name": scan_details[0].get("student_name") if len(scan_details) > 0 else None,
         "confidence": scan_details[0].get("confidence") if len(scan_details) > 0 else None,
     }
-
 
 
 @router.get("/api/v1/sections/{section_id}/attendance/today")

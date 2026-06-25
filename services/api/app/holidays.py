@@ -48,9 +48,7 @@ async def create_holiday(
                     text("UPDATE sessions SET status = 'cancelled' WHERE id = :sid"),
                     {"sid": sess["id"]},
                 )
-            warnings.append(
-                f"{len(existing_sessions)} session(s) cancelled for {holiday_date}"
-            )
+            warnings.append(f"{len(existing_sessions)} session(s) cancelled for {holiday_date}")
         else:
             warnings.append(
                 f"{len(existing_sessions)} session(s) exist for {holiday_date}. "
@@ -102,10 +100,12 @@ async def import_holidays_bulk(
             )
             campus_row = campus_result.first()
             if not campus_row:
-                errors.append({
-                    "row": row_num,
-                    "reason": f"Campus code '{campus_code}' not found",
-                })
+                errors.append(
+                    {
+                        "row": row_num,
+                        "reason": f"Campus code '{campus_code}' not found",
+                    }
+                )
                 continue
             campus_id = campus_row[0]
 
@@ -121,18 +121,22 @@ async def import_holidays_bulk(
                     try:
                         holiday_date = datetime.strptime(holiday_date, "%d/%m/%Y").date()
                     except ValueError:
-                        errors.append({
-                            "row": row_num,
-                            "reason": f"Invalid date format: {row.get('date')}",
-                        })
+                        errors.append(
+                            {
+                                "row": row_num,
+                                "reason": f"Invalid date format: {row.get('date')}",
+                            }
+                        )
                         continue
             elif isinstance(holiday_date, datetime):
                 holiday_date = holiday_date.date()
             elif not isinstance(holiday_date, date):
-                errors.append({
-                    "row": row_num,
-                    "reason": "Missing or invalid date",
-                })
+                errors.append(
+                    {
+                        "row": row_num,
+                        "reason": "Missing or invalid date",
+                    }
+                )
                 continue
 
             name = row.get("name", "").strip()
@@ -163,6 +167,7 @@ async def import_holidays_bulk(
 def _parse_holidays_csv(file_bytes: bytes) -> list[dict]:
     """Parse CSV holiday data."""
     import csv
+
     text_io = io.StringIO(file_bytes.decode("utf-8-sig"))
     reader = csv.DictReader(text_io)
     rows = []

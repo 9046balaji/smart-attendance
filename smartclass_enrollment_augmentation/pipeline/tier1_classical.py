@@ -91,9 +91,7 @@ class Tier1Augmentor:
         self._lut_bright = self._build_gamma_lut(self.cfg.brightness_up_gamma)
         self._lut_dim = self._build_gamma_lut(self.cfg.brightness_down_gamma)
 
-        logger.info(
-            "Tier1Augmentor initialized: 11 variants, seed=%d", random_seed
-        )
+        logger.info("Tier1Augmentor initialized: 11 variants, seed=%d", random_seed)
 
     def augment(self, face: np.ndarray) -> list[tuple[str, np.ndarray]]:
         """Generate all 11 Tier-1 augmented variants.
@@ -143,9 +141,9 @@ class Tier1Augmentor:
             uint8 lookup table of shape (256,).
         """
         inv_gamma = 1.0 / gamma
-        table = np.array(
-            [((i / 255.0) ** inv_gamma) * 255 for i in range(256)]
-        ).astype(np.uint8)
+        table = np.array([((i / 255.0) ** inv_gamma) * 255 for i in range(256)]).astype(
+            np.uint8
+        )
         return table
 
     @staticmethod
@@ -317,10 +315,6 @@ class Tier1Augmentor:
         if face is None:
             raise ValueError("Input face is None")
         if face.shape != (112, 112, 3):
-            raise ValueError(
-                f"Expected shape (112, 112, 3), got {face.shape}"
-            )
+            raise ValueError(f"Expected shape (112, 112, 3), got {face.shape}")
         if face.dtype != np.uint8:
-            raise ValueError(
-                f"Expected dtype uint8, got {face.dtype}"
-            )
+            raise ValueError(f"Expected dtype uint8, got {face.dtype}")

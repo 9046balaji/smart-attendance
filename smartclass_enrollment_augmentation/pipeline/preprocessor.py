@@ -11,7 +11,6 @@ consistent with the edge pipeline's SCRFD model.
 
 import logging
 import os
-
 # Workaround for OpenMP multiple runtime conflict caused by insightface on Windows.
 # Only needed on Windows where NumPy and InsightFace may ship conflicting OpenMP runtimes.
 import platform
@@ -36,6 +35,7 @@ try:
     import mediapipe as mp
     from mediapipe.tasks import python
     from mediapipe.tasks.python import vision
+
     _MEDIAPIPE_AVAILABLE = True
 except ImportError:
     _MEDIAPIPE_AVAILABLE = False
@@ -158,8 +158,7 @@ class FacePreprocessor:
         if detector_mode != "scrfd":
             # TODO: needs verification — RetinaFace integration not yet implemented
             logger.warning(
-                "Detector mode '%s' is not yet implemented. "
-                "Falling back to SCRFD.",
+                "Detector mode '%s' is not yet implemented. " "Falling back to SCRFD.",
                 detector_mode,
             )
             self._detector_mode = "scrfd"
@@ -190,7 +189,7 @@ class FacePreprocessor:
                     base_options=base_options,
                     output_face_blendshapes=True,
                     output_facial_transformation_matrixes=True,
-                    num_faces=1
+                    num_faces=1,
                 )
                 self._mp_detector = vision.FaceLandmarker.create_from_options(options)
                 logger.info("MediaPipe Quality Guardrail enabled.")
@@ -202,7 +201,9 @@ class FacePreprocessor:
         liveness_path = "models/minifasnet_v2.onnx"
         if os.path.exists(liveness_path):
             try:
-                self._liveness_session = ort.InferenceSession(liveness_path, providers=_select_onnx_providers(use_gpu))
+                self._liveness_session = ort.InferenceSession(
+                    liveness_path, providers=_select_onnx_providers(use_gpu)
+                )
                 logger.info("MiniFASNet Anti-Spoofing Guardrail enabled.")
             except Exception as e:
                 logger.warning("Failed to load MiniFASNet: %s", e)
@@ -230,9 +231,7 @@ class FacePreprocessor:
             raise ValueError("Input image is None or empty")
 
         if len(img.shape) != 3 or img.shape[2] != 3:
-            raise ValueError(
-                f"Expected 3-channel BGR image, got shape {img.shape}"
-            )
+            raise ValueError(f"Expected 3-channel BGR image, got shape {img.shape}")
 
         # NOTE: MediaPipe guardrail is intentionally run AFTER SCRFD detection
         # succeeds (see below). Running it on the raw image before detection
@@ -250,16 +249,18 @@ class FacePreprocessor:
             cl = clahe.apply(l)
             enhanced_img = cv2.merge((cl, a, b))
             enhanced_img = cv2.cvtColor(enhanced_img, cv2.COLOR_LAB2BGR)
-            
+
             # Retry detection on enhanced image
             bboxes, kpss = self._detector.detect(enhanced_img, max_num=1)
-            
+
             # Use the enhanced image if detection succeeds
             if bboxes is not None and len(bboxes) > 0:
                 img = enhanced_img
 
         if bboxes is None or len(bboxes) == 0:
-            raise ValueError("No face detected in the source image (even after CLAHE enhancement)")
+            raise ValueError(
+                "No face detected in the source image (even after CLAHE enhancement)"
+            )
 
         # Run MediaPipe guardrail AFTER successful detection (C-2 fix).
         # This allows SCRFD+CLAHE to recover poor-quality images that MediaPipe
@@ -296,7 +297,7 @@ class FacePreprocessor:
 
     def _run_mediapipe_guardrail(self, img: np.ndarray) -> None:
         """Run MediaPipe strict quality checks before alignment.
-        
+
         Checks blendshapes for closed eyes (blink) to prevent
         enrolling sleepy/closed-eye images.
         """
@@ -306,21 +307,23 @@ class FacePreprocessor:
         # MediaPipe expects RGB image
         rgb_img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_img)
-        
+
         result = self._mp_detector.detect(mp_img)
         if not result.face_blendshapes:
-            # If SCRFD found a face (which it will, because we run CLAHE etc) 
+            # If SCRFD found a face (which it will, because we run CLAHE etc)
             # but MediaPipe strictly rejects it, it strongly implies heavy occlusion (e.g. face mask)
             # or extreme angles. We reject for enrollment.
-            raise ValueError("MediaPipe Guardrail: Face heavily occluded, masked, or unrecognizable by strict 3D landmarker.")
-            
+            raise ValueError(
+                "MediaPipe Guardrail: Face heavily occluded, masked, or unrecognizable by strict 3D landmarker."
+            )
+
         blendshapes = result.face_blendshapes[0]
-        
+
         # Check for closed eyes and yawning/open mouth
         blink_left = 0.0
         blink_right = 0.0
         jaw_open = 0.0
-        
+
         for category in blendshapes:
             if category.category_name == "eyeBlinkLeft":
                 blink_left = category.score
@@ -328,14 +331,18 @@ class FacePreprocessor:
                 blink_right = category.score
             elif category.category_name == "jawOpen":
                 jaw_open = category.score
-                
+
         # If both eyes are highly closed, reject
         if blink_left > 0.65 and blink_right > 0.65:
-            raise ValueError(f"MediaPipe Guardrail: Eyes appear to be closed (Blink scores: L={blink_left:.2f}, R={blink_right:.2f})")
-            
+            raise ValueError(
+                f"MediaPipe Guardrail: Eyes appear to be closed (Blink scores: L={blink_left:.2f}, R={blink_right:.2f})"
+            )
+
         # If mouth is unnaturally wide open (yawning, shouting)
         if jaw_open > 0.80:
-            raise ValueError(f"MediaPipe Guardrail: Mouth is unnaturally wide open (JawOpen: {jaw_open:.2f})")
+            raise ValueError(
+                f"MediaPipe Guardrail: Mouth is unnaturally wide open (JawOpen: {jaw_open:.2f})"
+            )
 
     def _run_liveness_check(self, img: np.ndarray, bbox: np.ndarray) -> None:
         """Run MiniFASNet anti-spoofing check to prevent print/screen attacks."""
@@ -344,7 +351,7 @@ class FacePreprocessor:
 
         x1, y1, x2, y2 = map(int, bbox[:4])
         h, w = img.shape[:2]
-        
+
         # Expand bbox for MiniFASNet (usually requires face + background context)
         w_b, h_b = x2 - x1, y2 - y1
         x1 = max(0, int(x1 - w_b * 0.5))
@@ -355,22 +362,26 @@ class FacePreprocessor:
         crop = img[y1:y2, x1:x2]
         if crop.size == 0:
             return
-            
+
         crop = cv2.resize(crop, (80, 80))
         # MiniFASNet typical normalization
         crop = crop.astype(np.float32)
         # NCHW
         crop = np.transpose(crop, (2, 0, 1))
         crop = np.expand_dims(crop, 0)
-        
+
         try:
-            out = self._liveness_session.run(None, {self._liveness_session.get_inputs()[0].name: crop})[0]
+            out = self._liveness_session.run(
+                None, {self._liveness_session.get_inputs()[0].name: crop}
+            )[0]
             # out is typically logits for [fake, real, fake] or [fake, real]
             # We will softly reject if class 1 (real) is not the argmax, or if confidence is very low.
             pred = np.argmax(out[0])
             # For MiniFASNetV2, class 1 is usually 'Real Face', 0 is 'Printed/Paper', 2 is 'Screen'
             if pred != 1:
-                raise ValueError(f"Anti-Spoofing Guardrail: Face detected as spoof (class {pred})")
+                raise ValueError(
+                    f"Anti-Spoofing Guardrail: Face detected as spoof (class {pred})"
+                )
         except Exception as e:
             # Re-raise if it's our ValueError, otherwise log warning
             if isinstance(e, ValueError):
@@ -425,7 +436,7 @@ class FacePreprocessor:
         eye_y = (kps[0][1] + kps[1][1]) / 2.0
         nose_y = kps[2][1]
         mouth_y = (kps[3][1] + kps[4][1]) / 2.0
-        
+
         dist_eye_nose = abs(nose_y - eye_y)
         dist_nose_mouth = abs(mouth_y - nose_y)
         estimated_pitch_ratio = dist_eye_nose / max(dist_nose_mouth, 1e-5)

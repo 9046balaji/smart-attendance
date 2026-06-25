@@ -27,8 +27,10 @@ _subscriber_lock = threading.Lock()
 
 # Project paths — handle both Docker (/app/app/...) and local (services/api/app/...) layouts
 _parents = Path(__file__).resolve().parents
-DATA_DIR = Path(os.environ["DATA_DIR"]) if "DATA_DIR" in os.environ else (
-    _parents[3] / "data" if len(_parents) > 3 else _parents[1] / "data"
+DATA_DIR = (
+    Path(os.environ["DATA_DIR"])
+    if "DATA_DIR" in os.environ
+    else (_parents[3] / "data" if len(_parents) > 3 else _parents[1] / "data")
 )
 SECTION_INDEX_DIR = DATA_DIR / "section_indices"
 
@@ -89,56 +91,64 @@ def _save_section_faiss_index(section_id: str, index: faiss.Index) -> None:
     os.replace(tmp_path, str(index_path))
 
 
-def add_to_section_faiss(section_id: str, student_id: str, student_name: str, embedding: np.ndarray) -> bool:
+def add_to_section_faiss(
+    section_id: str, student_id: str, student_name: str, embedding: np.ndarray
+) -> bool:
     """
     Add a student embedding to a section-specific FAISS index.
-    
+
     Args:
         section_id: Section identifier (e.g., "CSE-A", "BIOTECH-B")
         student_id: Student registration number
         student_name: Student display name
         embedding: 512-dim float32 L2-normalized vector
-        
+
     Returns:
         True if successful, False otherwise
     """
     with _faiss_lock:
         try:
             index_path = _get_section_index_path(section_id)
-            
+
             # Load or create section index
             if index_path.exists():
                 index = faiss.read_index(str(index_path))
             else:
                 index = faiss.IndexFlatIP(512)
-            
+
             # Load student map
             smap = _load_section_student_map(section_id)
-            
+
             # Add embedding to flat index
             vec = embedding.astype(np.float32).reshape(1, 512)
             faiss.normalize_L2(vec)
             index.add(vec)
-            
+
             # Append to student map
-            smap.append({
-                "id": student_id,
-                "name": student_name,
-            })
-            
+            smap.append(
+                {
+                    "id": student_id,
+                    "name": student_name,
+                }
+            )
+
             # Save updates
             _save_section_faiss_index(section_id, index)
             _save_section_student_map(section_id, smap)
-            
+
             logger.info(
                 "Section FAISS: added %s to section %s at position %d (total: %d)",
-                student_id, section_id, index.ntotal - 1, index.ntotal
+                student_id,
+                section_id,
+                index.ntotal - 1,
+                index.ntotal,
             )
             return True
-            
+
         except Exception as e:
-            logger.error("Failed to add to section FAISS for %s in section %s: %s", 
-                        student_id, section_id, e)
+            logger.error(
+                "Failed to add to section FAISS for %s in section %s: %s", student_id, section_id, e
+            )
             return False
 
 
@@ -180,12 +190,14 @@ def search_in_section(section_id: str, embedding: np.ndarray, top_k: int = 5) ->
                 for i in range(len(indices[0])):
                     idx = int(indices[0][i])
                     if idx < len(smap):
-                        results.append({
-                            "student_id": smap[idx]["id"],
-                            "student_name": smap[idx]["name"],
-                            "distance": float(distances[0][i]),
-                            "rank": i + 1,
-                        })
+                        results.append(
+                            {
+                                "student_id": smap[idx]["id"],
+                                "student_name": smap[idx]["name"],
+                                "distance": float(distances[0][i]),
+                                "rank": i + 1,
+                            }
+                        )
                 return results
 
         except Exception as e:
@@ -318,18 +330,22 @@ def _search_master_with_section_filter(
             sec_ok = sec == s_sec
 
             if dept_ok and year_ok and sec_ok:
-                results.append({
-                    "student_id": student.get("id") or student.get("student_id", ""),
-                    "student_name": student.get("name", ""),
-                    "distance": float(distances[0][i]),
-                    "rank": len(results) + 1,
-                })
+                results.append(
+                    {
+                        "student_id": student.get("id") or student.get("student_id", ""),
+                        "student_name": student.get("name", ""),
+                        "distance": float(distances[0][i]),
+                        "rank": len(results) + 1,
+                    }
+                )
                 if len(results) >= top_k:
                     break
 
         logger.info(
             "Master-index fallback for section '%s': searched %d, returned %d section matches",
-            section_id, search_k, len(results)
+            section_id,
+            search_k,
+            len(results),
         )
         return results
 
@@ -352,13 +368,21 @@ def build_section_index_from_master(section_id: str) -> dict:
     dept, year, sec = _parse_section_id(section_id)
 
     if not MASTER_INDEX_PATH.exists():
-        return {"section_id": section_id, "students_added": 0, "success": False,
-                "error": "Master FAISS index not found"}
+        return {
+            "section_id": section_id,
+            "students_added": 0,
+            "success": False,
+            "error": "Master FAISS index not found",
+        }
 
     smap = _load_master_map()
     if not smap:
-        return {"section_id": section_id, "students_added": 0, "success": False,
-                "error": "Master student map empty or missing"}
+        return {
+            "section_id": section_id,
+            "students_added": 0,
+            "success": False,
+            "error": "Master student map empty or missing",
+        }
 
     with _faiss_lock:
         try:
@@ -390,10 +414,12 @@ def build_section_index_from_master(section_id: str) -> dict:
                 faiss.normalize_L2(vec)
                 new_index.add(vec)
 
-                new_smap.append({
-                    "id": student.get("id") or student.get("student_id", ""),
-                    "name": student.get("name", ""),
-                })
+                new_smap.append(
+                    {
+                        "id": student.get("id") or student.get("student_id", ""),
+                        "name": student.get("name", ""),
+                    }
+                )
 
             # Persist
             _ensure_section_dir()
@@ -402,13 +428,20 @@ def build_section_index_from_master(section_id: str) -> dict:
 
             logger.info(
                 "Built section index for '%s': %d students from master of %d",
-                section_id, len(new_smap), len(smap)
+                section_id,
+                len(new_smap),
+                len(smap),
             )
             return {"section_id": section_id, "students_added": len(new_smap), "success": True}
 
         except Exception as e:
             logger.error("build_section_index_from_master failed for %s: %s", section_id, e)
-            return {"section_id": section_id, "students_added": 0, "success": False, "error": str(e)}
+            return {
+                "section_id": section_id,
+                "students_added": 0,
+                "success": False,
+                "error": str(e),
+            }
 
 
 def section_exists(section_id: str) -> bool:
@@ -422,12 +455,12 @@ def delete_section_index(section_id: str) -> bool:
         try:
             index_path = _get_section_index_path(section_id)
             map_path = _get_section_map_path(section_id)
-            
+
             if index_path.exists():
                 os.remove(index_path)
             if map_path.exists():
                 os.remove(map_path)
-                
+
             logger.info("Deleted section index for %s", section_id)
             return True
         except Exception as e:
@@ -436,6 +469,7 @@ def delete_section_index(section_id: str) -> bool:
 
 
 # ── Q-1 fix: Redis pub/sub subscriber ─────────────────────────────────────────
+
 
 def subscribe_to_faiss_updates(redis_url: str) -> None:
     """
@@ -497,10 +531,13 @@ def subscribe_to_faiss_updates(redis_url: str) -> None:
                             student_id = payload.get("student_id", "?")
                             logger.info(
                                 "section_faiss: received faiss_update for student=%s section=%s",
-                                student_id, section_id,
+                                student_id,
+                                section_id,
                             )
                         except Exception:
-                            logger.debug("section_faiss: non-JSON pub/sub message — rebuilding all known sections")
+                            logger.debug(
+                                "section_faiss: non-JSON pub/sub message — rebuilding all known sections"
+                            )
 
                         if section_id:
                             # Rebuild only the affected section
@@ -508,12 +545,14 @@ def subscribe_to_faiss_updates(redis_url: str) -> None:
                             if result["success"]:
                                 logger.info(
                                     "section_faiss: rebuilt '%s' index — %d students",
-                                    section_id, result["students_added"],
+                                    section_id,
+                                    result["students_added"],
                                 )
                             else:
                                 logger.warning(
                                     "section_faiss: rebuild of '%s' failed: %s",
-                                    section_id, result.get("error", "unknown"),
+                                    section_id,
+                                    result.get("error", "unknown"),
                                 )
                         else:
                             # No section_id in payload — rebuild all known sections
@@ -522,15 +561,17 @@ def subscribe_to_faiss_updates(redis_url: str) -> None:
                                 # Extract section_id from filename: section_<id>_index.bin
                                 name = idx_path.stem  # "section_AIML-3-D_index"
                                 if name.startswith("section_") and name.endswith("_index"):
-                                    sid = name[len("section_"):-len("_index")]
+                                    sid = name[len("section_") : -len("_index")]
                                     build_section_index_from_master(sid)
 
                 except Exception as exc:
                     logger.warning(
                         "section_faiss subscriber error (%s) — retrying in %.0fs",
-                        exc, backoff,
+                        exc,
+                        backoff,
                     )
                     import time
+
                     time.sleep(backoff)
                     backoff = min(backoff * 2, max_backoff)
 

@@ -26,9 +26,10 @@ logger = logging.getLogger(__name__)
 @dataclass
 class Frame:
     """Single captured frame with provenance metadata."""
+
     camera_id: str
     frame_num: int
-    timestamp: float          # Unix epoch seconds
+    timestamp: float  # Unix epoch seconds
     image: np.ndarray
 
 
@@ -41,7 +42,7 @@ class RTSPCameraThread(threading.Thread):
 
     RECONNECT_DELAY_SEC = 5
     MAX_RECONNECT_DELAY_SEC = 60
-    MAX_QUEUE_SIZE = 10       # Keep only latest frames; stale frames are dropped
+    MAX_QUEUE_SIZE = 10  # Keep only latest frames; stale frames are dropped
 
     def __init__(self, camera_cfg: dict, output_queue: queue.Queue):
         super().__init__(daemon=True, name=f"cam-{camera_cfg['id']}")
@@ -85,8 +86,9 @@ class RTSPCameraThread(threading.Thread):
                         self.RECONNECT_DELAY_SEC * (2 ** max(0, self._failure_count - 1)),
                         self.MAX_RECONNECT_DELAY_SEC,
                     )
-                    logger.warning("[%s] Stream lost — reconnecting in %ds.",
-                                   self.camera_id, int(delay))
+                    logger.warning(
+                        "[%s] Stream lost — reconnecting in %ds.", self.camera_id, int(delay)
+                    )
                     break
 
                 self._frame_num += 1
@@ -151,8 +153,7 @@ class MultiCameraCapture:
             maxsize=RTSPCameraThread.MAX_QUEUE_SIZE * max(len(cameras_config), 1)
         )
         self._threads: list[RTSPCameraThread] = [
-            RTSPCameraThread(cfg, self._frame_queue)
-            for cfg in cameras_config
+            RTSPCameraThread(cfg, self._frame_queue) for cfg in cameras_config
         ]
 
     def start(self) -> None:

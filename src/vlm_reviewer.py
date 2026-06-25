@@ -66,28 +66,32 @@ logger = logging.getLogger(__name__)
 
 # ── Result dataclass ────────────────────────────────────────────────────────
 
+
 @dataclass
 class VLMResult:
     """Outcome from the VLM face-verification pair call."""
+
     track_id: int
-    outcome: str          # "same" | "different" | "uncertain" | "unavailable"
-    confidence: float     # 0.0 - 1.0
-    top_student_id: str   # the candidate we compared against
-    reasoning: str        # short model explanation (for audit logs)
+    outcome: str  # "same" | "different" | "uncertain" | "unavailable"
+    confidence: float  # 0.0 - 1.0
+    top_student_id: str  # the candidate we compared against
+    reasoning: str  # short model explanation (for audit logs)
 
 
 # ── Submission record ────────────────────────────────────────────────────────
 
+
 @dataclass
 class _VLMRequest:
     track_id: int
-    crop: np.ndarray          # live 112x112 BGR
-    enrolled_path: str        # path to enrolled variant image
+    crop: np.ndarray  # live 112x112 BGR
+    enrolled_path: str  # path to enrolled variant image
     top_student_id: str
     callback: Callable[[int, VLMResult], None]
 
 
 # ── VLM loader ───────────────────────────────────────────────────────────────
+
 
 def _load_internvl2(model_dir: str):
     """
@@ -116,7 +120,7 @@ def _load_internvl2(model_dir: str):
             trust_remote_code=True,
             torch_dtype="auto",
             low_cpu_mem_usage=True,
-            load_in_4bit=True,          # BNB INT4, requires bitsandbytes
+            load_in_4bit=True,  # BNB INT4, requires bitsandbytes
         )
         model.eval()
         logger.info("VLMReviewer: InternVL2-2B loaded (INT4).")
@@ -150,14 +154,16 @@ _VLM_PROMPT = (
 )
 
 _OUTCOME_MAP = {
-    "SAME HIGH":   ("same",      0.90),
-    "SAME MEDIUM": ("same",      0.65),
-    "DIFFERENT":   ("different", 0.88),
-    "UNCERTAIN":   ("uncertain", 0.50),
+    "SAME HIGH": ("same", 0.90),
+    "SAME MEDIUM": ("same", 0.65),
+    "DIFFERENT": ("different", 0.88),
+    "UNCERTAIN": ("uncertain", 0.50),
 }
 
 
-def _run_vlm_inference(model, tokenizer, crop_bgr: np.ndarray, enrolled_path: str) -> tuple[str, float, str]:
+def _run_vlm_inference(
+    model, tokenizer, crop_bgr: np.ndarray, enrolled_path: str
+) -> tuple[str, float, str]:
     """
     Run InternVL2-2B on (crop, enrolled) pair.
     Returns (outcome, confidence, reasoning_text).
@@ -184,10 +190,12 @@ def _run_vlm_inference(model, tokenizer, crop_bgr: np.ndarray, enrolled_path: st
         # concatenated along the sequence dimension
         from torchvision import transforms
 
-        _tf = transforms.Compose([
-            transforms.ToTensor(),
-            transforms.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
-        ])
+        _tf = transforms.Compose(
+            [
+                transforms.ToTensor(),
+                transforms.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
+            ]
+        )
         pv1 = _tf(live_pil).unsqueeze(0)
         pv2 = _tf(enrolled_pil).unsqueeze(0)
         pixel_values = torch.cat([pv1, pv2], dim=0)
@@ -219,6 +227,7 @@ def _run_vlm_inference(model, tokenizer, crop_bgr: np.ndarray, enrolled_path: st
 
 # ── Main class ────────────────────────────────────────────────────────────────
 
+
 class VLMReviewer:
     """
     Async VLM face-identity verifier.
@@ -243,13 +252,13 @@ class VLMReviewer:
         timeout_sec: float = 5.0,
         max_queue_size: int = 50,
     ):
-        self._model_dir    = model_dir
-        self._timeout_sec  = timeout_sec
+        self._model_dir = model_dir
+        self._timeout_sec = timeout_sec
         self._queue: queue.Queue[_VLMRequest | None] = queue.Queue(maxsize=max_queue_size)
         self._thread: threading.Thread | None = None
-        self._running      = False
-        self._model        = None
-        self._tokenizer    = None
+        self._running = False
+        self._model = None
+        self._tokenizer = None
 
     # ── Lifecycle ────────────────────────────────────────────────────────────
 
@@ -342,11 +351,14 @@ class VLMReviewer:
             )
 
         import concurrent.futures
+
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
             future = ex.submit(
                 _run_vlm_inference,
-                self._model, self._tokenizer,
-                req.crop, req.enrolled_path,
+                self._model,
+                self._tokenizer,
+                req.crop,
+                req.enrolled_path,
             )
             try:
                 outcome, conf, reasoning = future.result(timeout=self._timeout_sec)

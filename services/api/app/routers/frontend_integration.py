@@ -663,14 +663,22 @@ async def mooc_import(
         if not student_id or not course_name:
             continue
         platform_raw = (row.get("platform") or "other").strip()
-        platform = platform_raw if platform_raw in {"Swayam", "NPTEL", "Coursera", "edX", "other"} else "other"
+        platform = (
+            platform_raw
+            if platform_raw in {"Swayam", "NPTEL", "Coursera", "edX", "other"}
+            else "other"
+        )
         status_raw = (row.get("status") or "enrolled").strip().lower()
         completion_status = (
-            "completed" if status_raw == "completed" else
-            "failed" if status_raw == "dropped" else
-            "enrolled"
+            "completed"
+            if status_raw == "completed"
+            else "failed"
+            if status_raw == "dropped"
+            else "enrolled"
         )
-        credits = int(float(row.get("credits") or 0)) if str(row.get("credits") or "").strip() else 0
+        credits = (
+            int(float(row.get("credits") or 0)) if str(row.get("credits") or "").strip() else 0
+        )
 
         await db.execute(
             text(

@@ -45,13 +45,13 @@ def safe_imread(image_path: str) -> np.ndarray:
         raise ValueError(f"OpenCV failed to read image {image_path}: {e}") from e
 
     if img is None:
-        raise ValueError(f"Cannot decode image (corrupt or unsupported format): {image_path}")
+        raise ValueError(
+            f"Cannot decode image (corrupt or unsupported format): {image_path}"
+        )
 
     h, w = img.shape[:2]
     if h < 100 or w < 100:  # Minimum 100x100 per FR-01
-        raise ValueError(
-            f"Image too small ({w}x{h}, minimum 100x100): {image_path}"
-        )
+        raise ValueError(f"Image too small ({w}x{h}, minimum 100x100): {image_path}")
 
     return img
 
@@ -147,7 +147,9 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
                     )
                     continue
 
-                branch = row.get("branch", "").strip() or row.get("department", "").strip()
+                branch = (
+                    row.get("branch", "").strip() or row.get("department", "").strip()
+                )
                 if not branch:
                     logger.warning(
                         "Row %d (student %s): missing branch/department, skipping",

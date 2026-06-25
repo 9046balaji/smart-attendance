@@ -4,6 +4,7 @@ Revision ID: 0008_missing_indexes
 Revises: 0007_guardians_unique_student_relationship
 Create Date: 2026-03-22
 """
+
 from collections.abc import Sequence
 
 from alembic import op

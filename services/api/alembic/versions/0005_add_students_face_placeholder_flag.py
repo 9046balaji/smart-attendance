@@ -4,6 +4,7 @@ Revision ID: 0005_add_students_face_placeholder_flag
 Revises: 0004_merge_attendance_tables
 Create Date: 2026-03-22
 """
+
 from collections.abc import Sequence
 
 from alembic import op

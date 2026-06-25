@@ -54,13 +54,16 @@ logger = logging.getLogger(__name__)
 try:
     from sqlalchemy import and_, create_engine, or_, select, update
     from sqlalchemy.orm import Session
+
     _SQLALCHEMY_OK = True
 except ImportError:
     _SQLALCHEMY_OK = False
     logger.warning("SQLAlchemy not installed — DatabaseManager is disabled")
 
 try:
-    from .models import Base, FaceEmbedding, NodeType, OrganizationNode, Student
+    from .models import (Base, FaceEmbedding, NodeType, OrganizationNode,
+                         Student)
+
     _MODELS_OK = True
 except ImportError:
     _MODELS_OK = False
@@ -69,6 +72,7 @@ except ImportError:
 # ──────────────────────────────────────────────────────────────────────────────
 # DATABASE MANAGER
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class DatabaseManager:
     """Thread-safe CRUD manager for the SmartClass Hub PostgreSQL database.
@@ -101,13 +105,15 @@ class DatabaseManager:
             url,
             pool_size=5,
             max_overflow=10,
-            pool_pre_ping=True,   # Detect stale connections
+            pool_pre_ping=True,  # Detect stale connections
         )
         self._lock = Lock()
 
         # Create all tables if they don't exist (idempotent)
         Base.metadata.create_all(self._engine)
-        logger.info("Hub database ready: %s", url[:40] + ("..." if len(url) > 40 else ""))
+        logger.info(
+            "Hub database ready: %s", url[:40] + ("..." if len(url) > 40 else "")
+        )
 
     def close(self) -> None:
         """Dispose SQLAlchemy engine and release pooled connections."""
@@ -191,7 +197,7 @@ class DatabaseManager:
     def add_face_embeddings(
         self,
         student_id: str,
-        embeddings: list,           # list[np.ndarray] — each (512,) float32
+        embeddings: list,  # list[np.ndarray] — each (512,) float32
         session_timestamp: datetime | None = None,
         quality_score: float = 0.0,
         variant_count: int = 0,
@@ -225,7 +231,9 @@ class DatabaseManager:
             Number of embedding rows inserted.
         """
         if not embeddings:
-            logger.warning("add_face_embeddings called with empty list for %s", student_id)
+            logger.warning(
+                "add_face_embeddings called with empty list for %s", student_id
+            )
             return 0
 
         ts = session_timestamp or datetime.now(timezone.utc)
@@ -238,7 +246,8 @@ class DatabaseManager:
                     if arr.shape != (512,):
                         logger.warning(
                             "Skipping embedding with wrong shape %s for student %s",
-                            arr.shape, student_id,
+                            arr.shape,
+                            student_id,
                         )
                         continue
 
@@ -262,7 +271,9 @@ class DatabaseManager:
                 session.commit()
                 logger.info(
                     "Stored %d embeddings for %s (session_v%d)",
-                    count, student_id, session_version,
+                    count,
+                    student_id,
+                    session_version,
                 )
         return count
 
@@ -341,9 +352,7 @@ class DatabaseManager:
                     session.expunge(student)
                 return student
 
-    def get_students_in_subtree(
-        self, section_path: str
-    ) -> list[Student]:
+    def get_students_in_subtree(self, section_path: str) -> list[Student]:
         """Return all active students under a hierarchy path (prefix match).
 
         Supports partial paths:
@@ -466,7 +475,9 @@ class DatabaseManager:
                 if student is None or student.section_id is None:
                     return None
 
-                node_stmt = select(OrganizationNode).where(OrganizationNode.id == student.section_id)
+                node_stmt = select(OrganizationNode).where(
+                    OrganizationNode.id == student.section_id
+                )
                 node = session.execute(node_stmt).scalar_one_or_none()
                 return node.full_path if node is not None else None
 
@@ -495,11 +506,15 @@ class DatabaseManager:
 
                 old_path = None
                 if student.section_id is not None:
-                    old_node_stmt = select(OrganizationNode).where(OrganizationNode.id == student.section_id)
+                    old_node_stmt = select(OrganizationNode).where(
+                        OrganizationNode.id == student.section_id
+                    )
                     old_node = session.execute(old_node_stmt).scalar_one_or_none()
                     old_path = old_node.full_path if old_node is not None else None
 
-                section_node = self._get_or_create_section(session, year, branch, section)
+                section_node = self._get_or_create_section(
+                    session, year, branch, section
+                )
                 student.section_id = section_node.id
                 student.is_active = True
                 session.commit()
@@ -588,9 +603,7 @@ class DatabaseManager:
                 session.commit()
                 return True
 
-    def get_active_embeddings(
-        self, student_id: str
-    ) -> list[np.ndarray]:
+    def get_active_embeddings(self, student_id: str) -> list[np.ndarray]:
         """Return all active embedding vectors for one student (all sessions)."""
         with self._lock:
             with Session(self._engine) as session:
@@ -619,9 +632,7 @@ class DatabaseManager:
     # SESSION MANAGEMENT
     # ──────────────────────────────────────────────────────────────────────────
 
-    def deactivate_old_session(
-        self, student_id: str, session_version: int
-    ) -> int:
+    def deactivate_old_session(self, student_id: str, session_version: int) -> int:
         """Mark all FaceEmbedding rows for a session as is_active=False.
 
         Use this to REMOVE an old session from future edge bundle compilations.
@@ -656,7 +667,9 @@ class DatabaseManager:
                 count = result.rowcount
                 logger.info(
                     "Deactivated %d embeddings for %s session_v%d",
-                    count, student_id, session_version,
+                    count,
+                    student_id,
+                    session_version,
                 )
                 return count
 
@@ -713,8 +726,7 @@ class DatabaseManager:
         parts = [p.strip() for p in normalized.split("/") if p.strip()]
         if len(parts) != 3:
             raise ValueError(
-                "target_path must be YEAR/BRANCH/SECTION, "
-                f"got '{path}'"
+                "target_path must be YEAR/BRANCH/SECTION, " f"got '{path}'"
             )
 
         try:

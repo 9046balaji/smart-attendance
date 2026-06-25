@@ -50,7 +50,7 @@ PROJECT_ROOT = _this_file.parent
 for _ in range(5):
     if (PROJECT_ROOT / "src").exists() or (PROJECT_ROOT / "app").exists():
         if (PROJECT_ROOT / "src").exists():
-             break
+            break
     PROJECT_ROOT = PROJECT_ROOT.parent
 
 if str(PROJECT_ROOT) not in sys.path:
@@ -137,6 +137,7 @@ def _encrypt_faiss_artifacts_if_configured() -> None:
 #  ML Model Loading (lazy singleton)
 # ═════════════════════════════════════════════════════════════════════════════
 
+
 def _get_models():
     """Lazily load and return (detector, recognizer) singleton instances."""
     global _detector, _recognizer
@@ -159,12 +160,8 @@ def _get_models():
                 "enable_cpu_mem_arena": True,
             },
         }
-        _detector = SCRFDDetector(
-            str(MODELS_DIR / "det_500m.onnx"), ort_cfg
-        )
-        _recognizer = MobileFaceNetRecognizer(
-            str(MODELS_DIR / "w600k_mbf.onnx"), ort_cfg
-        )
+        _detector = SCRFDDetector(str(MODELS_DIR / "det_500m.onnx"), ort_cfg)
+        _recognizer = MobileFaceNetRecognizer(str(MODELS_DIR / "w600k_mbf.onnx"), ort_cfg)
         logger.info("ML models loaded for enrollment pipeline.")
         return _detector, _recognizer
 
@@ -182,6 +179,7 @@ def preload_models() -> None:
 # ═════════════════════════════════════════════════════════════════════════════
 #  XLSX Parser — AIML Attendance Report format
 # ═════════════════════════════════════════════════════════════════════════════
+
 
 def _parse_sheet_name(sheet_name: str) -> tuple[int | None, str | None, str | None]:
     """
@@ -234,7 +232,9 @@ def parse_student_xlsx(file_bytes: bytes) -> tuple[list[StudentImport], list[str
 
         if year is None:
             # Try extracting department from header rows if sheet name fails
-            warnings.append(f"Sheet '{sheet_name}': could not parse year/dept/section from name, skipping.")
+            warnings.append(
+                f"Sheet '{sheet_name}': could not parse year/dept/section from name, skipping."
+            )
             continue
 
         # Find the header row containing REGD.NO or REG
@@ -257,9 +257,9 @@ def parse_student_xlsx(file_bytes: bytes) -> tuple[list[StudentImport], list[str
             continue
 
         # Find NAME column in the same header row
-        header_cells = next(iter(ws.iter_rows(
-            min_row=header_row_idx, max_row=header_row_idx, values_only=False
-        )))
+        header_cells = next(
+            iter(ws.iter_rows(min_row=header_row_idx, max_row=header_row_idx, values_only=False))
+        )
         for cell in header_cells:
             val = str(cell.value).strip().upper() if cell.value else ""
             if val == "NAME" or ("STUDENT" in val and "NAME" in val):
@@ -269,7 +269,9 @@ def parse_student_xlsx(file_bytes: bytes) -> tuple[list[StudentImport], list[str
         if name_col is None:
             # Heuristic: NAME column is usually right after REGD.NO
             name_col = regd_col + 1
-            warnings.append(f"Sheet '{sheet_name}': NAME column not found, using column {name_col + 1}.")
+            warnings.append(
+                f"Sheet '{sheet_name}': NAME column not found, using column {name_col + 1}."
+            )
 
         # Read data rows
         sheet_count = 0
@@ -309,15 +311,24 @@ def parse_student_xlsx(file_bytes: bytes) -> tuple[list[StudentImport], list[str
             sheet_count += 1
 
         if sheet_count > 0:
-            logger.info("Sheet '%s': parsed %d students (year=%s, dept=%s, sec=%s)",
-                        sheet_name, sheet_count, year, department, section)
+            logger.info(
+                "Sheet '%s': parsed %d students (year=%s, dept=%s, sec=%s)",
+                sheet_name,
+                sheet_count,
+                year,
+                department,
+                section,
+            )
         else:
             warnings.append(f"Sheet '{sheet_name}': no student rows found.")
 
     wb.close()
     students = list(students_by_id.values())
-    logger.info("XLSX import complete: %d unique students from %d sheets.",
-                len(students), len(wb.sheetnames))
+    logger.info(
+        "XLSX import complete: %d unique students from %d sheets.",
+        len(students),
+        len(wb.sheetnames),
+    )
     return students, warnings
 
 
@@ -398,13 +409,15 @@ def parse_student_csv(file_bytes: bytes) -> tuple[list[StudentImport], list[str]
         if not _STUDENT_ID_RE.match(student_id):
             warnings.append(f"Row {idx + 2}: ID '{student_id}' doesn't match expected format.")
 
-        students.append(StudentImport(
-            id=student_id,
-            name=student_name,
-            department=dept if dept else None,
-            year=year,
-            section=sec if sec else None,
-        ))
+        students.append(
+            StudentImport(
+                id=student_id,
+                name=student_name,
+                department=dept if dept else None,
+                year=year,
+                section=sec if sec else None,
+            )
+        )
 
     logger.info("CSV import complete: %d students parsed.", len(students))
     return students, warnings
@@ -413,6 +426,7 @@ def parse_student_csv(file_bytes: bytes) -> tuple[list[StudentImport], list[str]
 # ═════════════════════════════════════════════════════════════════════════════
 #  Bulk Upsert
 # ═════════════════════════════════════════════════════════════════════════════
+
 
 async def bulk_upsert_students(
     db: AsyncSession,
@@ -476,6 +490,7 @@ async def bulk_upsert_students(
 # ═════════════════════════════════════════════════════════════════════════════
 #  Face Enrollment — photo processing pipeline
 # ═════════════════════════════════════════════════════════════════════════════
+
 
 async def process_face_enrollment(
     db: AsyncSession,
@@ -577,11 +592,16 @@ async def process_face_enrollment(
     # Publish Redis notification (best-effort)
     try:
         redis = await get_redis()
-        await redis.publish("faiss_update", json.dumps({
-            "action": "add",
-            "student_id": student_id,
-            "student_name": student_name,
-        }))
+        await redis.publish(
+            "faiss_update",
+            json.dumps(
+                {
+                    "action": "add",
+                    "student_id": student_id,
+                    "student_name": student_name,
+                }
+            ),
+        )
     except Exception as e:
         logger.debug("Redis publish failed (non-critical): %s", e)
 
@@ -712,12 +732,17 @@ async def process_face_enrollment_multi(
 
     try:
         redis = await get_redis()
-        await redis.publish("faiss_update", json.dumps({
-            "action": "add",
-            "student_id": student_id,
-            "student_name": student_name,
-            "mode": "centroid_multi",
-        }))
+        await redis.publish(
+            "faiss_update",
+            json.dumps(
+                {
+                    "action": "add",
+                    "student_id": student_id,
+                    "student_name": student_name,
+                    "mode": "centroid_multi",
+                }
+            ),
+        )
     except Exception as e:
         logger.debug("Redis publish failed (non-critical): %s", e)
 
@@ -733,6 +758,7 @@ async def process_face_enrollment_multi(
 # ═════════════════════════════════════════════════════════════════════════════
 #  FAISS Index Operations (thread-safe)
 # ═════════════════════════════════════════════════════════════════════════════
+
 
 def _stable_int_id(student_id: str) -> int:
     """
@@ -801,17 +827,20 @@ def add_to_faiss(student_id: str, student_name: str, embedding: np.ndarray) -> N
         index.add(vec)
 
         # Append to student map (position = index.ntotal - 1 after add)
-        smap.append({
-            "id": student_id,
-            "name": student_name,
-        })
+        smap.append(
+            {
+                "id": student_id,
+                "name": student_name,
+            }
+        )
 
         # Atomic writes
         _save_faiss_index(index)
         _save_student_map(smap)
 
-        logger.info("FAISS: added %s at position %d (total: %d)",
-                     student_id, index.ntotal - 1, index.ntotal)
+        logger.info(
+            "FAISS: added %s at position %d (total: %d)", student_id, index.ntotal - 1, index.ntotal
+        )
 
 
 def rebuild_faiss_index(

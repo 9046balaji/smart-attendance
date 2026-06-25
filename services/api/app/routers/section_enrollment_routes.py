@@ -4,7 +4,6 @@ Section-specific Student Enrollment Routes
 Provides endpoints for section-scoped face enrollment and attendance.
 """
 
-
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from sqlalchemy import text
 
@@ -60,7 +59,7 @@ async def enroll_face_section(
 ):
     """
     Enroll a student's face in a specific section.
-    
+
     This creates a section-scoped face embedding that can only be used
     to mark attendance for students in this section.
     """
@@ -74,76 +73,86 @@ async def enroll_face_section(
         {"id": student_id},
     )
     student_row = result.mappings().first()
-    
+
     if not student_row:
         raise HTTPException(status_code=404, detail=f"Student '{student_id}' not found")
-    
+
     # Verify student belongs to the section
     # Parse section_id format: "DEPT-SECTION" or "DEPT-YEAR-SECTION"
     dept = student_row["department"]
     year = student_row["year"]
     section = student_row["section"]
-    
+
     # Validate section_id matches student's section
     expected_section_id = f"{dept}-{year}-{section}" if year else f"{dept}-{section}"
     if section_id != expected_section_id:
         raise HTTPException(
-            status_code=400, 
-            detail=f"Student belongs to section {expected_section_id}, not {section_id}"
+            status_code=400,
+            detail=f"Student belongs to section {expected_section_id}, not {section_id}",
         )
-    
+
     # Process photo
     max_photo_size = 5 * 1024 * 1024
     photo_bytes = await photo.read()
     if len(photo_bytes) > max_photo_size:
         raise HTTPException(status_code=413, detail="Photo too large (max 5 MB).")
-    
+
     ct = (photo.content_type or "").lower()
     if ct not in ("image/jpeg", "image/png", "image/jpg"):
-        raise HTTPException(status_code=422, detail=f"Invalid image type '{ct}'. Upload JPEG or PNG.")
-    
+        raise HTTPException(
+            status_code=422, detail=f"Invalid image type '{ct}'. Upload JPEG or PNG."
+        )
+
     # Decode and detect face
     image = _decode_uploaded_image(photo_bytes)
     if image is None:
         raise HTTPException(status_code=422, detail="Could not decode image.")
-    
+
     detector, recognizer = _get_models()
     faces = detector.detect(image, conf_threshold=0.4, nms_threshold=0.4)
-    
+
     if len(faces) == 0:
         raise HTTPException(status_code=422, detail="No face detected in photo.")
     if len(faces) > 1:
-        raise HTTPException(status_code=422, detail=f"Multiple faces detected ({len(faces)}). Use a photo with exactly 1 face.")
-    
+        raise HTTPException(
+            status_code=422,
+            detail=f"Multiple faces detected ({len(faces)}). Use a photo with exactly 1 face.",
+        )
+
     # Extract embedding
     from ..face_align import align_face
+
     best_face = faces[0]
     aligned = align_face(image, best_face)
     embedding = recognizer.get_embedding(aligned)
-    
+
     # Save photo
     from pathlib import Path
+
     PHOTOS_DIR = Path(__file__).resolve().parents[3] / "data" / "photos"
     PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
-    
+
     max_dim = 640
     h, w = image.shape[:2]
     if max(h, w) > max_dim:
         scale = max_dim / max(h, w)
         import cv2
+
         image = cv2.resize(image, (int(w * scale), int(h * scale)))
-    
+
     photo_filename = f"{student_id}.jpg"
     photo_path = PHOTOS_DIR / photo_filename
     relative_photo_path = f"photos/{photo_filename}"
-    
+
     import cv2
+
     cv2.imwrite(str(photo_path), image, [cv2.IMWRITE_JPEG_QUALITY, 90])
-    
+
     # Update student record
     import json
+
     face_encoding_json = json.dumps(embedding.tolist())
-    
+
     await db.execute(
         text("""
             UPDATE students SET
@@ -159,7 +168,7 @@ async def enroll_face_section(
         },
     )
     await db.commit()
-    
+
     # Add to section FAISS index
     section_faiss_updated = add_to_section_faiss(
         section_id=section_id,
@@ -167,7 +176,7 @@ async def enroll_face_section(
         student_name=student_row["name"],
         embedding=embedding,
     )
-    
+
     await write_audit_log(
         db,
         current_user["id"],
@@ -177,7 +186,7 @@ async def enroll_face_section(
         details={"section_id": section_id},
         request=request,
     )
-    
+
     return FaceEnrollResponse(
         student_id=student_id,
         photo_path=relative_photo_path,
@@ -203,7 +212,7 @@ async def list_section_students(
     # Parse section_id to extract filters
     # Expected format: "DEPT-YEAR-SECTION" or "DEPT-SECTION"
     parts = section_id.split("-")
-    
+
     if len(parts) >= 3:
         department = parts[0]
         year = int(parts[1]) if parts[1].isdigit() else None
@@ -212,10 +221,10 @@ async def list_section_students(
         department = parts[0]
         year = None
         section = parts[1] if len(parts) > 1 else None
-    
+
     conditions = ["is_active = :is_active"]
     params: dict = {"is_active": True, "limit": limit, "offset": offset}
-    
+
     if department:
         conditions.append("department = :dept")
         params["dept"] = department
@@ -232,9 +241,9 @@ async def list_section_students(
     if search:
         conditions.append("(name ILIKE :q OR id ILIKE :q)")
         params["q"] = f"%{search}%"
-    
+
     where = "WHERE " + " AND ".join(conditions)
-    
+
     result = await db.execute(
         text(
             f"""
@@ -248,13 +257,14 @@ async def list_section_students(
         ),
         params,
     )
-    
+
     students = [dict(r) for r in result.mappings().all()]
-    
+
     # Add section FAISS count
     from ..section_faiss import get_section_student_count
+
     faiss_count = get_section_student_count(section_id)
-    
+
     return {
         "students": students,
         "section_id": section_id,
@@ -271,7 +281,7 @@ async def validate_section_attendance(
 ):
     """
     Validate if a student belongs to a section for attendance purposes.
-    
+
     Returns validation result with section membership info.
     """
     result = await db.execute(
@@ -283,14 +293,14 @@ async def validate_section_attendance(
         {"id": student_id},
     )
     student_row = result.mappings().first()
-    
+
     if not student_row:
         return {
             "valid": False,
             "student_id": student_id,
             "message": "Student not found",
         }
-    
+
     # Parse section_id
     parts = section_id.split("-")
     if len(parts) >= 3:
@@ -301,23 +311,25 @@ async def validate_section_attendance(
         expected_dept = parts[0]
         expected_year = None
         expected_section = parts[1] if len(parts) > 1 else None
-    
+
     actual_dept = student_row["department"]
     actual_year = student_row["year"]
     actual_section = student_row["section"]
-    
+
     dept_match = expected_dept == actual_dept
     year_match = expected_year is None or expected_year == actual_year
     section_match = expected_section == actual_section
-    
+
     is_member = dept_match and year_match and section_match
-    
+
     return {
         "valid": is_member,
         "student_id": student_id,
         "student_name": student_row["name"],
         "section_id": section_id,
-        "student_section": f"{actual_dept}-{actual_year}-{actual_section}" if actual_year else f"{actual_dept}-{actual_section}",
+        "student_section": f"{actual_dept}-{actual_year}-{actual_section}"
+        if actual_year
+        else f"{actual_dept}-{actual_section}",
         "matches_section": is_member,
         "match_details": {
             "department": dept_match,

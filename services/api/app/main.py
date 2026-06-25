@@ -51,9 +51,7 @@ from .timetable import session_scheduler
 logger = logging.getLogger(__name__)
 
 try:
-    Instrumentator = importlib.import_module(
-        "prometheus_fastapi_instrumentator"
-    ).Instrumentator
+    Instrumentator = importlib.import_module("prometheus_fastapi_instrumentator").Instrumentator
 except Exception:  # pragma: no cover - fallback for local envs without deps
     Instrumentator = None
 
@@ -75,6 +73,7 @@ async def lifespan(app: FastAPI):
     # blocking the asyncio event loop (1-5 seconds) on the first enrollment request.
     try:
         from .enrollment_sections.enrollment import preload_models
+
         await asyncio.to_thread(preload_models)
     except Exception as _preload_exc:
         logger.warning("Enrollment model preload skipped (non-fatal): %s", _preload_exc)
@@ -83,6 +82,7 @@ async def lifespan(app: FastAPI):
     # when enrollment.py publishes a new enrollment to the 'faiss_update' channel.
     try:
         from .section_faiss import subscribe_to_faiss_updates
+
         subscribe_to_faiss_updates(settings.redis_url)
     except Exception as _sub_exc:
         logger.warning("Section FAISS subscriber start failed (non-fatal): %s", _sub_exc)
@@ -176,15 +176,15 @@ async def security_headers(request: Request, call_next):
 #  Edge devices
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 @app.get("/api/v1/devices", response_model=list[DeviceOut])
 async def list_devices(
     current_user=Depends(require_role("superadmin", "admin", "faculty")),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        text("SELECT device_id, room_id, building, floor, last_seen, is_active FROM edge_nodes ORDER BY room_id")
+        text(
+            "SELECT device_id, room_id, building, floor, last_seen, is_active FROM edge_nodes ORDER BY room_id"
+        )
     )
     return [DeviceOut(**dict(r)) for r in result.mappings().all()]
-
-
-

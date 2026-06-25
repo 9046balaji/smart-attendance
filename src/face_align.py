@@ -15,17 +15,21 @@ from detector import DetectedFace
 
 # ArcFace standard 112x112 reference keypoints
 # Ref: InsightFace norm_crop — used unchanged
-_ARCFACE_SRC = np.array([
-    [38.2946, 51.6963],
-    [73.5318, 51.5014],
-    [56.0252, 71.7366],
-    [41.5493, 92.3655],
-    [70.7299, 92.2041],
-], dtype=np.float32)
+_ARCFACE_SRC = np.array(
+    [
+        [38.2946, 51.6963],
+        [73.5318, 51.5014],
+        [56.0252, 71.7366],
+        [41.5493, 92.3655],
+        [70.7299, 92.2041],
+    ],
+    dtype=np.float32,
+)
 
 
-def align_face(image: np.ndarray, face: DetectedFace,
-               output_size: tuple[int, int] = (112, 112)) -> np.ndarray:
+def align_face(
+    image: np.ndarray, face: DetectedFace, output_size: tuple[int, int] = (112, 112)
+) -> np.ndarray:
     """
     Compute an affine warp from the 5 detected keypoints to the ArcFace
     reference positions and return the aligned 112x112 face crop.
@@ -49,9 +53,9 @@ def align_face(image: np.ndarray, face: DetectedFace,
         dst[:, 1] *= scale_y
 
     M = _estimate_norm(src, dst)
-    aligned = cv2.warpAffine(image, M, output_size,
-                             flags=cv2.INTER_LINEAR,
-                             borderMode=cv2.BORDER_REFLECT)
+    aligned = cv2.warpAffine(
+        image, M, output_size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT
+    )
     return aligned.astype(np.float32)
 
 
@@ -70,10 +74,10 @@ def _estimate_norm(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
 
     for i in range(5):
         x, y = src[i, 0], src[i, 1]
-        A[2*i]     = [x, -y, 1, 0]
-        A[2*i + 1] = [y,  x, 0, 1]
-        b_vec[2*i]     = dst[i, 0]
-        b_vec[2*i + 1] = dst[i, 1]
+        A[2 * i] = [x, -y, 1, 0]
+        A[2 * i + 1] = [y, x, 0, 1]
+        b_vec[2 * i] = dst[i, 0]
+        b_vec[2 * i + 1] = dst[i, 1]
 
     # Issue #9: Check condition number to avoid singular/unstable solves
     cond = np.linalg.cond(A)
@@ -82,6 +86,5 @@ def _estimate_norm(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
 
     result, _, _, _ = np.linalg.lstsq(A, b_vec, rcond=None)
     a, b, c, d = result
-    M = np.array([[a, -b, c],
-                  [b,  a, d]], dtype=np.float32)
+    M = np.array([[a, -b, c], [b, a, d]], dtype=np.float32)
     return M

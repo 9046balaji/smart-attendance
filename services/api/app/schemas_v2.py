@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 #  Campus / Department / Room / Subject
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class CampusOut(BaseModel):
     id: int
     name: str
@@ -52,6 +53,7 @@ class SubjectOut(BaseModel):
 #  Timetable Upload
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class TimetableUploadResponse(BaseModel):
     slots_created: int
     warnings: list[str]
@@ -89,6 +91,7 @@ class TimetableWeekResponse(BaseModel):
 #  Session Generation
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class SessionGenerateRequest(BaseModel):
     from_date: date
     to_date: date
@@ -113,6 +116,7 @@ class SessionGenerateResponse(BaseModel):
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Student Bulk Import
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class StudentImportError(BaseModel):
     row: int
@@ -153,6 +157,7 @@ class FaceEnrollV2Response(BaseModel):
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Holiday Management
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class HolidayCreateRequest(BaseModel):
     campus_id: int

@@ -32,8 +32,15 @@ def generate_xlsx(rows: list[dict], title: str = "Attendance Report") -> bytes:
 
     # ── Header row ───────────────────────────────────────────────────────
     headers = [
-        "Date", "Time", "Student ID", "Student Name", "Room",
-        "Session", "Confidence", "Device", "Status",
+        "Date",
+        "Time",
+        "Student ID",
+        "Student Name",
+        "Room",
+        "Session",
+        "Confidence",
+        "Device",
+        "Status",
     ]
     header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
     header_fill = PatternFill("solid", fgColor="2E75B6")
@@ -110,8 +117,10 @@ _HDR_FILL = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="sol
 _HDR_ALIGN = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
 _THIN_BORDER = Border(
-    left=Side(style="thin"), right=Side(style="thin"),
-    top=Side(style="thin"), bottom=Side(style="thin"),
+    left=Side(style="thin"),
+    right=Side(style="thin"),
+    top=Side(style="thin"),
+    bottom=Side(style="thin"),
 )
 
 _GREEN_FILL = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
@@ -169,7 +178,8 @@ def generate_summary_report(
     # ── Row 3: Date range ────────────────────────────────────────────────
     ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=last_col_idx)
     cell = ws.cell(
-        row=3, column=1,
+        row=3,
+        column=1,
         value=f"Attendance Report (from: {summary_data.from_date} to: {summary_data.to_date})",
     )
     cell.font = _RANGE_FONT
@@ -192,8 +202,9 @@ def generate_summary_report(
 
     # Fixed columns (merged across 3 rows)
     for col_idx, label in [(1, "SL"), (2, "REGD.NO"), (3, "NAME")]:
-        ws.merge_cells(start_row=HEADER_ROW1, start_column=col_idx,
-                        end_row=HEADER_ROW3, end_column=col_idx)
+        ws.merge_cells(
+            start_row=HEADER_ROW1, start_column=col_idx, end_row=HEADER_ROW3, end_column=col_idx
+        )
         cell = ws.cell(row=HEADER_ROW1, column=col_idx, value=label)
         cell.font = _HDR_FONT
         cell.fill = _HDR_FILL
@@ -228,8 +239,9 @@ def generate_summary_report(
 
     # TOTAL % column (merged across 3 rows)
     total_col = last_col_idx
-    ws.merge_cells(start_row=HEADER_ROW1, start_column=total_col,
-                    end_row=HEADER_ROW3, end_column=total_col)
+    ws.merge_cells(
+        start_row=HEADER_ROW1, start_column=total_col, end_row=HEADER_ROW3, end_column=total_col
+    )
     cell = ws.cell(row=HEADER_ROW1, column=total_col, value="TOTAL %")
     cell.font = _HDR_FONT
     cell.fill = _HDR_FILL
@@ -272,12 +284,15 @@ def generate_summary_report(
             cell.fill = _pct_fill(pct)
 
         # TOTAL % column
-        total_cell = ws.cell(row=row_num, column=total_col, value=f"{student.total_percentage:.1f}%")
+        total_cell = ws.cell(
+            row=row_num, column=total_col, value=f"{student.total_percentage:.1f}%"
+        )
         total_cell.alignment = _DATA_ALIGN_CENTER
         total_cell.border = _THIN_BORDER
         total_cell.fill = _pct_fill(student.total_percentage)
         total_cell.font = Font(
-            name="Calibri", size=10,
+            name="Calibri",
+            size=10,
             bold=student.total_percentage < 75.0,
             color="9C0006" if student.total_percentage < 75.0 else "000000",
         )
@@ -308,7 +323,8 @@ def generate_summary_report(
         cell.border = _THIN_BORDER
 
     total_avg = ws.cell(
-        row=summary_row, column=total_col,
+        row=summary_row,
+        column=total_col,
         value=f"{summary_data.section_average:.1f}%",
     )
     total_avg.font = _SUMMARY_FONT
@@ -317,10 +333,10 @@ def generate_summary_report(
 
     # ── Below-75% alert row ──────────────────────────────────────────────
     alert_row = summary_row + 1
-    ws.merge_cells(start_row=alert_row, start_column=1,
-                    end_row=alert_row, end_column=3)
+    ws.merge_cells(start_row=alert_row, start_column=1, end_row=alert_row, end_column=3)
     alert_cell = ws.cell(
-        row=alert_row, column=1,
+        row=alert_row,
+        column=1,
         value=f"Students below 75% threshold: {summary_data.below_75_count}",
     )
     alert_cell.font = _ALERT_FONT
@@ -331,7 +347,8 @@ def generate_summary_report(
     for si, subj in enumerate(subjects):
         col = 4 + si
         count_below = sum(
-            1 for s in students
+            1
+            for s in students
             if subj.code in s.subjects and s.subjects[subj.code].percentage < 75.0
         )
         cell = ws.cell(row=alert_row, column=col, value=str(count_below))
@@ -342,7 +359,8 @@ def generate_summary_report(
             cell.fill = _RED_FILL
 
     total_alert = ws.cell(
-        row=alert_row, column=total_col,
+        row=alert_row,
+        column=total_col,
         value=str(summary_data.below_75_count),
     )
     total_alert.font = _ALERT_FONT
@@ -351,9 +369,9 @@ def generate_summary_report(
     total_alert.fill = _RED_FILL
 
     # ── Column widths ────────────────────────────────────────────────────
-    ws.column_dimensions["A"].width = 5    # SL
-    ws.column_dimensions["B"].width = 16   # REGD.NO
-    ws.column_dimensions["C"].width = 28   # NAME
+    ws.column_dimensions["A"].width = 5  # SL
+    ws.column_dimensions["B"].width = 16  # REGD.NO
+    ws.column_dimensions["C"].width = 28  # NAME
     for si in range(num_subjects):
         col_letter = get_column_letter(4 + si)
         ws.column_dimensions[col_letter].width = 12

@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 
 # ── Password helpers ─────────────────────────────────────────────────────────
 
+
 def hash_password(plain: str) -> str:
     return pwd_context.hash(plain)
 
@@ -51,29 +52,34 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 # ── JWT helpers ──────────────────────────────────────────────────────────────
 
+
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     payload = data.copy()
     expire = datetime.now(timezone.utc) + (
         expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    payload.update({
-        "exp": expire,
-        "iat": datetime.now(timezone.utc),
-        "jti": secrets.token_hex(16),
-        "type": "access",
-    })
+    payload.update(
+        {
+            "exp": expire,
+            "iat": datetime.now(timezone.utc),
+            "jti": secrets.token_hex(16),
+            "type": "access",
+        }
+    )
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=ALGORITHM)
 
 
 def create_refresh_token(data: dict) -> str:
     payload = data.copy()
     expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    payload.update({
-        "exp": expire,
-        "iat": datetime.now(timezone.utc),
-        "jti": secrets.token_hex(16),
-        "type": "refresh",
-    })
+    payload.update(
+        {
+            "exp": expire,
+            "iat": datetime.now(timezone.utc),
+            "jti": secrets.token_hex(16),
+            "type": "refresh",
+        }
+    )
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=ALGORITHM)
 
 
@@ -120,6 +126,7 @@ async def is_token_blacklisted(jti: str) -> bool:
 
 # ── User dependencies ────────────────────────────────────────────────────────
 
+
 async def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
@@ -153,6 +160,7 @@ async def get_current_user(
 
 def require_role(*roles: str):
     """Dependency factory for role-based access control."""
+
     async def _check(current_user=Depends(get_current_user)):
         if current_user["role"] not in roles:
             raise HTTPException(
@@ -160,6 +168,7 @@ def require_role(*roles: str):
                 detail=f"Required role: {', '.join(roles)}",
             )
         return current_user
+
     return _check
 
 
@@ -175,6 +184,7 @@ async def enforce_department_scope(current_user, requested_dept: str):
 
 
 # ── Edge API-key verification ────────────────────────────────────────────────
+
 
 async def verify_edge_api_key(
     api_key: str | None = Security(api_key_header),
@@ -212,9 +222,7 @@ async def verify_edge_api_key(
 def canonical_event_payload(payload: dict) -> bytes:
     """Canonical JSON bytes used for event HMAC signing and verification."""
     signed_fields = {
-        k: v
-        for k, v in payload.items()
-        if k not in {"edge_signature", "edge_sig_algo"}
+        k: v for k, v in payload.items() if k not in {"edge_signature", "edge_sig_algo"}
     }
     return json.dumps(
         signed_fields,
@@ -238,6 +246,7 @@ def verify_event_signature(payload: dict, key_material: str, signature: str) -> 
 
 
 # ── Audit log ────────────────────────────────────────────────────────────────
+
 
 async def write_audit_log(
     db: AsyncSession,

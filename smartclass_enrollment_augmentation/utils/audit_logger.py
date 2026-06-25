@@ -128,12 +128,14 @@ class AuditLogger:
             student_id: Raw student ID (will be hashed before logging).
             source_image_hash: Pre-computed hash of the source image bytes.
         """
-        self._write_entry({
-            "event": "enrollment_start",
-            "student_id_hash": self._hash_id(student_id),
-            "source_image_hash": source_image_hash,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+        self._write_entry(
+            {
+                "event": "enrollment_start",
+                "student_id_hash": self._hash_id(student_id),
+                "source_image_hash": source_image_hash,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
 
     def log_enrollment_complete(
         self,
@@ -152,15 +154,17 @@ class AuditLogger:
             rejected_count: Variants that failed identity check.
             mean_similarity: Average cosine similarity of accepted variants.
         """
-        self._write_entry({
-            "event": "enrollment_complete",
-            "student_id_hash": self._hash_id(student_id),
-            "variant_count": variant_count,
-            "accepted_count": accepted_count,
-            "rejected_count": rejected_count,
-            "mean_similarity": round(mean_similarity, 4),
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+        self._write_entry(
+            {
+                "event": "enrollment_complete",
+                "student_id_hash": self._hash_id(student_id),
+                "variant_count": variant_count,
+                "accepted_count": accepted_count,
+                "rejected_count": rejected_count,
+                "mean_similarity": round(mean_similarity, 4),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
 
     def log_enrollment_failed(
         self,
@@ -173,12 +177,14 @@ class AuditLogger:
             student_id: Raw student ID (will be hashed).
             reason: Machine-readable failure reason (no PII).
         """
-        self._write_entry({
-            "event": "enrollment_failed",
-            "student_id_hash": self._hash_id(student_id),
-            "reason": reason,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+        self._write_entry(
+            {
+                "event": "enrollment_failed",
+                "student_id_hash": self._hash_id(student_id),
+                "reason": reason,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
 
     def log_low_variant_alert(
         self,
@@ -193,13 +199,15 @@ class AuditLogger:
             variant_count: Actual valid variants produced.
             min_required: Minimum required variants from config.
         """
-        self._write_entry({
-            "event": "low_variant_alert",
-            "student_id_hash": self._hash_id(student_id),
-            "variant_count": variant_count,
-            "min_required": min_required,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+        self._write_entry(
+            {
+                "event": "low_variant_alert",
+                "student_id_hash": self._hash_id(student_id),
+                "variant_count": variant_count,
+                "min_required": min_required,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
 
     def log_batch_summary(
         self,
@@ -222,17 +230,19 @@ class AuditLogger:
             total_variants_rejected: Total rejected variants.
             duration_seconds: Wall-clock time for the batch.
         """
-        self._write_entry({
-            "event": "batch_summary",
-            "total_students": total_students,
-            "enrolled": enrolled,
-            "failed": failed,
-            "low_variant_alerts": low_variant,
-            "total_variants_accepted": total_variants_accepted,
-            "total_variants_rejected": total_variants_rejected,
-            "duration_seconds": round(duration_seconds, 2),
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+        self._write_entry(
+            {
+                "event": "batch_summary",
+                "total_students": total_students,
+                "enrolled": enrolled,
+                "failed": failed,
+                "low_variant_alerts": low_variant,
+                "total_variants_accepted": total_variants_accepted,
+                "total_variants_rejected": total_variants_rejected,
+                "duration_seconds": round(duration_seconds, 2),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
 
     def log_student_moved(
         self,
@@ -242,14 +252,16 @@ class AuditLogger:
         source: str = "cli",
     ) -> None:
         """Log student section transfer event."""
-        self._write_entry({
-            "event": "student_moved",
-            "student_id_hash": self._hash_id(student_id),
-            "from_section": from_path,
-            "to_section": to_path,
-            "source": source,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+        self._write_entry(
+            {
+                "event": "student_moved",
+                "student_id_hash": self._hash_id(student_id),
+                "from_section": from_path,
+                "to_section": to_path,
+                "source": source,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
 
     def log_student_deactivated(
         self,
@@ -259,14 +271,16 @@ class AuditLogger:
         reason: str = "",
     ) -> None:
         """Log student deactivation event (soft/hard)."""
-        self._write_entry({
-            "event": "student_deactivated",
-            "student_id_hash": self._hash_id(student_id),
-            "method": method,
-            "source": source,
-            "reason": reason,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+        self._write_entry(
+            {
+                "event": "student_deactivated",
+                "student_id_hash": self._hash_id(student_id),
+                "method": method,
+                "source": source,
+                "reason": reason,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
 
     def log_student_reactivated(
         self,
@@ -275,10 +289,12 @@ class AuditLogger:
         embeddings_reactivated: int = 0,
     ) -> None:
         """Log student reactivation event."""
-        self._write_entry({
-            "event": "student_reactivated",
-            "student_id_hash": self._hash_id(student_id),
-            "source": source,
-            "embeddings_reactivated": int(embeddings_reactivated),
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+        self._write_entry(
+            {
+                "event": "student_reactivated",
+                "student_id_hash": self._hash_id(student_id),
+                "source": source,
+                "embeddings_reactivated": int(embeddings_reactivated),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )

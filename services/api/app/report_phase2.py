@@ -58,15 +58,23 @@ def _pct_fill(pct: Decimal) -> tuple[PatternFill | None, Font | None]:
     return None, None
 
 
-def _write_vfstr_header(ws, max_col: int, dept_code: str, year: int | None,
-                        section: str | None, semester: int | None,
-                        from_date: date | None = None, to_date: date | None = None,
-                        title: str = "") -> int:
+def _write_vfstr_header(
+    ws,
+    max_col: int,
+    dept_code: str,
+    year: int | None,
+    section: str | None,
+    semester: int | None,
+    from_date: date | None = None,
+    to_date: date | None = None,
+    title: str = "",
+) -> int:
     """Write the VFSTR college header block. Returns the next available row."""
     row = 1
     ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=max_col)
-    cell = ws.cell(row=row, column=1,
-                   value="VIGNAN'S FOUNDATION FOR SCIENCE, TECHNOLOGY & RESEARCH")
+    cell = ws.cell(
+        row=row, column=1, value="VIGNAN'S FOUNDATION FOR SCIENCE, TECHNOLOGY & RESEARCH"
+    )
     cell.font = _TITLE_FONT
     cell.alignment = _CENTER
     row += 1
@@ -140,6 +148,7 @@ def _to_bytes(wb: Workbook) -> bytes:
 #  Section Attendance Report (Multi-sheet)
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def generate_section_attendance_report(
     students: list[StudentSectionRow],
     department_code: str,
@@ -165,35 +174,79 @@ def generate_section_attendance_report(
     # ── Sheet 1: Summary ─────────────────────────────────────────────────
     ws_sum = wb.active
     ws_sum.title = "Summary"
-    _write_summary_sheet(ws_sum, students, all_subjects, department_code,
-                         year, section, semester, from_date, to_date)
+    _write_summary_sheet(
+        ws_sum, students, all_subjects, department_code, year, section, semester, from_date, to_date
+    )
 
     # ── Sheet 2: L-Attendance ────────────────────────────────────────────
     ws_l = wb.create_sheet("L-Attendance")
-    _write_type_sheet(ws_l, students, all_subjects, "L", "Lecture",
-                      department_code, year, section, semester, from_date, to_date)
+    _write_type_sheet(
+        ws_l,
+        students,
+        all_subjects,
+        "L",
+        "Lecture",
+        department_code,
+        year,
+        section,
+        semester,
+        from_date,
+        to_date,
+    )
 
     # ── Sheet 3: T-Attendance ────────────────────────────────────────────
     ws_t = wb.create_sheet("T-Attendance")
-    _write_type_sheet(ws_t, students, all_subjects, "T", "Tutorial",
-                      department_code, year, section, semester, from_date, to_date)
+    _write_type_sheet(
+        ws_t,
+        students,
+        all_subjects,
+        "T",
+        "Tutorial",
+        department_code,
+        year,
+        section,
+        semester,
+        from_date,
+        to_date,
+    )
 
     # ── Sheet 4: P-Attendance ────────────────────────────────────────────
     ws_p = wb.create_sheet("P-Attendance")
-    _write_type_sheet(ws_p, students, all_subjects, "P", "Practical",
-                      department_code, year, section, semester, from_date, to_date)
+    _write_type_sheet(
+        ws_p,
+        students,
+        all_subjects,
+        "P",
+        "Practical",
+        department_code,
+        year,
+        section,
+        semester,
+        from_date,
+        to_date,
+    )
 
     # ── Sheet 5: Defaulter List ──────────────────────────────────────────
     ws_def = wb.create_sheet("Defaulter List")
     defaulters = [s for s in students if s.overall_percentage < Decimal("75")]
-    _write_defaulter_summary_sheet(ws_def, defaulters, all_subjects, department_code,
-                                   year, section, semester, from_date, to_date)
+    _write_defaulter_summary_sheet(
+        ws_def,
+        defaulters,
+        all_subjects,
+        department_code,
+        year,
+        section,
+        semester,
+        from_date,
+        to_date,
+    )
 
     return _to_bytes(wb)
 
 
-def _write_summary_sheet(ws, students, all_subjects, dept, year, section,
-                         semester, from_date, to_date):
+def _write_summary_sheet(
+    ws, students, all_subjects, dept, year, section, semester, from_date, to_date
+):
     """Summary sheet: student x subject overall %."""
     # Headers: S.No, Student ID, Student Name, [Subject_L%, Subject_T%, Subject_P%, Subject_Overall%], Overall%
     headers = ["S.No", "Student ID", "Student Name"]
@@ -202,8 +255,9 @@ def _write_summary_sheet(ws, students, all_subjects, dept, year, section,
     headers.append("Overall%")
 
     max_col = len(headers)
-    start_row = _write_vfstr_header(ws, max_col, dept, year, section, semester,
-                                     from_date, to_date, "Attendance Summary Report")
+    start_row = _write_vfstr_header(
+        ws, max_col, dept, year, section, semester, from_date, to_date, "Attendance Summary Report"
+    )
 
     # Write header row
     for c, h in enumerate(headers, 1):
@@ -222,8 +276,12 @@ def _write_summary_sheet(ws, students, all_subjects, dept, year, section,
         for code, _ in all_subjects:
             s = subj_map.get(code)
             if s:
-                for val in [s.lecture.percentage, s.tutorial.percentage,
-                            s.practical.percentage, s.effective_percentage]:
+                for val in [
+                    s.lecture.percentage,
+                    s.tutorial.percentage,
+                    s.practical.percentage,
+                    s.effective_percentage,
+                ]:
                     cell = ws.cell(row=row, column=col, value=float(val))
                     fill, font = _pct_fill(val)
                     _apply_cell_style(cell, fill=fill, font=font, align=_CENTER)
@@ -243,8 +301,19 @@ def _write_summary_sheet(ws, students, all_subjects, dept, year, section,
     _auto_width(ws)
 
 
-def _write_type_sheet(ws, students, all_subjects, type_code, type_name,
-                      dept, year, section, semester, from_date, to_date):
+def _write_type_sheet(
+    ws,
+    students,
+    all_subjects,
+    type_code,
+    type_name,
+    dept,
+    year,
+    section,
+    semester,
+    from_date,
+    to_date,
+):
     """Single session-type sheet: student x subject percentage for L, T, or P."""
     headers = ["S.No", "Student ID", "Student Name"]
     for code, _name in all_subjects:
@@ -252,9 +321,17 @@ def _write_type_sheet(ws, students, all_subjects, type_code, type_name,
     headers.append(f"Overall {type_name}%")
 
     max_col = len(headers)
-    start_row = _write_vfstr_header(ws, max_col, dept, year, section, semester,
-                                     from_date, to_date,
-                                     f"{type_name} Attendance Report")
+    start_row = _write_vfstr_header(
+        ws,
+        max_col,
+        dept,
+        year,
+        section,
+        semester,
+        from_date,
+        to_date,
+        f"{type_name} Attendance Report",
+    )
 
     for c, h in enumerate(headers, 1):
         cell = ws.cell(row=start_row, column=c, value=h)
@@ -274,7 +351,9 @@ def _write_type_sheet(ws, students, all_subjects, type_code, type_name,
         for code, _ in all_subjects:
             s = subj_map.get(code)
             if s:
-                breakdown = getattr(s, {"L": "lecture", "T": "tutorial", "P": "practical"}[type_code])
+                breakdown = getattr(
+                    s, {"L": "lecture", "T": "tutorial", "P": "practical"}[type_code]
+                )
                 pct = breakdown.percentage
                 type_totals.append(breakdown.total)
                 type_attended.append(breakdown.attended)
@@ -298,8 +377,9 @@ def _write_type_sheet(ws, students, all_subjects, type_code, type_name,
     _auto_width(ws)
 
 
-def _write_defaulter_summary_sheet(ws, defaulters, all_subjects, dept, year,
-                                    section, semester, from_date, to_date):
+def _write_defaulter_summary_sheet(
+    ws, defaulters, all_subjects, dept, year, section, semester, from_date, to_date
+):
     """Defaulter sheet within the section report."""
     headers = ["S.No", "Student ID", "Student Name"]
     for code, _name in all_subjects:
@@ -307,9 +387,9 @@ def _write_defaulter_summary_sheet(ws, defaulters, all_subjects, dept, year,
     headers.append("Overall%")
 
     max_col = len(headers)
-    start_row = _write_vfstr_header(ws, max_col, dept, year, section, semester,
-                                     from_date, to_date,
-                                     "Defaulter List (Below 75%)")
+    start_row = _write_vfstr_header(
+        ws, max_col, dept, year, section, semester, from_date, to_date, "Defaulter List (Below 75%)"
+    )
 
     for c, h in enumerate(headers, 1):
         cell = ws.cell(row=start_row, column=c, value=h)
@@ -346,6 +426,7 @@ def _write_defaulter_summary_sheet(ws, defaulters, all_subjects, dept, year,
 #  Defaulter List Report (Standalone)
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def generate_defaulter_report(
     barred: list[DefaulterRecord],
     at_risk: list[DefaulterRecord],
@@ -375,8 +456,9 @@ def generate_defaulter_report(
     headers.append("Overall%")
 
     max_col = len(headers)
-    start_row = _write_vfstr_header(ws, max_col, department_code, year, section,
-                                     semester, title="Attendance Defaulter List")
+    start_row = _write_vfstr_header(
+        ws, max_col, department_code, year, section, semester, title="Attendance Defaulter List"
+    )
 
     def _write_section_header(ws, row, label, max_col):
         ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=max_col)
@@ -449,6 +531,7 @@ def generate_defaulter_report(
 #  Faculty Load Report
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def generate_faculty_load_report(
     data: list[dict[str, Any]],
     department_code: str,
@@ -461,13 +544,28 @@ def generate_faculty_load_report(
     ws = wb.active
     ws.title = "Faculty Load"
 
-    headers = ["S.No", "Faculty Name", "Subject", "Section",
-               "Total Scheduled", "Total Conducted", "% Conducted"]
+    headers = [
+        "S.No",
+        "Faculty Name",
+        "Subject",
+        "Section",
+        "Total Scheduled",
+        "Total Conducted",
+        "% Conducted",
+    ]
     max_col = len(headers)
 
-    start_row = _write_vfstr_header(ws, max_col, department_code, None, None,
-                                     semester, from_date, to_date,
-                                     "Faculty Load Report")
+    start_row = _write_vfstr_header(
+        ws,
+        max_col,
+        department_code,
+        None,
+        None,
+        semester,
+        from_date,
+        to_date,
+        "Faculty Load Report",
+    )
 
     for c, h in enumerate(headers, 1):
         cell = ws.cell(row=start_row, column=c, value=h)
@@ -502,6 +600,7 @@ def generate_faculty_load_report(
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Semester Summary Report (Multi-sheet, one per section)
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 def generate_semester_summary_report(
     sections_data: dict[str, list[StudentSectionRow]],
@@ -541,8 +640,15 @@ def generate_semester_summary_report(
         yr = int(parts[0]) if parts[0].isdigit() else None
         sec = parts[1] if len(parts) > 1 else None
 
-        start_row = _write_vfstr_header(ws, max_col, department_code, yr, sec,
-                                         semester, title="Semester Summary — Exam Cell Format")
+        start_row = _write_vfstr_header(
+            ws,
+            max_col,
+            department_code,
+            yr,
+            sec,
+            semester,
+            title="Semester Summary — Exam Cell Format",
+        )
 
         for c, h in enumerate(headers, 1):
             cell = ws.cell(row=start_row, column=c, value=h)
@@ -559,8 +665,12 @@ def generate_semester_summary_report(
             for code, _ in all_subjects:
                 s = subj_map.get(code)
                 if s:
-                    for val in [s.lecture.percentage, s.tutorial.percentage,
-                                s.practical.percentage, s.effective_percentage]:
+                    for val in [
+                        s.lecture.percentage,
+                        s.tutorial.percentage,
+                        s.practical.percentage,
+                        s.effective_percentage,
+                    ]:
                         cell = ws.cell(row=row, column=col, value=float(val))
                         fill, font = _pct_fill(val)
                         _apply_cell_style(cell, fill=fill, font=font, align=_CENTER)
@@ -589,6 +699,7 @@ def generate_semester_summary_report(
 #  Exam Eligibility Report
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def generate_exam_eligibility_report(data: ExamEligibilityResponse) -> bytes:
     """Per-student per-subject eligibility with color coding."""
     wb = Workbook()
@@ -611,9 +722,15 @@ def generate_exam_eligibility_report(data: ExamEligibilityResponse) -> bytes:
     headers.append("Overall Status")
     max_col = len(headers)
 
-    start_row = _write_vfstr_header(ws, max_col, data.department_code,
-                                     data.year, data.section, data.semester,
-                                     title="Exam Eligibility Report")
+    start_row = _write_vfstr_header(
+        ws,
+        max_col,
+        data.department_code,
+        data.year,
+        data.section,
+        data.semester,
+        title="Exam Eligibility Report",
+    )
 
     for c, h in enumerate(headers, 1):
         cell = ws.cell(row=start_row, column=c, value=h)
@@ -643,7 +760,9 @@ def generate_exam_eligibility_report(data: ExamEligibilityResponse) -> bytes:
 
                 cell = ws.cell(row=row, column=col, value=s.status.value.upper())
                 sfill = status_fills.get(s.status.value)
-                _apply_cell_style(cell, fill=sfill, font=_WHITE_FONT if sfill else None, align=_CENTER)
+                _apply_cell_style(
+                    cell, fill=sfill, font=_WHITE_FONT if sfill else None, align=_CENTER
+                )
                 col += 1
             else:
                 ws.cell(row=row, column=col, value="N/A").border = _BORDER

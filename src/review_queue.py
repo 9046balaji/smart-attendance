@@ -21,6 +21,7 @@ import numpy as np
 
 try:
     from vlm_reviewer import VLMReviewer  # noqa: F401
+
     _VLM_AVAILABLE = True
 except ImportError:
     _VLM_AVAILABLE = False
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ReviewCandidate:
     """Single candidate match for review."""
+
     student_id: str
     student_name: str
     similarity: float
@@ -40,6 +42,7 @@ class ReviewCandidate:
 @dataclass
 class ReviewEntry:
     """One borderline detection queued for manual review."""
+
     timestamp: float
     track_id: int
     camera_id: str
@@ -60,10 +63,9 @@ class ReviewQueue:
                   candidates=[...], crop=aligned_face, session_id="...")
     """
 
-    def __init__(self,
-                 log_dir: str = "logs",
-                 similarity_low: float = 0.40,
-                 similarity_high: float = 0.55):
+    def __init__(
+        self, log_dir: str = "logs", similarity_low: float = 0.40, similarity_high: float = 0.55
+    ):
         self._log_dir = Path(log_dir)
         self._crops_dir = self._log_dir / "review_crops"
         self._jsonl_path = self._log_dir / "review_queue.jsonl"
@@ -101,8 +103,9 @@ class ReviewQueue:
             if sdir.is_dir() and sdir.name.startswith(student_id):
                 acc = sdir / "accepted"
                 if acc.exists():
-                    imgs = sorted(p for p in acc.iterdir()
-                                  if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
+                    imgs = sorted(
+                        p for p in acc.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"}
+                    )
                     if imgs:
                         return str(imgs[0])
         return None
@@ -115,26 +118,35 @@ class ReviewQueue:
         if outcome == "SAME":
             logger.info(
                 "VLM review track=%d: SAME (conf=%.2f) → candidate confirmed. %s",
-                track_id, confidence, reasoning,
+                track_id,
+                confidence,
+                reasoning,
             )
         elif outcome == "DIFFERENT":
             logger.info(
                 "VLM review track=%d: DIFFERENT (conf=%.2f) → candidate likely wrong. %s",
-                track_id, confidence, reasoning,
+                track_id,
+                confidence,
+                reasoning,
             )
         else:
             logger.debug(
                 "VLM review track=%d: %s (conf=%.2f) %s",
-                track_id, outcome, confidence, reasoning,
+                track_id,
+                outcome,
+                confidence,
+                reasoning,
             )
 
-    def add(self,
-            track_id: int,
-            camera_id: str,
-            quality_score: float,
-            candidates: list[dict],
-            crop: np.ndarray | None,
-            session_id: str = "") -> str | None:
+    def add(
+        self,
+        track_id: int,
+        camera_id: str,
+        quality_score: float,
+        candidates: list[dict],
+        crop: np.ndarray | None,
+        session_id: str = "",
+    ) -> str | None:
         """
         Add a borderline detection to the review queue.
 
@@ -169,12 +181,14 @@ class ReviewQueue:
             # Build review candidates
             review_candidates = []
             for i, c in enumerate(candidates[:5]):
-                review_candidates.append(ReviewCandidate(
-                    student_id=c.get("student_id", c.get("id", "")),
-                    student_name=c.get("student_name", c.get("name", "")),
-                    similarity=float(c.get("similarity", c.get("cosine_similarity", 0.0))),
-                    rank=i + 1,
-                ))
+                review_candidates.append(
+                    ReviewCandidate(
+                        student_id=c.get("student_id", c.get("id", "")),
+                        student_name=c.get("student_name", c.get("name", "")),
+                        similarity=float(c.get("similarity", c.get("cosine_similarity", 0.0))),
+                        rank=i + 1,
+                    )
+                )
 
             entry = ReviewEntry(
                 timestamp=ts,
@@ -200,8 +214,13 @@ class ReviewQueue:
             )
 
             # Phase 2: async VLM verification for borderline candidates
-            if (self._vlm_reviewer is not None and _VLM_AVAILABLE
-                    and review_candidates and crop is not None and crop_path):
+            if (
+                self._vlm_reviewer is not None
+                and _VLM_AVAILABLE
+                and review_candidates
+                and crop is not None
+                and crop_path
+            ):
                 top = review_candidates[0]
                 enrolled_photo = self._find_enrolled_photo(top.student_id)
                 if enrolled_photo:

@@ -17,6 +17,7 @@ def single_scale_retinex(img: np.ndarray, sigma: float) -> np.ndarray:
     retinex = np.log10(img) - np.log10(cv2.GaussianBlur(img, (0, 0), sigma))
     return retinex
 
+
 def multi_scale_retinex(img: np.ndarray, sigma_list: list[float]) -> np.ndarray:
     """Multi-Scale Retinex."""
     retinex = np.zeros_like(img, dtype=np.float64)
@@ -25,26 +26,36 @@ def multi_scale_retinex(img: np.ndarray, sigma_list: list[float]) -> np.ndarray:
     retinex = retinex / len(sigma_list)
     return retinex
 
-def color_restoration(img: np.ndarray, alpha: float=125, beta: float=46) -> np.ndarray:
+
+def color_restoration(img: np.ndarray, alpha: float = 125, beta: float = 46) -> np.ndarray:
     """Color restoration for MSRCR."""
     img_sum = np.sum(img, axis=2, keepdims=True)
     color_restoration_val = beta * (np.log10(alpha * img) - np.log10(img_sum))
     return color_restoration_val
 
-def msrcr(img: np.ndarray, sigma_list: list[float], G: float=5.0, b: float=25.0, alpha: float=125.0, beta: float=46.0) -> np.ndarray:
+
+def msrcr(
+    img: np.ndarray,
+    sigma_list: list[float],
+    G: float = 5.0,
+    b: float = 25.0,
+    alpha: float = 125.0,
+    beta: float = 46.0,
+) -> np.ndarray:
     """
     Multi-Scale Retinex with Color Restoration (MSRCR)
     """
-    img = np.float64(img) + 1.0 # Add 1 to avoid log(0)
-    
+    img = np.float64(img) + 1.0  # Add 1 to avoid log(0)
+
     img_msr = multi_scale_retinex(img, sigma_list)
     img_color = color_restoration(img, alpha, beta)
     img_msrcr = G * (img_msr * img_color + b)
-    
+
     return img_msrcr
 
+
 def simplest_color_balance(img: np.ndarray, low_clip: float, high_clip: float) -> np.ndarray:
-    """Clip limits to normalize Retinex output to valid pixel domain."""    
+    """Clip limits to normalize Retinex output to valid pixel domain."""
     total = img.shape[0] * img.shape[1]
     for i in range(img.shape[2]):
         unique, counts = np.unique(img[:, :, i], return_counts=True)
@@ -60,17 +71,18 @@ def simplest_color_balance(img: np.ndarray, low_clip: float, high_clip: float) -
             if float(current) / total < (1 - high_clip):
                 high_val = u
             current += c
-            
+
         img[:, :, i] = np.maximum(np.minimum(img[:, :, i], high_val), low_val)
         img[:, :, i] = (img[:, :, i] - low_val) * (255.0 / (high_val - low_val + 1e-6))
-        
+
     return img
+
 
 def apply_retinex_to_face(crop: np.ndarray) -> np.ndarray:
     """
     Applies MSRCR dynamically if extreme lighting conditions are detected.
     Safe for passing to ArcFace/MobileFaceNet.
-    
+
     crop: RGB or BGR float32/uint8 image (112x112 or similar)
     """
     if crop is None or crop.size == 0:
@@ -87,18 +99,18 @@ def apply_retinex_to_face(crop: np.ndarray) -> np.ndarray:
     # Calculate overall brightness to determine if Retinex is needed
     gray = cv2.cvtColor(crop_uint8, cv2.COLOR_BGR2GRAY)
     mean_val = float(gray.mean())
-    
+
     # If face is extremely properly lit, maybe skip or just use CLAHE
     # But User requested lighting enhancements. Let's use MSR specifically on faces.
-    
+
     # Sigma scales
     sigma_list = [15, 80, 250]
-    
+
     img_msrcr = msrcr(crop_uint8, sigma_list, G=5.0, b=25.0, alpha=125.0, beta=46.0)
     img_final = simplest_color_balance(img_msrcr, 0.01, 0.01)
-    
+
     img_final = img_final.clip(0, 255).astype(np.uint8)
-    
+
     # Mix MSR and CLAHE for best results (preserving texture while brightening shadows)
     # CLAHE
     lab = cv2.cvtColor(crop_uint8, cv2.COLOR_BGR2LAB)
@@ -106,7 +118,7 @@ def apply_retinex_to_face(crop: np.ndarray) -> np.ndarray:
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4))
     l = clahe.apply(l)
     clahe_bgr = cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR)
-    
+
     # Only aggressively blend MSR if face is dark (<80) or highly contrasted
     if mean_val < 60:
         # Heavily shadow/dark -> 70% MSR, 30% CLAHE
@@ -114,8 +126,9 @@ def apply_retinex_to_face(crop: np.ndarray) -> np.ndarray:
     else:
         # Normal -> 30% MSR, 70% CLAHE
         blended = cv2.addWeighted(img_final, 0.3, clahe_bgr, 0.7, 0)
-        
+
     return blended
+
 
 def gray_world_white_balance(img: np.ndarray) -> np.ndarray:
     """Simplest white balance algorithm to normalize lighting temperature."""
@@ -124,23 +137,25 @@ def gray_world_white_balance(img: np.ndarray) -> np.ndarray:
     avg_g = np.mean(img_float[:, :, 1])
     avg_b = np.mean(img_float[:, :, 0])
     avg_gray = (avg_r + avg_g + avg_b) / 3.0
-    
-    img_float[:, :, 0] *= (avg_gray / (avg_b + 1e-6))
-    img_float[:, :, 1] *= (avg_gray / (avg_g + 1e-6))
-    img_float[:, :, 2] *= (avg_gray / (avg_r + 1e-6))
-    
+
+    img_float[:, :, 0] *= avg_gray / (avg_b + 1e-6)
+    img_float[:, :, 1] *= avg_gray / (avg_g + 1e-6)
+    img_float[:, :, 2] *= avg_gray / (avg_r + 1e-6)
+
     return np.clip(img_float, 0, 255).astype(np.uint8)
 
-def unsharp_mask(img: np.ndarray, sigma: float=1.0, strength: float=0.8) -> np.ndarray:
+
+def unsharp_mask(img: np.ndarray, sigma: float = 1.0, strength: float = 0.8) -> np.ndarray:
     """Identity-preserving sharpening using Unsharp Masking technique."""
     blurred = cv2.GaussianBlur(img, (0, 0), sigma)
     sharpened = cv2.addWeighted(img, 1.0 + strength, blurred, -strength, 0)
     return sharpened
 
+
 def enhance_face(crop: np.ndarray) -> np.ndarray:
     """
     Advanced Sequential Face Restoration Pipeline (V4 - Surveillance Grade).
-    
+
     Applies a fixed chain of restoration steps to ensure consistent feature recovery:
     1. White Balance -> 2. Multi-Scale Retinex -> 3. Adaptive CLAHE -> 4. Smart Denoising -> 5. USM
     """
@@ -156,17 +171,17 @@ def enhance_face(crop: np.ndarray) -> np.ndarray:
 
     # 1. Normalize Color Temperature (White Balance)
     res = gray_world_white_balance(crop)
-    
+
     # 2. Shadow Recovery (Multi-Scale Retinex)
     # We apply MSR softly (blended) to avoid over-brightening already bright faces
     msr_img = apply_retinex_to_face(res)
     gray = cv2.cvtColor(res, cv2.COLOR_BGR2GRAY)
     brightness = float(gray.mean())
-    
+
     # Blend MSR based on brightness (more MSR for darker faces)
     alpha = max(0.15, min(0.7, (130 - brightness) / 100.0))
     res = cv2.addWeighted(msr_img, alpha, res, 1.0 - alpha, 0)
-    
+
     # 3. Local Detail Contrast (Adaptive CLAHE in LAB)
     lab = cv2.cvtColor(res, cv2.COLOR_BGR2LAB)
     l, a, b = cv2.split(lab)
@@ -174,16 +189,16 @@ def enhance_face(crop: np.ndarray) -> np.ndarray:
     clahe = cv2.createCLAHE(clipLimit=1.2, tileGridSize=(4, 4))
     l = clahe.apply(l)
     res = cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR)
-    
+
     # 4. Smart Denoising (Only for extremely low-res crops)
     h, w = res.shape[:2]
-    if max(h, w) < 40: # Only very small faces
+    if max(h, w) < 40:  # Only very small faces
         # Very subtle denoising
         res = cv2.GaussianBlur(res, (3, 3), 0.3)
-    
+
     # 5. Identity-Preserving Sharpening (Unsharp Mask)
     # Refined strengths for MobileFaceNet sensitivity
     strength = 0.4 if max(h, w) > 80 else 0.9
     res = unsharp_mask(res, sigma=1.0, strength=strength)
-    
+
     return np.clip(res, 0, 255).astype(np.uint8)

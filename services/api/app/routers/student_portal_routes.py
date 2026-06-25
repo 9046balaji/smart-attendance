@@ -19,6 +19,7 @@ router = APIRouter(tags=["Student Portal"])
 
 # ── Browser Extension Stubs (Fatkun, etc.) ────────────────────────────────────
 
+
 @router.post("/api/ext/activate", include_in_schema=False)
 async def extension_stub_activate():
     """Stub to suppress 404 logs from browser extensions like Fatkun."""
@@ -29,7 +30,6 @@ async def extension_stub_activate():
 async def extension_stub_auth_token():
     """Stub to suppress 404 logs from browser extensions like Fatkun."""
     return {"status": "ok", "token": "stub-token-for-extension"}
-
 
 
 class StudentLoginIn(BaseModel):
@@ -142,7 +142,9 @@ async def student_me(current_student=Depends(get_current_student)):
 
 
 @router.get("/api/v1/student/attendance")
-async def student_attendance(current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)):
+async def student_attendance(
+    current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)
+):
     result = await db.execute(
         text(
             """
@@ -181,7 +183,9 @@ async def student_attendance(current_student=Depends(get_current_student), db: A
 
 
 @router.get("/api/v1/student/od-requests")
-async def student_od_requests(current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)):
+async def student_od_requests(
+    current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)
+):
     result = await db.execute(
         text(
             """
@@ -198,7 +202,9 @@ async def student_od_requests(current_student=Depends(get_current_student), db: 
         {
             "id": str(r["id"]),
             "event_name": r["event_name"] or "OD Request",
-            "status": "approved" if r["status"] in ("hod_approved", "approved") else ("rejected" if r["status"] == "rejected" else "pending"),
+            "status": "approved"
+            if r["status"] in ("hod_approved", "approved")
+            else ("rejected" if r["status"] == "rejected" else "pending"),
             "requested_at": r["requested_at"].isoformat() if r["requested_at"] else "",
         }
         for r in result.mappings().all()
@@ -206,7 +212,9 @@ async def student_od_requests(current_student=Depends(get_current_student), db: 
 
 
 @router.get("/api/v1/student/eligibility")
-async def student_eligibility(current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)):
+async def student_eligibility(
+    current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)
+):
     attendance_rows = await student_attendance(current_student=current_student, db=db)
     if not attendance_rows:
         return {"overall_percentage": 0.0, "overall_status": "barred", "subjects": []}
@@ -222,7 +230,9 @@ async def student_eligibility(current_student=Depends(get_current_student), db: 
 
 
 @router.get("/api/v1/student/attendance/report")
-async def student_attendance_report(current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)):
+async def student_attendance_report(
+    current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)
+):
     return await student_attendance(current_student=current_student, db=db)
 
 

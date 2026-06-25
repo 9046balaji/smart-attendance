@@ -51,6 +51,7 @@ router = APIRouter()
 #  TASK 1A — Timetable Upload & Session Generation
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 @router.post(
     "/api/v1/admin/timetable/upload",
     response_model=TimetableUploadResponse,
@@ -97,15 +98,16 @@ async def upload_timetable(
         )
 
     # Store in DB
-    created, store_warnings, store_errors = await store_timetable_slots_v2(
-        db, slots, force=force
-    )
+    created, store_warnings, store_errors = await store_timetable_slots_v2(db, slots, force=force)
 
     all_warnings = warnings + store_warnings
     all_errors = parse_errors + store_errors
 
     await write_audit_log(
-        db, current_user["id"], "timetable_upload_v2", "timetable",
+        db,
+        current_user["id"],
+        "timetable_upload_v2",
+        "timetable",
         details={
             "department_code": department_code,
             "year": year,
@@ -120,7 +122,10 @@ async def upload_timetable(
 
     logger.info(
         "Timetable v2 upload: dept=%s year=%d sec=%s — %d slots created",
-        department_code, year, section, created,
+        department_code,
+        year,
+        section,
+        created,
     )
 
     return TimetableUploadResponse(
@@ -154,7 +159,10 @@ async def generate_sessions(
     )
 
     await write_audit_log(
-        db, current_user["id"], "sessions_generate", "sessions",
+        db,
+        current_user["id"],
+        "sessions_generate",
+        "sessions",
         details={
             "from_date": body.from_date.isoformat(),
             "to_date": body.to_date.isoformat(),
@@ -189,6 +197,7 @@ async def get_timetable(
 # ═══════════════════════════════════════════════════════════════════════════════
 #  TASK 1B — Student Bulk Import
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 @router.post(
     "/api/v1/admin/students/import",
@@ -226,7 +235,10 @@ async def import_students_v2(
     ]
 
     await write_audit_log(
-        db, current_user["id"], "student_import_v2", "students",
+        db,
+        current_user["id"],
+        "student_import_v2",
+        "students",
         details={
             "total": len(rows) + len(parse_errors),
             "created": created,
@@ -237,8 +249,13 @@ async def import_students_v2(
     )
     await db.commit()
 
-    logger.info("Student v2 import: total=%d created=%d updated=%d errors=%d",
-                len(rows) + len(parse_errors), created, updated, len(all_errors))
+    logger.info(
+        "Student v2 import: total=%d created=%d updated=%d errors=%d",
+        len(rows) + len(parse_errors),
+        created,
+        updated,
+        len(all_errors),
+    )
 
     return StudentBulkImportResponse(
         total=len(rows) + len(parse_errors),
@@ -277,8 +294,12 @@ async def face_enroll_v2(
         raise HTTPException(422, str(e))
 
     await write_audit_log(
-        db, current_user["id"], "face_enroll_v2", "students",
-        resource_id=student_id, request=request,
+        db,
+        current_user["id"],
+        "face_enroll_v2",
+        "students",
+        resource_id=student_id,
+        request=request,
     )
     await db.commit()
 
@@ -338,6 +359,7 @@ async def get_students_v2(
 #  TASK 1C — Holiday Calendar Management
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 @router.post("/api/v1/admin/holidays", response_model=HolidayOut, status_code=201)
 async def create_holiday_endpoint(
     request: Request,
@@ -357,7 +379,10 @@ async def create_holiday_endpoint(
     )
 
     await write_audit_log(
-        db, current_user["id"], "holiday_create", "holidays",
+        db,
+        current_user["id"],
+        "holiday_create",
+        "holidays",
         details={
             "holiday_date": body.holiday_date.isoformat(),
             "name": body.name,
@@ -393,7 +418,10 @@ async def import_holidays_endpoint(
     created, errors = await import_holidays_bulk(db, file_bytes, fname)
 
     await write_audit_log(
-        db, current_user["id"], "holiday_import", "holidays",
+        db,
+        current_user["id"],
+        "holiday_import",
+        "holidays",
         details={"created": created, "errors": len(errors)},
         request=request,
     )
@@ -428,8 +456,12 @@ async def remove_holiday(
         raise HTTPException(404, f"Holiday {holiday_id} not found")
 
     await write_audit_log(
-        db, current_user["id"], "holiday_delete", "holidays",
-        resource_id=str(holiday_id), request=request,
+        db,
+        current_user["id"],
+        "holiday_delete",
+        "holidays",
+        resource_id=str(holiday_id),
+        request=request,
     )
     await db.commit()
 

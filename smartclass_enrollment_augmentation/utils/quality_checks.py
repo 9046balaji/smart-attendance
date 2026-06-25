@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 _MEDIAPIPE_AVAILABLE = False
 try:
     import mediapipe as mp
+
     _MEDIAPIPE_AVAILABLE = True
 except ImportError:
     logger.warning(
@@ -38,7 +39,7 @@ except ImportError:
 #                     -- p6 (lower outer) -- p5 (lower inner) --
 #
 # EAR = (||p2 - p6|| + ||p3 - p5||) / (2 * ||p1 - p4||)
-_LEFT_EYE_LANDMARKS = [33, 160, 158, 133, 153, 144]   # p1, p2, p3, p4, p5, p6
+_LEFT_EYE_LANDMARKS = [33, 160, 158, 133, 153, 144]  # p1, p2, p3, p4, p5, p6
 _RIGHT_EYE_LANDMARKS = [362, 385, 387, 263, 373, 380]  # p1, p2, p3, p4, p5, p6
 
 # Mouth landmarks for lower-face occlusion detection
@@ -66,13 +67,15 @@ def check_resolution(img: np.ndarray) -> dict:
     megapixels = total_pixels / 1_000_000
 
     estimated_face_pixels = int(total_pixels * 0.15)
-    estimated_face_side = int(estimated_face_pixels ** 0.5)
+    estimated_face_side = int(estimated_face_pixels**0.5)
 
     issues = []
     if w < 320 or h < 320:
         issues.append(f"Image is too small ({w}x{h}). Minimum recommended: 640x480.")
     if total_pixels < 300_000:
-        issues.append(f"Very low resolution ({megapixels:.2f}MP). Use at least 1MP camera.")
+        issues.append(
+            f"Very low resolution ({megapixels:.2f}MP). Use at least 1MP camera."
+        )
     if estimated_face_side < 112:
         issues.append(
             f"Estimated face resolution (~{estimated_face_side}x{estimated_face_side}px) "
@@ -202,7 +205,9 @@ def _check_mouth_visibility(landmarks: list, h: int, w: int) -> str | None:
         lip_spread = abs(lower_y - upper_y) / h
 
         if lip_spread < 0.005:
-            return "Lower face region unclear - possible mask or hand covering mouth area."
+            return (
+                "Lower face region unclear - possible mask or hand covering mouth area."
+            )
     except (IndexError, KeyError):
         pass
     return None
@@ -247,9 +252,7 @@ def _check_occlusion_mediapipe(img: np.ndarray) -> dict:
     face_lm = results.multi_face_landmarks[0]
 
     # Convert normalized landmarks to pixel coordinates
-    landmarks = [
-        (lm.x * w, lm.y * h) for lm in face_lm.landmark
-    ]
+    landmarks = [(lm.x * w, lm.y * h) for lm in face_lm.landmark]
 
     issues = []
 
@@ -296,7 +299,9 @@ def _check_occlusion_mediapipe(img: np.ndarray) -> dict:
         face_roi = gray[y1:y2, x1:x2]
         face_std = float(face_roi.std())
         if face_std < 20:
-            issues.append("Very low variation in face region - possible uniform occlusion.")
+            issues.append(
+                "Very low variation in face region - possible uniform occlusion."
+            )
 
     # --- Determine status ---
     if not issues:
@@ -316,9 +321,7 @@ def _check_occlusion_haar_fallback(img: np.ndarray) -> dict:
     face_cascade = cv2.CascadeClassifier(
         cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
     )
-    eye_cascade = cv2.CascadeClassifier(
-        cv2.data.haarcascades + "haarcascade_eye.xml"
-    )
+    eye_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_eye.xml")
 
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     faces = face_cascade.detectMultiScale(gray, 1.05, 6, minSize=(80, 80))
@@ -389,48 +392,75 @@ def _check_pose_mediapipe(img: np.ndarray) -> dict:
     face_lm = results.multi_face_landmarks[0]
 
     # Extract 2D image points for solvePnP
-    image_points = np.array([
-        (face_lm.landmark[_POSE_LANDMARKS["nose_tip"]].x * w,
-         face_lm.landmark[_POSE_LANDMARKS["nose_tip"]].y * h),
-        (face_lm.landmark[_POSE_LANDMARKS["chin"]].x * w,
-         face_lm.landmark[_POSE_LANDMARKS["chin"]].y * h),
-        (face_lm.landmark[_POSE_LANDMARKS["left_eye_outer"]].x * w,
-         face_lm.landmark[_POSE_LANDMARKS["left_eye_outer"]].y * h),
-        (face_lm.landmark[_POSE_LANDMARKS["right_eye_outer"]].x * w,
-         face_lm.landmark[_POSE_LANDMARKS["right_eye_outer"]].y * h),
-        (face_lm.landmark[_POSE_LANDMARKS["left_mouth"]].x * w,
-         face_lm.landmark[_POSE_LANDMARKS["left_mouth"]].y * h),
-        (face_lm.landmark[_POSE_LANDMARKS["right_mouth"]].x * w,
-         face_lm.landmark[_POSE_LANDMARKS["right_mouth"]].y * h),
-    ], dtype=np.float64)
+    image_points = np.array(
+        [
+            (
+                face_lm.landmark[_POSE_LANDMARKS["nose_tip"]].x * w,
+                face_lm.landmark[_POSE_LANDMARKS["nose_tip"]].y * h,
+            ),
+            (
+                face_lm.landmark[_POSE_LANDMARKS["chin"]].x * w,
+                face_lm.landmark[_POSE_LANDMARKS["chin"]].y * h,
+            ),
+            (
+                face_lm.landmark[_POSE_LANDMARKS["left_eye_outer"]].x * w,
+                face_lm.landmark[_POSE_LANDMARKS["left_eye_outer"]].y * h,
+            ),
+            (
+                face_lm.landmark[_POSE_LANDMARKS["right_eye_outer"]].x * w,
+                face_lm.landmark[_POSE_LANDMARKS["right_eye_outer"]].y * h,
+            ),
+            (
+                face_lm.landmark[_POSE_LANDMARKS["left_mouth"]].x * w,
+                face_lm.landmark[_POSE_LANDMARKS["left_mouth"]].y * h,
+            ),
+            (
+                face_lm.landmark[_POSE_LANDMARKS["right_mouth"]].x * w,
+                face_lm.landmark[_POSE_LANDMARKS["right_mouth"]].y * h,
+            ),
+        ],
+        dtype=np.float64,
+    )
 
     # 3D model points (generic face model, origin at nose tip)
-    model_points = np.array([
-        (0.0, 0.0, 0.0),           # Nose tip
-        (0.0, -330.0, -65.0),      # Chin
-        (-225.0, 170.0, -135.0),   # Left eye outer corner
-        (225.0, 170.0, -135.0),    # Right eye outer corner
-        (-150.0, -150.0, -125.0),  # Left mouth corner
-        (150.0, -150.0, -125.0),   # Right mouth corner
-    ], dtype=np.float64)
+    model_points = np.array(
+        [
+            (0.0, 0.0, 0.0),  # Nose tip
+            (0.0, -330.0, -65.0),  # Chin
+            (-225.0, 170.0, -135.0),  # Left eye outer corner
+            (225.0, 170.0, -135.0),  # Right eye outer corner
+            (-150.0, -150.0, -125.0),  # Left mouth corner
+            (150.0, -150.0, -125.0),  # Right mouth corner
+        ],
+        dtype=np.float64,
+    )
 
     # Camera internals (approximate from image dimensions)
     focal_length = w
     center = (w / 2, h / 2)
-    camera_matrix = np.array([
-        [focal_length, 0, center[0]],
-        [0, focal_length, center[1]],
-        [0, 0, 1],
-    ], dtype=np.float64)
+    camera_matrix = np.array(
+        [
+            [focal_length, 0, center[0]],
+            [0, focal_length, center[1]],
+            [0, 0, 1],
+        ],
+        dtype=np.float64,
+    )
     dist_coeffs = np.zeros((4, 1))
 
     success, rotation_vec, _ = cv2.solvePnP(
-        model_points, image_points, camera_matrix, dist_coeffs,
+        model_points,
+        image_points,
+        camera_matrix,
+        dist_coeffs,
         flags=cv2.SOLVEPNP_ITERATIVE,
     )
 
     if not success:
-        return {"status": "FLAG", "issues": ["Could not estimate head pose from landmarks."]}
+        return {
+            "status": "FLAG",
+            "issues": ["Could not estimate head pose from landmarks."],
+        }
 
     # Convert rotation vector to Euler angles
     rotation_mat, _ = cv2.Rodrigues(rotation_vec)
@@ -460,7 +490,9 @@ def _check_pose_mediapipe(img: np.ndarray) -> dict:
     if not issues:
         return {"status": "PASS", "issues": []}
     else:
-        severity = "REJECT" if abs(yaw) > 35 or abs(pitch) > 30 or abs(roll) > 25 else "FLAG"
+        severity = (
+            "REJECT" if abs(yaw) > 35 or abs(pitch) > 30 or abs(roll) > 25 else "FLAG"
+        )
         return {"status": severity, "issues": issues}
 
 
@@ -473,9 +505,7 @@ def _check_pose_haar_fallback(img: np.ndarray) -> dict:
     face_cascade = cv2.CascadeClassifier(
         cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
     )
-    eye_cascade = cv2.CascadeClassifier(
-        cv2.data.haarcascades + "haarcascade_eye.xml"
-    )
+    eye_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_eye.xml")
 
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     faces = face_cascade.detectMultiScale(gray, 1.05, 6, minSize=(80, 80))
@@ -509,7 +539,9 @@ def _check_pose_haar_fallback(img: np.ndarray) -> dict:
 
     left_space = le_cx
     right_space = 1.0 - re_cx
-    symmetry_ratio = min(left_space, right_space) / (max(left_space, right_space) + 1e-5)
+    symmetry_ratio = min(left_space, right_space) / (
+        max(left_space, right_space) + 1e-5
+    )
 
     issues = []
     if yaw_deviation > 0.12:
@@ -526,11 +558,7 @@ def _check_pose_haar_fallback(img: np.ndarray) -> dict:
     if not issues:
         return {"status": "PASS", "issues": []}
     else:
-        severity = (
-            "REJECT"
-            if yaw_deviation > 0.2 or abs(roll_angle) > 25
-            else "FLAG"
-        )
+        severity = "REJECT" if yaw_deviation > 0.2 or abs(roll_angle) > 25 else "FLAG"
         return {"status": severity, "issues": issues}
 
 

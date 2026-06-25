@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, model_validator
 #  Enums
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class AttendanceStatusEnum(str, Enum):
     present = "present"
     absent = "absent"
@@ -95,6 +96,7 @@ class MOOCCompletionStatus(str, Enum):
 #  Attendance Marking
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class AttendanceMarkItem(BaseModel):
     student_id: str
     status: AttendanceStatusEnum = AttendanceStatusEnum.present
@@ -142,6 +144,7 @@ class AttendanceRecordOut(BaseModel):
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Attendance Calculation / Summary
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class SessionTypeBreakdown(BaseModel):
     total: int = 0
@@ -249,6 +252,7 @@ ExamEligibilityResponse.model_rebuild()
 #  OD Requests
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class ODRequestCreate(BaseModel):
     student_id: str
     session_ids: list[UUID] = Field(..., min_length=1)
@@ -299,6 +303,7 @@ class ODApprovalRequest(BaseModel):
 #  Condonation Requests
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class CondonationRequestCreate(BaseModel):
     student_id: str
     subject_id: int
@@ -333,6 +338,7 @@ class CondonationDecisionRequest(BaseModel):
 #  Review Cycles
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class ReviewCycleOut(BaseModel):
     id: int
     semester_start: date
@@ -347,6 +353,7 @@ class ReviewCycleOut(BaseModel):
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Notification Log
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class NotificationLogOut(BaseModel):
     id: int
@@ -364,6 +371,7 @@ class NotificationLogOut(BaseModel):
 # ═══════════════════════════════════════════════════════════════════════════════
 #  MOOC / Swayam
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class MOOCEnrollRequest(BaseModel):
     student_id: str
@@ -419,6 +427,7 @@ class MOOCSummaryResponse(BaseModel):
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Report params
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class ReportParams(BaseModel):
     department_code: str

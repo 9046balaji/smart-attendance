@@ -28,21 +28,23 @@ router = APIRouter(tags=["Webhook"])
 
 
 def _build_event_hash(event: AttendanceEventIn) -> str:
-    key = "|".join([
-        event.device_id,
-        event.room_id,
-        event.student_id,
-        event.session_id,
-        event.camera_id or "",
-        f"{float(event.timestamp):.6f}",
-    ])
+    key = "|".join(
+        [
+            event.device_id,
+            event.room_id,
+            event.student_id,
+            event.session_id,
+            event.camera_id or "",
+            f"{float(event.timestamp):.6f}",
+        ]
+    )
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
 @router.post("/api/v1/attendance/event", status_code=201)
 @limiter.limit(settings.RATE_LIMIT_EVENTS)
 async def receive_event(
-    request: Request,          # required by slowapi for rate-limit key extraction
+    request: Request,  # required by slowapi for rate-limit key extraction
     event: AttendanceEventIn,
     edge_key=Depends(verify_edge_api_key),
     db: AsyncSession = Depends(get_db),

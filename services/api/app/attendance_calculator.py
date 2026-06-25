@@ -171,9 +171,15 @@ class AttendanceCalculator:
             subject_id=subject_id,
             subject_code=subject_code,
             subject_name=subject_name,
-            lecture=SessionTypeBreakdown(total=l_total, attended=l_attended, percentage=_pct(l_attended, l_total)),
-            tutorial=SessionTypeBreakdown(total=t_total, attended=t_attended, percentage=_pct(t_attended, t_total)),
-            practical=SessionTypeBreakdown(total=p_total, attended=p_attended, percentage=_pct(p_attended, p_total)),
+            lecture=SessionTypeBreakdown(
+                total=l_total, attended=l_attended, percentage=_pct(l_attended, l_total)
+            ),
+            tutorial=SessionTypeBreakdown(
+                total=t_total, attended=t_attended, percentage=_pct(t_attended, t_total)
+            ),
+            practical=SessionTypeBreakdown(
+                total=p_total, attended=p_attended, percentage=_pct(p_attended, p_total)
+            ),
             total_sessions=total_sessions,
             total_attended=total_attended,
             overall_percentage=raw_percentage,
@@ -256,7 +262,9 @@ class AttendanceCalculator:
         )
         if include_od and od_adjusted > 0 and summary.total_sessions > 0:
             # Keep historical behavior: OD adjustments only influence effective percentage.
-            adjusted = _pct(summary.total_attended + condoned_sessions + od_adjusted, summary.total_sessions)
+            adjusted = _pct(
+                summary.total_attended + condoned_sessions + od_adjusted, summary.total_sessions
+            )
             summary.effective_percentage = adjusted
             if adjusted >= Decimal("75"):
                 summary.eligibility_status = EligibilityStatus.eligible
@@ -314,7 +322,9 @@ class AttendanceCalculator:
             """),
             {"student_id": student_id, "subject_ids": subject_ids},
         )
-        cond_map = {int(r["subject_id"]): int(r["condoned"] or 0) for r in cond_result.mappings().all()}
+        cond_map = {
+            int(r["subject_id"]): int(r["condoned"] or 0) for r in cond_result.mappings().all()
+        }
 
         summaries: list[SubjectAttendanceSummary] = []
         for sid in subject_ids:
@@ -551,26 +561,33 @@ class AttendanceCalculator:
             below_subjects = []
             for s in summaries:
                 if s.effective_percentage < Decimal(str(threshold)):
-                    below_subjects.append(DefaulterSubjectInfo(
-                        subject_code=s.subject_code,
-                        subject_name=s.subject_name,
-                        percentage=s.effective_percentage,
-                    ))
-
-            if below_subjects or overall < Decimal(str(threshold)):
-                defaulters.append(DefaulterRecord(
-                    student_id=stu["id"],
-                    student_name=stu["name"],
-                    section=stu["section"] or "",
-                    subjects=below_subjects if below_subjects else [
+                    below_subjects.append(
                         DefaulterSubjectInfo(
                             subject_code=s.subject_code,
                             subject_name=s.subject_name,
                             percentage=s.effective_percentage,
-                        ) for s in summaries
-                    ],
-                    overall_percentage=overall,
-                ))
+                        )
+                    )
+
+            if below_subjects or overall < Decimal(str(threshold)):
+                defaulters.append(
+                    DefaulterRecord(
+                        student_id=stu["id"],
+                        student_name=stu["name"],
+                        section=stu["section"] or "",
+                        subjects=below_subjects
+                        if below_subjects
+                        else [
+                            DefaulterSubjectInfo(
+                                subject_code=s.subject_code,
+                                subject_name=s.subject_name,
+                                percentage=s.effective_percentage,
+                            )
+                            for s in summaries
+                        ],
+                        overall_percentage=overall,
+                    )
+                )
 
         # Sort by overall ascending
         defaulters.sort(key=lambda d: d.overall_percentage)
@@ -625,7 +642,9 @@ class AttendanceCalculator:
         # Shortfall sessions: how many more sessions needed to reach 75%
         shortfall = 0
         if effective < Decimal("75") and summary.total_sessions > 0:
-            needed = int((Decimal("0.75") * summary.total_sessions).to_integral_value(rounding=ROUND_HALF_UP))
+            needed = int(
+                (Decimal("0.75") * summary.total_sessions).to_integral_value(rounding=ROUND_HALF_UP)
+            )
             shortfall = max(0, needed - summary.total_attended)
 
         return EligibilityResult(

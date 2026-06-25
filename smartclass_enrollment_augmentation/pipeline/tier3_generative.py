@@ -64,12 +64,14 @@ import numpy as np
 
 try:
     import requests as _requests
+
     _REQUESTS_OK = True
 except ImportError:
     _REQUESTS_OK = False
 
 try:
     from PIL import Image as _PIL_Image
+
     _PIL_OK = True
 except ImportError:
     _PIL_OK = False
@@ -81,6 +83,7 @@ logger = logging.getLogger(__name__)
 # ─────────────────────────────────────────────────────────────────────────────
 # CONFIGURATION
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 @dataclass
 class Tier3Config:
@@ -99,17 +102,18 @@ class Tier3Config:
         retry_count:   Number of retries on transient API errors.
         retry_delay_s: Seconds to wait between retries.
     """
-    api_key:        str   = ""
-    num_variants:   int   = 8
-    steps:          int   = 4
-    seed:           int   = 42
-    width:          int   = 512
-    height:         int   = 512
-    mode:           str   = "img2img"   # "img2img" or "t2i"
-    strength:       float = 0.60
-    timeout_s:      int   = 45
-    retry_count:    int   = 2
-    retry_delay_s:  float = 3.0
+
+    api_key: str = ""
+    num_variants: int = 8
+    steps: int = 4
+    seed: int = 42
+    width: int = 512
+    height: int = 512
+    mode: str = "img2img"  # "img2img" or "t2i"
+    strength: float = 0.60
+    timeout_s: int = 45
+    retry_count: int = 2
+    retry_delay_s: float = 3.0
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -123,11 +127,10 @@ class Tier3Config:
 # Selector uses the first num_variants entries — reorder to prioritise.
 
 _VIGNAN_PROMPTS: list[dict] = [
-
     # ── TYPE A: STANDARD CLASSROOM — MORNING WINDOW LIGHT ────────────────────
     # Source: Images 3, 4 (blue-uniform female class + Vignan-logo classroom)
     {
-        "name":   "typeA_morning_frontrow",
+        "name": "typeA_morning_frontrow",
         "prompt": (
             "Indian engineering college student sitting front-row wooden desk, "
             "Vignan University standard classroom, warm morning sunlight from "
@@ -141,11 +144,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "extra limbs, unrealistic proportions, overexposed, washed out"
         ),
     },
-
     # ── TYPE A: STANDARD CLASSROOM — AFTERNOON FLUORESCENT ───────────────────
     # Source: Images 2, 5 (purple-uniform classes with Vignan Pharmacy / Alan Turing mural)
     {
-        "name":   "typeA_afternoon_midrow",
+        "name": "typeA_afternoon_midrow",
         "prompt": (
             "Indian college student seated middle row, standard Vignan University "
             "classroom, individual wooden desk with orange-tan trim, cool fluorescent "
@@ -159,11 +161,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "extra limbs, low quality, unrealistic"
         ),
     },
-
     # ── TYPE A: STANDARD CLASSROOM — TEACHER'S PERSPECTIVE ───────────────────
     # Source: Images 8 (Vignan-logo room, teacher facing students, motivational poster)
     {
-        "name":   "typeA_teacherpov_frontfacing",
+        "name": "typeA_teacherpov_frontfacing",
         "prompt": (
             "Vignan University classroom viewed from teacher's position, "
             "student seated at wooden desk looking attentively toward front, "
@@ -177,11 +178,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "overexposed, multiple faces in frame"
         ),
     },
-
     # ── TYPE A: BACK-ROW DISTANCE SIMULATION ─────────────────────────────────
     # Source: Images 3, 4 (wide shots showing back rows with smaller faces)
     {
-        "name":   "typeA_backrow_distance",
+        "name": "typeA_backrow_distance",
         "prompt": (
             "Indian student sitting back row Vignan University classroom, "
             "face appears moderately small due to camera distance, "
@@ -195,11 +195,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "extremely small face, face unrecognisable"
         ),
     },
-
     # ── TYPE B: TIERED SEMINAR HALL — ELEVATED CAMERA ────────────────────────
     # Source: Images 1, 9, 11 (stepped bench rows, large auditorium-style halls)
     {
-        "name":   "typeB_seminar_elevated",
+        "name": "typeB_seminar_elevated",
         "prompt": (
             "Indian college student seated in tiered wooden bench row, "
             "Vignan University large seminar hall, stepped seating with "
@@ -214,11 +213,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "unrealistic, extra people clearly visible behind"
         ),
     },
-
     # ── TYPE B: TIERED HALL — DIVERSE STUDENTS VISIBLE BEHIND ────────────────
     # Source: Images 7, 10 (diverse group, mixed casual + uniform, international students)
     {
-        "name":   "typeB_diverse_midrow",
+        "name": "typeB_diverse_midrow",
         "prompt": (
             "Student sitting in middle row Vignan University seminar hall, "
             "tiered bench seating, light wooden bench with back divider, "
@@ -232,11 +230,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "other people's faces in sharp focus"
         ),
     },
-
     # ── TYPE B: LARGE AUDITORIUM — FRONT ROW WITH PITCH ANGLE ────────────────
     # Source: Images 9, 11 (very large 100+ capacity halls, CCTV high-mount angle)
     {
-        "name":   "typeB_auditorium_highangle",
+        "name": "typeB_auditorium_highangle",
         "prompt": (
             "Indian college student in large Vignan University lecture hall, "
             "100-seat auditorium with tiered wooden bench rows, "
@@ -251,11 +248,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "watermark, deformed, unrealistic"
         ),
     },
-
     # ── TYPE C: SMALL TUTORIAL ROOM — SMART TV / PROJECTOR ───────────────────
     # Source: Image 6 (small group, smart TV screen, teacher in purple kurta)
     {
-        "name":   "typeC_tutorial_smarttv",
+        "name": "typeC_tutorial_smarttv",
         "prompt": (
             "Student in small Vignan University tutorial room, "
             "light wooden desk, smart TV projector screen glowing at front, "
@@ -270,11 +266,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "overexposed screen, unrealistic"
         ),
     },
-
     # ── TYPE D: DARK-DESK MODERN CLASSROOM ───────────────────────────────────
     # Source: Images 13, 14 (maroon-brown desks, individual chairs, smart screen)
     {
-        "name":   "typeD_modern_darkdesk",
+        "name": "typeD_modern_darkdesk",
         "prompt": (
             "Indian student seated at dark maroon-brown wooden desk "
             "with individual chair, modern Vignan University classroom, "
@@ -288,11 +283,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "extra furniture floating"
         ),
     },
-
     # ── CROSS-ROOM: SIDE-PROFILE / SLIGHT YAW — LOOKING AT NEIGHBOUR ─────────
     # Observed in almost every image — students turn their heads during class
     {
-        "name":   "crossroom_sideglance",
+        "name": "crossroom_sideglance",
         "prompt": (
             "Vignan University student casually turning head to look sideways "
             "at neighbouring student in classroom, natural 20-degree head yaw, "
@@ -306,11 +300,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "extreme profile, face fully sideways"
         ),
     },
-
     # ── EXTRA: GLASSES VARIANT (25% of female students, ~10% male) ───────────
     # Source: Images 3, 7, 10 (clearly visible glasses on multiple students)
     {
-        "name":   "glasses_fluorescent",
+        "name": "glasses_fluorescent",
         "prompt": (
             "Indian college student wearing glasses, seated in Vignan University "
             "classroom, overhead fluorescent lighting creating slight glare on "
@@ -323,11 +316,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "anime, heavy glare blocking entire face"
         ),
     },
-
     # ── EXTRA: MORNING GLARE — ONE SIDE OVEREXPOSED ──────────────────────────
     # Source: Images 3, 4 (east-facing rooms, strong morning sun from left windows)
     {
-        "name":   "typeA_morning_glare",
+        "name": "typeA_morning_glare",
         "prompt": (
             "Indian student in Vignan classroom during morning session, "
             "strong sunlight through left-side windows partially overexposing "
@@ -341,11 +333,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "unrealistic, face unrecognisable"
         ),
     },
-
     # ── EXTRA: WRITING / LOOKING DOWN — COMMON IN ALL ROOM TYPES ────────────
     # Observed in images 3, 7, 8, 10 — students looking down at notebooks
     {
-        "name":   "writing_lookingdown",
+        "name": "writing_lookingdown",
         "prompt": (
             "Indian college student looking down at notebook writing, "
             "Vignan University classroom, face at mild downward pitch 10-15 degrees, "
@@ -359,11 +350,10 @@ _VIGNAN_PROMPTS: list[dict] = [
             "face completely hidden, unrealistic, anime"
         ),
     },
-
     # ── EXTRA: PHONE / WATER BOTTLE ON DESK ──────────────────────────────────
     # Source: Images 7, 9, 10 — water bottles on almost every desk
     {
-        "name":   "typeB_casual_waterbottle",
+        "name": "typeB_casual_waterbottle",
         "prompt": (
             "Student at Vignan University tiered seminar bench, "
             "steel water bottle and notebook on desk, casual relaxed posture, "
@@ -386,8 +376,10 @@ _VIGNAN_PROMPTS: list[dict] = [
 # NVIDIA API ENDPOINTS
 # ─────────────────────────────────────────────────────────────────────────────
 
-_ENDPOINT_T2I     = "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b"
-_ENDPOINT_IMG2IMG = "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b"
+_ENDPOINT_T2I = "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b"
+_ENDPOINT_IMG2IMG = (
+    "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b"
+)
 # Note: NVIDIA's FLUX.2 endpoint accepts optional `image` + `strength` params.
 # When `image` is supplied it becomes img2img mode automatically.
 
@@ -395,6 +387,7 @@ _ENDPOINT_IMG2IMG = "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2
 # ─────────────────────────────────────────────────────────────────────────────
 # MAIN CLASS
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 class Tier3GenerativeAugmentor:
     """Tier-3 generative augmentation using FLUX.2-klein-4B via NVIDIA API.
@@ -419,13 +412,9 @@ class Tier3GenerativeAugmentor:
             ValueError:  If no API key is found.
         """
         if not _REQUESTS_OK:
-            raise ImportError(
-                "Tier-3 requires 'requests': pip install requests"
-            )
+            raise ImportError("Tier-3 requires 'requests': pip install requests")
         if not _PIL_OK:
-            raise ImportError(
-                "Tier-3 requires 'Pillow': pip install Pillow"
-            )
+            raise ImportError("Tier-3 requires 'Pillow': pip install Pillow")
 
         self.cfg = config or Tier3Config()
 
@@ -460,14 +449,16 @@ class Tier3GenerativeAugmentor:
         # Build request headers (constant across all calls)
         self._headers = {
             "Authorization": f"Bearer {self.cfg.api_key}",
-            "Content-Type":  "application/json",
-            "Accept":        "application/json",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
         }
 
         logger.info(
             "Tier-3 (FLUX.2-klein-4B) ready: %d Vignan prompts, "
             "mode=%s, strength=%.2f",
-            len(self._prompts), self.cfg.mode, self.cfg.strength,
+            len(self._prompts),
+            self.cfg.mode,
+            self.cfg.strength,
         )
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -522,10 +513,13 @@ class Tier3GenerativeAugmentor:
             except Exception as e:
                 logger.warning(
                     "FLUX.2 variant '%s' failed: %s — skipping",
-                    prompt_data["name"], e,
+                    prompt_data["name"],
+                    e,
                 )
 
-        logger.debug("Tier-3 generated %d / %d variants", len(variants), len(self._prompts))
+        logger.debug(
+            "Tier-3 generated %d / %d variants", len(variants), len(self._prompts)
+        )
         return variants
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -534,10 +528,10 @@ class Tier3GenerativeAugmentor:
 
     def _call_api(
         self,
-        prompt:          str,
+        prompt: str,
         negative_prompt: str,
-        seed:            int,
-        face_b64:        str | None = None,
+        seed: int,
+        face_b64: str | None = None,
     ) -> np.ndarray | None:
         """Call the NVIDIA FLUX.2-klein-4B API endpoint.
 
@@ -554,11 +548,11 @@ class Tier3GenerativeAugmentor:
             112x112 BGR uint8 numpy array, or None on failure.
         """
         payload: dict = {
-            "prompt":  prompt,
-            "steps":   self.cfg.steps,
-            "seed":    seed,
-            "width":   self.cfg.width,
-            "height":  self.cfg.height,
+            "prompt": prompt,
+            "steps": self.cfg.steps,
+            "seed": seed,
+            "width": self.cfg.width,
+            "height": self.cfg.height,
         }
 
         # Current NVIDIA hosted FLUX endpoint does not accept negative_prompt,
@@ -590,7 +584,8 @@ class Tier3GenerativeAugmentor:
                 if response.status_code in (429, 500, 502, 503, 504):
                     logger.debug(
                         "FLUX API transient error %d (attempt %d/%d): %s",
-                        response.status_code, attempt + 1,
+                        response.status_code,
+                        attempt + 1,
                         self.cfg.retry_count + 1,
                         response.text[:200],
                     )
@@ -601,7 +596,8 @@ class Tier3GenerativeAugmentor:
                 # Non-retryable error
                 logger.error(
                     "FLUX API non-retryable error %d: %s",
-                    response.status_code, response.text[:300],
+                    response.status_code,
+                    response.text[:300],
                 )
                 return None
 
@@ -618,7 +614,9 @@ class Tier3GenerativeAugmentor:
                     time.sleep(self.cfg.retry_delay_s)
 
         if last_error:
-            logger.error("FLUX API failed after %d retries: %s", self.cfg.retry_count, last_error)
+            logger.error(
+                "FLUX API failed after %d retries: %s", self.cfg.retry_count, last_error
+            )
         return None
 
     def _decode_response(self, data: dict) -> np.ndarray | None:
@@ -651,9 +649,9 @@ class Tier3GenerativeAugmentor:
 
         try:
             img_bytes = base64.b64decode(b64_str)
-            pil_img   = _PIL_Image.open(BytesIO(img_bytes)).convert("RGB")
-            img_np    = np.array(pil_img, dtype=np.uint8)
-            img_bgr   = cv2.cvtColor(img_np, cv2.COLOR_RGB2BGR)
+            pil_img = _PIL_Image.open(BytesIO(img_bytes)).convert("RGB")
+            img_np = np.array(pil_img, dtype=np.uint8)
+            img_bgr = cv2.cvtColor(img_np, cv2.COLOR_RGB2BGR)
 
             # Resize from API output (512x512) to pipeline canonical size (112x112)
             img_112 = cv2.resize(img_bgr, (112, 112), interpolation=cv2.INTER_AREA)
@@ -724,6 +722,7 @@ class Tier3GenerativeAugmentor:
 
 if __name__ == "__main__":
     import sys
+
     logging.basicConfig(level=logging.DEBUG)
 
     key = os.getenv("NVIDIA_API_KEY", "")
@@ -733,7 +732,7 @@ if __name__ == "__main__":
 
     cfg = Tier3Config(
         api_key=key,
-        num_variants=2,    # Test with 2 variants to keep cost low
+        num_variants=2,  # Test with 2 variants to keep cost low
         mode="img2img",
         strength=0.60,
     )

@@ -4,6 +4,7 @@ Revision ID: 0003_fix_day_of_week
 Revises: 0002_phase2_attendance
 Create Date: 2026-03-21
 """
+
 from collections.abc import Sequence
 
 from alembic import op

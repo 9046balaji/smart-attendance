@@ -9,14 +9,16 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 # ── Attendance Event ─────────────────────────────────────────────────────────
 
+
 class AttendanceEventIn(BaseModel):
     """Payload POSTed by the edge EventSender."""
+
     device_id: str
     room_id: str
     student_id: str
     student_name: str | None = None
     confidence: float
-    timestamp: float          # Unix epoch
+    timestamp: float  # Unix epoch
     session_id: str
     camera_id: str
     event_hash: str | None = None
@@ -29,7 +31,7 @@ class AttendanceEventOut(BaseModel):
     device_id: str
     room_id: str
     student_id: str
-    student_name: str         # joined from students table
+    student_name: str  # joined from students table
     session_id: str
     confidence: float | None = None
     camera_id: str | None = None
@@ -37,6 +39,7 @@ class AttendanceEventOut(BaseModel):
 
 
 # ── Sessions ─────────────────────────────────────────────────────────────────
+
 
 class SessionCreateIn(BaseModel):
     room_id: str
@@ -56,9 +59,10 @@ class SessionOut(BaseModel):
 
 # ── Manual Override ──────────────────────────────────────────────────────────
 
+
 class AttendanceOverrideIn(BaseModel):
     student_id: str
-    session_id: str           # UUID of the session
+    session_id: str  # UUID of the session
     status: str = Field(pattern=r"^(present|absent)$")
     reason: str | None = Field(None, max_length=200)
 
@@ -74,6 +78,7 @@ class AttendanceOverrideOut(BaseModel):
 
 # ── Students ─────────────────────────────────────────────────────────────────
 
+
 class StudentOut(BaseModel):
     id: str
     name: str
@@ -83,6 +88,7 @@ class StudentOut(BaseModel):
 
 
 # ── Edge Devices ─────────────────────────────────────────────────────────────
+
 
 class DeviceOut(BaseModel):
     device_id: str
@@ -94,6 +100,7 @@ class DeviceOut(BaseModel):
 
 
 # ── Dashboard ────────────────────────────────────────────────────────────────
+
 
 class DashboardStats(BaseModel):
     present_today: int
@@ -108,15 +115,17 @@ class DashboardStats(BaseModel):
 
 # ── Timetable (Doc 07) ──────────────────────────────────────────────────────
 
+
 class TimetableSlotCreate(BaseModel):
     """One period entry parsed from the timetable XLSX."""
+
     department: str
     year: int
     section: str
-    day_of_week: int           # 0=Mon … 5=Sat
-    period: int                # 1-8
-    start_time: str            # "HH:MM"
-    end_time: str              # "HH:MM"
+    day_of_week: int  # 0=Mon … 5=Sat
+    period: int  # 1-8
+    start_time: str  # "HH:MM"
+    end_time: str  # "HH:MM"
     subject_code: str | None = None
     subject_name: str
     room_id: str | None = None
@@ -127,6 +136,7 @@ class TimetableSlotCreate(BaseModel):
 
 class TimetableSlotOut(TimetableSlotCreate):
     """Timetable slot as returned from the database."""
+
     id: int
 
 
@@ -145,13 +155,15 @@ class TodayScheduleSlot(BaseModel):
     room_id: str | None = None
     faculty: str | None = None
     session_id: str | None = None
-    session_status: str | None = None   # "active" | "ended" | "pending"
+    session_status: str | None = None  # "active" | "ended" | "pending"
 
 
 # ── Student Enrollment (Doc 08) ─────────────────────────────────────────────
 
+
 class StudentImport(BaseModel):
     """Single student record parsed from XLSX or CSV import."""
+
     id: str
     name: str
     department: str | None = None
@@ -161,6 +173,7 @@ class StudentImport(BaseModel):
 
 class StudentImportResponse(BaseModel):
     """Response from bulk student import endpoint."""
+
     status: str
     total_processed: int
     inserted: int
@@ -172,6 +185,7 @@ class StudentImportResponse(BaseModel):
 
 class StudentOutEnhanced(BaseModel):
     """Enhanced student record with face-enrollment status."""
+
     id: str
     name: str
     department: str | None = None
@@ -186,6 +200,7 @@ class StudentOutEnhanced(BaseModel):
 
 class StudentStats(BaseModel):
     """Aggregate enrollment statistics."""
+
     total_students: int
     with_face_enrolled: int
     without_face_enrolled: int
@@ -196,6 +211,7 @@ class StudentStats(BaseModel):
 
 class FaceEnrollResponse(BaseModel):
     """Response from single-student face enrollment."""
+
     student_id: str
     photo_path: str
     embedding_dim: int
@@ -226,8 +242,10 @@ class SyncSessionsResponse(BaseModel):
 
 # ── Attendance Summary (Doc 09) ──────────────────────────────────────────────
 
+
 class SubjectAttendance(BaseModel):
     """Attendance counts for one student in one subject."""
+
     attended: int
     conducted: int
     percentage: float
@@ -235,6 +253,7 @@ class SubjectAttendance(BaseModel):
 
 class StudentSummary(BaseModel):
     """One student's complete attendance breakdown."""
+
     id: str
     name: str
     subjects: dict[str, SubjectAttendance]
@@ -243,6 +262,7 @@ class StudentSummary(BaseModel):
 
 class SubjectInfo(BaseModel):
     """Metadata for a subject appearing in the summary."""
+
     code: str
     name: str
     total_sessions: int
@@ -250,6 +270,7 @@ class SubjectInfo(BaseModel):
 
 class AttendanceSummaryResponse(BaseModel):
     """Full section attendance summary returned by the summary endpoint."""
+
     department: str
     year: int
     section: str
@@ -264,6 +285,7 @@ class AttendanceSummaryResponse(BaseModel):
 
 class AttendanceAlert(BaseModel):
     """A single student flagged for low attendance."""
+
     student_id: str
     student_name: str
     department: str
@@ -275,12 +297,14 @@ class AttendanceAlert(BaseModel):
 
 class AttendanceAlertResponse(BaseModel):
     """Response for the low-attendance alerts endpoint."""
+
     threshold: float
     total_alerts: int
     alerts: list[AttendanceAlert]
 
 
 # ── Authentication & Users (Doc 10) ─────────────────────────────────────────
+
 
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=50, pattern=r"^[a-zA-Z0-9_]+$")

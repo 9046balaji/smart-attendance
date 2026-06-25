@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 # EMBEDDING BACKEND ABSTRACTION
 # =============================================================================
 
+
 class EmbeddingBackend(abc.ABC):
     """Abstract base class for face embedding extraction backends.
 
@@ -154,9 +155,7 @@ class MobileFaceNetBackend(EmbeddingBackend):
             )
 
         if face.dtype != np.uint8:
-            raise ValueError(
-                f"Expected uint8 dtype, got {face.dtype}"
-            )
+            raise ValueError(f"Expected uint8 dtype, got {face.dtype}")
 
         # Preprocess: BGR→RGB, normalize to [-1, 1], HWC→CHW, add batch dim
         img = cv2.cvtColor(face, cv2.COLOR_BGR2RGB)
@@ -171,7 +170,11 @@ class MobileFaceNetBackend(EmbeddingBackend):
         # Model may have dynamic batch dim (None or -1)
         if len(expected) == 4:
             for i in range(1, 4):
-                if expected[i] is not None and expected[i] > 0 and expected[i] != actual[i]:
+                if (
+                    expected[i] is not None
+                    and expected[i] > 0
+                    and expected[i] != actual[i]
+                ):
                     raise ValueError(
                         f"Input tensor shape mismatch at dim {i}: "
                         f"expected {expected}, got {actual}"
@@ -193,6 +196,7 @@ class MobileFaceNetBackend(EmbeddingBackend):
 # =============================================================================
 # FUTURE BACKEND STUBS
 # =============================================================================
+
 
 class AdaFaceBackend(EmbeddingBackend):
     """AdaFace ONNX backend for enrollment-side identity validation.
@@ -294,6 +298,7 @@ def create_embedding_backend(
 # IDENTITY VALIDATOR (preserved public interface)
 # =============================================================================
 
+
 class IdentityValidator:
     """Validates identity preservation of augmented face images.
 
@@ -339,7 +344,8 @@ class IdentityValidator:
 
         logger.info(
             "IdentityValidator initialized: backend=%s, threshold=%.2f",
-            backend_name, threshold,
+            backend_name,
+            threshold,
         )
 
     @property
@@ -387,7 +393,9 @@ class IdentityValidator:
         self,
         source_embedding: np.ndarray,
         candidates: list[tuple[str, np.ndarray]],
-    ) -> tuple[list[tuple[str, np.ndarray, float]], list[tuple[str, np.ndarray, float]]]:
+    ) -> tuple[
+        list[tuple[str, np.ndarray, float]], list[tuple[str, np.ndarray, float]]
+    ]:
         """Validate a batch of candidate images against the source identity.
 
         Args:

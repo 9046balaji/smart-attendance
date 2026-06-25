@@ -138,37 +138,53 @@ class CameraPipeline:
         self._accept_threshold = float(
             recognition_cfg.get(
                 "accept_threshold",
-                recognition_cfg.get("primary_threshold", recognition_cfg.get("cosine_threshold", 0.65)),
+                recognition_cfg.get(
+                    "primary_threshold", recognition_cfg.get("cosine_threshold", 0.65)
+                ),
             )
         )
         self._margin_threshold = float(recognition_cfg.get("margin_threshold", 0.08))
 
         # Quality scoring config
         self._quality_enabled = bool(pipeline_cfg.get("quality_scoring_enabled", False))
-        self._quality_scorer = FaceQualityScorer(
-            min_reject=float(pipeline_cfg.get("quality_min_reject", 0.25)),
-            min_preferred=float(pipeline_cfg.get("quality_min_preferred", 0.50)),
-            min_face_px=int(pipeline_cfg.get("min_face_pixels", 24)),
-        ) if self._quality_enabled else None
-        
+        self._quality_scorer = (
+            FaceQualityScorer(
+                min_reject=float(pipeline_cfg.get("quality_min_reject", 0.25)),
+                min_preferred=float(pipeline_cfg.get("quality_min_preferred", 0.50)),
+                min_face_px=int(pipeline_cfg.get("min_face_pixels", 24)),
+            )
+            if self._quality_enabled
+            else None
+        )
+
         # Anti-Spoofing Liveness
         self._liveness = TemporalLivenessChecker(min_frames=5, min_motion_variance=1.5)
 
         # Temporal aggregation config
         self._temporal_enabled = bool(pipeline_cfg.get("temporal_aggregation_enabled", False))
-        self._candidate_accept_threshold = float(pipeline_cfg.get("candidate_accept_threshold", 0.45))
-        self._candidate_margin_threshold = float(pipeline_cfg.get("candidate_margin_threshold", 0.04))
+        self._candidate_accept_threshold = float(
+            pipeline_cfg.get("candidate_accept_threshold", 0.45)
+        )
+        self._candidate_margin_threshold = float(
+            pipeline_cfg.get("candidate_margin_threshold", 0.04)
+        )
         self._min_confirm_frames = int(pipeline_cfg.get("min_confirm_frames", 3))
-        self._final_similarity_threshold = float(pipeline_cfg.get("final_similarity_threshold", 0.55))
+        self._final_similarity_threshold = float(
+            pipeline_cfg.get("final_similarity_threshold", 0.55)
+        )
         self._final_margin_threshold = float(pipeline_cfg.get("final_margin_threshold", 0.05))
         self._id_stability_ratio = float(pipeline_cfg.get("id_stability_ratio", 0.70))
 
         # Review queue config
         self._review_enabled = bool(pipeline_cfg.get("review_queue_enabled", False))
-        self._review_queue = ReviewQueue(
-            similarity_low=float(pipeline_cfg.get("review_similarity_low", 0.40)),
-            similarity_high=float(pipeline_cfg.get("review_similarity_high", 0.55)),
-        ) if self._review_enabled else None
+        self._review_queue = (
+            ReviewQueue(
+                similarity_low=float(pipeline_cfg.get("review_similarity_low", 0.40)),
+                similarity_high=float(pipeline_cfg.get("review_similarity_high", 0.55)),
+            )
+            if self._review_enabled
+            else None
+        )
 
         self._tracker = ByteTracker()
         self._identity_engine = IdentityEvidenceEngine(max_evidence_age=5.0, cleanup_interval=5.0)
@@ -223,12 +239,17 @@ class CameraPipeline:
             t_det = time.time()
             if self._multi_scale_enabled:
                 detections = self._detector.detect_multiscale(
-                    frame.image, self._conf_threshold, self._nms_threshold,
-                    scales=self._det_scales, tile_size=self._tile_size,
+                    frame.image,
+                    self._conf_threshold,
+                    self._nms_threshold,
+                    scales=self._det_scales,
+                    tile_size=self._tile_size,
                     tile_overlap=self._tile_overlap,
                 )
             else:
-                detections = self._detector.detect(frame.image, self._conf_threshold, self._nms_threshold)
+                detections = self._detector.detect(
+                    frame.image, self._conf_threshold, self._nms_threshold
+                )
             detect_ms = (time.time() - t_det) * 1000.0
             num_detected = len(detections)
             tracks = self._tracker.update(detections)
@@ -237,10 +258,7 @@ class CameraPipeline:
 
         if self._frame_num % max(1, recognize_every) == 0 and session:
             # Get tracks that need recognition (not yet confirmed)
-            unrecognized = [
-                t for t in self._tracker.get_unrecognized()
-                if not t.temporal_confirmed
-            ]
+            unrecognized = [t for t in self._tracker.get_unrecognized() if not t.temporal_confirmed]
             candidate_tracks = []
             aligned_faces = []
             quality_scores = []
@@ -250,7 +268,7 @@ class CameraPipeline:
                     continue
                 if not self._is_track_geometry_valid(track):
                     continue
-                
+
                 # Zero-Shot Liveness Gate (Anti-Spoofing)
                 liveness_res = self._liveness.verify_liveness(track.bbox_history)
                 if not liveness_res.is_live:
@@ -261,7 +279,9 @@ class CameraPipeline:
                     else:
                         logger.debug(
                             "[%s] Liveness reject track=%d reason=%s",
-                            self._camera_id, track.track_id, liveness_res.reason
+                            self._camera_id,
+                            track.track_id,
+                            liveness_res.reason,
                         )
                         # Issue #15: Record failure. If it hits max retries, the track is dropped.
                         track.failed_attempts += 1
@@ -291,8 +311,10 @@ class CameraPipeline:
                             if qr.rejected:
                                 logger.debug(
                                     "[%s] quality reject track=%d reason=%s score=%.3f",
-                                    self._camera_id, track.track_id,
-                                    qr.reject_reason, qr.quality_score,
+                                    self._camera_id,
+                                    track.track_id,
+                                    qr.reject_reason,
+                                    qr.quality_score,
                                 )
                                 track.failed_attempts += 1
                                 continue
@@ -313,21 +335,27 @@ class CameraPipeline:
 
             if aligned_faces:
                 t_rec = time.time()
-                
+
                 # Use Ensemble subsystem natively if provided
-                if hasattr(self._recognizer, 'process_batch'):
+                if hasattr(self._recognizer, "process_batch"):
                     face_bbox_kps_batch = [(track.kps, track.bbox) for track in candidate_tracks]
-                    batch_results = self._recognizer.process_batch(aligned_faces, self._accept_threshold, face_bbox_kps_batch, top_k=5)
+                    batch_results = self._recognizer.process_batch(
+                        aligned_faces, self._accept_threshold, face_bbox_kps_batch, top_k=5
+                    )
                 else:
                     embeddings = self._recognizer.get_embeddings_batch(aligned_faces)
                     batch_results = self._faiss.search_batch(embeddings, top_k=5)
-                    
+
                 recog_ms = (time.time() - t_rec) * 1000.0
 
                 # Issue #1 defensive check: ensure alignment prior to zipping
-                assert len(candidate_tracks) == len(batch_results), "Track and batch result lengths diverged"
+                assert len(candidate_tracks) == len(batch_results), (
+                    "Track and batch result lengths diverged"
+                )
 
-                for i, (track, result) in enumerate(zip(candidate_tracks, batch_results, strict=False)):
+                for i, (track, result) in enumerate(
+                    zip(candidate_tracks, batch_results, strict=False)
+                ):
                     track.last_attempt_ts = now
                     if not result.candidates:
                         track.failed_attempts += 1
@@ -349,7 +377,9 @@ class CameraPipeline:
                         )
 
                     # Add evidence to global identity pool
-                    self._identity_engine.add_evidence(result.candidates, track.track_id, track.bbox)
+                    self._identity_engine.add_evidence(
+                        result.candidates, track.track_id, track.bbox
+                    )
 
             # Evaluate global identity pool
             confirmed_identities = self._identity_engine.evaluate()
@@ -367,7 +397,9 @@ class CameraPipeline:
                 if not clock_valid:
                     logger.warning(
                         "[%s] dropping event due to invalid clock student=%s ts=%.2f",
-                        self._camera_id, sid, emit_ts,
+                        self._camera_id,
+                        sid,
+                        emit_ts,
                     )
                     continue
 
@@ -395,7 +427,11 @@ class CameraPipeline:
 
                 logger.info(
                     "[%s] GLOBAL FUSION ID CONFIRMED: %s conf=%.3f count=%d session=%s",
-                    self._camera_id, sid, avg_sim, count, session["id"],
+                    self._camera_id,
+                    sid,
+                    avg_sim,
+                    count,
+                    session["id"],
                 )
 
         if num_detected > 0 or num_recognized > 0 or len(tracks) > 0:
@@ -462,9 +498,7 @@ class CameraPipeline:
             nose_mid_x_ratio = abs(float(nose[0]) - eyes_mid_x) / width
 
             return (
-                0.18 <= eye_dx_ratio <= 0.60
-                and eye_dy_ratio <= 0.12
-                and nose_mid_x_ratio <= 0.18
+                0.18 <= eye_dx_ratio <= 0.60 and eye_dy_ratio <= 0.12 and nose_mid_x_ratio <= 0.18
             )
         except Exception:
             return False
@@ -556,7 +590,8 @@ class EdgePipeline:
             self._cfg["faiss"]["index_path"],
             self._cfg["faiss"]["student_map_path"],
             self._cfg["models"]["recognition"].get(
-                "primary_threshold", self._cfg["models"]["recognition"].get("cosine_threshold", 0.65)
+                "primary_threshold",
+                self._cfg["models"]["recognition"].get("cosine_threshold", 0.65),
             ),
             expected_model=os.path.basename(self._cfg["models"]["recognition"]["path"]),
             expected_embedding_dim=self._cfg["models"]["recognition"].get("embedding_dim", 512),
@@ -689,7 +724,7 @@ class EdgePipeline:
         logger.info("Shutdown signal received (%d).", signum)
         self._running = False
         # Issue #16: Wire sender context manager closure into shutdown path
-        if hasattr(self, '_sender') and self._sender is not None:
+        if hasattr(self, "_sender") and self._sender is not None:
             self._sender.close()
 
     @staticmethod

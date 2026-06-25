@@ -15,23 +15,23 @@ logger = logging.getLogger(__name__)
 
 class AuditLogReader:
     """Reads and analyzes DPDP-compliant audit logs."""
-    
+
     def __init__(self, audit_log_path: str):
         """Initialize reader for an audit log file.
-        
+
         Args:
             audit_log_path: Path to the .jsonl audit log file.
         """
         self.log_path = audit_log_path
         self._events = []
         self._load_events()
-    
+
     def _load_events(self) -> None:
         """Load all events from the audit log."""
         if not os.path.exists(self.log_path):
             logger.warning("Audit log not found: %s", self.log_path)
             return
-        
+
         try:
             with open(self.log_path, encoding="utf-8") as f:
                 for raw_line in f:
@@ -45,32 +45,32 @@ class AuditLogReader:
                         logger.warning("Failed to parse audit log line: %s", e)
         except OSError as e:
             logger.error("Failed to read audit log: %s", e)
-    
+
     def get_all_events(self) -> list[dict]:
         """Return all events."""
         return self._events.copy()
-    
+
     def get_events_by_type(self, event_type: str) -> list[dict]:
         """Filter events by type.
-        
+
         Args:
             event_type: Event type (e.g., 'enrollment_complete', 'batch_summary')
-        
+
         Returns:
             List of matching events.
         """
         return [e for e in self._events if e.get("event") == event_type]
-    
+
     def get_enrollment_events(self) -> list[dict]:
         """Return all enrollment events (start, complete, failed)."""
         types = ["enrollment_start", "enrollment_complete", "enrollment_failed"]
         return [e for e in self._events if e.get("event") in types]
-    
+
     def get_batch_summary(self) -> dict | None:
         """Return the batch summary event, if any."""
         events = self.get_events_by_type("batch_summary")
         return events[-1] if events else None
-    
+
     def count_events_by_type(self) -> dict[str, int]:
         """Return a count of events by type."""
         counts = {}
@@ -78,18 +78,18 @@ class AuditLogReader:
             event_type = event.get("event", "unknown")
             counts[event_type] = counts.get(event_type, 0) + 1
         return counts
-    
+
     def get_events_in_date_range(
         self,
         start_date: datetime,
         end_date: datetime,
     ) -> list[dict]:
         """Filter events by timestamp range.
-        
+
         Args:
             start_date: Start of range (UTC)
             end_date: End of range (UTC)
-        
+
         Returns:
             List of events within the range.
         """
@@ -107,24 +107,24 @@ class AuditLogReader:
 
 class MetricsAggregator:
     """Aggregates metrics from multiple batch reports."""
-    
+
     def __init__(self):
         self.batch_reports: list[dict] = []
-    
+
     def add_batch_report(self, report: dict) -> None:
         """Add a batch metrics report."""
         self.batch_reports.append(report)
-    
+
     def load_batch_reports_from_dir(self, reports_dir: str) -> None:
         """Load all JSON report files from a directory.
-        
+
         Args:
             reports_dir: Directory containing JSON batch reports.
         """
         if not os.path.isdir(reports_dir):
             logger.warning("Reports directory not found: %s", reports_dir)
             return
-        
+
         for filename in os.listdir(reports_dir):
             if filename.endswith(".json"):
                 filepath = os.path.join(reports_dir, filename)
@@ -134,53 +134,49 @@ class MetricsAggregator:
                         self.add_batch_report(report)
                 except (OSError, json.JSONDecodeError) as e:
                     logger.warning("Failed to load report %s: %s", filename, e)
-    
+
     def compute_statistics(self) -> dict:
         """Compute aggregate statistics across all batches.
-        
+
         Returns:
             Dict with summary statistics.
         """
         if not self.batch_reports:
             return {}
-        
+
         # Extract metrics from all batches
         enrollment_rates = [
-            r.get("enrollment", {}).get("success_rate", 0)
-            for r in self.batch_reports
+            r.get("enrollment", {}).get("success_rate", 0) for r in self.batch_reports
         ]
         variant_rates = [
-            r.get("variants", {}).get("acceptance_rate", 0)
-            for r in self.batch_reports
+            r.get("variants", {}).get("acceptance_rate", 0) for r in self.batch_reports
         ]
-        durations = [
-            r.get("total_duration_seconds", 0)
-            for r in self.batch_reports
-        ]
+        durations = [r.get("total_duration_seconds", 0) for r in self.batch_reports]
         total_students = sum(
-            r.get("enrollment", {}).get("total_students", 0)
-            for r in self.batch_reports
+            r.get("enrollment", {}).get("total_students", 0) for r in self.batch_reports
         )
         successful_enrollments = sum(
             r.get("enrollment", {}).get("successfully_enrolled", 0)
             for r in self.batch_reports
         )
-        
+
         def mean(values):
             return sum(values) / len(values) if values else 0.0
-        
+
         def percentile(values, p):
             if not values:
                 return 0.0
             sorted_vals = sorted(values)
             idx = int((p / 100.0) * len(sorted_vals))
             return sorted_vals[min(idx, len(sorted_vals) - 1)]
-        
+
         return {
             "num_batches": len(self.batch_reports),
             "total_students": total_students,
             "total_successful_enrollments": successful_enrollments,
-            "enrollment_success_rate": successful_enrollments / total_students if total_students > 0 else 0.0,
+            "enrollment_success_rate": (
+                successful_enrollments / total_students if total_students > 0 else 0.0
+            ),
             "enrollment_rate_stats": {
                 "min": min(enrollment_rates) if enrollment_rates else 0.0,
                 "max": max(enrollment_rates) if enrollment_rates else 0.0,
@@ -202,33 +198,33 @@ class MetricsAggregator:
                 "mean_seconds": mean(durations),
             },
         }
-    
+
     def get_tier_performance_comparison(self) -> dict[str, dict]:
         """Compare tier performance across all batches.
-        
+
         Returns:
             Dict keyed by tier name with aggregated metrics.
         """
         tier_data: dict[str, list[dict]] = {}
-        
+
         for report in self.batch_reports:
             tiers = report.get("tiers", {})
             for tier_name, tier_metrics in tiers.items():
                 if tier_name not in tier_data:
                     tier_data[tier_name] = []
                 tier_data[tier_name].append(tier_metrics)
-        
+
         result = {}
         for tier_name, metrics_list in tier_data.items():
             if not metrics_list:
                 continue
-            
+
             success_rates = [m.get("success_rate", 0.0) for m in metrics_list]
             mean_times = [m.get("mean_time", 0.0) for m in metrics_list]
-            
+
             def mean(values):
                 return sum(values) / len(values) if values else 0.0
-            
+
             result[tier_name] = {
                 "samples": len(metrics_list),
                 "mean_success_rate": mean(success_rates),
@@ -238,15 +234,15 @@ class MetricsAggregator:
                 "min_latency_seconds": min(mean_times) if mean_times else 0.0,
                 "max_latency_seconds": max(mean_times) if mean_times else 0.0,
             }
-        
+
         return result
-    
+
     def export_summary_report(self, output_path: str) -> str:
         """Generate and export an aggregated summary report as JSON.
-        
+
         Args:
             output_path: Where to write the JSON report.
-        
+
         Returns:
             Absolute path to the written report.
         """
@@ -255,7 +251,7 @@ class MetricsAggregator:
             "statistics": self.compute_statistics(),
             "tier_performance": self.get_tier_performance_comparison(),
         }
-        
+
         try:
             with open(output_path, "w", encoding="utf-8") as f:
                 json.dump(summary, f, indent=2, ensure_ascii=False)

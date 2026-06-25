@@ -26,14 +26,15 @@ logger = logging.getLogger(__name__)
 @dataclass
 class FaceQualityResult:
     """Quality assessment for a single face crop."""
-    quality_score: float     # Composite [0, 1], higher = better
-    blur_score: float        # [0, 1], higher = sharper
-    size_score: float        # [0, 1], higher = larger face
-    pose_score: float        # [0, 1], higher = more frontal
-    lighting_score: float    # [0, 1], higher = better exposure
-    face_pixels: int         # Width of face bbox in pixels
-    rejected: bool           # True if below hard-reject threshold
-    reject_reason: str       # Reason for rejection, empty if not rejected
+
+    quality_score: float  # Composite [0, 1], higher = better
+    blur_score: float  # [0, 1], higher = sharper
+    size_score: float  # [0, 1], higher = larger face
+    pose_score: float  # [0, 1], higher = more frontal
+    lighting_score: float  # [0, 1], higher = better exposure
+    face_pixels: int  # Width of face bbox in pixels
+    rejected: bool  # True if below hard-reject threshold
+    reject_reason: str  # Reason for rejection, empty if not rejected
 
 
 class FaceQualityScorer:
@@ -48,30 +49,31 @@ class FaceQualityScorer:
     """
 
     # Laplacian variance thresholds for blur scoring
-    _BLUR_LOW = 15.0       # Below this = very blurry (score → 0)
-    _BLUR_HIGH = 120.0     # Above this = sharp (score → 1)
+    _BLUR_LOW = 15.0  # Below this = very blurry (score → 0)
+    _BLUR_HIGH = 120.0  # Above this = sharp (score → 1)
 
     # Face size thresholds (in pixels, width of bbox)
-    _SIZE_MIN = 16         # Absolute minimum
-    _SIZE_GOOD = 80        # Above this = full score
+    _SIZE_MIN = 16  # Absolute minimum
+    _SIZE_GOOD = 80  # Above this = full score
 
     # Brightness thresholds for lighting
-    _BRIGHT_LOW = 40       # Below = underexposed
-    _BRIGHT_HIGH = 220     # Above = overexposed
+    _BRIGHT_LOW = 40  # Below = underexposed
+    _BRIGHT_HIGH = 220  # Above = overexposed
     _BRIGHT_CLIP_MAX = 0.25  # Max fraction of clipped pixels allowed
 
-    def __init__(self,
-                 min_reject: float = 0.25,
-                 min_preferred: float = 0.50,
-                 min_face_px: int = 24):
+    def __init__(
+        self, min_reject: float = 0.25, min_preferred: float = 0.50, min_face_px: int = 24
+    ):
         self._min_reject = min_reject
         self._min_preferred = min_preferred
         self._min_face_px = min_face_px
 
-    def score(self,
-              aligned_crop: np.ndarray,
-              bbox: np.ndarray | None = None,
-              kps: np.ndarray | None = None) -> FaceQualityResult:
+    def score(
+        self,
+        aligned_crop: np.ndarray,
+        bbox: np.ndarray | None = None,
+        kps: np.ndarray | None = None,
+    ) -> FaceQualityResult:
         """
         Compute composite quality score for an aligned face crop.
 
@@ -95,12 +97,7 @@ class FaceQualityScorer:
         lighting = self._compute_lighting_score(crop_u8)
 
         # Weighted composite — blur and size are most critical for recognition
-        composite = (
-            0.35 * blur
-            + 0.30 * size
-            + 0.20 * pose
-            + 0.15 * lighting
-        )
+        composite = 0.35 * blur + 0.30 * size + 0.20 * pose + 0.15 * lighting
         composite = float(np.clip(composite, 0.0, 1.0))
 
         # Determine rejection
@@ -149,9 +146,7 @@ class FaceQualityScorer:
         score = (face_px - self._SIZE_MIN) / (self._SIZE_GOOD - self._SIZE_MIN)
         return float(np.clip(score, 0.0, 1.0)), face_px
 
-    def _compute_pose_score(self,
-                            bbox: np.ndarray | None,
-                            kps: np.ndarray | None) -> float:
+    def _compute_pose_score(self, bbox: np.ndarray | None, kps: np.ndarray | None) -> float:
         """Score face pose using eye alignment and nose symmetry."""
         if kps is None or bbox is None:
             return 0.5  # Unknown pose, assume medium

@@ -114,9 +114,7 @@ async def attendance_rates(
     """Return attendance rate percentages for today, this week, and this month."""
     today_start = datetime.combine(date.today(), time.min)
     tomorrow = datetime.combine(date.today() + timedelta(days=1), time.min)
-    week_start = datetime.combine(
-        date.today() - timedelta(days=date.today().weekday()), time.min
-    )
+    week_start = datetime.combine(date.today() - timedelta(days=date.today().weekday()), time.min)
     month_start = datetime.combine(date.today().replace(day=1), time.min)
 
     async def _rate(start, end):
@@ -163,7 +161,9 @@ async def stats_overview(
     active_sessions = r1.scalar() or 0
 
     r2 = await db.execute(
-        text("SELECT COUNT(DISTINCT student_id) FROM attendance_events WHERE created_at >= :t0 AND created_at < :t1"),
+        text(
+            "SELECT COUNT(DISTINCT student_id) FROM attendance_events WHERE created_at >= :t0 AND created_at < :t1"
+        ),
         {"t0": today_start, "t1": tomorrow},
     )
     present_today = r2.scalar() or 0

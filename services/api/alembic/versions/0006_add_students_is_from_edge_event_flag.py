@@ -4,6 +4,7 @@ Revision ID: 0006_add_students_is_from_edge_event_flag
 Revises: 0005_add_students_face_placeholder_flag
 Create Date: 2026-03-22
 """
+
 from collections.abc import Sequence
 
 from alembic import op

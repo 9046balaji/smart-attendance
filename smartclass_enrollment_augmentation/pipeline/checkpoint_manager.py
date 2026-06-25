@@ -64,8 +64,7 @@ class CheckpointManager:
             True if students_processed is a multiple of checkpoint_every.
         """
         return (
-            students_processed > 0
-            and students_processed % self.checkpoint_every == 0
+            students_processed > 0 and students_processed % self.checkpoint_every == 0
         )
 
     def save_checkpoint(
@@ -127,7 +126,9 @@ class CheckpointManager:
                 "students_in_index": faiss_index.ntotal,
             }
             meta_path = os.path.join(self._checkpoint_dir, self.META_FILENAME)
-            fd_meta, tmp_meta = tempfile.mkstemp(dir=self._checkpoint_dir, suffix=".tmp")
+            fd_meta, tmp_meta = tempfile.mkstemp(
+                dir=self._checkpoint_dir, suffix=".tmp"
+            )
             try:
                 with os.fdopen(fd_meta, "w", encoding="utf-8") as f:
                     json.dump(meta, f, indent=2)

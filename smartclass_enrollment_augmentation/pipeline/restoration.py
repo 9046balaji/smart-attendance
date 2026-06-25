@@ -45,6 +45,7 @@ class RestorationResult:
             restored embeddings (populated by caller after embedding).
         rollback_reason: If restoration was rolled back, the reason why.
     """
+
     restored_face: np.ndarray | None = None
     applied: bool = False
     model_name: str = ""
@@ -104,7 +105,8 @@ class FaceRestorer:
             self._available = True
             logger.info(
                 "FaceRestorer (CodeFormer) initialized: w=%.2f, device=%s",
-                self._fidelity_weight, device,
+                self._fidelity_weight,
+                device,
             )
         except Exception as e:
             logger.warning(
@@ -203,9 +205,9 @@ class FaceRestorer:
 
             # Tensor -> BGR uint8
             restored_512 = output.squeeze(0).permute(1, 2, 0).cpu().numpy()
-            restored_512 = np.clip(
-                (restored_512 + 1.0) * 127.5, 0, 255
-            ).astype(np.uint8)
+            restored_512 = np.clip((restored_512 + 1.0) * 127.5, 0, 255).astype(
+                np.uint8
+            )
             restored_512 = cv2.cvtColor(restored_512, cv2.COLOR_RGB2BGR)
 
             # Downscale back to 112x112
@@ -223,9 +225,7 @@ class FaceRestorer:
             )
 
         except Exception as e:
-            logger.warning(
-                "CodeFormer restoration failed: %s — keeping original", e
-            )
+            logger.warning("CodeFormer restoration failed: %s — keeping original", e)
             return RestorationResult(
                 restored_face=None,
                 applied=False,

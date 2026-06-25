@@ -50,6 +50,7 @@ logger = logging.getLogger(__name__)
 _ONNX_AVAILABLE = False
 try:
     import onnxruntime as ort
+
     _ONNX_AVAILABLE = True
 except ImportError:
     ort = None
@@ -58,6 +59,7 @@ except ImportError:
 # ──────────────────────────────────────────────────────────────────────────────
 # MODEL REGISTRY
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 @dataclass
 class EdgeModelSpec:
@@ -72,6 +74,7 @@ class EdgeModelSpec:
         accuracy_lfw: LFW accuracy (%) from published benchmarks.
         source: Paper or repository URL for model weights.
     """
+
     name: str
     filename: str
     embedding_dim: int = 512
@@ -122,6 +125,7 @@ EDGE_MODEL_REGISTRY: dict[str, EdgeModelSpec] = {
 # CONFIGURATION
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 @dataclass
 class GhostFaceConfig:
     """Configuration for the GhostFaceNetV2 edge backbone.
@@ -135,12 +139,15 @@ class GhostFaceConfig:
         output_name: ONNX graph output tensor name (auto-detected if None).
         num_threads: Inter-op threads for CPU inference.
     """
+
     model_key: str = "ghostfacenet_v2"
     model_path: str | None = None
-    providers: list[str] = field(default_factory=lambda: [
-        "CUDAExecutionProvider",
-        "CPUExecutionProvider",
-    ])
+    providers: list[str] = field(
+        default_factory=lambda: [
+            "CUDAExecutionProvider",
+            "CPUExecutionProvider",
+        ]
+    )
     input_name: str | None = None
     output_name: str | None = None
     num_threads: int = 4
@@ -149,6 +156,7 @@ class GhostFaceConfig:
 # ──────────────────────────────────────────────────────────────────────────────
 # BACKBONE CLASS
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class GhostFaceBackbone:
     """ONNX-based edge face recognition backbone.
@@ -191,7 +199,8 @@ class GhostFaceBackbone:
 
         # Resolve model path from registry if not explicitly set
         self._spec = EDGE_MODEL_REGISTRY.get(
-            self._config.model_key, EDGE_MODEL_REGISTRY["ghostfacenet_v2"],
+            self._config.model_key,
+            EDGE_MODEL_REGISTRY["ghostfacenet_v2"],
         )
         if not self._config.model_path:
             self._config.model_path = os.path.join("models", self._spec.filename)
@@ -286,7 +295,8 @@ class GhostFaceBackbone:
         """
         tensor = self.preprocess(face)
         result = self._session.run(
-            [self._output_name], {self._input_name: tensor},
+            [self._output_name],
+            {self._input_name: tensor},
         )[0]
 
         embedding = result.flatten().astype(np.float32)
@@ -299,7 +309,8 @@ class GhostFaceBackbone:
         return embedding
 
     def get_embeddings_batch(
-        self, faces: list[np.ndarray],
+        self,
+        faces: list[np.ndarray],
     ) -> np.ndarray:
         """Extract embeddings for a batch of face crops.
 
@@ -314,11 +325,13 @@ class GhostFaceBackbone:
 
         # Stack into batch
         batch = np.concatenate(
-            [self.preprocess(f) for f in faces], axis=0,
+            [self.preprocess(f) for f in faces],
+            axis=0,
         )
 
         results = self._session.run(
-            [self._output_name], {self._input_name: batch},
+            [self._output_name],
+            {self._input_name: batch},
         )[0]
 
         embeddings = results.astype(np.float32)
@@ -381,6 +394,7 @@ class GhostFaceBackbone:
 # COMPARISON UTILITY
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 def compare_backbones(
     models_dir: str = "models",
     n_iterations: int = 100,
@@ -423,6 +437,7 @@ def compare_backbones(
 # CLI ENTRYPOINT
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 def main():
     """CLI tool for benchmarking edge backbones."""
     import argparse
@@ -431,15 +446,20 @@ def main():
         description="SmartClass EAP — Edge Backbone Benchmarker (P2-2)",
     )
     parser.add_argument(
-        "--model-dir", default="models",
+        "--model-dir",
+        default="models",
         help="Directory containing ONNX model files",
     )
     parser.add_argument(
-        "--iterations", type=int, default=100,
+        "--iterations",
+        type=int,
+        default=100,
         help="Number of benchmark iterations",
     )
     parser.add_argument(
-        "--model", type=str, default=None,
+        "--model",
+        type=str,
+        default=None,
         help="Specific model key to benchmark (from registry)",
     )
     args = parser.parse_args()
@@ -459,7 +479,9 @@ def main():
         result = backbone.benchmark(n_iterations=args.iterations)
         print(f"\n{'='*50}")
         print(f"  {result['model']}")
-        print(f"  Latency: {result['mean_ms']:.2f}ms mean | {result['p95_ms']:.2f}ms p95")
+        print(
+            f"  Latency: {result['mean_ms']:.2f}ms mean | {result['p95_ms']:.2f}ms p95"
+        )
         print(f"  MFLOPs: {result['mflops']}")
         print(f"{'='*50}")
         backbone.close()

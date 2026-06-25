@@ -4,6 +4,7 @@ Revision ID: 0004_merge_attendance_tables
 Revises: 0003_fix_day_of_week
 Create Date: 2026-03-21
 """
+
 from collections.abc import Sequence
 
 from alembic import op

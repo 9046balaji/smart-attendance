@@ -16,7 +16,7 @@ _PROJECT_ROOT = _this_file.parent
 for _ in range(5):
     if (_PROJECT_ROOT / "src").exists() or (_PROJECT_ROOT / "app").exists():
         if (_PROJECT_ROOT / "src").exists():
-             break
+            break
     _PROJECT_ROOT = _PROJECT_ROOT.parent
 
 if str(_PROJECT_ROOT) not in sys.path:

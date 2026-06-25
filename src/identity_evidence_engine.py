@@ -5,12 +5,14 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+
 class IdentityEvidenceEngine:
     """
     Surveillance-grade global identity fusion engine.
     Aggregates FAISS similarities across multiple tracks and frames globally,
     preventing frame-first decision failures on blurry or distant faces.
     """
+
     def __init__(self, max_evidence_age=5.0, cleanup_interval=10.0):
         self.max_evidence_age = max_evidence_age
         self.cleanup_interval = cleanup_interval
@@ -33,7 +35,7 @@ class IdentityEvidenceEngine:
     def add_evidence(self, candidates, track_id, bbox):
         """
         Adds Top-K FAISS results to the global identity pool.
-        
+
         Args:
             candidates: List of SearchCandidate objects.
             track_id: Integer tracker ID.
@@ -57,15 +59,17 @@ class IdentityEvidenceEngine:
             # We don't ingest extremely low scores to avoid memory pollution
             if similarity < 0.15:
                 continue
-                
+
             weighted_sim = similarity * weight
-            self.pool[student_id].append({
-                "ts": now,
-                "track_id": track_id,
-                "sim": weighted_sim,
-                "raw_sim": similarity,
-                "quality": weight
-            })
+            self.pool[student_id].append(
+                {
+                    "ts": now,
+                    "track_id": track_id,
+                    "sim": weighted_sim,
+                    "raw_sim": similarity,
+                    "quality": weight,
+                }
+            )
 
     def evaluate(self):
         """
@@ -75,34 +79,34 @@ class IdentityEvidenceEngine:
         """
         accepted = []
         now = time.time()
-        
+
         for student_id, evidence_list in list(self.pool.items()):
             # Temporal expiry
             valid_evidence = [e for e in evidence_list if now - e["ts"] <= self.max_evidence_age]
             self.pool[student_id] = valid_evidence
-            
+
             if not valid_evidence:
                 continue
-                
+
             # Aggregate metrics
             scores = [e["sim"] for e in valid_evidence]
             count = len(scores)
             avg_score = sum(scores) / count
             track_ids = {int(e["track_id"]) for e in valid_evidence if "track_id" in e}
-            
+
             # Adaptive Threshold Matrix
             # Floor is 0.52 — never go below the primary recognizer threshold.
             # Rewards multi-frame confirmation without creating a bypass
             # for faces that consistently score below the single-frame accept_threshold (0.65).
             if count == 1:
-                threshold = 0.65   # same as single-frame accept_threshold
+                threshold = 0.65  # same as single-frame accept_threshold
             elif count <= 3:
                 threshold = 0.58
             elif count <= 6:
                 threshold = 0.54
             else:
-                threshold = 0.52   # maximum relaxation for high-evidence scenarios
-                
+                threshold = 0.52  # maximum relaxation for high-evidence scenarios
+
             if avg_score >= threshold:
                 accepted.append((student_id, avg_score, count, track_ids))
 
@@ -121,9 +125,11 @@ class IdentityEvidenceEngine:
         if now - self.last_cleanup < self.cleanup_interval:
             return
         self.last_cleanup = now
-        
+
         for student_id in list(self.pool.keys()):
-            valid_evidence = [e for e in self.pool[student_id] if now - e["ts"] <= self.max_evidence_age]
+            valid_evidence = [
+                e for e in self.pool[student_id] if now - e["ts"] <= self.max_evidence_age
+            ]
             if not valid_evidence:
                 del self.pool[student_id]
             else:

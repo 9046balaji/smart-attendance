@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 try:
     import redis
+
     _REDIS_AVAILABLE = True
 except ImportError:
     _REDIS_AVAILABLE = False
@@ -38,13 +39,14 @@ except ImportError:
 @dataclass
 class AttendanceEvent:
     """Attendance event payload sent from edge → central."""
-    device_id:   str
-    room_id:     str
-    student_id:  str
-    confidence:  float
-    timestamp:   float          # Unix epoch seconds
-    session_id:  str            # from timetable: "CSE-A_DataStructures_2025-07-14T09:00"
-    camera_id:   str
+
+    device_id: str
+    room_id: str
+    student_id: str
+    confidence: float
+    timestamp: float  # Unix epoch seconds
+    session_id: str  # from timetable: "CSE-A_DataStructures_2025-07-14T09:00"
+    camera_id: str
     student_name: str | None = None
     # DPDP Act 2023 — processing basis changed to legitimate_interest (Article 7).
     # Institutional justification: mandatory attendance requirement (VFSTR R22 regulations).
@@ -66,24 +68,22 @@ class EventSender:
     """
 
     def __init__(self, config: dict, device_id: str):
-        self._device_id    = device_id
-        self._cfg          = config
-        self._redis_cfg    = config.get("redis", {})
-        self._http_cfg     = config.get("http_fallback", {})
-        self._queue_cfg    = config.get("offline_queue", {})
-        self._api_key      = config.get("api_key", os.getenv("EDGE_API_KEY", ""))
-        self._db_path      = self._queue_cfg.get("db_path",
-                                                  "/opt/smartclass/data/offline_queue.db")
-        self._audit_log_path = config.get("audit_log_path",
-                          "/opt/smartclass/data/audit.log")
+        self._device_id = device_id
+        self._cfg = config
+        self._redis_cfg = config.get("redis", {})
+        self._http_cfg = config.get("http_fallback", {})
+        self._queue_cfg = config.get("offline_queue", {})
+        self._api_key = config.get("api_key", os.getenv("EDGE_API_KEY", ""))
+        self._db_path = self._queue_cfg.get("db_path", "/opt/smartclass/data/offline_queue.db")
+        self._audit_log_path = config.get("audit_log_path", "/opt/smartclass/data/audit.log")
 
         self._redis_client: redis.Redis | None = None
-        self._redis_lock   = threading.Lock()
-        self._ssl_ctx      = self._build_ssl_context()
+        self._redis_lock = threading.Lock()
+        self._ssl_ctx = self._build_ssl_context()
 
         # Persistent SQLite connection (Q-3) + WAL mode (M-1)
         self._db_conn: sqlite3.Connection | None = None
-        self._db_lock  = threading.Lock()
+        self._db_lock = threading.Lock()
         self._stop_event = threading.Event()
 
         self._init_sqlite()
@@ -96,11 +96,7 @@ class EventSender:
         Non-blocking: attempt Redis → HTTP → SQLite in order.
         Never raises; always persists event for eventual delivery.
         """
-        payload_dict = {
-            k: v
-            for k, v in asdict(event).items()
-            if v is not None
-        }
+        payload_dict = {k: v for k, v in asdict(event).items() if v is not None}
         payload_dict["edge_sig_algo"] = "HMAC-SHA256"
         payload_dict["edge_signature"] = self._sign_payload(payload_dict)
         payload = json.dumps(payload_dict, ensure_ascii=True, separators=(",", ":"))
@@ -168,11 +164,7 @@ class EventSender:
         # Issue #12: Use API key bytes directly for HMAC
         key_material = self._api_key.encode("utf-8")
         canonical = json.dumps(
-            {
-                k: v
-                for k, v in payload_dict.items()
-                if k not in {"edge_signature", "edge_sig_algo"}
-            },
+            {k: v for k, v in payload_dict.items() if k not in {"edge_signature", "edge_sig_algo"}},
             ensure_ascii=True,
             separators=(",", ":"),
             sort_keys=True,
@@ -191,7 +183,7 @@ class EventSender:
             return True
         except Exception as exc:
             logger.debug("Redis xadd failed: %s", exc)
-            self._redis_client = None   # force reconnect next call
+            self._redis_client = None  # force reconnect next call
             return False
 
     def _get_redis_client(self) -> "redis.Redis":
@@ -214,17 +206,20 @@ class EventSender:
     # ── HTTP POST Fallback ────────────────────────────────────────────────────
 
     def _try_http(self, payload: str) -> bool:
-        url     = self._http_cfg.get("url", "")
+        url = self._http_cfg.get("url", "")
         timeout = float(self._http_cfg.get("timeout_sec", 5))
         if not url:
             return False
         try:
             data = payload.encode("utf-8")
-            req  = urllib.request.Request(
-                url, data=data,
-                headers={"Content-Type": "application/json",
-                         "X-Device-ID": self._device_id,
-                         "X-API-Key": self._api_key},
+            req = urllib.request.Request(
+                url,
+                data=data,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Device-ID": self._device_id,
+                    "X-API-Key": self._api_key,
+                },
                 method="POST",
             )
             ctx = self._ssl_ctx
@@ -280,8 +275,10 @@ class EventSender:
                 con = self._get_db_conn()
                 count = con.execute("SELECT COUNT(*) FROM pending_events").fetchone()[0]
                 if count < max_pending:
-                    con.execute("INSERT INTO pending_events (payload, created) VALUES (?, ?)",
-                                (payload, time.time()))
+                    con.execute(
+                        "INSERT INTO pending_events (payload, created) VALUES (?, ?)",
+                        (payload, time.time()),
+                    )
                     con.commit()
                 else:
                     logger.warning("Offline queue full (%d). Event dropped.", max_pending)
@@ -289,7 +286,9 @@ class EventSender:
             logger.error("SQLite enqueue failed: %s", exc)
 
     def _start_retry_thread(self) -> None:
-        self._retry_thread = threading.Thread(target=self._retry_loop, daemon=True, name="event-retry")
+        self._retry_thread = threading.Thread(
+            target=self._retry_loop, daemon=True, name="event-retry"
+        )
         self._retry_thread.start()
 
     def _retry_loop(self) -> None:
@@ -299,9 +298,9 @@ class EventSender:
         Ref: Verification Report #13
         """
         base_interval = float(self._queue_cfg.get("retry_interval_sec", 30))
-        max_interval  = float(self._queue_cfg.get("max_backoff_sec", 300))
-        interval      = base_interval
-        MAX_RETRIES   = 10  # MI-3: dead-letter after 10 failed attempts
+        max_interval = float(self._queue_cfg.get("max_backoff_sec", 300))
+        interval = base_interval
+        MAX_RETRIES = 10  # MI-3: dead-letter after 10 failed attempts
 
         while not self._stop_event.is_set():
             if self._stop_event.wait(interval):
@@ -320,8 +319,8 @@ class EventSender:
                     interval = base_interval
                     continue
 
-                sent_ids  = []
-                dead_ids  = []
+                sent_ids = []
+                dead_ids = []
 
                 # PHASE 2: Network I/O WITHOUT holding the lock
                 for row_id, payload, retries in rows:
@@ -332,7 +331,8 @@ class EventSender:
                     elif retries >= MAX_RETRIES:
                         logger.error(
                             "Event id=%d exceeded max retries (%d) — moving to dead_events",
-                            row_id, MAX_RETRIES,
+                            row_id,
+                            MAX_RETRIES,
                         )
                         dead_ids.append(row_id)
 
@@ -344,8 +344,9 @@ class EventSender:
                     con = self._get_db_conn()
                     if sent_ids:
                         placeholders = ",".join("?" * len(sent_ids))
-                        con.execute(f"DELETE FROM pending_events WHERE id IN ({placeholders})",
-                                    sent_ids)
+                        con.execute(
+                            f"DELETE FROM pending_events WHERE id IN ({placeholders})", sent_ids
+                        )
 
                     if dead_ids:
                         ph_d = ",".join("?" * len(dead_ids))
@@ -357,8 +358,9 @@ class EventSender:
                         con.execute(f"DELETE FROM pending_events WHERE id IN ({ph_d})", dead_ids)
 
                     # Increment retries for remaining rows (not sent, not dead-lettered)
-                    remaining_ids = [r for r, _, _ in rows
-                                     if r not in sent_ids and r not in dead_ids]
+                    remaining_ids = [
+                        r for r, _, _ in rows if r not in sent_ids and r not in dead_ids
+                    ]
                     if remaining_ids:
                         ph_r = ",".join("?" * len(remaining_ids))
                         con.execute(
@@ -370,7 +372,7 @@ class EventSender:
 
                 if sent_ids:
                     logger.info("Flushed %d queued events.", len(sent_ids))
-                    interval = base_interval   # success → reset backoff
+                    interval = base_interval  # success → reset backoff
                 else:
                     interval = min(interval * 2, max_interval)
 
@@ -388,8 +390,8 @@ class EventSender:
         # Prefer HTTP fallback mTLS config for HTTP transport.
         mtls = self._http_cfg.get("mtls", {}) or self._redis_cfg.get("mtls", {})
         cert = mtls.get("cert")
-        key  = mtls.get("key")
-        ca   = mtls.get("ca")
+        key = mtls.get("key")
+        ca = mtls.get("ca")
 
         if not (cert and key and ca):
             return None

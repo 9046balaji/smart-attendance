@@ -35,6 +35,7 @@ ROMAN_MAP: dict[str, int] = {"II": 2, "III": 3, "IV": 4}
 #  1.  XLSX Parser
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def _cell_value(ws, row: int, col: int, merged_ranges) -> str | None:
     """Return the effective cell value, resolving merged cells."""
     from openpyxl.utils import get_column_letter
@@ -147,7 +148,8 @@ def _parse_sheet(
     if not dept_match:
         dept_match = re.search(
             r"\b(AIML|CS|CSE|IOT|DS|CSBS|IT|ECE|EEE|ME|CE)\b",
-            sheet_name, re.IGNORECASE,
+            sheet_name,
+            re.IGNORECASE,
         )
     department = dept_match.group(1).upper() if dept_match else sheet_name.strip().upper()
 
@@ -161,7 +163,8 @@ def _parse_sheet(
             continue
         ys_match = re.search(
             r"\b(II|III|IV)\b.*?[-(\s]\s*([A-G])\s*[)]?",
-            header_val, re.IGNORECASE,
+            header_val,
+            re.IGNORECASE,
         )
         if ys_match:
             year_int = ROMAN_MAP.get(ys_match.group(1).upper())
@@ -200,8 +203,14 @@ def _parse_sheet(
         label_row = header_row - 1 if header_row > 1 else header_row
 
     roman_period_map = {
-        "I": 1, "II": 2, "III": 3, "IV": 4,
-        "V": 5, "VI": 6, "VII": 7, "VIII": 8,
+        "I": 1,
+        "II": 2,
+        "III": 3,
+        "IV": 4,
+        "V": 5,
+        "VI": 6,
+        "VII": 7,
+        "VIII": 8,
     }
 
     for c in range(2, ws.max_column + 1):
@@ -264,19 +273,21 @@ def _parse_sheet(
             if not times:
                 continue
 
-            slots.append(TimetableSlotCreate(
-                department=department,
-                year=year_int,
-                section=section,
-                day_of_week=dow,
-                period=period_num,
-                start_time=times[0],
-                end_time=times[1],
-                subject_name=subject,
-                room_id=room,
-                is_lab=is_lab,
-                effective_from=effective_from,
-            ))
+            slots.append(
+                TimetableSlotCreate(
+                    department=department,
+                    year=year_int,
+                    section=section,
+                    day_of_week=dow,
+                    period=period_num,
+                    start_time=times[0],
+                    end_time=times[1],
+                    subject_name=subject,
+                    room_id=room,
+                    is_lab=is_lab,
+                    effective_from=effective_from,
+                )
+            )
             sheet_slot_count += 1
 
     if sheet_slot_count == 0:
@@ -289,9 +300,8 @@ def _parse_sheet(
 #  2.  Upsert timetable slots
 # ═══════════════════════════════════════════════════════════════════════════════
 
-async def upsert_timetable_slots(
-    db: AsyncSession, slots: list[TimetableSlotCreate]
-) -> int:
+
+async def upsert_timetable_slots(db: AsyncSession, slots: list[TimetableSlotCreate]) -> int:
     """Insert or update timetable_slots using ON CONFLICT upsert.
 
     Returns the number of rows upserted.
@@ -322,18 +332,18 @@ async def upsert_timetable_slots(
                     is_lab        = EXCLUDED.is_lab
             """),
             {
-                "department":    s.department,
-                "year":          s.year,
-                "section":       s.section,
-                "day_of_week":   s.day_of_week,
-                "period":        s.period,
-                "start_time":    s.start_time,
-                "end_time":      s.end_time,
-                "subject_code":  s.subject_code,
-                "subject_name":  s.subject_name,
-                "room_id":       s.room_id,
-                "faculty_name":  s.faculty_name,
-                "is_lab":        s.is_lab,
+                "department": s.department,
+                "year": s.year,
+                "section": s.section,
+                "day_of_week": s.day_of_week,
+                "period": s.period,
+                "start_time": s.start_time,
+                "end_time": s.end_time,
+                "subject_code": s.subject_code,
+                "subject_name": s.subject_name,
+                "room_id": s.room_id,
+                "faculty_name": s.faculty_name,
+                "is_lab": s.is_lab,
                 "effective_from": s.effective_from,
             },
         )
@@ -346,6 +356,7 @@ async def upsert_timetable_slots(
 # ═══════════════════════════════════════════════════════════════════════════════
 #  3.  Get today's schedule
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 async def get_today_schedule(
     db: AsyncSession,
@@ -391,16 +402,18 @@ async def get_today_schedule(
         else:
             status = "active"
 
-        periods.append(TodayScheduleSlot(
-            period=row["period"],
-            start_time=str(row["start_time"])[:5],
-            end_time=str(row["end_time"])[:5],
-            subject=row["subject_name"],
-            room_id=row["room_id"],
-            faculty=row["faculty_name"],
-            session_id=str(row["session_id"]) if row["session_id"] else None,
-            session_status=status,
-        ))
+        periods.append(
+            TodayScheduleSlot(
+                period=row["period"],
+                start_time=str(row["start_time"])[:5],
+                end_time=str(row["end_time"])[:5],
+                subject=row["subject_name"],
+                room_id=row["room_id"],
+                faculty=row["faculty_name"],
+                session_id=str(row["session_id"]) if row["session_id"] else None,
+                session_status=status,
+            )
+        )
 
     return TodayScheduleResponse(
         date=today,
@@ -417,6 +430,7 @@ def _int_to_roman(n: int) -> str:
 # ═══════════════════════════════════════════════════════════════════════════════
 #  4.  Create sessions from timetable
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 async def create_sessions_from_timetable(
     db: AsyncSession,
@@ -477,23 +491,25 @@ async def create_sessions_from_timetable(
                 RETURNING id
             """),
             {
-                "room_id":     slot["room_id"] or "TBD",
-                "class_id":    class_id,
-                "subject":     slot["subject_name"],
-                "started_at":  start_dt,
-                "ended_at":    None,
-                "ts_id":       slot["id"],
+                "room_id": slot["room_id"] or "TBD",
+                "class_id": class_id,
+                "subject": slot["subject_name"],
+                "started_at": start_dt,
+                "ended_at": None,
+                "ts_id": slot["id"],
             },
         )
         session_id = row.scalar()
         created += 1
-        details.append({
-            "session_id": str(session_id),
-            "subject": slot["subject_name"],
-            "room_id": slot["room_id"],
-            "start_time": str(slot["start_time"])[:5],
-            "timetable_slot_id": slot["id"],
-        })
+        details.append(
+            {
+                "session_id": str(session_id),
+                "subject": slot["subject_name"],
+                "room_id": slot["room_id"],
+                "start_time": str(slot["start_time"])[:5],
+                "timetable_slot_id": slot["id"],
+            }
+        )
 
     # Count skipped (already had sessions)
     total_result = await db.execute(
@@ -518,6 +534,7 @@ async def create_sessions_from_timetable(
 # ═══════════════════════════════════════════════════════════════════════════════
 #  5.  Background session scheduler
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 async def session_scheduler() -> None:
     """Background coroutine that auto-creates and auto-closes sessions.
@@ -573,17 +590,19 @@ async def session_scheduler() -> None:
                                  :ts_id)
                         """),
                         {
-                            "room_id":    slot["room_id"] or "TBD",
-                            "class_id":   class_id,
-                            "subject":    slot["subject_name"],
+                            "room_id": slot["room_id"] or "TBD",
+                            "class_id": class_id,
+                            "subject": slot["subject_name"],
                             "started_at": start_dt,
-                            "ended_at":   None,
-                            "ts_id":      slot["id"],
+                            "ended_at": None,
+                            "ts_id": slot["id"],
                         },
                     )
                     logger.info(
                         "Auto-created session: %s %s period %s (%s)",
-                        class_id, slot["subject_name"], slot["period"],
+                        class_id,
+                        slot["subject_name"],
+                        slot["period"],
                         slot["start_time"],
                     )
 
@@ -608,13 +627,12 @@ async def session_scheduler() -> None:
                 await db.commit()
 
                 if closed_ids:
-                    logger.info(
-                        "Auto-closed %d session(s): %s", len(closed_ids), closed_ids
-                    )
+                    logger.info("Auto-closed %d session(s): %s", len(closed_ids), closed_ids)
                     # Backfill absent records for each closed session
                     from uuid import UUID as _UUID
 
                     from .summary import compute_absent_insertions
+
                     for sid in closed_ids:
                         try:
                             async with async_session_factory() as backfill_db:

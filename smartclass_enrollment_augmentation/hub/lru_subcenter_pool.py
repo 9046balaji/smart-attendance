@@ -54,6 +54,7 @@ logger = logging.getLogger(__name__)
 # CONFIGURATION
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 @dataclass
 class PoolConfig:
     """Configuration for the LRU Sub-Center Pool.
@@ -71,6 +72,7 @@ class PoolConfig:
                          required to justify a slot replacement.
         audit_dir: Directory for slot mutation audit logs.
     """
+
     max_dynamic_slots: int = 4
     anchor_similarity_min: float = 0.55
     stability_days: int = 5
@@ -85,6 +87,7 @@ class PoolConfig:
 # CANDIDATE BUFFER
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 @dataclass
 class CandidateEntry:
     """Tracks a candidate embedding awaiting stability verification.
@@ -96,6 +99,7 @@ class CandidateEntry:
         daily_sightings: List of dates (YYYY-MM-DD) where similarity
                          exceeded stability_threshold.
     """
+
     student_id: str
     vector: np.ndarray
     first_seen: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
@@ -122,6 +126,7 @@ class CandidateEntry:
 # ──────────────────────────────────────────────────────────────────────────────
 # LRU SUB-CENTER POOL
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class LRUSubCenterPool:
     """Manages a per-student embedding pool with anchor locking and LRU eviction.
@@ -374,14 +379,19 @@ class LRUSubCenterPool:
 
         # Verify the new candidate improves pool coverage
         existing_vectors = np.array(
-            [s["vector"] for s in current_dynamic], dtype=np.float32,
+            [s["vector"] for s in current_dynamic],
+            dtype=np.float32,
         )
-        new_vectors = np.vstack([
-            np.delete(existing_vectors, slot_scores[0][0] - 1, axis=0)
-            if victim_index > 0 and victim_index <= len(existing_vectors)
-            else existing_vectors,
-            entry.vector.reshape(1, -1),
-        ])
+        new_vectors = np.vstack(
+            [
+                (
+                    np.delete(existing_vectors, slot_scores[0][0] - 1, axis=0)
+                    if victim_index > 0 and victim_index <= len(existing_vectors)
+                    else existing_vectors
+                ),
+                entry.vector.reshape(1, -1),
+            ]
+        )
 
         # Recluster to verify coverage improves
         k = min(self._config.k_reclustering, len(new_vectors))
@@ -407,7 +417,10 @@ class LRUSubCenterPool:
         self._evict_slot(student_id, victim_index)
         self._insert_slot(student_id, entry.vector, victim_index)
         self._write_audit(
-            student_id, "evict_insert", victim_index, victim_count,
+            student_id,
+            "evict_insert",
+            victim_index,
+            victim_count,
         )
 
         return {
@@ -418,7 +431,10 @@ class LRUSubCenterPool:
         }
 
     def _insert_slot(
-        self, student_id: str, vector: np.ndarray, slot_index: int,
+        self,
+        student_id: str,
+        vector: np.ndarray,
+        slot_index: int,
     ) -> None:
         """Insert a new embedding into a dynamic slot in the database."""
         try:
@@ -430,12 +446,15 @@ class LRUSubCenterPool:
             )
             logger.info(
                 "Inserted dynamic slot %d for student %s",
-                slot_index, student_id,
+                slot_index,
+                student_id,
             )
         except Exception as e:
             logger.error(
                 "Failed to insert slot %d for %s: %s",
-                slot_index, student_id, e,
+                slot_index,
+                student_id,
+                e,
             )
 
     def _evict_slot(self, student_id: str, slot_index: int) -> None:
@@ -444,12 +463,15 @@ class LRUSubCenterPool:
             self._db.deactivate_pool_slot(student_id, slot_index)
             logger.info(
                 "Evicted dynamic slot %d for student %s",
-                slot_index, student_id,
+                slot_index,
+                student_id,
             )
         except Exception as e:
             logger.error(
                 "Failed to evict slot %d for %s: %s",
-                slot_index, student_id, e,
+                slot_index,
+                student_id,
+                e,
             )
 
     def _write_audit(

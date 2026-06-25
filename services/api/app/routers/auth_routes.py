@@ -39,7 +39,9 @@ async def login(
 ):
     """Authenticate user and return JWT tokens."""
     result = await db.execute(
-        text("SELECT id, username, hashed_pwd, role, department, is_active FROM users WHERE username = :u"),
+        text(
+            "SELECT id, username, hashed_pwd, role, department, is_active FROM users WHERE username = :u"
+        ),
         {"u": form.username},
     )
     user = result.mappings().first()
@@ -191,7 +193,9 @@ async def list_users(
 ):
     """List all users (superadmin only)."""
     result = await db.execute(
-        text("SELECT id, username, email, full_name, role, department, is_active, created_at FROM users ORDER BY created_at")
+        text(
+            "SELECT id, username, email, full_name, role, department, is_active, created_at FROM users ORDER BY created_at"
+        )
     )
     return [UserOut(**dict(r)) for r in result.mappings().all()]
 
@@ -220,7 +224,7 @@ async def update_user(
     result = await db.execute(
         text(
             f"""
-            UPDATE users SET {', '.join(sets)}
+            UPDATE users SET {", ".join(sets)}
             WHERE id = :uid
             RETURNING id, username, email, full_name, role, department, is_active, created_at
             """

@@ -26,13 +26,14 @@ logger = logging.getLogger(__name__)
 @dataclass
 class Track:
     """Single multi-frame face track."""
+
     track_id: int
-    bbox: np.ndarray           # [x1, y1, x2, y2]
-    kps: np.ndarray            # (5, 2) — from latest detection
+    bbox: np.ndarray  # [x1, y1, x2, y2]
+    kps: np.ndarray  # (5, 2) — from latest detection
     score: float
-    age: int = 0               # frames since last matched detection
-    hits: int = 1              # consecutive matched frames
-    state: str = "tentative"   # tentative | confirmed | lost
+    age: int = 0  # frames since last matched detection
+    hits: int = 1  # consecutive matched frames
+    state: str = "tentative"  # tentative | confirmed | lost
 
     # Identity (set by recognizer once matched)
     student_id: str | None = None
@@ -49,11 +50,13 @@ class Track:
     pending_fallback_frames: int = 0
 
     # Temporal identity evidence window (for multi-frame aggregation)
-    candidate_votes: dict = field(default_factory=dict)       # {student_id: [sim_scores]}
-    candidate_margins: dict = field(default_factory=dict)     # {student_id: [margins]}
-    candidate_names: dict = field(default_factory=dict)       # {student_id: name}
-    quality_samples: list = field(default_factory=list)        # quality scores per frame
-    bbox_history: list = field(default_factory=list)           # history of tight bounding boxes across frames
+    candidate_votes: dict = field(default_factory=dict)  # {student_id: [sim_scores]}
+    candidate_margins: dict = field(default_factory=dict)  # {student_id: [margins]}
+    candidate_names: dict = field(default_factory=dict)  # {student_id: name}
+    quality_samples: list = field(default_factory=list)  # quality scores per frame
+    bbox_history: list = field(
+        default_factory=list
+    )  # history of tight bounding boxes across frames
     temporal_confirmed: bool = False
     temporal_student_id: str | None = None
     temporal_student_name: str | None = None
@@ -66,16 +69,18 @@ class Track:
     # Kalman state: [cx, cy, s, r, dcx, dcy, ds]
     # cx, cy = centre; s = area; r = aspect ratio; d* = velocities
     _kf_state: np.ndarray = field(default_factory=lambda: np.zeros(7))
-    _kf_cov:   np.ndarray = field(default_factory=lambda: np.eye(7) * 10)
+    _kf_cov: np.ndarray = field(default_factory=lambda: np.eye(7) * 10)
 
     _MAX_EVIDENCE_WINDOW: int = 15  # Cap rolling window size
 
-    def add_candidate_vote(self,
-                           student_id: str,
-                           student_name: str,
-                           similarity: float,
-                           margin: float,
-                           quality: float = 1.0) -> None:
+    def add_candidate_vote(
+        self,
+        student_id: str,
+        student_name: str,
+        similarity: float,
+        margin: float,
+        quality: float = 1.0,
+    ) -> None:
         """Add a single-frame candidate vote to the rolling evidence window."""
         if student_id not in self.candidate_votes:
             self.candidate_votes[student_id] = []
@@ -88,16 +93,22 @@ class Track:
 
         # Cap window size
         if len(self.candidate_votes[student_id]) > self._MAX_EVIDENCE_WINDOW:
-            self.candidate_votes[student_id] = self.candidate_votes[student_id][-self._MAX_EVIDENCE_WINDOW:]
-            self.candidate_margins[student_id] = self.candidate_margins[student_id][-self._MAX_EVIDENCE_WINDOW:]
+            self.candidate_votes[student_id] = self.candidate_votes[student_id][
+                -self._MAX_EVIDENCE_WINDOW :
+            ]
+            self.candidate_margins[student_id] = self.candidate_margins[student_id][
+                -self._MAX_EVIDENCE_WINDOW :
+            ]
         if len(self.quality_samples) > self._MAX_EVIDENCE_WINDOW:
-            self.quality_samples = self.quality_samples[-self._MAX_EVIDENCE_WINDOW:]
+            self.quality_samples = self.quality_samples[-self._MAX_EVIDENCE_WINDOW :]
 
-    def evaluate_identity(self,
-                          min_confirm_frames: int = 3,
-                          final_similarity_threshold: float = 0.55,
-                          final_margin_threshold: float = 0.05,
-                          id_stability_ratio: float = 0.70) -> tuple[bool, str, str, float, float]:
+    def evaluate_identity(
+        self,
+        min_confirm_frames: int = 3,
+        final_similarity_threshold: float = 0.55,
+        final_margin_threshold: float = 0.05,
+        id_stability_ratio: float = 0.70,
+    ) -> tuple[bool, str, str, float, float]:
         """
         Evaluate temporal identity using accumulated candidate votes.
 
@@ -114,7 +125,7 @@ class Track:
 
         best_id = max(self.candidate_votes, key=lambda sid: len(self.candidate_votes[sid]))
         best_count = len(self.candidate_votes[best_id])
-        
+
         stability = best_count / max(total_votes, 1)
         if stability < id_stability_ratio or best_count < min_confirm_frames:
             return ans
@@ -141,7 +152,7 @@ class Track:
         Q = np.eye(7) * 0.01
 
         self._kf_state = F @ self._kf_state
-        self._kf_cov   = F @ self._kf_cov @ F.T + Q
+        self._kf_cov = F @ self._kf_cov @ F.T + Q
         self.age += 1
 
         # Update bbox estimate from Kalman state
@@ -149,42 +160,39 @@ class Track:
         if s > 0 and r > 0:
             w = np.sqrt(s * r)
             h = s / w
-            self.bbox = np.array([cx - w/2, cy - h/2, cx + w/2, cy + h/2], dtype=np.float32)
+            self.bbox = np.array([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], dtype=np.float32)
 
     def update(self, face: DetectedFace) -> None:
         """Kalman update step with a new matched detection."""
         x1, y1, x2, y2 = face.bbox
         cx = (x1 + x2) / 2
         cy = (y1 + y2) / 2
-        w  = x2 - x1
-        h  = y2 - y1
-        s  = w * h
-        r  = w / max(h, 1e-6)
+        w = x2 - x1
+        h = y2 - y1
+        s = w * h
+        r = w / max(h, 1e-6)
         # Issue #10: Use the observation vector that matches H
-        z  = np.array([cx, cy, s, r])
+        z = np.array([cx, cy, s, r])
 
         H = np.eye(4, 7)
         R = np.eye(4) * 1.0
         y_res = z - (H @ self._kf_state)
-        S     = H @ self._kf_cov @ H.T + R
-        K     = self._kf_cov @ H.T @ np.linalg.inv(S)
+        S = H @ self._kf_cov @ H.T + R
+        K = self._kf_cov @ H.T @ np.linalg.inv(S)
         self._kf_state = self._kf_state + K @ y_res
-        self._kf_cov   = (np.eye(7) - K @ H) @ self._kf_cov
+        self._kf_cov = (np.eye(7) - K @ H) @ self._kf_cov
 
         # Issue #10: Use Kalman filtered state for bbox, not raw observation
         fcx, fcy, fs, fr = self._kf_state[:4]
         fw = np.sqrt(fs * fr)
         fh = fs / max(fw, 1e-6)
-        
-        self.bbox = np.array([
-            fcx - fw / 2,
-            fcy - fh / 2,
-            fcx + fw / 2,
-            fcy + fh / 2
-        ], dtype=np.float32)
-        self.kps   = face.kps.copy()
+
+        self.bbox = np.array(
+            [fcx - fw / 2, fcy - fh / 2, fcx + fw / 2, fcy + fh / 2], dtype=np.float32
+        )
+        self.kps = face.kps.copy()
         self.score = face.score
-        self.age   = 0
+        self.age = 0
         self.hits += 1
 
         self.bbox_history.append({"bbox": self.bbox.copy()})
@@ -194,18 +202,17 @@ class Track:
         if self.hits >= 3:
             self.state = "confirmed"
 
-
     def initialize_kf(self) -> None:
         """Seed Kalman state from initial detection bbox."""
         x1, y1, x2, y2 = self.bbox
         cx = (x1 + x2) / 2
         cy = (y1 + y2) / 2
-        w  = x2 - x1
-        h  = y2 - y1
-        s  = w * h
-        r  = w / max(h, 1e-6)
+        w = x2 - x1
+        h = y2 - y1
+        s = w * h
+        r = w / max(h, 1e-6)
         self._kf_state = np.array([cx, cy, s, r, 0, 0, 0], dtype=np.float64)
-        
+
         self.bbox_history.append({"bbox": self.bbox.copy()})
 
 
@@ -218,12 +225,9 @@ class ByteTracker:
          across frames without re-recognizing."
     """
 
-    def __init__(self,
-                 max_age: int = 30,
-                 min_hits: int = 3,
-                 iou_threshold: float = 0.3):
-        self.max_age = max_age         # frames before a lost track is deleted
-        self.min_hits = min_hits       # frames before track is confirmed
+    def __init__(self, max_age: int = 30, min_hits: int = 3, iou_threshold: float = 0.3):
+        self.max_age = max_age  # frames before a lost track is deleted
+        self.min_hits = min_hits  # frames before track is confirmed
         self.iou_threshold = iou_threshold
         self._tracks: list[Track] = []
         self._next_id = 1
@@ -279,33 +283,28 @@ class ByteTracker:
 
     @property
     def active_tracks(self) -> list[Track]:
-        return [t for t in self._tracks
-                if t.state in ("confirmed", "tentative")]
+        return [t for t in self._tracks if t.state in ("confirmed", "tentative")]
 
     @property
     def freshly_matched_tracks(self) -> list[Track]:
         """Tracks that were matched to a detection THIS frame (age == 0)."""
-        return [t for t in self._tracks
-                if t.state in ("confirmed", "tentative") and t.age == 0]
+        return [t for t in self._tracks if t.state in ("confirmed", "tentative") and t.age == 0]
 
     @property
     def coasting_tracks(self) -> list[Track]:
         """Confirmed tracks being predicted without new detections."""
-        return [t for t in self._tracks
-                if t.state == "confirmed" and t.age > 0]
+        return [t for t in self._tracks if t.state == "confirmed" and t.age > 0]
 
     def get_unrecognized(self) -> list[Track]:
         """
         Returns confirmed tracks that do not yet have a confirmed identity.
         Used by the recognition stage (Performance Upgrade Plan §Strategy 4).
         """
-        return [t for t in self._tracks
-                if t.state == "confirmed" and not t.is_recognized]
+        return [t for t in self._tracks if t.state == "confirmed" and not t.is_recognized]
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 
-    def _match(self,
-               detections: list[DetectedFace]) -> tuple[list, list, list]:
+    def _match(self, detections: list[DetectedFace]) -> tuple[list, list, list]:
         if not self._tracks or not detections:
             return [], list(range(len(detections))), list(range(len(self._tracks)))
 

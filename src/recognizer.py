@@ -30,13 +30,14 @@ class MobileFaceNetRecognizer:
 
     def __init__(self, model_path: str, session_options: dict):
         sess_opts = self._build_session_options(session_options)
-        providers  = session_options.get("providers", ["CPUExecutionProvider"])
+        providers = session_options.get("providers", ["CPUExecutionProvider"])
 
         logger.info("Loading recognizer: %s | providers: %s", model_path, providers)
-        self._session = ort.InferenceSession(model_path, sess_options=sess_opts,
-                                             providers=providers)
+        self._session = ort.InferenceSession(
+            model_path, sess_options=sess_opts, providers=providers
+        )
 
-        self._input_name  = self._session.get_inputs()[0].name
+        self._input_name = self._session.get_inputs()[0].name
         self._output_name = self._session.get_outputs()[0].name
 
         logger.info("Recognizer ready. Input: %s", self._session.get_inputs()[0].shape)
@@ -52,8 +53,8 @@ class MobileFaceNetRecognizer:
             embedding: float32 numpy array, shape (512,), unit norm
         """
         blob = self._preprocess(aligned_face)
-        raw  = self._session.run([self._output_name], {self._input_name: blob})[0]
-        emb  = raw.flatten().astype(np.float32)
+        raw = self._session.run([self._output_name], {self._input_name: blob})[0]
+        emb = raw.flatten().astype(np.float32)
         # L2 normalize with epsilon floor to avoid NaN on degenerate vectors.
         norm = float(np.linalg.norm(emb))
         if norm < 1e-4:
@@ -70,8 +71,8 @@ class MobileFaceNetRecognizer:
             return np.zeros((0, 512), dtype=np.float32)
 
         blobs = np.concatenate([self._preprocess(f) for f in aligned_faces], axis=0)
-        raw   = self._session.run([self._output_name], {self._input_name: blobs})[0]
-        embs  = raw.astype(np.float32)
+        raw = self._session.run([self._output_name], {self._input_name: blobs})[0]
+        embs = raw.astype(np.float32)
         norms = np.linalg.norm(embs, axis=1, keepdims=True)
         # Handle zero/near-zero vectors without amplification
         valid = (norms > 1e-4).flatten()
@@ -87,9 +88,9 @@ class MobileFaceNetRecognizer:
         Normalize aligned BGR crop to float32 and transpose to NCHW.
         ArcFace training normalization: (pixel - 127.5) / 128.0
         """
-        rgb   = face[:, :, ::-1].astype(np.float32)  # BGR → RGB
+        rgb = face[:, :, ::-1].astype(np.float32)  # BGR → RGB
         normed = (rgb - 127.5) / 128.0
-        blob  = np.transpose(normed, (2, 0, 1))[np.newaxis]  # (1, 3, 112, 112)
+        blob = np.transpose(normed, (2, 0, 1))[np.newaxis]  # (1, 3, 112, 112)
         return blob
 
     @staticmethod
@@ -97,18 +98,17 @@ class MobileFaceNetRecognizer:
         so = ort.SessionOptions()
         so.intra_op_num_threads = opts.get("intra_op_num_threads", 4)
         so.inter_op_num_threads = opts.get("inter_op_num_threads", 1)
-        so.enable_mem_pattern   = opts.get("enable_mem_pattern", True)
+        so.enable_mem_pattern = opts.get("enable_mem_pattern", True)
         so.enable_cpu_mem_arena = opts.get("enable_cpu_mem_arena", True)
 
-        level_str = opts.get(
-            "graph_optimization_level", "ORT_ENABLE_ALL"
-        )
+        level_str = opts.get("graph_optimization_level", "ORT_ENABLE_ALL")
         level_map = {
-            "ORT_DISABLE_ALL":     ort.GraphOptimizationLevel.ORT_DISABLE_ALL,
-            "ORT_ENABLE_BASIC":    ort.GraphOptimizationLevel.ORT_ENABLE_BASIC,
+            "ORT_DISABLE_ALL": ort.GraphOptimizationLevel.ORT_DISABLE_ALL,
+            "ORT_ENABLE_BASIC": ort.GraphOptimizationLevel.ORT_ENABLE_BASIC,
             "ORT_ENABLE_EXTENDED": ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED,
-            "ORT_ENABLE_ALL":      ort.GraphOptimizationLevel.ORT_ENABLE_ALL,
+            "ORT_ENABLE_ALL": ort.GraphOptimizationLevel.ORT_ENABLE_ALL,
         }
-        so.graph_optimization_level = level_map.get(level_str,
-                                                     ort.GraphOptimizationLevel.ORT_ENABLE_ALL)
+        so.graph_optimization_level = level_map.get(
+            level_str, ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        )
         return so
