@@ -129,9 +129,9 @@ jobs:
       REGISTRY: ghcr.io
       IMAGE_NAMESPACE: ${{ github.repository_owner }}/smartclass
       DOCKER_CONFIG: /tmp/.docker
-      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD || 'staging_password' }}
-      DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://sc_user:staging_password@postgres:5432/smartclass' }}
-      JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY || 'staging_secret_key_change_me_in_production' }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
     
     steps:
       - name: Checkout

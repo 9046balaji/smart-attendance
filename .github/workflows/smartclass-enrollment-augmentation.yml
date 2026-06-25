@@ -94,14 +94,14 @@ jobs:
           scan-type: 'fs'
           scan-ref: 'smartclass_enrollment_augmentation'
           format: 'sarif'
-          output: 'smartclass_enrollment_augmentation/trivy-results.sarif'
+          output: 'trivy-results.sarif'
           severity: 'CRITICAL'
-      
+
       - name: Upload Trivy results to GitHub Security
         uses: github/codeql-action/upload-sarif@v3
         continue-on-error: true
         with:
-          sarif_file: 'smartclass_enrollment_augmentation/trivy-results.sarif'
+          sarif_file: 'trivy-results.sarif'
 
   # ============================================================================
   # STAGE 3: Unit & Integration Tests
@@ -167,7 +167,7 @@ jobs:
         uses: codecov/codecov-action@v4
         continue-on-error: true
         with:
-          file: smartclass_enrollment_augmentation/coverage.xml
+          file: coverage.xml
           flags: unittests
           name: codecov-umbrella
 

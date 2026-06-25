@@ -167,15 +167,16 @@ jobs:
 
       - name: Deploy to canary pool (10%)
         run: |
+          set -euo pipefail
+
           echo "🚀 Deploying ${{ github.ref_name }} to 10% canary"
           echo "Updating 1 out of 10 replicas to new version..."
-          
-          # Simulate deployment using kubectl
-          kubectl set image deployment/smartclass-api api=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-api:${{ github.ref_name }} --namespace=production-canary-10 || echo "Simulated execution"
-          kubectl set image deployment/smartclass-frontend frontend=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-frontend:${{ github.ref_name }} --namespace=production-canary-10 || echo "Simulated execution"
-          kubectl set image deployment/smartclass-edge edge=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-edge:${{ github.ref_name }} --namespace=production-canary-10 || echo "Simulated execution"
-          kubectl rollout status deployment/smartclass-api --namespace=production-canary-10 --timeout=300s || echo "Simulated execution"
-          
+
+          kubectl set image deployment/smartclass-api api=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-api:${{ github.ref_name }} --namespace=production-canary-10
+          kubectl set image deployment/smartclass-frontend frontend=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-frontend:${{ github.ref_name }} --namespace=production-canary-10
+          kubectl set image deployment/smartclass-edge edge=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-edge:${{ github.ref_name }} --namespace=production-canary-10
+          kubectl rollout status deployment/smartclass-api --namespace=production-canary-10 --timeout=300s
+
           echo "✅ Canary 10% deployed"
 
       - name: Collect baseline metrics (5 minutes)
@@ -235,15 +236,16 @@ jobs:
 
       - name: Deploy to canary pool (50%)
         run: |
+          set -euo pipefail
+
           echo "🚀 Expanding to 50% canary"
           echo "Updating 5 out of 10 replicas to new version..."
-          
-          # Simulate expansion using kubectl
-          kubectl set image deployment/smartclass-api api=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-api:${{ github.ref_name }} --namespace=production-canary-50 || echo "Simulated execution"
-          kubectl set image deployment/smartclass-frontend frontend=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-frontend:${{ github.ref_name }} --namespace=production-canary-50 || echo "Simulated execution"
-          kubectl set image deployment/smartclass-edge edge=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-edge:${{ github.ref_name }} --namespace=production-canary-50 || echo "Simulated execution"
-          kubectl rollout status deployment/smartclass-api --namespace=production-canary-50 --timeout=300s || echo "Simulated execution"
-          
+
+          kubectl set image deployment/smartclass-api api=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-api:${{ github.ref_name }} --namespace=production-canary-50
+          kubectl set image deployment/smartclass-frontend frontend=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-frontend:${{ github.ref_name }} --namespace=production-canary-50
+          kubectl set image deployment/smartclass-edge edge=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-edge:${{ github.ref_name }} --namespace=production-canary-50
+          kubectl rollout status deployment/smartclass-api --namespace=production-canary-50 --timeout=300s
+
           echo "✅ Canary 50% deployed"
 
       - name: Collect metrics (5 minutes)
@@ -299,15 +301,16 @@ jobs:
 
       - name: Deploy to all replicas
         run: |
+          set -euo pipefail
+
           echo "🚀 Rolling out to 100%"
           echo "Updating remaining 5 replicas to new version..."
-          
-          # Simulate full rollout using kubectl
-          kubectl set image deployment/smartclass-api api=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-api:${{ github.ref_name }} --namespace=production || echo "Simulated execution"
-          kubectl set image deployment/smartclass-frontend frontend=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-frontend:${{ github.ref_name }} --namespace=production || echo "Simulated execution"
-          kubectl set image deployment/smartclass-edge edge=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-edge:${{ github.ref_name }} --namespace=production || echo "Simulated execution"
-          kubectl rollout status deployment/smartclass-api --namespace=production --timeout=300s || echo "Simulated execution"
-          
+
+          kubectl set image deployment/smartclass-api api=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-api:${{ github.ref_name }} --namespace=production
+          kubectl set image deployment/smartclass-frontend frontend=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-frontend:${{ github.ref_name }} --namespace=production
+          kubectl set image deployment/smartclass-edge edge=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-edge:${{ github.ref_name }} --namespace=production
+          kubectl rollout status deployment/smartclass-api --namespace=production --timeout=300s
+
           echo "✅ All replicas updated"
 
       - name: Health checks
@@ -429,13 +432,14 @@ jobs:
 
       - name: Rollback to previous
         run: |
+          set -euo pipefail
+
           echo "Rolling back to previous stable version..."
-          
-          # Simulate rollback logic
-          kubectl rollout undo deployment/smartclass-api --namespace=production || echo "Simulated rollback execution"
-          kubectl rollout undo deployment/smartclass-frontend --namespace=production || echo "Simulated rollback execution"
-          kubectl rollout undo deployment/smartclass-edge --namespace=production || echo "Simulated rollback execution"
-          
+
+          kubectl rollout undo deployment/smartclass-api --namespace=production
+          kubectl rollout undo deployment/smartclass-frontend --namespace=production
+          kubectl rollout undo deployment/smartclass-edge --namespace=production
+
           echo "✅ Rollback complete"
 
       - name: Notify team
