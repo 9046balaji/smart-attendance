@@ -9,4 +9,4 @@ ignore = ["E501", "PLR2004", "B008", "PLC0415", "PLR0913", "RUF012", "PLR0912", 
 quote-style = "double"
 indent-style = "space"
 skip-magic-trailing-comma = false
-line-ending = "auto"
+line-ending = "lf"

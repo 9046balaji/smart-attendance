@@ -1,4 +1,4 @@
-name: "Reusable: Linting"
+name: "Reusable: Python & JS Code Linting"
 
 on:
   workflow_call:
@@ -14,7 +14,7 @@ on:
 
 jobs:
   lint:
-    name: Run Code Linting
+    name: Lint Source Code
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -44,19 +44,19 @@ jobs:
         if: matrix.language == 'python'
         run: echo "$PWD/.venv/bin" >> $GITHUB_PATH
 
-      - name: Execute Ruff Python Linter
+      - name: Run Ruff Python Linter
         if: matrix.language == 'python'
         run: ruff check ${{ matrix.path }}
 
-      - name: Execute Ruff Python Format Check
+      - name: Run Ruff Format Check
         if: matrix.language == 'python'
         run: ruff format --check ${{ matrix.path }}
 
-      - name: "Run Bandit Python Security Scan"
+      - name: Run Bandit Python Security Analyzer
         if: matrix.language == 'python'
         run: bandit -r ${{ matrix.path }} -s B104,B108
 
-      - name: Execute Hadolint Dockerfile Linter
+      - name: Run Hadolint Dockerfile Analyzer
         if: matrix.language == 'python' # Run once in the first matrix job
         uses: hadolint/hadolint-action@v3.1.0
         with:
@@ -64,7 +64,7 @@ jobs:
           failure-threshold: error
 
       # JavaScript Linting
-      - name: Setup Node.js Environment (${{ matrix.language }})
+      - name: Set Up Node.js Environment
         if: matrix.language == 'javascript'
         uses: actions/setup-node@v4
         with:
@@ -77,12 +77,12 @@ jobs:
           path: frontend/node_modules
           key: ${{ runner.os }}-node-${{ inputs.node-version }}-${{ hashFiles('frontend/package-lock.json') }}
 
-      - name: Execute ESLint JavaScript Linter
+      - name: Run ESLint JavaScript Linter
         if: matrix.language == 'javascript'
         working-directory: ${{ matrix.path }}
         run: npm run lint
 
-      - name: Collect Lint Failure Diagnostics
+      - name: Collect Failure Diagnostics
         if: failure()
         run: |
           echo "========================================================"

@@ -1,4 +1,4 @@
-name: "Reusable: Build Images"
+name: "Reusable: Build and Scan Docker Images"
 
 on:
   workflow_call:
@@ -16,7 +16,7 @@ on:
 
 jobs:
   build:
-    name: Build Docker Images
+    name: Build, Tag & Verify Docker Images
     runs-on: ubuntu-latest
     
     strategy:
@@ -51,10 +51,10 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Docker Buildx Engine
+      - name: Set Up Docker Buildx Engine
         uses: docker/setup-buildx-action@v3
 
-      - name: Authenticate to GitHub Container Registry
+      - name: Authenticate to GitHub Container Registry (GHCR)
         if: ${{ inputs.push_images }}
         uses: docker/login-action@v3
         with:
@@ -62,7 +62,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract Docker Image Metadata
+      - name: Extract Docker Image Metadata Tags
         id: meta
         uses: docker/metadata-action@v5
         with:
@@ -79,7 +79,7 @@ jobs:
         id: build_meta
         run: echo "date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_OUTPUT
 
-      - name: Build and Optionally Push Docker Image
+      - name: Build and Push Docker Image
         id: docker_build
         uses: docker/build-push-action@v6
         with:
@@ -97,7 +97,7 @@ jobs:
             VCS_REF=${{ github.sha }}
             VERSION=${{ github.ref_name }}
 
-      - name: Verify Docker Image Size Limit
+      - name: Verify Image Size Limits
         if: ${{ !inputs.push_images }}
         run: |
           set -euo pipefail
@@ -119,17 +119,13 @@ jobs:
           first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
           echo "tag=$first_tag" >> $GITHUB_OUTPUT
 
-      - name: Run Basic Container Smoke Test
+      - name: Execute Container Smoke Tests
         if: ${{ !inputs.push_images }}
         run: |
           echo "Running basic container smoke test..."
           docker inspect ${{ steps.first_tag.outputs.tag }} > /dev/null
-          
-          # Optional: Run a very quick check depending on the container
-          # For example, verifying the entrypoint doesn't crash immediately:
-          # docker run --rm ${{ steps.first_tag.outputs.tag }} --help || true
 
-      - name: Run Trivy Container Vulnerability Scan
+      - name: Run Trivy Vulnerability Scan
         if: ${{ inputs.run_trivy }}
         uses: aquasecurity/trivy-action@master
         continue-on-error: true
@@ -139,7 +135,7 @@ jobs:
           output: 'trivy-results.sarif'
           severity: 'HIGH,CRITICAL'
 
-      - name: Upload Trivy Security Scan Results
+      - name: Upload Trivy Scan Results to GitHub Security
         if: ${{ inputs.run_trivy }}
         uses: github/codeql-action/upload-sarif@v3
         continue-on-error: true
@@ -161,7 +157,7 @@ jobs:
           name: sbom-${{ matrix.name }}
           path: sbom-*.json
 
-      - name: Collect Build Failure Diagnostics
+      - name: Collect Failure Diagnostics
         if: failure()
         run: |
           echo "========================================================"

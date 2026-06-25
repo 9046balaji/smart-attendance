@@ -1,4 +1,4 @@
-name: "Reusable: Integration Tests"
+name: "Reusable: PostgreSQL & Redis Integration Tests"
 
 on:
   workflow_call:
@@ -10,7 +10,7 @@ on:
 
 jobs:
   test-integration:
-    name: Run Integration Tests
+    name: Execute Integration Tests
     runs-on: ubuntu-latest
     
     services:
@@ -38,19 +38,19 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Python Environment
+      - name: Set Up Python Environment
         uses: actions/setup-python@v5
         with:
           python-version: "${{ inputs.python-version }}"
           cache: "pip"
           cache-dependency-path: services/api/requirements.txt
 
-      - name: Install Python Test Dependencies
+      - name: Install Integration Test Dependencies
         run: |
           pip install -r services/api/requirements.txt
           pip install pytest httpx
 
-      - name: Execute Python Integration Tests
+      - name: Run Integration Tests via Pytest (PostgreSQL/Redis)
         env:
           DATABASE_URL: postgresql+asyncpg://test_user:test_password@localhost:5432/smartclass_test
           REDIS_URL: redis://localhost:6379
@@ -62,7 +62,7 @@ jobs:
             echo "⚠️  No integration tests found at tests/integration/"
           fi
 
-      - name: Collect Integration Test Failure Diagnostics
+      - name: Collect Failure Diagnostics
         if: failure()
         run: |
           echo "========================================================"
@@ -70,7 +70,7 @@ jobs:
           echo "========================================================"
           echo "📍 Working Directory: $(pwd)"
           echo ""
-          echo "🗄️  Database Connection Check:"
+          echo "🗂️  Database Connection Check:"
           python -c "
           import os
           print('DATABASE_URL:', os.getenv('DATABASE_URL', 'NOT SET'))

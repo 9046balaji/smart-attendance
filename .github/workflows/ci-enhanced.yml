@@ -1,4 +1,4 @@
-name: Main CI Pipeline
+name: SmartClass Main CI Pipeline
 
 on:
   pull_request:
@@ -36,26 +36,26 @@ concurrency:
 jobs:
   # Base Setup: Create dependency artifacts (cache)
   setup-deps:
-    name: Setup Dependencies
+    name: 1. Setup Dependencies
     uses: ./.github/workflows/reusable-setup-deps.yml
 
   # Gate 1: Code Integrity & Style
   lint:
-    name: Code Linting
+    name: 2. Code Linting & Style Audit
     needs: [setup-deps]
     if: needs.setup-deps.result == 'success'
     uses: ./.github/workflows/reusable-lint.yml
 
   # Gate 2: Security & Dependency Scanning
   security:
-    name: Security Scans
+    name: 3. Security & Vulnerability Analysis
     needs: [lint]
     if: needs.lint.result == 'success'
     uses: ./.github/workflows/reusable-security.yml
 
   # Gate 3: Unit Testing
   test-unit:
-    name: Unit Testing
+    name: 4. Python Unit Testing
     needs: [security]
     if: needs.security.result == 'success'
     uses: ./.github/workflows/reusable-test-unit.yml
@@ -64,7 +64,7 @@ jobs:
 
   # Gate 4: Build & Packaging
   build:
-    name: Build Images
+    name: 5. Build Docker Images
     needs: [test-unit]
     if: needs.test-unit.result == 'success'
     uses: ./.github/workflows/reusable-build-images.yml
@@ -74,18 +74,18 @@ jobs:
 
   # Gate 5: Integration Testing
   test-integration:
-    name: Integration Testing
+    name: 6. PostgreSQL & Redis Integration Testing
     needs: [build]
     if: github.event_name == 'pull_request' && needs.build.result == 'success'
     uses: ./.github/workflows/reusable-test-integration.yml
 
   enrollment-augmentation-ci:
-    name: Enrollment Augmentation
+    name: 7. Enrollment Augmentation CI Pipeline
     uses: ./.github/workflows/smartclass-enrollment-augmentation.yml
     secrets: inherit
 
   report:
-    name: CI Report
+    name: 8. Final CI Status Report
     runs-on: ubuntu-latest
     if: always()
     needs: [lint, security, test-unit, build, test-integration, enrollment-augmentation-ci]

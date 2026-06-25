@@ -1,4 +1,4 @@
-name: "Reusable: Security Scan"
+name: "Reusable: Security & CodeQL Scanning"
 
 on:
   workflow_call:
@@ -10,22 +10,22 @@ on:
 
 jobs:
   security:
-    name: Run Security Scan
+    name: Execute Security & Vulnerability Scans
     runs-on: ubuntu-latest
     
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Initialize CodeQL Security Analysis
+      - name: Initialize CodeQL Engine
         uses: github/codeql-action/init@v3
         continue-on-error: true
 
-      - name: Run CodeQL Autobuild
+      - name: Compile Source Code for CodeQL
         uses: github/codeql-action/autobuild@v3
         continue-on-error: true
 
-      - name: Execute CodeQL Security Analysis
+      - name: Run CodeQL Security Audit
         uses: github/codeql-action/analyze@v3
         continue-on-error: true
 
@@ -38,12 +38,12 @@ jobs:
       - name: Add Python Virtual Environment to PATH
         run: echo "$PWD/.venv/bin" >> $GITHUB_PATH
 
-      - name: Run Python Dependency Security Scan (Safety)
+      - name: Run Safety Vulnerability Audit
         run: |
           safety check --json > /tmp/safety-report.json || true
           cat /tmp/safety-report.json
 
-      - name: Collect Security Scan Failure Diagnostics
+      - name: Collect Failure Diagnostics
         if: failure()
         run: |
           echo "========================================================"
