@@ -1,0 +1,172 @@
+name: Reusable - Build Images
+
+on:
+  workflow_call:
+    inputs:
+      push_images:
+        description: 'Whether to push the built images to the registry'
+        required: false
+        type: boolean
+        default: false
+      run_trivy:
+        description: 'Whether to run Trivy container scanning'
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    name: Build Images
+    runs-on: ubuntu-latest
+    
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Edge Node
+          - name: edge
+            image: edge
+            context: .
+            dockerfile: edge/Dockerfile.prod
+            platforms: linux/amd64,linux/arm64
+            max_size_mb: 2000
+            
+          # API
+          - name: api
+            image: api
+            context: services/api
+            dockerfile: services/api/Dockerfile.prod
+            platforms: linux/amd64,linux/arm64
+            max_size_mb: 600
+            
+          # Frontend
+          - name: frontend
+            image: frontend
+            context: frontend
+            dockerfile: frontend/Dockerfile.prod
+            platforms: linux/amd64
+            max_size_mb: 50
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: ${{ inputs.push_images }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/smartclass-${{ matrix.image }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Get build date
+        id: build_meta
+        run: echo "date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_OUTPUT
+
+      - name: Build and push
+        id: docker_build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ !inputs.push_images && 'linux/amd64' || matrix.platforms }}
+          push: ${{ inputs.push_images }}
+          load: ${{ !inputs.push_images }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: ${{ inputs.push_images && 'type=gha,mode=min' || '' }}
+          build-args: |
+            BUILD_DATE=${{ steps.build_meta.outputs.date }}
+            VCS_REF=${{ github.sha }}
+            VERSION=${{ github.ref_name }}
+
+      - name: Image size check (PR)
+        if: ${{ !inputs.push_images }}
+        run: |
+          set -euo pipefail
+          first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
+          if docker image inspect "$first_tag" >/dev/null 2>&1; then
+            size_bytes="$(docker image inspect "$first_tag" --format='{{.Size}}')"
+            max_bytes=$(( ${{ matrix.max_size_mb }} * 1024 * 1024 ))
+            size_mb=$(( size_bytes / 1024 / 1024 ))
+            echo "📦 ${{ matrix.name }}: ${size_mb}MB (limit: ${{ matrix.max_size_mb }}MB)"
+            if [ "$size_bytes" -gt "$max_bytes" ]; then
+              echo "❌ Image exceeds size limit!"
+              exit 1
+            fi
+          fi
+
+      - name: Extract first image tag
+        id: first_tag
+        run: |
+          first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
+          echo "tag=$first_tag" >> $GITHUB_OUTPUT
+
+      - name: Container security scan (Trivy)
+        if: ${{ inputs.run_trivy }}
+        uses: aquasecurity/trivy-action@master
+        continue-on-error: true
+        with:
+          image-ref: ${{ steps.first_tag.outputs.tag }}
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          severity: 'HIGH,CRITICAL'
+
+      - name: Upload Trivy results to GitHub Security
+        if: ${{ inputs.run_trivy }}
+        uses: github/codeql-action/upload-sarif@v3
+        continue-on-error: true
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+      - name: Generate SBOM (Production Push)
+        if: ${{ inputs.push_images && github.ref_type == 'tag' }}
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+          first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
+          syft "$first_tag" -o json > sbom-${{ matrix.name }}.json
+          echo "✅ SBOM generated"
+
+      - name: Upload SBOM
+        if: ${{ inputs.push_images && github.ref_type == 'tag' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ matrix.name }}
+          path: sbom-*.json
+
+      - name: 🚨 Build Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ BUILD FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Working Directory: $(pwd)"
+          echo "📦 Docker Info:"
+          docker info | grep -E "Storage|Kernel|OS" || true
+          echo ""
+          echo "🖼️  Docker Images:"
+          docker images | head -20
+          echo ""
+          echo "🔗 Network Check:"
+          curl -I https://ghcr.io 2>&1 | head -5 || echo "GHCR unreachable"
+          echo ""
+          echo "📋 Build Args:"
+          echo "Context: ${{ matrix.context }}"
+          echo "Dockerfile: ${{ matrix.dockerfile }}"
