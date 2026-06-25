@@ -57,98 +57,11 @@ jobs:
   # ══════════════════════════════════════════════════════════════════════
   build-prod:
     name: Build Production Images
-    runs-on: ubuntu-latest
     needs: [security-gate]
-    
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: edge
-            image: edge
-            context: .
-            dockerfile: edge/Dockerfile.prod
-            
-          - name: api
-            image: api
-            context: services/api
-            dockerfile: services/api/Dockerfile.prod
-            
-          - name: frontend
-            image: frontend
-            context: frontend
-            dockerfile: frontend/Dockerfile.prod
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@eac592de299333bef55e5830919585b0a630a694 # v4.1.1
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@d70bba72b1f3fd22344832f00baa601d98bc5fc9 # v3.3.0
-
-      - name: Log in to GHCR
-        uses: docker/login-action@0d4c9c5ea7693da7b068e9c1c280e1ce1ff8a898 # v3.0.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@8e5442c4ef9f78752691e7d8d0e3c3d21ab0d682 # v5.0.0
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-${{ matrix.image }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha,prefix=sha-
-            type=raw,value=latest
-
-      - name: Get build date
-        id: build_meta
-        run: echo "date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_OUTPUT
-
-      - name: Build and push
-        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v6.2.0
-        with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=min
-          build-args: |
-            BUILD_DATE=${{ steps.build_meta.outputs.date }}
-            VCS_REF=${{ github.sha }}
-            VERSION=${{ github.ref_name }}
-
-      - name: Generate SBOM
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
-          first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
-          syft "$first_tag" -o json > sbom-${{ matrix.name }}.json
-          echo "✅ SBOM generated"
-
-      - name: Upload SBOM
-        uses: actions/upload-artifact@v4
-        with:
-          name: sbom
-          path: sbom-*.json
-
-      - name: 🚨 Build Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ PRODUCTION BUILD FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Image: ${{ matrix.image }}"
-          echo "📦 Docker Info:"
-          docker info | head -20
-          echo ""
-          echo "🔗 GHCR Registry Status:"
-          curl -I https://ghcr.io 2>&1 | head -5
+    uses: ./.github/workflows/reusable-build-images.yml
+    with:
+      push_images: true
+      run_trivy: false
 
   # ══════════════════════════════════════════════════════════════════════
   # CANARY DEPLOYMENT (10%)
