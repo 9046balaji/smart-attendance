@@ -1,0 +1,102 @@
+name: Reusable - Lint
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        required: false
+        type: string
+        default: "3.11"
+      node-version:
+        required: false
+        type: string
+        default: "20"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Python (Edge/API/Agents)
+            language: python
+            path: "src services/api agents"
+            
+          - name: JavaScript (Frontend)
+            language: javascript
+            path: "frontend"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Python Linting
+      - name: Setup Python (${{ matrix.language }})
+        if: matrix.language == 'python'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "${{ inputs.python-version }}"
+          cache: "pip"
+          cache-dependency-path: |
+            src/requirements.txt
+            services/api/requirements.txt
+            agents/*/requirements.txt
+
+      - name: Install Python linters
+        if: matrix.language == 'python'
+        run: |
+          pip install ruff bandit black isort
+
+      - name: Run Ruff lint
+        if: matrix.language == 'python'
+        run: ruff check ${{ matrix.path }}
+
+      - name: Run Ruff format check
+        if: matrix.language == 'python'
+        run: ruff format --check ${{ matrix.path }}
+
+      - name: "Security: Bandit"
+        if: matrix.language == 'python'
+        run: bandit -r ${{ matrix.path }} -s B104,B108
+
+      # JavaScript Linting
+      - name: Setup Node (${{ matrix.language }})
+        if: matrix.language == 'javascript'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "${{ inputs.node-version }}"
+          cache: "npm"
+          cache-dependency-path: ${{ matrix.path }}/package-lock.json
+
+      - name: Install JavaScript dependencies
+        if: matrix.language == 'javascript'
+        working-directory: ${{ matrix.path }}
+        run: npm ci --legacy-peer-deps
+
+      - name: Run ESLint
+        if: matrix.language == 'javascript'
+        working-directory: ${{ matrix.path }}
+        run: npm run lint
+
+      - name: 🚨 Lint Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ LINTING FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Working Directory: $(pwd)"
+          echo "📂 Path: ${{ matrix.path }}"
+          echo ""
+          echo "🐍 Python Info (if Python job):"
+          if command -v python &> /dev/null; then
+            python --version
+            pip list | grep -E "ruff|bandit|black|isort" || echo "No linters found"
+          fi
+          echo ""
+          echo "📦 Node Info (if JavaScript job):"
+          if command -v node &> /dev/null; then
+            node --version
+            npm --version
+          fi
