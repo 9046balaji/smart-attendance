@@ -1,0 +1,89 @@
+name: Reusable - Integration Tests
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        required: false
+        type: string
+        default: "3.11"
+
+jobs:
+  test-integration:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: smartclass_test
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "${{ inputs.python-version }}"
+          cache: "pip"
+          cache-dependency-path: services/api/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          pip install -r services/api/requirements.txt
+          pip install pytest httpx
+
+      - name: Run integration tests
+        env:
+          DATABASE_URL: postgresql+asyncpg://test_user:test_password@localhost:5432/smartclass_test
+          REDIS_URL: redis://localhost:6379
+          JWT_SECRET_KEY: test-ci-secret-key-012345678901234567890123456789
+        run: |
+          if [ -d tests/integration/ ]; then
+            pytest tests/integration/ -v
+          else
+            echo "⚠️  No integration tests found at tests/integration/"
+          fi
+
+      - name: 🚨 Integration Test Failure Diagnostics
+        if: failure()
+        run: |
+          echo "========================================================"
+          echo "❌ INTEGRATION TESTS FAILED. DIAGNOSTIC DUMP..."
+          echo "========================================================"
+          echo "📍 Working Directory: $(pwd)"
+          echo ""
+          echo "🗄️  Database Connection Check:"
+          python -c "
+          import os
+          print('DATABASE_URL:', os.getenv('DATABASE_URL', 'NOT SET'))
+          try:
+            import asyncpg
+            print('asyncpg installed')
+          except:
+            print('asyncpg NOT installed')
+          " || true
+          echo ""
+          echo "📋 Integration Tests Directory:"
+          find tests/integration -name "*.py" | head -10 || echo "No integration tests found"
+          echo ""
+          echo "🔗 Service Connectivity:"
+          nc -zv localhost 5432 2>&1 || echo "PostgreSQL not accessible"
+          nc -zv localhost 6379 2>&1 || echo "Redis not accessible"
