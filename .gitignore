@@ -325,15 +325,15 @@ migrations/
 # Allow agent test source files but ignore test artifacts and cache
 # **/tests/  # COMMENTED OUT - Allow agent test source files
 # **/test/   # COMMENTED OUT - Allow agent test source files  
-**/test_*/
-**/_tests/
+# **/test_*/
+# **/_tests/
 # test_*.py  # COMMENTED OUT - Allow agent test source files
 # *_test.py  # COMMENTED OUT - Allow agent test source files
 # **/test_*.py  # COMMENTED OUT - Allow agent test source files
 # **/*_test.py  # COMMENTED OUT - Allow agent test source files
-**/conftest.py
-pytest.ini
-**/pytest.ini
+# **/conftest.py
+# pytest.ini
+# **/pytest.ini
 .pytest_cache/
 **/.pytest_cache/
 test_output/
@@ -361,11 +361,11 @@ coverage.xml
 **/*pytest*.pyc
 
 # Ignore test artifacts in root and other non-agent directories
-/tests/
-/test/
-/test_*/
-test_*.py
-*_test.py
+# /tests/
+# /test/
+# /test_*/
+# test_*.py
+# *_test.py
 
 # 2. Python Bytecode & Cache
 __pycache__/

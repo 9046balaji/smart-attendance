@@ -2,7 +2,7 @@ node_modules
 docs
 scripts
 dist
-e2e
+# e2e
 
 # PII data files — must not be committed (DPDP compliance)
 *.csv
