@@ -2,7 +2,7 @@
 Health Checks & Thresholds
 
 Monitors pipeline health against configurable thresholds.
-Detects degradation in enrollment quality, validation pass rates, 
+Detects degradation in enrollment quality, validation pass rates,
 resource exhaustion, and database connectivity.
 
 Health Categories:
@@ -38,9 +38,7 @@ class HealthThreshold:
     metric_key: str
     warning_threshold: float
     critical_threshold: float
-    is_higher_better: bool = (
-        True  # True: >threshold is healthy, False: <threshold is healthy
-    )
+    is_higher_better: bool = True  # True: >threshold is healthy
 
 
 class HealthCheckConfig:
@@ -69,7 +67,7 @@ class HealthCheckConfig:
             name="avg_variants_per_student",
             metric_key="avg_variants_per_student",
             warning_threshold=15.0,  # Warn if <15 variants
-            critical_threshold=10.0,  # Critical if <10 variants
+            critical_threshold=10.0,  # Critical if <10
             is_higher_better=True,
         ),
     ]
@@ -85,7 +83,7 @@ class HealthCheckConfig:
         HealthThreshold(
             name="restoration_application_rate",
             metric_key="restoration_application_rate",
-            warning_threshold=0.50,  # Warn if restoration applied to <50% of FLAGs
+            warning_threshold=0.50,  # Warn if restoration applied <50%
             critical_threshold=0.20,  # Critical if <20%
             is_higher_better=True,
         ),
@@ -106,7 +104,7 @@ class HealthCheckConfig:
             name="avg_processing_time_per_student",
             metric_key="avg_processing_time_per_student",
             warning_threshold=30.0,  # Warn if >30 sec/student
-            critical_threshold=60.0,  # Critical if >60 sec/student
+            critical_threshold=60.0,  # Critical if >60 sec
             is_higher_better=False,
         ),
         HealthThreshold(
@@ -171,7 +169,8 @@ class HealthMonitor:
         """Perform comprehensive health check on batch metrics.
 
         Args:
-            batch_metrics: Dict output from MetricsCollector.export_batch_metrics_json()
+            batch_metrics: Dict output from
+                MetricsCollector.export_batch_metrics_json()
             batch_id: Batch identifier
             students_processed: Total students processed
             enrollment_success_count: Count of successfully enrolled

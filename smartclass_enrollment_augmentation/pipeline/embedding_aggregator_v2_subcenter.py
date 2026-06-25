@@ -16,7 +16,7 @@ the system to recognize profile faces without false rejection.
 Mathematical Basis (Report §5 Flaw 1):
   Single centroid collapse: For profile vectors at ±70° yaw separation,
   centroid similarity drops to cos(35°) ≈ 0.819, failing identity check (τ ≥ 0.48).
-  
+
   K-Means solution: Clusters variants by similarity, preserving distinct pose
   manifolds, allowing max(sim(probe, sub_0), sim(probe, sub_1), sim(probe, sub_2))
   lookup to accept profile faces at ≥ 0.48 threshold.
@@ -74,7 +74,7 @@ class StudentEntry:
 
 class SubCenterEmbeddingAggregator:
     """
-    Enhanced aggregator with K-Means sub-center clustering (P0-2 implementation).
+    Enhanced aggregator with K-Means sub-center clustering (P0-2).
 
     For each student:
     1. Receives N valid variant embeddings (512-dim, L2-normalized)
@@ -137,7 +137,7 @@ class SubCenterEmbeddingAggregator:
         self.kmeans_max_iter = kmeans_max_iter
         self.kmeans_random_state = kmeans_random_state
 
-        # P0-3: Use IndexHNSWFlat for O(log N) approximate nearest-neighbor search
+        # P0-3: Use IndexHNSWFlat for O(log N) approximate NN search
         if use_hnsw:
             self.index = faiss.IndexHNSWFlat(
                 embedding_dim, hnsw_M, faiss.METRIC_INNER_PRODUCT
@@ -154,7 +154,8 @@ class SubCenterEmbeddingAggregator:
         self._student_stats: list[dict] = []
 
         logger.info(
-            "SubCenterEmbeddingAggregator initialized: dim=%d, k=%d sub-centers/student, %s",
+            "SubCenterEmbeddingAggregator initialized: dim=%d, "
+            "k=%d sub-centers/student, %s",
             embedding_dim,
             k_sub_centers,
             self._index_type,
@@ -174,17 +175,19 @@ class SubCenterEmbeddingAggregator:
         Returns:
             Tuple of (sub_centers, cluster_labels):
                 sub_centers: Shape (K, 512) sub-center vectors (normalized).
-                cluster_labels: Shape (N,) cluster assignment for each embedding.
+                cluster_labels: Shape (N,) cluster assignment for each
+                    embedding.
 
         Note:
-            If N < k, returns all embeddings as sub-centers (degenerate case).
+            If N < k, returns all embeddings as sub-centers (degenerate).
         """
         n_samples = embeddings.shape[0]
 
         # Degenerate case: fewer embeddings than requested sub-centers
         if n_samples <= self.k:
             logger.warning(
-                "Fewer embeddings (%d) than sub-centers (%d); using all as sub-centers",
+                "Fewer embeddings (%d) than sub-centers (%d); "
+                "using all as sub-centers",
                 n_samples,
                 self.k,
             )
@@ -318,7 +321,7 @@ class SubCenterEmbeddingAggregator:
         )
 
         logger.debug(
-            "Student %s: clustered %d variants into %d sub-centers (sizes: %s)",
+            "Student %s: clustered %d variants into %d sub-centers " "(sizes: %s)",
             student_id,
             len(embeddings),
             self.k,
@@ -419,7 +422,8 @@ class SubCenterEmbeddingAggregator:
             raise OSError(f"Failed to write manifest to {manifest_path}: {e}") from e
 
         logger.info(
-            "FAISS bundle (schema v2) saved: %d students x %d sub-centers = %d vectors → %s",
+            "FAISS bundle (schema v2) saved: %d students x %d "
+            "sub-centers = %d vectors → %s",
             total_students,
             self.k,
             total_vectors,
@@ -440,11 +444,12 @@ class SubCenterEmbeddingAggregator:
         """Validate student map envelope (schema v2)."""
         if int(payload.get("schema_version", 0)) != 2:
             raise ValueError(
-                f"Expected schema_version 2, got {payload.get('schema_version')}"
+                f"Expected schema_version 2, " f"got {payload.get('schema_version')}"
             )
         if int(payload.get("embedding_dim", 0)) != self.dim:
             raise ValueError(
-                f"Embedding dimension mismatch: {payload.get('embedding_dim')} != {self.dim}"
+                f"Embedding dimension mismatch: "
+                f"{payload.get('embedding_dim')} != {self.dim}"
             )
 
         students = payload.get("students", [])
@@ -471,7 +476,8 @@ class SubCenterEmbeddingAggregator:
                 raise ValueError(f"student[{i}].embedding_indices must be a list")
             if len(indices) != self.k:
                 raise ValueError(
-                    f"student[{i}].embedding_indices length {len(indices)} != k={self.k}"
+                    f"student[{i}].embedding_indices length {len(indices)} "
+                    f"!= k={self.k}"
                 )
             if not all(isinstance(idx, int) for idx in indices):
                 raise ValueError(f"student[{i}].embedding_indices must contain ints")
@@ -495,4 +501,4 @@ class SubCenterEmbeddingAggregator:
 # Code can opt-in to SubCenterEmbeddingAggregator by explicitly importing it.
 # Future: make SubCenterEmbeddingAggregator the default in enroll.py.
 
-EmbeddingAggregator = SubCenterEmbeddingAggregator  # Alias for testing/migration
+EmbeddingAggregator = SubCenterEmbeddingAggregator  # Alias for migration

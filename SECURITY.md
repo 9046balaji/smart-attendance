@@ -2,20 +2,23 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+We take security seriously. Currently, we provide security updates for the following versions:
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+| Main branch | :white_check_mark: |
+| Latest release | :white_check_mark: |
+| Older releases | :x:                |
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+If you discover a security vulnerability within the Smart Attendance project, please **DO NOT** create a public issue. 
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Instead, please send an email directly to the repository maintainer (balajikonda9046@gmail.com) or use GitHub's private vulnerability reporting feature (if enabled).
+
+Please include the following information in your report:
+- A description of the vulnerability and its potential impact.
+- Step-by-step instructions to reproduce the issue.
+- Potential mitigation or remediation suggestions if you have any.
+
+You can expect an acknowledgment of your report within 48 hours. We will keep you updated on the progress of addressing the issue and notify you when a fix is ready for release.
