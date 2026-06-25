@@ -1,0 +1,50 @@
+﻿2026-06-25T12:45:10.9491623Z Current runner version: '2.335.1'
+2026-06-25T12:45:10.9525588Z ##[group]Runner Image Provisioner
+2026-06-25T12:45:10.9527050Z Hosted Compute Agent
+2026-06-25T12:45:10.9528000Z Version: 20260611.554
+2026-06-25T12:45:10.9529082Z Commit: 5e0782fdc9014723d3be820dd114dd31555c2bd1
+2026-06-25T12:45:10.9530324Z Build Date: 2026-06-11T21:40:46Z
+2026-06-25T12:45:10.9531558Z Worker ID: {60c0f5de-bcd5-4433-83c4-36c1e2e35fec}
+2026-06-25T12:45:10.9532811Z Azure Region: eastus
+2026-06-25T12:45:10.9533746Z ##[endgroup]
+2026-06-25T12:45:10.9536460Z ##[group]Operating System
+2026-06-25T12:45:10.9537521Z Ubuntu
+2026-06-25T12:45:10.9538411Z 24.04.4
+2026-06-25T12:45:10.9539282Z LTS
+2026-06-25T12:45:10.9540115Z ##[endgroup]
+2026-06-25T12:45:10.9541239Z ##[group]Runner Image
+2026-06-25T12:45:10.9542290Z Image: ubuntu-24.04
+2026-06-25T12:45:10.9543211Z Version: 20260615.205.1
+2026-06-25T12:45:10.9545686Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20260615.205/images/ubuntu/Ubuntu2404-Readme.md
+2026-06-25T12:45:10.9548900Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20260615.205
+2026-06-25T12:45:10.9550637Z ##[endgroup]
+2026-06-25T12:45:10.9552865Z ##[group]GITHUB_TOKEN Permissions
+2026-06-25T12:45:10.9556328Z Contents: read
+2026-06-25T12:45:10.9557440Z Metadata: read
+2026-06-25T12:45:10.9558394Z Packages: write
+2026-06-25T12:45:10.9559845Z SecurityEvents: write
+2026-06-25T12:45:10.9560915Z ##[endgroup]
+2026-06-25T12:45:10.9563781Z Secret source: Actions
+2026-06-25T12:45:10.9565338Z Prepare workflow directory
+2026-06-25T12:45:11.0122259Z Prepare all required actions
+2026-06-25T12:45:11.0207647Z Uses: 9046balaji/smart-attendance/.github/workflows/smartclass-enrollment-augmentation.yml@refs/heads/main (8e16f08f8d5ad460514b3ed7a0d82457565233d9)
+2026-06-25T12:45:11.0216138Z Complete job name: 7. Enrollment Augmentation CI Pipeline / 5. Notify Pipeline Status
+2026-06-25T12:45:11.1497336Z ##[group]Run if [[ "failure" == "failure" || 
+2026-06-25T12:45:11.1498822Z [36;1mif [[ "failure" == "failure" || [0m
+2026-06-25T12:45:11.1500454Z [36;1m      "success" == "failure" || [0m
+2026-06-25T12:45:11.1501676Z [36;1m      "success" == "failure" ||[0m
+2026-06-25T12:45:11.1502912Z [36;1m      "skipped" == "failure" ]]; then[0m
+2026-06-25T12:45:11.1504348Z [36;1m  echo "status=failure" >> $GITHUB_OUTPUT[0m
+2026-06-25T12:45:11.1506019Z [36;1m  exit 1[0m
+2026-06-25T12:45:11.1507130Z [36;1melse[0m
+2026-06-25T12:45:11.1508131Z [36;1m  echo "status=success" >> $GITHUB_OUTPUT[0m
+2026-06-25T12:45:11.1509286Z [36;1mfi[0m
+2026-06-25T12:45:11.2328903Z shell: /usr/bin/bash -e {0}
+2026-06-25T12:45:11.2330536Z env:
+2026-06-25T12:45:11.2331661Z   REGISTRY_DOCKER_HUB: docker.io
+2026-06-25T12:45:11.2332854Z   IMAGE_NAME: smartclass/eap
+2026-06-25T12:45:11.2334000Z   ACTIONS_STEP_DEBUG: true
+2026-06-25T12:45:11.2335609Z   ACTIONS_RUNNER_DEBUG: true
+2026-06-25T12:45:11.2336855Z ##[endgroup]
+2026-06-25T12:45:11.2801116Z ##[error]Process completed with exit code 1.
+2026-06-25T12:45:11.3181701Z Cleaning up orphan processes

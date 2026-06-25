@@ -12,7 +12,7 @@ Common issues: container restart loops, connection failures, OOM kills, blank pa
     inputs = {
         "issue": {
             "type": "string",
-            "description": "Describe the issue or use a preset: 'api_crash', 'redis_connection', 'blank_page', 'oom', 'high_latency', 'edge_unreachable', 'migration_failed'"
+            "description": "Describe the issue or use a preset: 'api_crash', 'redis_connection', 'blank_page', 'oom', 'high_latency', 'edge_unreachable', 'migration_failed'",
         },
         "service": {
             "type": "string",
@@ -208,12 +208,17 @@ Common issues: container restart loops, connection failures, OOM kills, blank pa
             try:
                 result = subprocess.run(
                     ["docker", "compose", "logs", "--tail", str(log_lines), service],
-                    capture_output=True, text=True, cwd=self.PROJECT_DIR, timeout=15
+                    capture_output=True,
+                    text=True,
+                    cwd=self.PROJECT_DIR,
+                    timeout=15,
                 )
                 logs = result.stdout + result.stderr
 
                 output = [f"🔍 **Troubleshooting: {issue}**\n"]
-                output.append(f"**Recent logs for `{service}` (last {log_lines} lines):**\n")
+                output.append(
+                    f"**Recent logs for `{service}` (last {log_lines} lines):**\n"
+                )
                 output.append(f"```\n{logs[:3000]}\n```\n")
                 output.append("**Analysis:** Look for:")
                 output.append("  - `ERROR` or `CRITICAL` level messages")

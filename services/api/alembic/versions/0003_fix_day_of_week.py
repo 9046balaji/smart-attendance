@@ -21,38 +21,50 @@ def upgrade() -> None:
     # timetable_slots column: v1 (Mon=0..Sat=5) and v2 (Mon=1..Sat=6).
     # Existing rows with day_of_week=0 are ambiguous; mark them as -1 for manual
     # review and enforce 1..6 for new/updated data.
-    op.execute("""
+    op.execute(
+        """
         UPDATE timetable_slots
         SET day_of_week = -1
         WHERE day_of_week = 0;
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         ALTER TABLE timetable_slots
         DROP CONSTRAINT IF EXISTS ck_timetable_day;
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         ALTER TABLE timetable_slots
         ADD CONSTRAINT ck_timetable_day
         CHECK (day_of_week BETWEEN 1 AND 6) NOT VALID;
-    """)
+    """
+    )
 
 
 def downgrade() -> None:
-    op.execute("""
+    op.execute(
+        """
         ALTER TABLE timetable_slots
         DROP CONSTRAINT IF EXISTS ck_timetable_day;
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         UPDATE timetable_slots
         SET day_of_week = 0
         WHERE day_of_week = -1;
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         ALTER TABLE timetable_slots
         ADD CONSTRAINT ck_timetable_day
         CHECK (day_of_week BETWEEN 0 AND 6);
-    """)
+    """
+    )

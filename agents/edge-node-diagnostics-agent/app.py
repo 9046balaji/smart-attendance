@@ -28,7 +28,12 @@ __version__ = "1.1.0"
 logger = setup_agent_logging("edge_node_diagnostics_agent")
 
 from src.response_generator import generate_response
-from tools import EdgeNodeState, build_tools_registry, determine_tools_to_call, inject_fault
+from tools import (
+    EdgeNodeState,
+    build_tools_registry,
+    determine_tools_to_call,
+    inject_fault,
+)
 
 # ============================================================================
 # SYSTEM PROMPT
@@ -67,36 +72,44 @@ TOOLS = build_tools_registry(edge_state)
 # AGENT LOGIC
 # ============================================================================
 
+
 def agent_respond(message: str, history: list) -> Generator:
     """Main agent response function with streaming and tool calls."""
-    
+
     # Add user message
     history = [*history, {"role": "user", "content": message}]
     yield history
-    
+
     # Determine which tools to call
     tools_needed = determine_tools_to_call(message)
     tool_results = {}
-    
+
     # Execute tools and show them in chat
     for tool_name in tools_needed:
         tool = TOOLS[tool_name]
         result = tool["fn"]()
         tool_results[tool_name] = result
-        
+
         # Display tool call in chat
-        history = [*history, {"role": "assistant", "content": f"```json\n{json.dumps(result, indent=2, default=str)}\n```", "metadata": {"title": f"🔧 {tool_name}: {tool['description']}"}}]
+        history = [
+            *history,
+            {
+                "role": "assistant",
+                "content": f"```json\n{json.dumps(result, indent=2, default=str)}\n```",
+                "metadata": {"title": f"🔧 {tool_name}: {tool['description']}"},
+            },
+        ]
         yield history
         time.sleep(0.3)  # Simulate tool execution time
-    
+
     # Generate response
     response = generate_response(message, tool_results)
-    
+
     # Stream the response
     history = [*history, {"role": "assistant", "content": ""}]
     words = response.split(" ")
     for i in range(0, len(words), 3):
-        chunk = " ".join(words[i:i+3]) + " "
+        chunk = " ".join(words[i : i + 3]) + " "
         history[-1]["content"] += chunk
         yield history
         time.sleep(0.02)
@@ -106,13 +119,16 @@ def agent_respond(message: str, history: list) -> Generator:
 # METRICS POLLING FUNCTIONS
 # ============================================================================
 
+
 def poll_metrics():
     """Poll live metrics for the dashboard."""
     return edge_state.get_metrics()
 
+
 def poll_status():
     """Poll pipeline status."""
     return edge_state.get_pipeline_status()
+
 
 def reset_simulation():
     """Reset the simulated edge node state and rebuild tools registry."""
@@ -120,6 +136,7 @@ def reset_simulation():
     edge_state.reset()
     TOOLS = build_tools_registry(edge_state)
     return "✅ Edge node simulation reset with new random state."
+
 
 def handle_inject_fault(fault_type):
     """Wrapper for fault injection using global edge_state."""
@@ -158,35 +175,43 @@ EXAMPLES = [
 ]
 
 with gr.Blocks(title="Edge Node Diagnostics Agent") as demo:
-    
-    gr.Markdown("""
+
+    gr.Markdown(
+        """
     # 🔬 Edge Node Diagnostics Agent
     ### SmartClass Face Recognition Pipeline Troubleshooter
     
     Specialized AI assistant for diagnosing and optimizing face recognition pipelines 
     running on classroom edge devices (Raspberry Pi 5 / Intel NUC).
-    """)
-    
+    """
+    )
+
     with gr.Sidebar():
         gr.Markdown("### 🎛️ Simulation Controls")
         gr.Markdown("*Inject faults to test diagnostics capabilities*")
-        
+
         fault_dropdown = gr.Dropdown(
-            choices=["Low FPS", "Redis Disconnect", "No Recognitions", 
-                     "High Temperature", "Tracking Chaos"],
+            choices=[
+                "Low FPS",
+                "Redis Disconnect",
+                "No Recognitions",
+                "High Temperature",
+                "Tracking Chaos",
+            ],
             label="Fault Type",
-            value="Low FPS"
+            value="Low FPS",
         )
         inject_btn = gr.Button("💥 Inject Fault", variant="secondary")
         reset_btn = gr.Button("🔄 Reset Node", variant="secondary")
         fault_status = gr.Textbox(label="Status", interactive=False, lines=2)
-        
+
         inject_btn.click(handle_inject_fault, fault_dropdown, fault_status)
         reset_btn.click(reset_simulation, outputs=fault_status)
-        
+
         gr.Markdown("---")
         gr.Markdown("### 📌 Quick Reference")
-        gr.Markdown("""
+        gr.Markdown(
+            """
         **Pipeline Flow:**
         1. 📷 Camera Capture
         2. 👤 Face Detection (SCRFD)
@@ -197,8 +222,9 @@ with gr.Blocks(title="Edge Node Diagnostics Agent") as demo:
         7. 🔍 FAISS Search
         8. ⚖️ Evidence Engine
         9. 📡 Event Transmission
-        """)
-    
+        """
+        )
+
     with gr.Tabs():
         # ============ CHAT TAB ============
         with gr.Tab("💬 Diagnostics Chat", id="chat"):
@@ -207,7 +233,7 @@ with gr.Blocks(title="Edge Node Diagnostics Agent") as demo:
                 label="Edge Diagnostics Agent",
                 placeholder="<center><h3>🔬 Edge Node Diagnostics Agent</h3><p>Ask me about pipeline performance, detection issues, recognition failures, tracking problems, or event delivery.</p></center>",
             )
-            
+
             with gr.Row():
                 msg = gr.Textbox(
                     placeholder="e.g., 'The edge node is only getting 2 FPS, how do I optimize?'",
@@ -216,83 +242,102 @@ with gr.Blocks(title="Edge Node Diagnostics Agent") as demo:
                     container=False,
                     autofocus=True,
                 )
-                submit_btn = gr.Button("Send", variant="primary", scale=1, min_width=100)
+                submit_btn = gr.Button(
+                    "Send", variant="primary", scale=1, min_width=100
+                )
                 clear_btn = gr.Button("Clear", scale=1, min_width=80)
-            
+
             gr.Examples(
                 examples=EXAMPLES,
                 inputs=msg,
                 label="💡 Try these questions:",
             )
-            
+
             # Event handlers
-            msg.submit(
-                agent_respond, [msg, chatbot], chatbot
-            ).then(lambda: "", outputs=msg)
-            
-            submit_btn.click(
-                agent_respond, [msg, chatbot], chatbot
-            ).then(lambda: "", outputs=msg)
-            
+            msg.submit(agent_respond, [msg, chatbot], chatbot).then(
+                lambda: "", outputs=msg
+            )
+
+            submit_btn.click(agent_respond, [msg, chatbot], chatbot).then(
+                lambda: "", outputs=msg
+            )
+
             clear_btn.click(lambda: [], outputs=chatbot)
-        
+
         # ============ METRICS TAB ============
         with gr.Tab("📊 Live Metrics", id="metrics"):
             gr.Markdown("### Real-time Edge Node Metrics")
             gr.Markdown("*Metrics update every 5 seconds (simulated)*")
-            
+
             timer = gr.Timer(value=5, active=True)
-            
+
             with gr.Row():
                 metrics_json = gr.JSON(label="📈 Prometheus Metrics", scale=2)
                 status_json = gr.JSON(label="🔋 Pipeline Status", scale=1)
-            
+
             timer.tick(poll_metrics, outputs=metrics_json)
             timer.tick(poll_status, outputs=status_json)
-        
+
         # ============ CONFIG TAB ============
         with gr.Tab("⚙️ Configuration", id="config"):
             gr.Markdown("### Edge Node Configuration")
             gr.Markdown("*Current `config/edge_config.yaml` settings*")
-            
+
             with gr.Row():
                 with gr.Column():
                     gr.Markdown("#### Detection Settings")
-                    det_conf = gr.Slider(0.1, 0.9, value=0.5, step=0.05,
-                                        label="Detection Confidence Threshold")
-                    det_nms = gr.Slider(0.1, 0.9, value=0.4, step=0.05,
-                                       label="NMS Threshold")
-                    det_skip = gr.Slider(1, 10, value=3, step=1,
-                                        label="Detect Every N Frames")
-                    
+                    det_conf = gr.Slider(
+                        0.1,
+                        0.9,
+                        value=0.5,
+                        step=0.05,
+                        label="Detection Confidence Threshold",
+                    )
+                    det_nms = gr.Slider(
+                        0.1, 0.9, value=0.4, step=0.05, label="NMS Threshold"
+                    )
+                    det_skip = gr.Slider(
+                        1, 10, value=3, step=1, label="Detect Every N Frames"
+                    )
+
                     gr.Markdown("#### Recognition Settings")
-                    rec_threshold = gr.Slider(0.2, 0.8, value=0.45, step=0.05,
-                                            label="FAISS Cosine Threshold")
-                    rec_skip = gr.Slider(1, 15, value=5, step=1,
-                                        label="Recognize Every N Frames")
-                
+                    rec_threshold = gr.Slider(
+                        0.2, 0.8, value=0.45, step=0.05, label="FAISS Cosine Threshold"
+                    )
+                    rec_skip = gr.Slider(
+                        1, 15, value=5, step=1, label="Recognize Every N Frames"
+                    )
+
                 with gr.Column():
                     gr.Markdown("#### Tracking Settings")
-                    track_thresh = gr.Slider(0.1, 0.9, value=0.5, step=0.05,
-                                           label="Track Birth Threshold")
-                    track_buffer = gr.Slider(10, 120, value=30, step=5,
-                                           label="Track Buffer (frames)")
-                    match_thresh = gr.Slider(0.3, 1.0, value=0.8, step=0.05,
-                                           label="Match Threshold")
-                    
+                    track_thresh = gr.Slider(
+                        0.1, 0.9, value=0.5, step=0.05, label="Track Birth Threshold"
+                    )
+                    track_buffer = gr.Slider(
+                        10, 120, value=30, step=5, label="Track Buffer (frames)"
+                    )
+                    match_thresh = gr.Slider(
+                        0.3, 1.0, value=0.8, step=0.05, label="Match Threshold"
+                    )
+
                     gr.Markdown("#### Identity Engine")
-                    min_evidence = gr.Slider(1, 10, value=3, step=1,
-                                           label="Min Evidence Count")
-                    consensus = gr.Slider(0.5, 1.0, value=0.75, step=0.05,
-                                         label="Consensus Threshold")
-                    cooldown = gr.Slider(30, 600, value=300, step=30,
-                                        label="Cooldown (seconds)")
-            
+                    min_evidence = gr.Slider(
+                        1, 10, value=3, step=1, label="Min Evidence Count"
+                    )
+                    consensus = gr.Slider(
+                        0.5, 1.0, value=0.75, step=0.05, label="Consensus Threshold"
+                    )
+                    cooldown = gr.Slider(
+                        30, 600, value=300, step=30, label="Cooldown (seconds)"
+                    )
+
             with gr.Row():
                 save_btn = gr.Button("💾 Apply Configuration", variant="primary")
                 config_status = gr.Textbox(label="Status", interactive=False)
-            
-            def apply_config(det_c, det_n, det_s, rec_t, rec_s, tr_t, tr_b, m_t, me, cs, cd):
+
+            def apply_config(
+                det_c, det_n, det_s, rec_t, rec_s, tr_t, tr_b, m_t, me, cs, cd
+            ):
                 edge_state.config["models"]["detector"]["conf_threshold"] = det_c
                 edge_state.config["models"]["detector"]["nms_threshold"] = det_n
                 edge_state.config["pipeline"]["detect_every_n_frames"] = det_s
@@ -304,19 +349,32 @@ with gr.Blocks(title="Edge Node Diagnostics Agent") as demo:
                 edge_state.config["identity"]["min_evidence_count"] = me
                 edge_state.config["identity"]["consensus_threshold"] = cs
                 edge_state.config["identity"]["cooldown_seconds"] = cd
-                return f"✅ Configuration applied at {datetime.now().strftime('%H:%M:%S')}"
-            
+                return (
+                    f"✅ Configuration applied at {datetime.now().strftime('%H:%M:%S')}"
+                )
+
             save_btn.click(
                 apply_config,
-                [det_conf, det_nms, det_skip, rec_threshold, rec_skip,
-                 track_thresh, track_buffer, match_thresh,
-                 min_evidence, consensus, cooldown],
-                config_status
+                [
+                    det_conf,
+                    det_nms,
+                    det_skip,
+                    rec_threshold,
+                    rec_skip,
+                    track_thresh,
+                    track_buffer,
+                    match_thresh,
+                    min_evidence,
+                    consensus,
+                    cooldown,
+                ],
+                config_status,
             )
-        
+
         # ============ ARCHITECTURE TAB ============
         with gr.Tab("📐 Architecture", id="arch"):
-            gr.Markdown("""
+            gr.Markdown(
+                """
 ### SmartClass Edge Node Pipeline Architecture
 
 ```
@@ -381,11 +439,13 @@ All settings in `config/edge_config.yaml`. Key sections:
 - `cameras` — Camera sources
 - `redis` / `http_fallback` / `offline_queue` — Event delivery
 - `quality_gate` — Face crop quality requirements
-            """)
-        
+            """
+            )
+
         # ============ HELP TAB ============
         with gr.Tab("❓ Help", id="help"):
-            gr.Markdown("""
+            gr.Markdown(
+                """
 ### How to Use This Agent
 
 **1. Ask Natural Language Questions**
@@ -448,18 +508,21 @@ smartclass_recognition_confidence_avg  # Average match confidence
 - `data/student_index.faiss` → FAISS vector index
 - `data/student_map.json` → ID → student name mapping
 - `data/offline_queue.db` → SQLite fallback queue
-            """)
+            """
+            )
 
 if __name__ == "__main__":
     # Get auth credentials from environment
     auth_user = os.environ.get("AGENT_UI_USER", "admin")
     auth_password = os.environ.get("AGENT_UI_PASSWORD")
-    
+
     if not auth_password:
         logger.warning("No AGENT_UI_PASSWORD set - agent will be unprotected!")
         auth = None
     else:
         auth = (auth_user, auth_password)
-        logger.info(f"Starting edge diagnostics agent with authentication for user: {auth_user}")
-    
+        logger.info(
+            f"Starting edge diagnostics agent with authentication for user: {auth_user}"
+        )
+
     demo.launch(theme=gr.themes.Soft(), css=CUSTOM_CSS, auth=auth)

@@ -1,0 +1,32 @@
+﻿2026-06-25T12:43:48.1307694Z Node 20 is being deprecated. This workflow is running with Node 24 by default. If you need to temporarily use Node 20, you can set the ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true environment variable. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+2026-06-25T12:43:48.1309205Z ##[group]Run actions/cache@v4
+2026-06-25T12:43:48.1309426Z with:
+2026-06-25T12:43:48.1309594Z   path: .venv
+2026-06-25T12:43:48.1309893Z   key: Linux-venv-3.11-5db935dc543237713b9b2157346783833f3e73abc6bb6698384546a572c93b33
+2026-06-25T12:43:48.1310257Z   restore-keys: Linux-venv-3.11-
+
+2026-06-25T12:43:48.1310498Z   enableCrossOsArchive: false
+2026-06-25T12:43:48.1310713Z   fail-on-cache-miss: false
+2026-06-25T12:43:48.1310909Z   lookup-only: false
+2026-06-25T12:43:48.1311098Z   save-always: false
+2026-06-25T12:43:48.1311271Z env:
+2026-06-25T12:43:48.1311482Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:43:48.1311851Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.15/x64/lib/pkgconfig
+2026-06-25T12:43:48.1312259Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:43:48.1312565Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:43:48.1312870Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:43:48.1313167Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.15/x64/lib
+2026-06-25T12:43:48.1313422Z ##[endgroup]
+2026-06-25T12:43:48.2217297Z (node:1979) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-06-25T12:43:48.2218675Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-06-25T12:43:48.5581148Z Cache hit for: Linux-venv-3.11-5db935dc543237713b9b2157346783833f3e73abc6bb6698384546a572c93b33
+2026-06-25T12:43:48.5615467Z (node:1979) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-06-25T12:43:49.8505691Z Received 4194304 of 474166358 (0.9%), 4.0 MBs/sec
+2026-06-25T12:43:50.8579155Z Received 121634816 of 474166358 (25.7%), 58.0 MBs/sec
+2026-06-25T12:43:51.8556935Z Received 268435456 of 474166358 (56.6%), 85.2 MBs/sec
+2026-06-25T12:43:52.8559878Z Received 440401920 of 474166358 (92.9%), 104.9 MBs/sec
+2026-06-25T12:43:52.9703376Z Received 474166358 of 474166358 (100.0%), 109.8 MBs/sec
+2026-06-25T12:43:52.9714680Z Cache Size: ~452 MB (474166358 B)
+2026-06-25T12:43:52.9801478Z [command]/usr/bin/tar -xf /home/runner/work/_temp/7a718886-8232-4758-88d7-0847229ada38/cache.tzst -P -C /home/runner/work/smart-attendance/smart-attendance --use-compress-program unzstd
+2026-06-25T12:44:03.0213582Z Cache restored successfully
+2026-06-25T12:44:03.0488686Z Cache restored from key: Linux-venv-3.11-5db935dc543237713b9b2157346783833f3e73abc6bb6698384546a572c93b33

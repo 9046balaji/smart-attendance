@@ -81,7 +81,8 @@ def create_agent(api_key=None):
         model = OpenAIServerModel(model_id="gpt-4o", api_key=api_key)
     else:
         model = InferenceClientModel(
-            model_id="Qwen/Qwen2.5-72B-Instruct", token=api_key or os.environ.get("HF_TOKEN")
+            model_id="Qwen/Qwen2.5-72B-Instruct",
+            token=api_key or os.environ.get("HF_TOKEN"),
         )
     return ToolCallingAgent(
         tools=ALL_TOOLS, model=model, max_steps=15, instructions=AGENT_INSTRUCTIONS
@@ -92,7 +93,7 @@ def run_standalone(command, **kwargs):
     tool_map = {t.name: t for t in ALL_TOOLS}
     cmd = command.strip().lower()
     ip = kwargs.get("index_path", "data/faiss_index.bin")
-    
+
     result = "Commands: info, validate, create, erase, erasure_status, sections, encrypt, diagnose, rebuild, search"
     if cmd in ("info", "status"):
         result = tool_map["get_index_info"].forward(ip)
@@ -118,7 +119,7 @@ def run_standalone(command, **kwargs):
         result = tool_map["rebuild_index"].forward(kwargs.get("reason", "general"))
     elif cmd == "search":
         result = tool_map["search_index"].forward(ip)
-        
+
     return result
 
 
@@ -131,7 +132,9 @@ def handle_agent_chat(message, history, api_key):
         return f"Agent error: {e}\n\nUse Standalone Tools tab instead."
 
 
-def handle_standalone_action(action, index_path, student_id, error_msg, section_id, reason):
+def handle_standalone_action(
+    action, index_path, student_id, error_msg, section_id, reason
+):
     return run_standalone(
         action,
         index_path=index_path or "data/faiss_index.bin",
@@ -169,7 +172,9 @@ Section Indices (data/section_indices/) — ~60 students each per classroom
 
 
 def build_ui():
-    with gr.Blocks(title="FAISS Index Management Agent", theme=gr.themes.Soft()) as demo:
+    with gr.Blocks(
+        title="FAISS Index Management Agent", theme=gr.themes.Soft()
+    ) as demo:
         gr.Markdown(
             "# 🗃️ FAISS Index Management Agent\n### Smart Attendance - Vector Index & DPDP Compliance"
         )
@@ -186,11 +191,15 @@ def build_ui():
                         chat_btn = gr.Button("Send", variant="primary")
                     with gr.Column(scale=1):
                         api_key = gr.Textbox(
-                            label="API Key", placeholder="hf_... or sk-...", type="password"
+                            label="API Key",
+                            placeholder="hf_... or sk-...",
+                            type="password",
                         )
                 chat_output = gr.Markdown(label="Response")
                 chat_btn.click(
-                    handle_agent_chat, [chat_input, gr.State([]), api_key], [chat_output]
+                    handle_agent_chat,
+                    [chat_input, gr.State([]), api_key],
+                    [chat_output],
                 )
 
             with gr.Tab("🔧 Standalone Tools"):
@@ -213,14 +222,19 @@ def build_ui():
                             value="info",
                             label="Action",
                         )
-                        index_path = gr.Textbox(label="Index Path", value="data/faiss_index.bin")
+                        index_path = gr.Textbox(
+                            label="Index Path", value="data/faiss_index.bin"
+                        )
                         student_id = gr.Textbox(
                             label="Student ID (erase)", placeholder="e.g., 2024CS001"
                         )
                         error_msg = gr.Textbox(
-                            label="Error Message (diagnose)", placeholder="Paste error..."
+                            label="Error Message (diagnose)",
+                            placeholder="Paste error...",
                         )
-                        section_id = gr.Textbox(label="Section ID", placeholder="e.g., AIML-3-A")
+                        section_id = gr.Textbox(
+                            label="Section ID", placeholder="e.g., AIML-3-A"
+                        )
                         reason = gr.Dropdown(
                             choices=[
                                 "general",
@@ -234,7 +248,9 @@ def build_ui():
                         )
                         run_btn = gr.Button("Execute", variant="primary")
                     with gr.Column():
-                        tool_output = gr.Markdown(value="*Select action and click Execute*")
+                        tool_output = gr.Markdown(
+                            value="*Select action and click Execute*"
+                        )
                 run_btn.click(
                     handle_standalone_action,
                     [action, index_path, student_id, error_msg, section_id, reason],

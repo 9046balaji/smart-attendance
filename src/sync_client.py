@@ -67,14 +67,18 @@ class SyncClient:
 
     def start(self):
         if self._timetable_cfg.get("sync_enabled", False):
-            t = threading.Thread(target=self._timetable_loop, daemon=True, name="timetable-sync")
+            t = threading.Thread(
+                target=self._timetable_loop, daemon=True, name="timetable-sync"
+            )
             t.start()
             logger.info(
                 "Timetable sync thread started (interval=%ds)",
                 self._timetable_cfg.get("sync_interval_sec", 300),
             )
         if self._faiss_sync_cfg.get("sync_enabled", False):
-            t = threading.Thread(target=self._faiss_loop, daemon=True, name="faiss-sync")
+            t = threading.Thread(
+                target=self._faiss_loop, daemon=True, name="faiss-sync"
+            )
             t.start()
             logger.info(
                 "FAISS sync thread started (interval=%ds)",
@@ -156,7 +160,9 @@ class SyncClient:
                 with urllib.request.urlopen(req, timeout=10) as resp:
                     data = json.loads(resp.read())
                     self._current_schedule = data
-                    logger.info("Timetable synced: %d periods", len(data.get("periods", [])))
+                    logger.info(
+                        "Timetable synced: %d periods", len(data.get("periods", []))
+                    )
             except Exception as e:
                 logger.warning("Timetable sync failed: %s", e)
             time.sleep(interval)
@@ -170,7 +176,9 @@ class SyncClient:
         # edge_config.yaml faiss_sync.section_index_base_url example:
         # "https://central/api/faiss/sections"
         base_url = self._faiss_sync_cfg.get("section_index_base_url", "")
-        checksum_path = self._faiss_sync_cfg.get("sync_checksum_path", "data/faiss_checksum.sha256")
+        checksum_path = self._faiss_sync_cfg.get(
+            "sync_checksum_path", "data/faiss_checksum.sha256"
+        )
         index_path = self._faiss_cfg.get("index_path", "data/faiss_index.bin")
         map_path = self._faiss_cfg.get("student_map_path", "data/student_map.json")
 
@@ -203,12 +211,15 @@ class SyncClient:
                 remote_checksum = ""
                 if checksum_url:
                     try:
-                        req_cs = urllib.request.Request(checksum_url, headers=self._headers())
+                        req_cs = urllib.request.Request(
+                            checksum_url, headers=self._headers()
+                        )
                         with urllib.request.urlopen(req_cs, timeout=10) as resp_cs:
                             remote_checksum = resp_cs.read().decode("utf-8").strip()
                     except Exception as e:
                         logger.warning(
-                            "Checksum fetch failed, falling back to index download: %s", e
+                            "Checksum fetch failed, falling back to index download: %s",
+                            e,
                         )
 
                 if remote_checksum and remote_checksum == old_checksum:
@@ -218,7 +229,8 @@ class SyncClient:
 
                 # Download index
                 req = urllib.request.Request(
-                    index_url, headers={**self._headers(), "Accept": "application/octet-stream"}
+                    index_url,
+                    headers={**self._headers(), "Accept": "application/octet-stream"},
                 )
                 with urllib.request.urlopen(req, timeout=30) as resp:
                     index_bytes = resp.read()
@@ -277,7 +289,9 @@ class SyncClient:
                         import faiss
 
                         new_index = faiss.read_index(index_path)
-                        self._faiss_index_ref.swap(new_index, json.loads(map_data.decode("utf-8")))
+                        self._faiss_index_ref.swap(
+                            new_index, json.loads(map_data.decode("utf-8"))
+                        )
                         logger.info(
                             "FAISS index updated: %d vectors, checksum=%s",
                             new_index.ntotal,
@@ -286,7 +300,10 @@ class SyncClient:
                     except ImportError:
                         logger.warning("faiss not installed — index saved to disk only")
                 else:
-                    logger.info("Encrypted FAISS artifacts updated: checksum=%s", new_checksum[:12])
+                    logger.info(
+                        "Encrypted FAISS artifacts updated: checksum=%s",
+                        new_checksum[:12],
+                    )
 
                 # Save checksum
                 _dir = os.path.dirname(checksum_path)
@@ -328,7 +345,10 @@ class SyncClient:
         while self._running:
             try:
                 client = _redis.Redis.from_url(
-                    redis_url, decode_responses=True, socket_connect_timeout=5, socket_timeout=5
+                    redis_url,
+                    decode_responses=True,
+                    socket_connect_timeout=5,
+                    socket_timeout=5,
                 )
                 pubsub = client.pubsub()
                 pubsub.subscribe(_FAISS_UPDATE_CHANNEL)
@@ -363,7 +383,9 @@ class SyncClient:
                     try:
                         self._run_faiss_sync_once()
                     except Exception as sync_exc:
-                        logger.warning("FAISS pub/sub triggered sync failed: %s", sync_exc)
+                        logger.warning(
+                            "FAISS pub/sub triggered sync failed: %s", sync_exc
+                        )
 
             except Exception as exc:
                 logger.warning(
@@ -384,7 +406,9 @@ class SyncClient:
         key_url = self._faiss_sync_cfg.get("key_url", "")
         encryption_enabled = bool(self._faiss_sync_cfg.get("encryption_enabled", False))
         base_url = self._faiss_sync_cfg.get("section_index_base_url", "")
-        checksum_path = self._faiss_sync_cfg.get("sync_checksum_path", "data/faiss_checksum.sha256")
+        checksum_path = self._faiss_sync_cfg.get(
+            "sync_checksum_path", "data/faiss_checksum.sha256"
+        )
         index_path = self._faiss_cfg.get("index_path", "data/faiss_index.bin")
         map_path = self._faiss_cfg.get("student_map_path", "data/student_map.json")
 
@@ -452,7 +476,9 @@ class SyncClient:
                 import faiss
 
                 new_index = faiss.read_index(index_path)
-                self._faiss_index_ref.swap(new_index, json.loads(map_data.decode("utf-8")))
+                self._faiss_index_ref.swap(
+                    new_index, json.loads(map_data.decode("utf-8"))
+                )
                 logger.info(
                     "FAISS pub/sub sync complete: %d vectors, checksum=%s",
                     new_index.ntotal,
@@ -461,7 +487,9 @@ class SyncClient:
             except ImportError:
                 logger.warning("faiss not installed — index saved to disk only")
         else:
-            logger.info("FAISS pub/sub encrypted sync complete: checksum=%s", new_checksum[:12])
+            logger.info(
+                "FAISS pub/sub encrypted sync complete: checksum=%s", new_checksum[:12]
+            )
 
         # Save new checksum
         _cdir = os.path.dirname(checksum_path)

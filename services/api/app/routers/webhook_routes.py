@@ -51,7 +51,9 @@ async def receive_event(
 ):
     """Webhook endpoint for edge nodes to POST attendance events."""
     if (event.edge_sig_algo or "HMAC-SHA256") != "HMAC-SHA256":
-        raise HTTPException(status_code=401, detail="Unsupported edge signature algorithm")
+        raise HTTPException(
+            status_code=401, detail="Unsupported edge signature algorithm"
+        )
 
     evt_payload = event.model_dump(exclude_none=True)
     if not verify_event_signature(

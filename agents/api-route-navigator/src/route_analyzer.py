@@ -1,4 +1,3 @@
-
 import requests
 
 # Static route data (fallback)
@@ -17,29 +16,45 @@ ROUTERS = {
                 "title": "Login Request / Response",
                 "request": {
                     "username": "faculty@vfstr.edu",
-                    "password": "secure_password"
+                    "password": "secure_password",
                 },
                 "response": {
                     "access_token": "eyJ...",
                     "refresh_token": "eyJ...",
                     "token_type": "bearer",
-                    "user": {
-                        "id": "FAC001",
-                        "name": "Dr. Smith",
-                        "role": "faculty"
-                    }
-                }
+                    "user": {"id": "FAC001", "name": "Dr. Smith", "role": "faculty"},
+                },
             }
-        }
+        },
     },
     "Attendance": {
         "file": "routes_phase2.py, section_attendance_routes.py",
         "routes": [
             ("GET", "/api/v1/attendance", "Query attendance events", "Faculty+"),
-            ("POST", "/api/v1/attendance/manual", "Manual attendance override", "Faculty+"),
-            ("GET", "/api/v1/attendance/summary", "Attendance summary by student", "Faculty+"),
-            ("GET", "/api/v1/attendance/subject/{code}", "Subject-wise attendance", "Faculty+"),
-            ("GET", "/api/v1/sections/{section}/attendance", "Section attendance view", "Faculty+"),
+            (
+                "POST",
+                "/api/v1/attendance/manual",
+                "Manual attendance override",
+                "Faculty+",
+            ),
+            (
+                "GET",
+                "/api/v1/attendance/summary",
+                "Attendance summary by student",
+                "Faculty+",
+            ),
+            (
+                "GET",
+                "/api/v1/attendance/subject/{code}",
+                "Subject-wise attendance",
+                "Faculty+",
+            ),
+            (
+                "GET",
+                "/api/v1/sections/{section}/attendance",
+                "Section attendance view",
+                "Faculty+",
+            ),
         ],
         "examples": {
             "query": {
@@ -52,10 +67,10 @@ ROUTERS = {
                             "student_id": "2024CS001",
                             "status": "present",
                             "timestamp": "2026-03-15T09:00:00Z",
-                            "session_id": "CS201_AIML-3-A_2026-03-15T09:00"
+                            "session_id": "CS201_AIML-3-A_2026-03-15T09:00",
                         }
                     ]
-                }
+                },
             },
             "manual": {
                 "title": "Manual Attendance Override (POST /api/v1/attendance/manual)",
@@ -63,11 +78,11 @@ ROUTERS = {
                     "session_id": "uuid",
                     "student_ids": ["2024CS001", "2024CS002"],
                     "marked_by": "FAC001",
-                    "notes": "Manual override due to camera failure"
+                    "notes": "Manual override due to camera failure",
                 },
-                "response": {"status": "success", "marked": 2}
-            }
-        }
+                "response": {"status": "success", "marked": 2},
+            },
+        },
     },
     "Student Management": {
         "file": "student_enrollment_routes.py, section_enrollment_routes.py",
@@ -77,8 +92,18 @@ ROUTERS = {
             ("POST", "/api/v1/students/bulk", "Bulk import students", "Admin+"),
             ("PUT", "/api/v1/students/{id}", "Update student", "Admin+"),
             ("DELETE", "/api/v1/students/{id}", "Delete student", "Admin+"),
-            ("POST", "/api/v1/students/{id}/photo", "Upload enrollment photo", "Admin+"),
-            ("GET", "/api/v1/sections/{section}/students", "Students by section", "Faculty+"),
+            (
+                "POST",
+                "/api/v1/students/{id}/photo",
+                "Upload enrollment photo",
+                "Admin+",
+            ),
+            (
+                "GET",
+                "/api/v1/sections/{section}/students",
+                "Students by section",
+                "Faculty+",
+            ),
         ],
         "examples": {
             "bulk": {
@@ -91,11 +116,11 @@ ROUTERS = {
                             "roll_number": "21B01A0501",
                             "branch": "CSE",
                             "section": "A",
-                            "email": "john@vfstr.edu"
+                            "email": "john@vfstr.edu",
                         }
                     ]
                 },
-                "response": {"imported": 1, "errors": []}
+                "response": {"imported": 1, "errors": []},
             },
             "section_students": {
                 "title": "Get Students by Section (GET /api/v1/sections/{section}/students)",
@@ -104,11 +129,15 @@ ROUTERS = {
                 "response": {
                     "section": "AIML-3-A",
                     "students": [
-                        {"id": "2024CS001", "name": "John Doe", "roll_number": "21B01A0501"}
-                    ]
-                }
-            }
-        }
+                        {
+                            "id": "2024CS001",
+                            "name": "John Doe",
+                            "roll_number": "21B01A0501",
+                        }
+                    ],
+                },
+            },
+        },
     },
     "Sessions": {
         "file": "sessions_routes.py",
@@ -119,7 +148,7 @@ ROUTERS = {
             ("PUT", "/api/v1/sessions/{id}", "Update session", "Faculty+"),
             ("DELETE", "/api/v1/sessions/{id}", "Delete session", "Admin+"),
         ],
-        "examples": {}
+        "examples": {},
     },
     "Timetable": {
         "file": "timetable_routes.py",
@@ -130,12 +159,17 @@ ROUTERS = {
             ("DELETE", "/api/v1/timetable/{id}", "Delete slot", "Admin+"),
             ("POST", "/api/v1/timetable/import", "Import from Excel", "Admin+"),
         ],
-        "examples": {}
+        "examples": {},
     },
     "Reports": {
         "file": "legacy_summary.py, routes_phase2.py",
         "routes": [
-            ("GET", "/api/v1/reports/attendance", "Generate attendance report", "Faculty+"),
+            (
+                "GET",
+                "/api/v1/reports/attendance",
+                "Generate attendance report",
+                "Faculty+",
+            ),
             ("GET", "/api/v1/reports/defaulters", "Students below 75%", "HOD+"),
             ("GET", "/api/v1/reports/od", "OD requests report", "Faculty+"),
             ("GET", "/api/v1/reports/condonation", "Condonation report", "Admin+"),
@@ -146,15 +180,22 @@ ROUTERS = {
                 "title": "Report Query Parameters",
                 "request": None,
                 "query_params": "?section=AIML-3-A&date_from=2026-01-01&date_to=2026-03-31&format=xlsx",
-                "response": {"download_url": "/reports/attendance_AIML-3-A_2026-01-01_2026-03-31.xlsx"}
+                "response": {
+                    "download_url": "/reports/attendance_AIML-3-A_2026-01-01_2026-03-31.xlsx"
+                },
             }
-        }
+        },
     },
     "Dashboard": {
         "file": "dashboard_routes.py",
         "routes": [
             ("GET", "/api/v1/dashboard/overview", "Overall statistics", "Faculty+"),
-            ("GET", "/api/v1/dashboard/today", "Today's sessions and attendance", "Faculty+"),
+            (
+                "GET",
+                "/api/v1/dashboard/today",
+                "Today's sessions and attendance",
+                "Faculty+",
+            ),
             ("GET", "/api/v1/dashboard/trends", "Attendance trends", "Faculty+"),
             ("GET", "/api/v1/dashboard/edge-nodes", "Edge node status", "Admin+"),
         ],
@@ -168,25 +209,27 @@ ROUTERS = {
                     "avg_attendance_today": 82.5,
                     "active_edge_nodes": 15,
                     "pending_od_requests": 5,
-                    "defaulters_count": 45
-                }
+                    "defaulters_count": 45,
+                },
             }
-        }
+        },
     },
     "Webhooks (Edge Nodes)": {
         "file": "webhook_routes.py",
         "routes": [
-            ("POST", "/api/v1/webhook/attendance", "Receive attendance event", "Device Key"),
+            (
+                "POST",
+                "/api/v1/webhook/attendance",
+                "Receive attendance event",
+                "Device Key",
+            ),
             ("POST", "/api/v1/webhook/heartbeat", "Edge node heartbeat", "Device Key"),
             ("POST", "/api/v1/webhook/sync", "Request FAISS sync", "Device Key"),
         ],
         "examples": {
             "attendance": {
                 "title": "Attendance Event Webhook (POST /api/v1/webhook/attendance)",
-                "headers": {
-                    "X-Device-ID": "edge-a101",
-                    "X-API-Key": "<device_key>"
-                },
+                "headers": {"X-Device-ID": "edge-a101", "X-API-Key": "<device_key>"},
                 "request": {
                     "device_id": "edge-a101",
                     "room_id": "A101",
@@ -197,11 +240,11 @@ ROUTERS = {
                     "camera_id": "cam1",
                     "processing_basis": "legitimate_interest",
                     "edge_sig_algo": "HMAC-SHA256",
-                    "edge_signature": "abc123..."
+                    "edge_signature": "abc123...",
                 },
-                "response": {"status": "received", "event_id": "evt_123"}
+                "response": {"status": "received", "event_id": "evt_123"},
             }
-        }
+        },
     },
     "Student Portal": {
         "file": "student_portal_routes.py",
@@ -219,11 +262,11 @@ ROUTERS = {
                     "date_from": "2026-03-20",
                     "date_to": "2026-03-22",
                     "reason": "Hackathon participation",
-                    "document_url": "https://..."
+                    "document_url": "https://...",
                 },
-                "response": {"id": "OD-2026-001", "status": "pending"}
+                "response": {"id": "OD-2026-001", "status": "pending"},
             }
-        }
+        },
     },
     "System Operations": {
         "file": "system_ops.py",
@@ -241,10 +284,10 @@ ROUTERS = {
                     "status": "healthy",
                     "version": "2.1.0",
                     "database": "connected",
-                    "redis": "connected"
-                }
+                    "redis": "connected",
+                },
             }
-        }
+        },
     },
     "Legacy / Other": {
         "file": "routes_v2.py, filters.py, frontend_integration.py, audit_routes.py",
@@ -254,7 +297,7 @@ ROUTERS = {
             ("GET", "/api/v1/frontend/config", "Frontend config", "None"),
             ("GET", "/api/v1/audit/logs", "Audit logs", "Admin+"),
         ],
-        "examples": {}
+        "examples": {},
     },
 }
 
@@ -262,13 +305,15 @@ ROUTERS = {
 ALL_ROUTES = []
 for router_name, router_data in ROUTERS.items():
     for method, path, desc, auth in router_data["routes"]:
-        ALL_ROUTES.append({
-            "router": router_name,
-            "method": method,
-            "path": path,
-            "description": desc,
-            "auth": auth
-        })
+        ALL_ROUTES.append(
+            {
+                "router": router_name,
+                "method": method,
+                "path": path,
+                "description": desc,
+                "auth": auth,
+            }
+        )
 
 # Role-based access matrix (list-of-lists for Gradio DataFrame)
 ACCESS_MATRIX = [
@@ -285,14 +330,15 @@ ACCESS_MATRIX = [
 ACCESS_HEADERS = ["Resource", "Student", "Faculty", "HOD", "Admin", "Superadmin"]
 
 
-
-def fetch_routes_from_openapi(api_base_url: str = "http://localhost:8000") -> dict | None:
+def fetch_routes_from_openapi(
+    api_base_url: str = "http://localhost:8000",
+) -> dict | None:
     """
     Auto-generate route list from live OpenAPI spec.
-    
+
     Args:
         api_base_url: Base URL of the API server
-        
+
     Returns:
         Dict of routers with auto-generated route information, or None if failed
     """
@@ -301,11 +347,11 @@ def fetch_routes_from_openapi(api_base_url: str = "http://localhost:8000") -> di
         response = requests.get(f"{api_base_url}/openapi.json", timeout=5)
         response.raise_for_status()
         openapi_spec = response.json()
-        
+
         # Parse routes from OpenAPI spec
         auto_routers = {}
         paths = openapi_spec.get("paths", {})
-        
+
         for path, methods in paths.items():
             for method, spec in methods.items():
                 if method.upper() in ["GET", "POST", "PUT", "DELETE", "PATCH"]:
@@ -313,23 +359,23 @@ def fetch_routes_from_openapi(api_base_url: str = "http://localhost:8000") -> di
                     summary = spec.get("summary", "No description")
                     tags = spec.get("tags", ["Unknown"])
                     security = "Required" if spec.get("security") else "None"
-                    
+
                     # Group by first tag
                     router_name = tags[0] if tags else "Unknown"
-                    
+
                     if router_name not in auto_routers:
                         auto_routers[router_name] = {
                             "file": "auto-generated from OpenAPI",
                             "routes": [],
-                            "examples": {}
+                            "examples": {},
                         }
-                    
+
                     auto_routers[router_name]["routes"].append(
                         (method.upper(), path, summary, security)
                     )
-        
+
         return auto_routers
-        
+
     except Exception as e:
         print(f"Failed to fetch routes from OpenAPI: {e}")
         return None
@@ -338,16 +384,16 @@ def fetch_routes_from_openapi(api_base_url: str = "http://localhost:8000") -> di
 def get_routes_with_fallback(api_base_url: str = "http://localhost:8000") -> dict:
     """
     Get routes from OpenAPI spec with fallback to static data.
-    
+
     Args:
         api_base_url: Base URL of the API server
-        
+
     Returns:
         Dict of routers (auto-generated if possible, static fallback otherwise)
     """
     # Try to fetch from live API
     auto_routes = fetch_routes_from_openapi(api_base_url)
-    
+
     if auto_routes:
         print(f"✅ Loaded {len(auto_routes)} routers from live OpenAPI spec")
         return auto_routes

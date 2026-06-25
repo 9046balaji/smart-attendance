@@ -38,7 +38,9 @@ def _build_ort_session(model_path: str, session_opts: dict):
 
         providers = session_opts.get(
             "providers",
-            session_opts.get("provider_list", ["CUDAExecutionProvider", "CPUExecutionProvider"]),
+            session_opts.get(
+                "provider_list", ["CUDAExecutionProvider", "CPUExecutionProvider"]
+            ),
         )
 
         opts = ort.SessionOptions()
@@ -48,7 +50,9 @@ def _build_ort_session(model_path: str, session_opts: dict):
         graph_opt = session_opts.get("graph_optimization_level", "ORT_ENABLE_ALL")
         if isinstance(graph_opt, str):
             graph_opt = getattr(
-                ort.GraphOptimizationLevel, graph_opt, ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+                ort.GraphOptimizationLevel,
+                graph_opt,
+                ort.GraphOptimizationLevel.ORT_ENABLE_ALL,
             )
         opts.graph_optimization_level = graph_opt
 

@@ -16,7 +16,8 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("""
+    op.execute(
+        """
         DO $$
         DECLARE c_name text;
         BEGIN
@@ -37,14 +38,18 @@ def upgrade() -> None:
                 ADD CONSTRAINT ck_attendance_records_marked_via
                 CHECK (marked_via IN ('face_recognition', 'manual', 'qr_code', 'bulk', 'auto'));
         END $$;
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         CREATE UNIQUE INDEX IF NOT EXISTS uq_attendance_records_session_student
             ON attendance_records (session_id, student_id);
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         DO $$
         DECLARE
             has_source BOOLEAN;
@@ -115,27 +120,35 @@ def upgrade() -> None:
                 DROP TABLE final_attendance;
             END IF;
         END $$;
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         CREATE INDEX IF NOT EXISTS idx_ar_student_session
             ON attendance_records (student_id, session_id);
-    """)
+    """
+    )
 
 
 def downgrade() -> None:
-    op.execute("""
+    op.execute(
+        """
         ALTER TABLE attendance_records
         DROP CONSTRAINT IF EXISTS ck_attendance_records_marked_via;
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         ALTER TABLE attendance_records
         ADD CONSTRAINT ck_attendance_records_marked_via
         CHECK (marked_via IN ('face_recognition', 'manual', 'qr_code', 'bulk'));
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS final_attendance (
             id          BIGSERIAL PRIMARY KEY,
             student_id  VARCHAR(20)  NOT NULL,
@@ -145,9 +158,11 @@ def downgrade() -> None:
             marked_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
             reason      VARCHAR(200)
         );
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         INSERT INTO final_attendance (student_id, session_id, status, source, marked_at, reason)
         SELECT
             ar.student_id,
@@ -164,8 +179,11 @@ def downgrade() -> None:
             ar.override_reason
         FROM attendance_records ar
         ON CONFLICT DO NOTHING;
-    """)
+    """
+    )
 
-    op.execute("""
+    op.execute(
+        """
         DROP INDEX IF EXISTS idx_ar_student_session;
-    """)
+    """
+    )

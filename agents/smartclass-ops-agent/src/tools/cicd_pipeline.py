@@ -14,7 +14,7 @@ IMPORTANT: Destructive actions require confirmation."""
     inputs = {
         "action": {
             "type": "string",
-            "description": "One of: status (current pipeline status), config (show workflow config), images (list published images), trigger_info (show how to trigger), trigger_build (trigger new build - requires confirmation)"
+            "description": "One of: status (current pipeline status), config (show workflow config), images (list published images), trigger_info (show how to trigger), trigger_build (trigger new build - requires confirmation)",
         },
         "branch": {
             "type": "string",
@@ -29,15 +29,17 @@ IMPORTANT: Destructive actions require confirmation."""
     }
     output_type = "string"
 
-    WORKFLOW_PATH = os.environ.get("WORKFLOW_PATH", "/opt/smartclass/.github/workflows/ci-cd.yml")
-    
+    WORKFLOW_PATH = os.environ.get(
+        "WORKFLOW_PATH", "/opt/smartclass/.github/workflows/ci-cd.yml"
+    )
+
     # Actions that require confirmation
     DESTRUCTIVE_ACTIONS = {"trigger_build", "deploy", "restart_production"}
 
     def forward(self, action: str, branch: str = "main", confirm: bool = False) -> str:
         action = action.strip().lower()
         branch = branch or "main"
-        
+
         # Check if action requires confirmation
         if action in self.DESTRUCTIVE_ACTIONS and not confirm:
             result = f"⚠️ Action '{action}' requires confirmation. This action can affect production systems.\n\nTo proceed, call again with confirm=True.\n\nExample: cicd_pipeline(action='{action}', branch='{branch}', confirm=True)"
@@ -53,14 +55,16 @@ IMPORTANT: Destructive actions require confirmation."""
             result = self._trigger_build(branch, confirmed=True)
         else:
             result = f"❌ Unknown action '{action}'. Use: status, config, images, trigger_info, trigger_build"
-            
+
         return result
 
     def _pipeline_status(self, branch: str) -> str:
         try:
             result = subprocess.run(
                 ["gh", "run", "list", "--branch", branch, "--limit", "5"],
-                capture_output=True, text=True, timeout=15
+                capture_output=True,
+                text=True,
+                timeout=15,
             )
             if result.returncode == 0:
                 return f"🔄 **Recent Pipeline Runs** (branch: {branch}):\n\n```\n{result.stdout}\n```"
@@ -105,8 +109,17 @@ Tags: branch, PR number, semver, commit sha, latest
     def _list_images(self) -> str:
         try:
             result = subprocess.run(
-                ["docker", "images", "--filter", "reference=*smartclass*", "--format", "table {{.Repository}}\t{{.Tag}}\t{{.Size}}\t{{.CreatedAt}}"],
-                capture_output=True, text=True, timeout=10
+                [
+                    "docker",
+                    "images",
+                    "--filter",
+                    "reference=*smartclass*",
+                    "--format",
+                    "table {{.Repository}}\t{{.Tag}}\t{{.Size}}\t{{.CreatedAt}}",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
             if result.stdout.strip():
                 return f"🐳 **Local Docker Images**:\n\n```\n{result.stdout}\n```"
@@ -142,16 +155,19 @@ docker compose build api
 docker compose build edge
 docker compose build frontend
 ```"""
+
     def _trigger_build(self, branch: str, confirmed: bool = False) -> str:
         """Trigger a new CI/CD build (requires confirmation)."""
         if not confirmed:
             return "❌ Build trigger requires explicit confirmation"
-        
+
         try:
             # Trigger workflow dispatch
             result = subprocess.run(
                 ["gh", "workflow", "run", "ci-cd.yml", "--ref", branch],
-                capture_output=True, text=True, timeout=15
+                capture_output=True,
+                text=True,
+                timeout=15,
             )
             if result.returncode == 0:
                 return f"✅ **Build Triggered** for branch '{branch}'\n\nMonitor progress: `gh run list --branch {branch}`"

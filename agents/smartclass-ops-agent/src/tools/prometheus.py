@@ -13,7 +13,7 @@ Can also check active alerts and targets status."""
     inputs = {
         "query": {
             "type": "string",
-            "description": "PromQL query string. Examples: 'up', 'smartclass_fps', 'node_cpu_temperature_celsius', 'ALERTS{alertstate=\"firing\"}'"
+            "description": "PromQL query string. Examples: 'up', 'smartclass_fps', 'node_cpu_temperature_celsius', 'ALERTS{alertstate=\"firing\"}'",
         },
         "query_type": {
             "type": "string",
@@ -31,7 +31,9 @@ Can also check active alerts and targets status."""
     def setup(self):
         self.base_url = os.environ.get("PROMETHEUS_URL", "http://localhost:9090")
 
-    def forward(self, query: str, query_type: str = "instant", duration: str = "1h") -> str:
+    def forward(
+        self, query: str, query_type: str = "instant", duration: str = "1h"
+    ) -> str:
         import requests
 
         query_type = (query_type or "instant").strip().lower()
@@ -46,6 +48,7 @@ Can also check active alerts and targets status."""
                 resp = requests.get(f"{self.base_url}/api/v1/targets", timeout=10)
             elif query_type == "range":
                 import time
+
                 end = time.time()
                 # Parse duration
                 multiplier = {"s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -67,11 +70,15 @@ Can also check active alerts and targets status."""
                 )
 
             if not resp.ok:
-                return_value = f"❌ Prometheus returned HTTP {resp.status_code}: {resp.text[:500]}"
+                return_value = (
+                    f"❌ Prometheus returned HTTP {resp.status_code}: {resp.text[:500]}"
+                )
             else:
                 data = resp.json()
                 if data.get("status") != "success":
-                    return_value = f"❌ Query failed: {data.get('error', 'Unknown error')}"
+                    return_value = (
+                        f"❌ Query failed: {data.get('error', 'Unknown error')}"
+                    )
                 else:
                     result = data.get("data", {})
                     # Format results nicely
@@ -82,14 +89,18 @@ Can also check active alerts and targets status."""
                         else:
                             lines = ["⚠️ Active Alerts:"]
                             for a in alerts:
-                                lines.append(f"  - [{a.get('labels', {}).get('severity', '?')}] {a.get('labels', {}).get('alertname', '?')}: {a.get('annotations', {}).get('summary', '')}")
+                                lines.append(
+                                    f"  - [{a.get('labels', {}).get('severity', '?')}] {a.get('labels', {}).get('alertname', '?')}: {a.get('annotations', {}).get('summary', '')}"
+                                )
                             return_value = "\n".join(lines)
                     elif query_type == "targets":
                         targets = result.get("activeTargets", [])
                         lines = ["📡 Scrape Targets:"]
                         for t in targets:
                             status_icon = "✅" if t.get("health") == "up" else "❌"
-                            lines.append(f"  {status_icon} {t.get('labels', {}).get('job', '?')} ({t.get('scrapeUrl', '?')}) - {t.get('health')}")
+                            lines.append(
+                                f"  {status_icon} {t.get('labels', {}).get('job', '?')} ({t.get('scrapeUrl', '?')}) - {t.get('health')}"
+                            )
                         return_value = "\n".join(lines)
                     else:
                         results = result.get("result", [])
@@ -100,12 +111,20 @@ Can also check active alerts and targets status."""
                             for r in results[:20]:  # Limit output
                                 metric = r.get("metric", {})
                                 value = r.get("value", [None, None])
-                                label_str = ", ".join(f"{k}={v}" for k, v in metric.items() if k != "__name__")
-                                lines.append(f"  {metric.get('__name__', '')} {{{label_str}}}: {value[1] if len(value) > 1 else value}")
+                                label_str = ", ".join(
+                                    f"{k}={v}"
+                                    for k, v in metric.items()
+                                    if k != "__name__"
+                                )
+                                lines.append(
+                                    f"  {metric.get('__name__', '')} {{{label_str}}}: {value[1] if len(value) > 1 else value}"
+                                )
                             return_value = "\n".join(lines)
 
         except requests.ConnectionError:
-            return_value = f"❌ Cannot connect to Prometheus at {self.base_url}. Is it running?"
+            return_value = (
+                f"❌ Cannot connect to Prometheus at {self.base_url}. Is it running?"
+            )
         except Exception as e:
             return_value = f"❌ Error querying Prometheus: {e!s}"
 

@@ -1,4 +1,13 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +30,9 @@ from ..schemas import (
 router = APIRouter(tags=["Enrollment"])
 
 
-@router.post("/api/v1/students/import", response_model=StudentImportResponse, status_code=201)
+@router.post(
+    "/api/v1/students/import", response_model=StudentImportResponse, status_code=201
+)
 async def import_students(
     request: Request,
     file: UploadFile = File(...),
@@ -77,7 +88,9 @@ async def import_students(
     )
 
 
-@router.post("/api/v1/students/{student_id}/enroll-face", response_model=FaceEnrollResponse)
+@router.post(
+    "/api/v1/students/{student_id}/enroll-face", response_model=FaceEnrollResponse
+)
 async def enroll_face(
     student_id: str,
     request: Request,
@@ -122,7 +135,9 @@ async def enroll_face(
     )
 
 
-@router.post("/api/v1/students/{student_id}/enroll-face-batch", response_model=FaceEnrollResponse)
+@router.post(
+    "/api/v1/students/{student_id}/enroll-face-batch", response_model=FaceEnrollResponse
+)
 async def enroll_face_batch(
     student_id: str,
     request: Request,

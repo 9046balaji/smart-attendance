@@ -59,8 +59,12 @@ class SCRFDDetector:
         self._input_shape = self._session.get_inputs()[0].shape  # [1, 3, H, W]
         self._output_names = [o.name for o in self._session.get_outputs()]
 
-        self._input_h = self._input_shape[2] if isinstance(self._input_shape[2], int) else 640
-        self._input_w = self._input_shape[3] if isinstance(self._input_shape[3], int) else 640
+        self._input_h = (
+            self._input_shape[2] if isinstance(self._input_shape[2], int) else 640
+        )
+        self._input_w = (
+            self._input_shape[3] if isinstance(self._input_shape[3], int) else 640
+        )
 
         # Pre-compute anchor centres for each stride
         self._anchor_centres = self._build_anchor_centres()
@@ -91,7 +95,10 @@ class SCRFDDetector:
     # ── Public API ────────────────────────────────────────────────────────────
 
     def detect(
-        self, image: np.ndarray, conf_threshold: float = 0.45, nms_threshold: float = 0.4
+        self,
+        image: np.ndarray,
+        conf_threshold: float = 0.45,
+        nms_threshold: float = 0.4,
     ) -> list[DetectedFace]:
         """
         Run SCRFD detection on a BGR image.
@@ -109,7 +116,9 @@ class SCRFDDetector:
             )
 
             blob, scale = self._preprocess(padded_image)
-            raw_outputs = self._session.run(self._output_names, {self._input_name: blob})
+            raw_outputs = self._session.run(
+                self._output_names, {self._input_name: blob}
+            )
             faces = self._postprocess(raw_outputs, scale, conf_threshold, nms_threshold)
 
             for face in faces:
@@ -123,7 +132,9 @@ class SCRFDDetector:
             return faces
         else:
             blob, scale = self._preprocess(image)
-            raw_outputs = self._session.run(self._output_names, {self._input_name: blob})
+            raw_outputs = self._session.run(
+                self._output_names, {self._input_name: blob}
+            )
             faces = self._postprocess(raw_outputs, scale, conf_threshold, nms_threshold)
             return faces
 
@@ -145,7 +156,11 @@ class SCRFDDetector:
         return blob, scale
 
     def _postprocess(
-        self, raw_outputs: list, scale: float, conf_threshold: float, nms_threshold: float
+        self,
+        raw_outputs: list,
+        scale: float,
+        conf_threshold: float,
+        nms_threshold: float,
     ) -> list[DetectedFace]:
         """
         Decode SCRFD anchor-based outputs into DetectedFace objects.
@@ -332,7 +347,9 @@ class SCRFDDetector:
         return self._nms_merge(all_faces, nms_threshold)
 
     @staticmethod
-    def _nms_merge(faces: list[DetectedFace], nms_threshold: float) -> list[DetectedFace]:
+    def _nms_merge(
+        faces: list[DetectedFace], nms_threshold: float
+    ) -> list[DetectedFace]:
         """
         Apply NMS across a merged list of DetectedFace from multiple sources.
 

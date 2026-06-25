@@ -48,11 +48,17 @@ class MobileBridge:
         self.event_sender = event_sender
         self.device_id = device_id
 
-        self.max_image_size_bytes = int(self.config.get("max_image_size_bytes", 2 * 1024 * 1024))
-        self.attendance_cooldown_sec = int(self.config.get("attendance_cooldown_sec", 30))
+        self.max_image_size_bytes = int(
+            self.config.get("max_image_size_bytes", 2 * 1024 * 1024)
+        )
+        self.attendance_cooldown_sec = int(
+            self.config.get("attendance_cooldown_sec", 30)
+        )
         self.cooldown_ttl_sec = int(self.config.get("cooldown_ttl_sec", 2 * 60 * 60))
         self.match_threshold = float(
-            self.config.get("match_threshold", self.config.get("cosine_threshold", 0.65))
+            self.config.get(
+                "match_threshold", self.config.get("cosine_threshold", 0.65)
+            )
         )
 
         self._session_marks: dict[str, dict[str, float]] = {}
@@ -86,7 +92,9 @@ class MobileBridge:
 
             def do_GET(self):
                 if self.path != "/mobile_health":
-                    self._json_error(HTTPStatus.NOT_FOUND, "not_found", "Unknown endpoint")
+                    self._json_error(
+                        HTTPStatus.NOT_FOUND, "not_found", "Unknown endpoint"
+                    )
                     return
 
                 enrolled = 0
@@ -99,7 +107,9 @@ class MobileBridge:
 
             def do_POST(self):
                 if self.path != "/mobile_attendance":
-                    self._json_error(HTTPStatus.NOT_FOUND, "not_found", "Unknown endpoint")
+                    self._json_error(
+                        HTTPStatus.NOT_FOUND, "not_found", "Unknown endpoint"
+                    )
                     return
 
                 try:
@@ -120,14 +130,18 @@ class MobileBridge:
                 content_length = self.headers.get("Content-Length")
                 if content_length is None:
                     raise _BridgeHTTPError(
-                        HTTPStatus.BAD_REQUEST, "invalid_request", "Missing Content-Length"
+                        HTTPStatus.BAD_REQUEST,
+                        "invalid_request",
+                        "Missing Content-Length",
                     )
 
                 try:
                     length = int(content_length)
                 except ValueError as exc:
                     raise _BridgeHTTPError(
-                        HTTPStatus.BAD_REQUEST, "invalid_request", "Invalid Content-Length"
+                        HTTPStatus.BAD_REQUEST,
+                        "invalid_request",
+                        "Invalid Content-Length",
                     ) from exc
 
                 if length <= 0:
@@ -149,12 +163,16 @@ class MobileBridge:
                     decoded = json.loads(raw.decode("utf-8"))
                 except Exception as exc:
                     raise _BridgeHTTPError(
-                        HTTPStatus.BAD_REQUEST, "invalid_json", "Body must be valid JSON"
+                        HTTPStatus.BAD_REQUEST,
+                        "invalid_json",
+                        "Body must be valid JSON",
                     ) from exc
 
                 if not isinstance(decoded, dict):
                     raise _BridgeHTTPError(
-                        HTTPStatus.BAD_REQUEST, "invalid_json", "JSON body must be an object"
+                        HTTPStatus.BAD_REQUEST,
+                        "invalid_json",
+                        "JSON body must be an object",
                     )
 
                 return decoded
@@ -203,7 +221,9 @@ class MobileBridge:
                 room_id,
                 student_hint,
             )
-            raise _BridgeHTTPError(HTTPStatus.BAD_REQUEST, "no_face", "No face detected in image")
+            raise _BridgeHTTPError(
+                HTTPStatus.BAD_REQUEST, "no_face", "No face detected in image"
+            )
 
         if len(faces) > 1:
             logger.info(
@@ -320,7 +340,10 @@ class MobileBridge:
             self._cleanup_old_entries(now)
             session_map = self._session_marks.setdefault(session_id, {})
             last_sent = session_map.get(student_id)
-            if last_sent is not None and (now - last_sent) < self.attendance_cooldown_sec:
+            if (
+                last_sent is not None
+                and (now - last_sent) < self.attendance_cooldown_sec
+            ):
                 return True
 
             session_map[student_id] = now
@@ -353,6 +376,8 @@ class _BridgeHTTPError(Exception):
 def _ensure_str(value: Any, field_name: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise _BridgeHTTPError(
-            HTTPStatus.BAD_REQUEST, "invalid_field", f"Field must be non-empty string: {field_name}"
+            HTTPStatus.BAD_REQUEST,
+            "invalid_field",
+            f"Field must be non-empty string: {field_name}",
         )
     return value.strip()

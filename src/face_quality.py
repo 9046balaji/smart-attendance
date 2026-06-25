@@ -62,7 +62,10 @@ class FaceQualityScorer:
     _BRIGHT_CLIP_MAX = 0.25  # Max fraction of clipped pixels allowed
 
     def __init__(
-        self, min_reject: float = 0.25, min_preferred: float = 0.50, min_face_px: int = 24
+        self,
+        min_reject: float = 0.25,
+        min_preferred: float = 0.50,
+        min_face_px: int = 24,
     ):
         self._min_reject = min_reject
         self._min_preferred = min_preferred
@@ -109,7 +112,9 @@ class FaceQualityScorer:
             reject_reason = f"face_too_small ({face_px}px < {self._min_face_px}px)"
         elif composite < self._min_reject:
             rejected = True
-            reject_reason = f"quality_below_threshold ({composite:.3f} < {self._min_reject})"
+            reject_reason = (
+                f"quality_below_threshold ({composite:.3f} < {self._min_reject})"
+            )
 
         return FaceQualityResult(
             quality_score=composite,
@@ -146,7 +151,9 @@ class FaceQualityScorer:
         score = (face_px - self._SIZE_MIN) / (self._SIZE_GOOD - self._SIZE_MIN)
         return float(np.clip(score, 0.0, 1.0)), face_px
 
-    def _compute_pose_score(self, bbox: np.ndarray | None, kps: np.ndarray | None) -> float:
+    def _compute_pose_score(
+        self, bbox: np.ndarray | None, kps: np.ndarray | None
+    ) -> float:
         """Score face pose using eye alignment and nose symmetry."""
         if kps is None or bbox is None:
             return 0.5  # Unknown pose, assume medium

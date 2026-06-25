@@ -39,7 +39,9 @@ def _pct(attended: int, total: int) -> Decimal:
     """Compute percentage rounded to 2 decimal places using Decimal."""
     if total == 0:
         return Decimal("0.00")
-    return (Decimal(attended * 100) / Decimal(total)).quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
+    return (Decimal(attended * 100) / Decimal(total)).quantize(
+        TWO_PLACES, rounding=ROUND_HALF_UP
+    )
 
 
 class AttendanceCalculator:
@@ -83,7 +85,8 @@ class AttendanceCalculator:
             semester_filter = " AND sub.semester = :semester"
 
         result = await self.db.execute(
-            text(f"""
+            text(
+                f"""
                 SELECT
                     s.id AS student_id,
                     s.name AS student_name,
@@ -121,7 +124,8 @@ class AttendanceCalculator:
                   {semester_filter}
                 GROUP BY s.id, s.name, sess.subject_id, sub.code, sub.name, sess.session_type
                 ORDER BY s.name, sub.code, sess.session_type
-            """),
+            """
+            ),
             params,
         )
         return result.mappings().all()
@@ -226,12 +230,14 @@ class AttendanceCalculator:
         # OD adjustments: approved OD sessions for this subject count as attended
         od_adjusted = 0
         if include_od:
-            od_sql = text("""
+            od_sql = text(
+                """
                 SELECT COALESCE(SUM(cardinality(odr.session_ids)), 0) AS od_count
                 FROM od_requests odr
                 WHERE odr.student_id = :student_id
                   AND odr.status = 'hod_approved'
-            """)
+            """
+            )
             od_result = await self.db.execute(od_sql, {"student_id": student_id})
             for odr in od_result.mappings().all():
                 od_adjusted += int(odr["od_count"])
@@ -239,13 +245,15 @@ class AttendanceCalculator:
         # Condonation adjustments
         condoned_sessions = 0
         if include_condonation:
-            cond_sql = text("""
+            cond_sql = text(
+                """
                 SELECT COALESCE(SUM(sessions_condoned), 0) AS condoned
                 FROM condonation_requests
                 WHERE student_id = :student_id
                   AND subject_id = :subject_id
                   AND hod_decision = 'approved'
-            """)
+            """
+            )
             cond_result = await self.db.execute(
                 cond_sql,
                 {"student_id": student_id, "subject_id": subject_id},
@@ -263,7 +271,8 @@ class AttendanceCalculator:
         if include_od and od_adjusted > 0 and summary.total_sessions > 0:
             # Keep historical behavior: OD adjustments only influence effective percentage.
             adjusted = _pct(
-                summary.total_attended + condoned_sessions + od_adjusted, summary.total_sessions
+                summary.total_attended + condoned_sessions + od_adjusted,
+                summary.total_sessions,
             )
             summary.effective_percentage = adjusted
             if adjusted >= Decimal("75"):
@@ -288,10 +297,12 @@ class AttendanceCalculator:
     ) -> list[SubjectAttendanceSummary]:
         """Return summaries for ALL subjects for a student in a semester."""
         stu = await self.db.execute(
-            text("""
+            text(
+                """
                 SELECT s.department, s.department_id, s.year, s.section
                 FROM students s WHERE s.id = :sid
-            """),
+            """
+            ),
             {"sid": student_id},
         )
         stu_row = stu.mappings().first()
@@ -307,23 +318,28 @@ class AttendanceCalculator:
             semester=semester,
             student_ids=[student_id],
         )
-        subject_ids = sorted({int(r["subject_id"]) for r in rows if r["student_id"] == student_id})
+        subject_ids = sorted(
+            {int(r["subject_id"]) for r in rows if r["student_id"] == student_id}
+        )
         if not subject_ids:
             return []
 
         cond_result = await self.db.execute(
-            text("""
+            text(
+                """
                 SELECT subject_id, COALESCE(SUM(sessions_condoned), 0) AS condoned
                 FROM condonation_requests
                 WHERE student_id = :student_id
                   AND hod_decision = 'approved'
                   AND subject_id = ANY(:subject_ids)
                 GROUP BY subject_id
-            """),
+            """
+            ),
             {"student_id": student_id, "subject_ids": subject_ids},
         )
         cond_map = {
-            int(r["subject_id"]): int(r["condoned"] or 0) for r in cond_result.mappings().all()
+            int(r["subject_id"]): int(r["condoned"] or 0)
+            for r in cond_result.mappings().all()
         }
 
         summaries: list[SubjectAttendanceSummary] = []
@@ -365,28 +381,32 @@ class AttendanceCalculator:
 
         # Get all active students in this section
         students_result = await self.db.execute(
-            text("""
+            text(
+                """
                 SELECT id, name FROM students
                 WHERE department_id = :dept_id
                   AND year = :year
                   AND section = :section
                   AND is_active = TRUE
                 ORDER BY name
-            """),
+            """
+            ),
             {"dept_id": dept_id, "year": year, "section": section},
         )
         students = students_result.mappings().all()
         if not students:
             # Fallback: match by department string
             students_result = await self.db.execute(
-                text("""
+                text(
+                    """
                     SELECT id, name FROM students
                     WHERE department = :dept_code
                       AND year = :year
                       AND section = :section
                       AND is_active = TRUE
                     ORDER BY name
-                """),
+                """
+                ),
                 {"dept_code": department_code, "year": year, "section": section},
             )
             students = students_result.mappings().all()
@@ -403,13 +423,15 @@ class AttendanceCalculator:
         )
 
         cond_result = await self.db.execute(
-            text("""
+            text(
+                """
                 SELECT student_id, subject_id, COALESCE(SUM(sessions_condoned), 0) AS condoned
                 FROM condonation_requests
                 WHERE hod_decision = 'approved'
                   AND student_id = ANY(:student_ids)
                 GROUP BY student_id, subject_id
-            """),
+            """
+            ),
             {"student_ids": student_ids},
         )
         cond_map = {
@@ -477,13 +499,15 @@ class AttendanceCalculator:
 
         where = " AND ".join(clauses)
 
-        sql = text(f"""
+        sql = text(
+            f"""
             SELECT s.id, s.name, s.section
             FROM students s
             LEFT JOIN departments d ON s.department_id = d.id
             WHERE {where}
             ORDER BY s.name
-        """)
+        """
+        )
         result = await self.db.execute(sql, params)
         students = result.mappings().all()
 
@@ -492,11 +516,13 @@ class AttendanceCalculator:
 
         ids = [s["id"] for s in students]
         roster_rows = await self.db.execute(
-            text("""
+            text(
+                """
                 SELECT id, department_id, year, section
                 FROM students
                 WHERE id = ANY(:ids)
-            """),
+            """
+            ),
             {"ids": ids},
         )
         roster = roster_rows.mappings().all()
@@ -505,9 +531,13 @@ class AttendanceCalculator:
         for r in roster:
             if r["department_id"] is None:
                 continue
-            grouped[(int(r["department_id"]), int(r["year"]), r["section"])].append(r["id"])
+            grouped[(int(r["department_id"]), int(r["year"]), r["section"])].append(
+                r["id"]
+            )
 
-        summaries_by_student: dict[str, list[SubjectAttendanceSummary]] = defaultdict(list)
+        summaries_by_student: dict[str, list[SubjectAttendanceSummary]] = defaultdict(
+            list
+        )
         for (dept_id, gy, gsec), sids in grouped.items():
             bulk_rows = await self._bulk_section_stats(
                 dept_id=dept_id,
@@ -517,13 +547,15 @@ class AttendanceCalculator:
                 student_ids=sids,
             )
             cond_result = await self.db.execute(
-                text("""
+                text(
+                    """
                     SELECT student_id, subject_id, COALESCE(SUM(sessions_condoned), 0) AS condoned
                     FROM condonation_requests
                     WHERE hod_decision = 'approved'
                       AND student_id = ANY(:student_ids)
                     GROUP BY student_id, subject_id
-                """),
+                """
+                ),
                 {"student_ids": sids},
             )
             cond_map = {
@@ -575,16 +607,18 @@ class AttendanceCalculator:
                         student_id=stu["id"],
                         student_name=stu["name"],
                         section=stu["section"] or "",
-                        subjects=below_subjects
-                        if below_subjects
-                        else [
-                            DefaulterSubjectInfo(
-                                subject_code=s.subject_code,
-                                subject_name=s.subject_name,
-                                percentage=s.effective_percentage,
-                            )
-                            for s in summaries
-                        ],
+                        subjects=(
+                            below_subjects
+                            if below_subjects
+                            else [
+                                DefaulterSubjectInfo(
+                                    subject_code=s.subject_code,
+                                    subject_name=s.subject_name,
+                                    percentage=s.effective_percentage,
+                                )
+                                for s in summaries
+                            ]
+                        ),
                         overall_percentage=overall,
                     )
                 )
@@ -618,12 +652,14 @@ class AttendanceCalculator:
 
         # Check if condonation was applied
         cond_result = await self.db.execute(
-            text("""
+            text(
+                """
                 SELECT COALESCE(SUM(sessions_condoned), 0) AS condoned
                 FROM condonation_requests
                 WHERE student_id = :sid AND subject_id = :subj_id
                   AND hod_decision = 'approved'
-            """),
+            """
+            ),
             {"sid": student_id, "subj_id": subject_id},
         )
         cond_row = cond_result.mappings().first()
@@ -643,7 +679,9 @@ class AttendanceCalculator:
         shortfall = 0
         if effective < Decimal("75") and summary.total_sessions > 0:
             needed = int(
-                (Decimal("0.75") * summary.total_sessions).to_integral_value(rounding=ROUND_HALF_UP)
+                (Decimal("0.75") * summary.total_sessions).to_integral_value(
+                    rounding=ROUND_HALF_UP
+                )
             )
             shortfall = max(0, needed - summary.total_attended)
 

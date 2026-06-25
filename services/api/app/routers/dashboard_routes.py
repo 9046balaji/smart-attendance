@@ -54,7 +54,9 @@ async def dashboard_stats(
     active_sessions = r3.scalar() or 0
 
     r4_online = await db.execute(
-        text("SELECT COUNT(*) FROM edge_nodes WHERE last_seen >= NOW() - INTERVAL '5 minutes'")
+        text(
+            "SELECT COUNT(*) FROM edge_nodes WHERE last_seen >= NOW() - INTERVAL '5 minutes'"
+        )
     )
     online_devices = r4_online.scalar() or 0
 

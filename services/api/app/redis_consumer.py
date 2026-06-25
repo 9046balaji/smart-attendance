@@ -54,7 +54,9 @@ async def _consume(pool) -> None:
 
     while _running:
         try:
-            entries = await pool.xreadgroup(group, consumer, {stream: ">"}, count=50, block=2000)
+            entries = await pool.xreadgroup(
+                group, consumer, {stream: ">"}, count=50, block=2000
+            )
             if not entries:
                 continue
 
@@ -68,10 +70,13 @@ async def _consume(pool) -> None:
                 for _stream_name, messages in entries:
                     for msg_id, fields in messages:
                         try:
-                            payload_str = fields.get("payload") or fields.get(b"payload")
+                            payload_str = fields.get("payload") or fields.get(
+                                b"payload"
+                            )
                             if not payload_str:
                                 logger.warning(
-                                    "Skipping Redis event with empty payload: %s", msg_id
+                                    "Skipping Redis event with empty payload: %s",
+                                    msg_id,
                                 )
                                 await pool.xack(stream, group, msg_id)
                                 continue
@@ -79,9 +84,12 @@ async def _consume(pool) -> None:
                                 payload_str = payload_str.decode()
 
                             evt = json.loads(payload_str)
-                            if (evt.get("edge_sig_algo") or "HMAC-SHA256") != "HMAC-SHA256":
+                            if (
+                                evt.get("edge_sig_algo") or "HMAC-SHA256"
+                            ) != "HMAC-SHA256":
                                 logger.warning(
-                                    "Skipping event %s due to unsupported signature algo", msg_id
+                                    "Skipping event %s due to unsupported signature algo",
+                                    msg_id,
                                 )
                                 await pool.xack(stream, group, msg_id)
                                 continue
@@ -121,17 +129,22 @@ async def _consume(pool) -> None:
                                 continue
 
                             event_hash = evt.get("event_hash") or _build_event_hash(evt)
-                            fallback_name = str(evt.get("student_name") or evt["student_id"])
+                            fallback_name = str(
+                                evt.get("student_name") or evt["student_id"]
+                            )
                             await db.execute(
-                                text("""
+                                text(
+                                    """
                                     INSERT INTO students (id, name, is_from_edge_event)
                                     VALUES (:id, :name, TRUE)
                                     ON CONFLICT (id) DO NOTHING
-                                """),
+                                """
+                                ),
                                 {"id": evt["student_id"], "name": fallback_name},
                             )
                             await db.execute(
-                                text("""
+                                text(
+                                    """
                                     INSERT INTO attendance_events
                                         (device_id, room_id, student_id, session_id,
                                          confidence, camera_id, created_at, event_hash)
@@ -143,7 +156,8 @@ async def _consume(pool) -> None:
                                             COALESCE(attendance_events.confidence, -1),
                                             COALESCE(EXCLUDED.confidence, -1)
                                         )
-                                """),
+                                """
+                                ),
                                 {
                                     "device_id": evt["device_id"],
                                     "room_id": evt["room_id"],
@@ -156,11 +170,13 @@ async def _consume(pool) -> None:
                                 },
                             )
                             await db.execute(
-                                text("""
+                                text(
+                                    """
                                     INSERT INTO edge_nodes (device_id, room_id, last_seen)
                                     VALUES (:did, :rid, NOW())
                                     ON CONFLICT (device_id) DO UPDATE SET last_seen = NOW()
-                                """),
+                                """
+                                ),
                                 {"did": evt["device_id"], "rid": evt["room_id"]},
                             )
                             await db.commit()
@@ -170,7 +186,9 @@ async def _consume(pool) -> None:
                             logger.debug("Acked Redis stream event %s", msg_id)
                         except Exception as msg_exc:
                             await db.rollback()
-                            logger.error("Failed to process Redis event %s: %s", msg_id, msg_exc)
+                            logger.error(
+                                "Failed to process Redis event %s: %s", msg_id, msg_exc
+                            )
                             continue
 
         except asyncio.CancelledError:

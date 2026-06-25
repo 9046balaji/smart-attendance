@@ -9,18 +9,29 @@ based on tool results and user queries.
 def generate_response(message: str, tool_results: dict) -> str:
     """Generate a diagnostic response based on user query and tool results."""
     message_lower = message.lower()
-    
+
     # FPS optimization
-    if any(w in message_lower for w in ["fps", "slow", "performance", "speed", "optimize"]):
+    if any(
+        w in message_lower for w in ["fps", "slow", "performance", "speed", "optimize"]
+    ):
         generator = _generate_fps_response
     # Faces detected but not recognized
-    elif any(phrase in message_lower for phrase in ["not recognized", "never recognized", "detected but"]):
+    elif any(
+        phrase in message_lower
+        for phrase in ["not recognized", "never recognized", "detected but"]
+    ):
         generator = _generate_recognition_failure_response
     # Tracking issues
-    elif any(w in message_lower for w in ["track", "id switch", "duplicate", "same person different"]):
+    elif any(
+        w in message_lower
+        for w in ["track", "id switch", "duplicate", "same person different"]
+    ):
         generator = _generate_tracking_response
     # Event transmission
-    elif any(w in message_lower for w in ["event", "redis", "queue", "transmit", "offline", "delivery"]):
+    elif any(
+        w in message_lower
+        for w in ["event", "redis", "queue", "transmit", "offline", "delivery"]
+    ):
         generator = _generate_event_response
     # Error log analysis
     elif any(w in message_lower for w in ["error", "fail", "crash", "log", "warn"]):
@@ -29,12 +40,15 @@ def generate_response(message: str, tool_results: dict) -> str:
     elif any(w in message_lower for w in ["config", "setting", "parameter", "yaml"]):
         generator = _generate_config_response
     # Identity engine
-    elif any(w in message_lower for w in ["evidence", "consensus", "identity engine", "fusion"]):
+    elif any(
+        w in message_lower
+        for w in ["evidence", "consensus", "identity engine", "fusion"]
+    ):
         generator = _generate_identity_response
     # General status/overview (default)
     else:
         generator = _generate_overview_response
-        
+
     return generator(tool_results)
 
 
@@ -42,12 +56,13 @@ def generate_response(message: str, tool_results: dict) -> str:
 # PRIVATE RESPONSE GENERATORS
 # ============================================================================
 
+
 def _generate_fps_response(tool_results: dict) -> str:
     metrics = tool_results.get("get_metrics", {})
     fps = metrics.get("smartclass_edge_fps", 0)
     det_lat = metrics.get("smartclass_detection_latency_ms", 0)
     rec_lat = metrics.get("smartclass_recognition_latency_ms", 0)
-    
+
     response = f"""## 📊 Pipeline Performance Analysis
 
 **Current FPS:** {fps}
@@ -231,7 +246,7 @@ def _generate_event_response(tool_results: dict) -> str:
 - Avg delivery latency: {events.get('avg_delivery_latency_ms', 0)}ms
 
 """
-    if not events.get('redis_connected'):
+    if not events.get("redis_connected"):
         response += """### ❌ Redis Connection Issue
 
 The edge node cannot reach the Redis server. Events are being queued locally.
@@ -266,14 +281,28 @@ If the queue exceeds 100MB, oldest events are dropped. Monitor via:
 ```
 smartclass_offline_queue_depth
 ```
-""".format(host=events.get('redis_host', '192.168.1.100'), 
-           queue=events.get('offline_queue_depth', 0))
+""".format(
+            host=events.get("redis_host", "192.168.1.100"),
+            queue=events.get("offline_queue_depth", 0),
+        )
     else:
-        lat = events.get('avg_delivery_latency_ms', 0)
-        rate = events.get('events_failed_total', 0) / max(events.get('events_sent_total', 1), 1) * 100
-        lat_msg = 'within normal range' if lat < 30 else 'elevated - check network'
-        rate_msg = '✅' if (events.get('events_failed_total', 0) / max(events.get('events_sent_total', 1), 1)) < 0.02 else '⚠️ Above 2% threshold'
-        
+        lat = events.get("avg_delivery_latency_ms", 0)
+        rate = (
+            events.get("events_failed_total", 0)
+            / max(events.get("events_sent_total", 1), 1)
+            * 100
+        )
+        lat_msg = "within normal range" if lat < 30 else "elevated - check network"
+        rate_msg = (
+            "✅"
+            if (
+                events.get("events_failed_total", 0)
+                / max(events.get("events_sent_total", 1), 1)
+            )
+            < 0.02
+            else "⚠️ Above 2% threshold"
+        )
+
         response += f"""### ✅ Redis Connected
 
 Event delivery is functioning normally. 
@@ -290,13 +319,19 @@ def _generate_error_response(tool_results: dict) -> str:
     response = "## 📋 Recent Error Log\n\n"
     if errors:
         for e in errors:
-            icon = "🔴" if e["level"] == "ERROR" else "🟡" if e["level"] == "WARN" else "🔵"
-            response += f"{icon} **[{e['timestamp']}]** `{e['component']}`: {e['message']}\n\n"
-        
+            icon = (
+                "🔴"
+                if e["level"] == "ERROR"
+                else "🟡" if e["level"] == "WARN" else "🔵"
+            )
+            response += (
+                f"{icon} **[{e['timestamp']}]** `{e['component']}`: {e['message']}\n\n"
+            )
+
         response += "\n### Analysis\n\n"
         error_components = [e["component"] for e in errors if e["level"] == "ERROR"]
         warn_components = [e["component"] for e in errors if e["level"] == "WARN"]
-        
+
         if "event_sender" in error_components:
             response += "- **Event Sender errors** detected — check Redis connectivity and HTTP fallback\n"
         if "recognizer" in warn_components:
@@ -397,7 +432,7 @@ The Identity Evidence Engine prevents false attendance by requiring multiple con
 def _generate_overview_response(tool_results: dict) -> str:
     status = tool_results.get("get_pipeline_status", {})
     metrics = tool_results.get("get_metrics", {})
-    
+
     return f"""## 📍 Edge Node Status Overview
 
 **Pipeline:** {'🟢 Running' if status.get('status') == 'running' else '🔴 Stopped'}

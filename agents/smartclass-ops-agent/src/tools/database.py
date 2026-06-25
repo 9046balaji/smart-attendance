@@ -13,7 +13,7 @@ Use for applying schema changes, checking migration status, or rolling back."""
     inputs = {
         "command": {
             "type": "string",
-            "description": "Alembic command. One of: current, history, upgrade, downgrade, heads, branches"
+            "description": "Alembic command. One of: current, history, upgrade, downgrade, heads, branches",
         },
         "revision": {
             "type": "string",
@@ -28,7 +28,15 @@ Use for applying schema changes, checking migration status, or rolling back."""
     }
     output_type = "string"
 
-    ALLOWED_COMMANDS = {"current", "history", "upgrade", "downgrade", "heads", "branches", "revision"}
+    ALLOWED_COMMANDS = {
+        "current",
+        "history",
+        "upgrade",
+        "downgrade",
+        "heads",
+        "branches",
+        "revision",
+    }
     ALEMBIC_DIR = os.environ.get("ALEMBIC_DIR", "/opt/smartclass/services/api")
 
     def forward(self, command: str, revision: str = "head", message: str = "") -> str:
@@ -44,7 +52,9 @@ Use for applying schema changes, checking migration status, or rolling back."""
             if message:
                 cmd.extend(["--autogenerate", "-m", message])
             else:
-                return "❌ 'revision' command requires a message describing the migration."
+                return (
+                    "❌ 'revision' command requires a message describing the migration."
+                )
 
         print(f"[database_migration] Running: {' '.join(cmd)} in {self.ALEMBIC_DIR}")
 

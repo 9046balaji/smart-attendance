@@ -86,7 +86,9 @@ async def test_auth_token_requires_form_fields() -> None:
 async def test_auth_refresh_rejects_invalid_token() -> None:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.post("/auth/refresh", json={"refresh_token": "invalid.token.value"})
+        response = await client.post(
+            "/auth/refresh", json={"refresh_token": "invalid.token.value"}
+        )
 
     assert response.status_code == 401
     _assert_security_headers(dict(response.headers))

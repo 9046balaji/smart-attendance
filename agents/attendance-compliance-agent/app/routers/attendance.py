@@ -62,7 +62,9 @@ def calculate(data: AttendanceCalcRequest, db: Session = Depends(get_db)):
     try:
         start = date.fromisoformat(data.start_date) if data.start_date else None
         end = date.fromisoformat(data.end_date) if data.end_date else None
-        result = calculate_attendance_percentage(db, data.student_id, data.subject_code, start, end)
+        result = calculate_attendance_percentage(
+            db, data.student_id, data.subject_code, start, end
+        )
         return result.to_dict()
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

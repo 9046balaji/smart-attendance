@@ -33,6 +33,7 @@ import scipy.optimize
 
 try:
     import requests as _requests
+
     _HAS_REQUESTS = True
 except ImportError:
     _HAS_REQUESTS = False
@@ -67,7 +68,11 @@ CONFIG = {
     "nms_threshold": 0.4,
     "cosine_threshold": 0.45,  # RC-3 fix: raised from 0.22 to production-grade threshold
     "multi_scale": True,
-    "scales": [0.75, 1.0, 1.5],  # RC-1 fix: removed 2.0x which caused Lanczos ringing artifacts
+    "scales": [
+        0.75,
+        1.0,
+        1.5,
+    ],  # RC-1 fix: removed 2.0x which caused Lanczos ringing artifacts
     "tile_size": 640,
     "tile_overlap": 0.2,
     "upscale_factor": 1.0,  # RC-1 fix: detect at original resolution — no full-frame upscale
@@ -82,13 +87,14 @@ CONFIG = {
 }
 
 # ── Colors for annotation ────────────────────────────────────────────────────
-GREEN  = (0, 200, 0)   # Section-D match
-YELLOW = (0, 220, 255) # Recognised but NOT in target section
-RED    = (0, 0, 255)   # Unknown / below threshold
-WHITE  = (255, 255, 255)
+GREEN = (0, 200, 0)  # Section-D match
+YELLOW = (0, 220, 255)  # Recognised but NOT in target section
+RED = (0, 0, 255)  # Unknown / below threshold
+WHITE = (255, 255, 255)
 
 
 # ── Section whitelist ─────────────────────────────────────────────────────────
+
 
 def build_section_whitelist(student_map_path: str) -> set[str]:
     """
@@ -100,27 +106,30 @@ def build_section_whitelist(student_map_path: str) -> set[str]:
     for AIML-3-D means attendance is recorded ONLY for AIML Section-D students.
     """
     sf = CONFIG.get("section_filter", {})
-    target_branch  = sf.get("branch", "").upper()
+    target_branch = sf.get("branch", "").upper()
     target_section = sf.get("section", "").upper()
 
     if not target_branch and not target_section:
         logger.info("[FILTER] No section filter configured — all students eligible.")
-        return set()   # empty = no filtering
+        return set()  # empty = no filtering
 
     with open(student_map_path, encoding="utf-8") as fh:
         data = json.load(fh)
 
     whitelist: set[str] = set()
     for s in data.get("students", []):
-        branch  = str(s.get("branch", "")).upper()
+        branch = str(s.get("branch", "")).upper()
         section = str(s.get("section", "")).upper()
-        if (not target_branch  or branch  == target_branch) and \
-           (not target_section or section == target_section):
+        if (not target_branch or branch == target_branch) and (
+            not target_section or section == target_section
+        ):
             whitelist.add(s["id"])
 
     logger.info(
         "[FILTER] Section filter → branch=%s section=%s  |  %d enrolled students whitelisted",
-        target_branch or "ANY", target_section or "ANY", len(whitelist),
+        target_branch or "ANY",
+        target_section or "ANY",
+        len(whitelist),
     )
     return whitelist
 
@@ -128,11 +137,12 @@ def build_section_whitelist(student_map_path: str) -> set[str]:
 def is_in_section(student_id: str, whitelist: set[str]) -> bool:
     """Return True when the student_id is in the target section (or no filter set)."""
     if not whitelist:
-        return True   # no filter → all pass
+        return True  # no filter → all pass
     return student_id in whitelist
 
 
 # ── API attendance marking ────────────────────────────────────────────────────
+
 
 def mark_attendance_via_api(
     student_id: str,
@@ -171,13 +181,17 @@ def mark_attendance_via_api(
         if resp.status_code == 200:
             logger.info(
                 "[API] ✓ Marked present: %-25s (ID: %s, conf: %.3f)",
-                student_name, student_id, confidence,
+                student_name,
+                student_id,
+                confidence,
             )
             return True
         else:
             logger.warning(
                 "[API] ✗ Failed for %s: HTTP %d — %s",
-                student_id, resp.status_code, resp.text[:200],
+                student_id,
+                resp.status_code,
+                resp.text[:200],
             )
             return False
     except Exception as exc:
@@ -235,7 +249,9 @@ def detect_faces(detector, image):
     return faces
 
 
-def process_photo(detector, recognizer, faiss_index, image_path, section_whitelist: set | None = None):
+def process_photo(
+    detector, recognizer, faiss_index, image_path, section_whitelist: set | None = None
+):
     """Process a single group photo through the full pipeline.
 
     Args:
@@ -257,8 +273,14 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
     # Upscale entire image to feed more pixels into the affine warp
     scale_f = CONFIG.get("upscale_factor", 2.0)
     if scale_f != 1.0:
-        logger.info("  [UPSIZE] Upscaling image %.1fx for better crop resolution...", scale_f)
-        proc_image = cv2.resize(image, (int(w * scale_f), int(h * scale_f)), interpolation=cv2.INTER_LANCZOS4)
+        logger.info(
+            "  [UPSIZE] Upscaling image %.1fx for better crop resolution...", scale_f
+        )
+        proc_image = cv2.resize(
+            image,
+            (int(w * scale_f), int(h * scale_f)),
+            interpolation=cv2.INTER_LANCZOS4,
+        )
     else:
         proc_image = image
 
@@ -283,7 +305,7 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
     t1 = time.time()
     embeddings_list = []
     valid_face_indices = []
-    
+
     # AI Super-Resolution Backend Initialization
     use_sr = False
     try:
@@ -293,19 +315,23 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
         use_sr = True
         logger.info("  [AI-ENHANCE] FSRCNN Deep Super-Resolution initialized.")
     except Exception as e:
-        logger.warning("  [AI-ENHANCE] FSRCNN failed to load, falling back to Lanczos: %s", e)
-    
+        logger.warning(
+            "  [AI-ENHANCE] FSRCNN failed to load, falling back to Lanczos: %s", e
+        )
+
     for i, face in enumerate(faces):
         try:
             # 1. Align from UPSCALED image
             aligned = align_face(proc_image, face)
-            
+
             # 1.5 AI FSRCNN: per-crop SR gate — only upscale faces that are too small (< 64px wide)
             face_w = int(face.bbox[2] - face.bbox[0])
             if use_sr and face_w < 64:
                 try:
                     aligned = sr.upsample(aligned)
-                    aligned = cv2.resize(aligned, (112, 112), interpolation=cv2.INTER_LANCZOS4)
+                    aligned = cv2.resize(
+                        aligned, (112, 112), interpolation=cv2.INTER_LANCZOS4
+                    )
                 except Exception as sr_e:
                     logger.debug("   FSRCNN skipped for crop: %s", sr_e)
 
@@ -316,19 +342,21 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
             if _mean_bright < 60 or _blur_var < 15:
                 enhanced = enhance_face(aligned.copy())
             else:
-                enhanced = aligned  # well-lit face: skip enhancement to avoid embedding shift
-            
+                enhanced = (
+                    aligned  # well-lit face: skip enhancement to avoid embedding shift
+                )
+
             # 3. Test-Time Augmentation (Original + Flipped)
             flipped = enhanced[:, ::-1, :].copy()
-            
+
             emb1 = recognizer.get_embedding(enhanced)
             emb2 = recognizer.get_embedding(flipped)
-            
+
             # Average and re-normalize
             emb_avg = (emb1 + emb2) / 2.0
             emb_norm = np.linalg.norm(emb_avg)
             emb_final = emb_avg / max(float(emb_norm), 1e-6)
-            
+
             embeddings_list.append(emb_final.astype(np.float32))
             valid_face_indices.append(i)
         except Exception as e:
@@ -362,29 +390,33 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
         enrolled_embeddings = np.zeros((total_enrolled, 512), dtype=np.float32)
         for i in range(total_enrolled):
             enrolled_embeddings[i] = faiss_index.index.reconstruct(i)
-            
+
         # Compute Cosine Similarity Matrix (N_faces x N_enrolled)
         sim_matrix = embeddings @ enrolled_embeddings.T
-        
+
         # Scipy Hungarian Algorithm optimizes minimum cost (Cost = 1.0 - Similarity)
         cost_matrix = 1.0 - sim_matrix
         face_inds, student_inds = scipy.optimize.linear_sum_assignment(cost_matrix)
-        
+
         # Determine dynamically unmapped faces
         assigned_faces = set(face_inds)
-        
+
         # Process mathematically perfect non-overlapping assignment mapping
         for r in range(len(face_inds)):
             face_idx = face_inds[r]
             stud_idx = student_inds[r]
             sim = float(sim_matrix[face_idx, stud_idx])
-            
+
             orig_idx = valid_face_indices[face_idx]
             bbox = faces[orig_idx].bbox.astype(int)
-            
-            sid = faiss_index.student_ids[stud_idx] if stud_idx < len(faiss_index.student_ids) else "UNKNOWN"
+
+            sid = (
+                faiss_index.student_ids[stud_idx]
+                if stud_idx < len(faiss_index.student_ids)
+                else "UNKNOWN"
+            )
             name = faiss_index.get_student_name(sid) or sid
-            
+
             # RC-3 fix: margin guard — top-1 must beat top-2 by at least _MARGIN_MIN
             _MARGIN_MIN = 0.05
             if sim_matrix.shape[1] >= 2:
@@ -397,53 +429,119 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
             if sim >= CONFIG["cosine_threshold"] and _margin >= _MARGIN_MIN:
                 in_section = is_in_section(sid, section_whitelist)
                 if in_section:
-                    logger.info("      Face %d (bbox %s) SECTION MATCH: %s (sim: %.3f margin: %.3f)", orig_idx, list(bbox), name, sim, _margin)
+                    logger.info(
+                        "      Face %d (bbox %s) SECTION MATCH: %s (sim: %.3f margin: %.3f)",
+                        orig_idx,
+                        list(bbox),
+                        name,
+                        sim,
+                        _margin,
+                    )
                     color = GREEN
                     label = f"{name} ({sim:.2f})"
                     if sid not in seen_ids:
                         seen_ids.add(sid)
-                        recognized_students.append({
-                            "student_id": sid,
-                            "name": name,
-                            "similarity": round(sim, 4),
-                            "confidence": round((sim + 1.0) / 2.0, 4)
-                        })
+                        recognized_students.append(
+                            {
+                                "student_id": sid,
+                                "name": name,
+                                "similarity": round(sim, 4),
+                                "confidence": round((sim + 1.0) / 2.0, 4),
+                            }
+                        )
                 else:
-                    logger.info("      Face %d (bbox %s) OTHER SECTION: %s (sim: %.3f) — skipped", orig_idx, list(bbox), name, sim)
+                    logger.info(
+                        "      Face %d (bbox %s) OTHER SECTION: %s (sim: %.3f) — skipped",
+                        orig_idx,
+                        list(bbox),
+                        name,
+                        sim,
+                    )
                     color = YELLOW
                     label = f"~{name} [other sec]"
                     other_section_count += 1
             else:
-                logger.info("      Face %d (bbox %s) match rejected: %s (sim: %.3f margin: %.3f)", orig_idx, list(bbox), name, sim, _margin)
+                logger.info(
+                    "      Face %d (bbox %s) match rejected: %s (sim: %.3f margin: %.3f)",
+                    orig_idx,
+                    list(bbox),
+                    name,
+                    sim,
+                    _margin,
+                )
                 color = RED
                 label = "Unknown"
-                
+
             # Draw bbox
             bbox_orig = bbox.copy()
             if scale_f != 1.0:
                 bbox_orig = (bbox / scale_f).astype(int)
-            
-            cv2.rectangle(annotated, (bbox_orig[0], bbox_orig[1]), (bbox_orig[2], bbox_orig[3]), color, 2)
+
+            cv2.rectangle(
+                annotated,
+                (bbox_orig[0], bbox_orig[1]),
+                (bbox_orig[2], bbox_orig[3]),
+                color,
+                2,
+            )
             (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-            cv2.rectangle(annotated, (bbox_orig[0], bbox_orig[1] - th - 8), (bbox_orig[0] + tw + 4, bbox_orig[1]), color, -1)
-            cv2.putText(annotated, label, (bbox_orig[0] + 2, bbox_orig[1] - 4),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
-                        
+            cv2.rectangle(
+                annotated,
+                (bbox_orig[0], bbox_orig[1] - th - 8),
+                (bbox_orig[0] + tw + 4, bbox_orig[1]),
+                color,
+                -1,
+            )
+            cv2.putText(
+                annotated,
+                label,
+                (bbox_orig[0] + 2, bbox_orig[1] - 4),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                WHITE,
+                1,
+                cv2.LINE_AA,
+            )
+
         # Process leftover unassigned faces
         unassigned_faces = set(range(len(embeddings))) - assigned_faces
         for face_idx in unassigned_faces:
             orig_idx = valid_face_indices[face_idx]
             bbox = faces[orig_idx].bbox.astype(int)
-            logger.info("      Face %d (bbox %s) has NO candidates matrix mapping", orig_idx, list(bbox))
+            logger.info(
+                "      Face %d (bbox %s) has NO candidates matrix mapping",
+                orig_idx,
+                list(bbox),
+            )
             bbox_orig = bbox.copy()
             if scale_f != 1.0:
                 bbox_orig = (bbox / scale_f).astype(int)
-            cv2.rectangle(annotated, (bbox_orig[0], bbox_orig[1]), (bbox_orig[2], bbox_orig[3]), RED, 2)
+            cv2.rectangle(
+                annotated,
+                (bbox_orig[0], bbox_orig[1]),
+                (bbox_orig[2], bbox_orig[3]),
+                RED,
+                2,
+            )
             label = "Unknown"
             (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-            cv2.rectangle(annotated, (bbox_orig[0], bbox_orig[1] - th - 8), (bbox_orig[0] + tw + 4, bbox_orig[1]), RED, -1)
-            cv2.putText(annotated, label, (bbox_orig[0] + 2, bbox_orig[1] - 4),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
+            cv2.rectangle(
+                annotated,
+                (bbox_orig[0], bbox_orig[1] - th - 8),
+                (bbox_orig[0] + tw + 4, bbox_orig[1]),
+                RED,
+                -1,
+            )
+            cv2.putText(
+                annotated,
+                label,
+                (bbox_orig[0] + 2, bbox_orig[1] - 4),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                WHITE,
+                1,
+                cv2.LINE_AA,
+            )
 
     search_ms = (time.time() - t2) * 1000
     total_recog_ms = embed_ms + search_ms
@@ -460,10 +558,20 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
     logger.info("  [RESULT] %d unique students matched:", len(recognized_students))
     for s in recognized_students:
         marker = "✓" if s["similarity"] >= 0.65 else "~"
-        logger.info("    %s %-25s (ID: %s, sim: %.4f)", marker, s["name"], s["student_id"], s["similarity"])
+        logger.info(
+            "    %s %-25s (ID: %s, sim: %.4f)",
+            marker,
+            s["name"],
+            s["student_id"],
+            s["similarity"],
+        )
 
     in_section_count = len(recognized_students)
-    logger.info("  [SECTION] %d in target section, %d filtered (other section)", in_section_count, other_section_count)
+    logger.info(
+        "  [SECTION] %d in target section, %d filtered (other section)",
+        in_section_count,
+        other_section_count,
+    )
 
     return {
         "file": fname,
@@ -481,15 +589,27 @@ def process_photo(detector, recognizer, faiss_index, image_path, section_whiteli
 
 def main():
     # ── CLI arguments ────────────────────────────────────────────────────────
-    parser = argparse.ArgumentParser(description="SmartClass group photo attendance tester")
-    parser.add_argument("--api-url", default=None,
-                        help="Backend base URL, e.g. http://localhost:8000")
-    parser.add_argument("--token", default=None,
-                        help="JWT Bearer token for attendance marking API calls")
-    parser.add_argument("--session-id", default=None,
-                        help="Active session ID to mark attendance against")
-    parser.add_argument("--photos-dir", default=None,
-                        help="Override photos directory (default from CONFIG)")
+    parser = argparse.ArgumentParser(
+        description="SmartClass group photo attendance tester"
+    )
+    parser.add_argument(
+        "--api-url", default=None, help="Backend base URL, e.g. http://localhost:8000"
+    )
+    parser.add_argument(
+        "--token",
+        default=None,
+        help="JWT Bearer token for attendance marking API calls",
+    )
+    parser.add_argument(
+        "--session-id",
+        default=None,
+        help="Active session ID to mark attendance against",
+    )
+    parser.add_argument(
+        "--photos-dir",
+        default=None,
+        help="Override photos directory (default from CONFIG)",
+    )
     args = parser.parse_args()
 
     if args.photos_dir:
@@ -501,13 +621,19 @@ def main():
     # ── Build AIML Section-D whitelist ───────────────────────────────────────
     section_whitelist = build_section_whitelist(CONFIG["student_map"])
     sf = CONFIG.get("section_filter", {})
-    filter_label = f"{sf.get('branch','?')} Section {sf.get('section','?')}" if sf else "(no filter)"
+    filter_label = (
+        f"{sf.get('branch','?')} Section {sf.get('section','?')}"
+        if sf
+        else "(no filter)"
+    )
 
     # Find test photos
     photo_dir = CONFIG["photos_dir"]
-    photos = sorted(glob.glob(os.path.join(photo_dir, "*.jpeg")) +
-                    glob.glob(os.path.join(photo_dir, "*.jpg")) +
-                    glob.glob(os.path.join(photo_dir, "*.png")))
+    photos = sorted(
+        glob.glob(os.path.join(photo_dir, "*.jpeg"))
+        + glob.glob(os.path.join(photo_dir, "*.jpg"))
+        + glob.glob(os.path.join(photo_dir, "*.png"))
+    )
 
     if not photos:
         logger.error("No photos found in %s", photo_dir)
@@ -518,10 +644,19 @@ def main():
     logger.info("=" * 60)
     logger.info("Photos found:      %d", len(photos))
     logger.info("FAISS enrolled:    %d vectors", faiss_index.total_enrolled)
-    logger.info("Section filter:    %s (%d students)", filter_label, len(section_whitelist))
+    logger.info(
+        "Section filter:    %s (%d students)", filter_label, len(section_whitelist)
+    )
     logger.info("Cosine threshold:  %.2f", CONFIG["cosine_threshold"])
     logger.info("Multi-scale:       %s", CONFIG["multi_scale"])
-    logger.info("API marking:       %s", "ENABLED" if (args.api_url and args.token) else "disabled (pass --api-url + --token to enable)")
+    logger.info(
+        "API marking:       %s",
+        (
+            "ENABLED"
+            if (args.api_url and args.token)
+            else "disabled (pass --api-url + --token to enable)"
+        ),
+    )
     logger.info("")
 
     # Process each photo
@@ -529,12 +664,17 @@ def main():
     all_students = {}
 
     for photo_path in photos:
-        result = process_photo(detector, recognizer, faiss_index, photo_path, section_whitelist)
+        result = process_photo(
+            detector, recognizer, faiss_index, photo_path, section_whitelist
+        )
         if result:
             all_results.append(result)
             for s in result.get("students", []):
                 sid = s["student_id"]
-                if sid not in all_students or s["similarity"] > all_students[sid]["best_similarity"]:
+                if (
+                    sid not in all_students
+                    or s["similarity"] > all_students[sid]["best_similarity"]
+                ):
                     all_students[sid] = {
                         "name": s["name"],
                         "student_id": sid,
@@ -552,7 +692,11 @@ def main():
     total_faces = sum(r["faces_detected"] for r in all_results)
     total_recognized = len(all_students)
     total_other_section = sum(r.get("faces_other_section", 0) for r in all_results)
-    high_conf = sum(1 for s in all_students.values() if s["best_similarity"] >= CONFIG["cosine_threshold"])
+    high_conf = sum(
+        1
+        for s in all_students.values()
+        if s["best_similarity"] >= CONFIG["cosine_threshold"]
+    )
     low_conf = total_recognized - high_conf
 
     logger.info("Total photos processed:        %d", len(all_results))
@@ -568,10 +712,13 @@ def main():
     logger.info("%-45s %6s %6s %8s", "Photo", "Faces", "Match", "Time(ms)")
     logger.info("-" * 70)
     for r in all_results:
-        logger.info("%-45s %6d %6d %8.0f",
-                     r["file"][:45], r["faces_detected"],
-                     r["faces_recognized"],
-                     r["detection_ms"] + r["recognition_ms"])
+        logger.info(
+            "%-45s %6d %6d %8.0f",
+            r["file"][:45],
+            r["faces_detected"],
+            r["faces_recognized"],
+            r["detection_ms"] + r["recognition_ms"],
+        )
 
     # Attendance roster
     logger.info("")
@@ -579,10 +726,19 @@ def main():
     logger.info("-" * 70)
     for sid in sorted(all_students, key=lambda x: all_students[x]["name"]):
         s = all_students[sid]
-        status = "PRESENT ✓" if s["best_similarity"] >= CONFIG["cosine_threshold"] else "REVIEW ~"
-        logger.info("  %-25s %-12s sim=%.3f  %s  (in %d photos)",
-                     s["name"], s["student_id"],
-                     s["best_similarity"], status, len(s["seen_in"]))
+        status = (
+            "PRESENT ✓"
+            if s["best_similarity"] >= CONFIG["cosine_threshold"]
+            else "REVIEW ~"
+        )
+        logger.info(
+            "  %-25s %-12s sim=%.3f  %s  (in %d photos)",
+            s["name"],
+            s["student_id"],
+            s["best_similarity"],
+            status,
+            len(s["seen_in"]),
+        )
 
     # ── API Attendance Marking ────────────────────────────────────────────────
     if args.api_url and args.token:
@@ -594,17 +750,25 @@ def main():
             s = all_students[sid]
             if s["best_similarity"] >= CONFIG["cosine_threshold"]:
                 ok = mark_attendance_via_api(
-                    sid, s["name"], s["best_similarity"],
-                    args.api_url, args.token, args.session_id
+                    sid,
+                    s["name"],
+                    s["best_similarity"],
+                    args.api_url,
+                    args.token,
+                    args.session_id,
                 )
                 if ok:
                     marked_ok += 1
                 else:
                     marked_fail += 1
-        logger.info("API marking complete: %d succeeded, %d failed", marked_ok, marked_fail)
+        logger.info(
+            "API marking complete: %d succeeded, %d failed", marked_ok, marked_fail
+        )
     else:
         logger.info("")
-        logger.info("(API marking skipped — run with --api-url <url> --token <jwt> to mark attendance)")
+        logger.info(
+            "(API marking skipped — run with --api-url <url> --token <jwt> to mark attendance)"
+        )
 
     # Save JSON report
     report = {

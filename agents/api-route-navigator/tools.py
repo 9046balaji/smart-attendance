@@ -13,9 +13,14 @@ def format_json(obj):
 def format_route_table(routes):
     if not routes:
         return "No routes found."
-    lines = ["| Method | Endpoint | Description | Auth |", "|--------|----------|-------------|------|"]
+    lines = [
+        "| Method | Endpoint | Description | Auth |",
+        "|--------|----------|-------------|------|",
+    ]
     for r in routes:
-        lines.append(f"| **{r['method']}** | `{r['path']}` | {r['description']} | {r['auth']} |")
+        lines.append(
+            f"| **{r['method']}** | `{r['path']}` | {r['description']} | {r['auth']} |"
+        )
     return "\n".join(lines)
 
 
@@ -23,9 +28,11 @@ def search_routes(query: str):
     query = query.lower()
     results = []
     for r in ALL_ROUTES:
-        if (query in r["path"].lower()
-                or query in r["description"].lower()
-                or query in r["router"].lower()):
+        if (
+            query in r["path"].lower()
+            or query in r["description"].lower()
+            or query in r["router"].lower()
+        ):
             results.append(r)
     return results
 
@@ -281,4 +288,3 @@ curl -H "Authorization: Bearer $TOKEN" \
 ```"""
     else:
         return "Try one of the dropdown questions, or type keywords like 'attendance', 'students', 'login', 'report' to see matching endpoints in the Route Explorer tab."
-

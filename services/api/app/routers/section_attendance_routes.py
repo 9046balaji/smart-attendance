@@ -76,7 +76,9 @@ def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> flo
     d_lon = math.radians(lon2 - lon1)
     a = (
         math.sin(d_lat / 2) ** 2
-        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(d_lon / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(d_lon / 2) ** 2
     )
     return _EARTH_RADIUS_M * 2 * math.asin(math.sqrt(a))
 
@@ -91,7 +93,9 @@ def _is_within_campus(lat: float, lon: float) -> bool:
 
 def _nearest_campus_meters(lat: float, lon: float) -> float:
     """Distance in metres to the nearest campus anchor."""
-    return min(_haversine_meters(lat, lon, a_lat, a_lon) for a_lat, a_lon in CAMPUS_LOCATIONS)
+    return min(
+        _haversine_meters(lat, lon, a_lat, a_lon) for a_lat, a_lon in CAMPUS_LOCATIONS
+    )
 
 
 def _canonicalize_section_id(section_id: str) -> str:
@@ -181,7 +185,9 @@ async def _resolve_department_id(db, department_code: str) -> int | None:
     return int(row["id"]) if row else None
 
 
-async def _resolve_session(db, section_id: str, provided_session_id: str | None) -> str | None:
+async def _resolve_session(
+    db, section_id: str, provided_session_id: str | None
+) -> str | None:
     """
     Return a valid sessions.id UUID string:
     - If provided_session_id is given, validate it exists and is open, then return it.
@@ -205,7 +211,8 @@ async def _resolve_session(db, section_id: str, provided_session_id: str | None)
 
     if department_id is not None:
         result = await db.execute(
-            text("""
+            text(
+                """
                 SELECT s.id
                 FROM sessions s
                 WHERE s.department_id = :department_id
@@ -214,12 +221,14 @@ async def _resolve_session(db, section_id: str, provided_session_id: str | None)
                   AND s.ended_at IS NULL
                 ORDER BY s.started_at DESC
                 LIMIT 1
-            """),
+            """
+            ),
             {"department_id": department_id, "year": year, "sec": sec},
         )
     else:
         result = await db.execute(
-            text("""
+            text(
+                """
                 SELECT s.id
                 FROM sessions s
                 WHERE s.department_id IS NULL
@@ -228,7 +237,8 @@ async def _resolve_session(db, section_id: str, provided_session_id: str | None)
                   AND s.ended_at IS NULL
                 ORDER BY s.started_at DESC
                 LIMIT 1
-            """),
+            """
+            ),
             {"year": year, "sec": sec},
         )
 
@@ -261,17 +271,21 @@ async def mark_section_attendance(
 
     # Verify student belongs to section
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, name, department, year, section
             FROM students
             WHERE id = :id AND is_active = TRUE
-        """),
+        """
+        ),
         {"id": body.student_id},
     )
     student_row = result.mappings().first()
 
     if not student_row:
-        raise HTTPException(status_code=404, detail=f"Student '{body.student_id}' not found")
+        raise HTTPException(
+            status_code=404, detail=f"Student '{body.student_id}' not found"
+        )
 
     # Validate section membership
     dept_match = department == student_row["department"]
@@ -290,7 +304,8 @@ async def mark_section_attendance(
 
     # Upsert attendance record
     await db.execute(
-        text("""
+        text(
+            """
             INSERT INTO attendance_records (
                 student_id, session_id, status,
                 marked_via, face_confidence, marked_at
@@ -307,7 +322,8 @@ async def mark_section_attendance(
                     COALESCE(EXCLUDED.face_confidence, 0)
                 ),
                 marked_at = NOW()
-        """),
+        """
+        ),
         {
             "student_id": body.student_id,
             "session_id": session_id,
@@ -351,11 +367,13 @@ async def verify_section_attendance(
     """
     # Verify student belongs to section
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, name, department, year, section 
             FROM students 
             WHERE id = :id AND is_active = TRUE
-        """),
+        """
+        ),
         {"id": student_id},
     )
     student_row = result.mappings().first()
@@ -381,11 +399,13 @@ async def verify_section_attendance(
 
     # Check attendance
     attendance_result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, status, face_confidence, marked_at, marked_via
             FROM attendance_records
             WHERE student_id = :student_id AND session_id = CAST(:session_id AS uuid)
-        """),
+        """
+        ),
         {"student_id": student_id, "session_id": session_id},
     )
     attendance_row = attendance_result.mappings().first()
@@ -395,13 +415,17 @@ async def verify_section_attendance(
         "student_id": student_id,
         "student_name": student_row["name"],
         "section_id": section_id,
-        "student_section": f"{actual_dept}-{actual_year}-{actual_section}"
-        if actual_year
-        else f"{actual_dept}-{actual_section}",
+        "student_section": (
+            f"{actual_dept}-{actual_year}-{actual_section}"
+            if actual_year
+            else f"{actual_dept}-{actual_section}"
+        ),
         "matches_section": is_member,
         "has_attendance": attendance_row is not None,
         "attendance_status": attendance_row["status"] if attendance_row else None,
-        "attendance_confidence": attendance_row["face_confidence"] if attendance_row else None,
+        "attendance_confidence": (
+            attendance_row["face_confidence"] if attendance_row else None
+        ),
         "marked_via": attendance_row["marked_via"] if attendance_row else None,
     }
 
@@ -441,10 +465,13 @@ async def recognize_section_attendance(
 
     if not section_exists(canonical_section_id):
         logger.info(
-            "Section index missing for '%s' — auto-building in background", canonical_section_id
+            "Section index missing for '%s' — auto-building in background",
+            canonical_section_id,
         )
         loop = _asyncio.get_event_loop()
-        loop.run_in_executor(None, build_section_index_from_master, canonical_section_id)
+        loop.run_in_executor(
+            None, build_section_index_from_master, canonical_section_id
+        )
 
     # ── Geofence check (only when coordinates are supplied) ─────────────────────────
     if body.latitude is not None and body.longitude is not None:
@@ -560,11 +587,13 @@ async def recognize_section_attendance(
 
             # ── Verify DB section membership ──────────────────────────────────
             res = await db.execute(
-                text("""
+                text(
+                    """
                     SELECT id, name, department, year, section
                     FROM students
                     WHERE id = :id AND is_active = TRUE
-                """),
+                """
+                ),
                 {"id": matched_student_id},
             )
             student_row = res.mappings().first()
@@ -580,7 +609,9 @@ async def recognize_section_attendance(
                 )
                 continue
 
-            expected_dept, expected_year, expected_sec = _parse_section(canonical_section_id)
+            expected_dept, expected_year, expected_sec = _parse_section(
+                canonical_section_id
+            )
             actual_dept = student_row["department"]
             actual_year = student_row["year"]
             actual_sec = student_row["section"]
@@ -605,7 +636,8 @@ async def recognize_section_attendance(
 
             # ── Upsert attendance record ──────────────────────────────────────
             await db.execute(
-                text("""
+                text(
+                    """
                     INSERT INTO attendance_records (
                         student_id, session_id, status,
                         marked_via, face_confidence, marked_at
@@ -622,7 +654,8 @@ async def recognize_section_attendance(
                             COALESCE(EXCLUDED.face_confidence, 0)
                         ),
                         marked_at = NOW()
-                """),
+                """
+                ),
                 {
                     "student_id": matched_student_id,
                     "session_id": session_id,
@@ -666,7 +699,9 @@ async def recognize_section_attendance(
     if marked_count > 0:
         main_status = "marked"
         student_name = (
-            scan_details[0].get("student_name") if marked_count == 1 else f"{marked_count} students"
+            scan_details[0].get("student_name")
+            if marked_count == 1
+            else f"{marked_count} students"
         )
         message = f"Attendance marked for {student_name}."
     elif any(d["status"] == "wrong_section" for d in scan_details):
@@ -688,9 +723,15 @@ async def recognize_section_attendance(
         "section_id": canonical_section_id,
         "session_id": session_id,
         # Add legacy fields for backward compatibility with existing single-person UI
-        "student_id": scan_details[0].get("student_id") if len(scan_details) > 0 else None,
-        "student_name": scan_details[0].get("student_name") if len(scan_details) > 0 else None,
-        "confidence": scan_details[0].get("confidence") if len(scan_details) > 0 else None,
+        "student_id": (
+            scan_details[0].get("student_id") if len(scan_details) > 0 else None
+        ),
+        "student_name": (
+            scan_details[0].get("student_name") if len(scan_details) > 0 else None
+        ),
+        "confidence": (
+            scan_details[0].get("confidence") if len(scan_details) > 0 else None
+        ),
     }
 
 
@@ -707,7 +748,8 @@ async def get_section_attendance_today(
     today = date.today()
 
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT ar.student_id, s.name AS student_name, ar.status,
                    ar.face_confidence, ar.marked_at, ar.marked_via,
                    s.department, s.year, s.section
@@ -719,7 +761,8 @@ async def get_section_attendance_today(
               AND s.section = :section
               AND sess.started_at::date = :today
             ORDER BY s.name
-        """),
+        """
+        ),
         {"dept": department, "year": year, "section": section, "today": today},
     )
 
@@ -762,14 +805,16 @@ async def get_active_session_for_section(
         return {"session_id": None, "active": False}
 
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT
                 sess.id,
                 sess.started_at,
                 sess.subject
             FROM sessions sess
             WHERE sess.id = CAST(:session_id AS uuid)
-        """),
+        """
+        ),
         {"session_id": session_id},
     )
     row = result.mappings().first()

@@ -109,7 +109,9 @@ def _get_faiss_master_key_bytes() -> bytes | None:
         logger.error("Invalid FAISS_MASTER_KEY hex: %s", exc)
         return None
     if len(key) != 32:
-        logger.error("Invalid FAISS_MASTER_KEY length: expected 32 bytes, got %d", len(key))
+        logger.error(
+            "Invalid FAISS_MASTER_KEY length: expected 32 bytes, got %d", len(key)
+        )
         return None
     return key
 
@@ -126,9 +128,13 @@ def _encrypt_faiss_artifacts_if_configured() -> None:
         return
 
     if FAISS_INDEX_PATH.exists():
-        encrypt_file(str(FAISS_INDEX_PATH), str(FAISS_INDEX_PATH.with_suffix(".enc")), key)
+        encrypt_file(
+            str(FAISS_INDEX_PATH), str(FAISS_INDEX_PATH.with_suffix(".enc")), key
+        )
     if STUDENT_MAP_PATH.exists():
-        encrypt_file(str(STUDENT_MAP_PATH), str(STUDENT_MAP_PATH.with_suffix(".enc")), key)
+        encrypt_file(
+            str(STUDENT_MAP_PATH), str(STUDENT_MAP_PATH.with_suffix(".enc")), key
+        )
 
     logger.info("Encrypted FAISS artifacts generated (.enc).")
 
@@ -161,7 +167,9 @@ def _get_models():
             },
         }
         _detector = SCRFDDetector(str(MODELS_DIR / "det_500m.onnx"), ort_cfg)
-        _recognizer = MobileFaceNetRecognizer(str(MODELS_DIR / "w600k_mbf.onnx"), ort_cfg)
+        _recognizer = MobileFaceNetRecognizer(
+            str(MODELS_DIR / "w600k_mbf.onnx"), ort_cfg
+        )
         logger.info("ML models loaded for enrollment pipeline.")
         return _detector, _recognizer
 
@@ -242,10 +250,17 @@ def parse_student_xlsx(file_bytes: bytes) -> tuple[list[StudentImport], list[str
         regd_col = None
         name_col = None
 
-        for row_idx, row in enumerate(ws.iter_rows(max_row=20, values_only=False), start=1):
+        for row_idx, row in enumerate(
+            ws.iter_rows(max_row=20, values_only=False), start=1
+        ):
             for cell in row:
                 val = str(cell.value).strip().upper() if cell.value else ""
-                if "REGD" in val or val == "REG" or "REG.NO" in val or "REGISTRATION" in val:
+                if (
+                    "REGD" in val
+                    or val == "REG"
+                    or "REG.NO" in val
+                    or "REGISTRATION" in val
+                ):
                     header_row_idx = row_idx
                     regd_col = cell.column - 1  # 0-based
                     break
@@ -258,7 +273,11 @@ def parse_student_xlsx(file_bytes: bytes) -> tuple[list[StudentImport], list[str
 
         # Find NAME column in the same header row
         header_cells = next(
-            iter(ws.iter_rows(min_row=header_row_idx, max_row=header_row_idx, values_only=False))
+            iter(
+                ws.iter_rows(
+                    min_row=header_row_idx, max_row=header_row_idx, values_only=False
+                )
+            )
         )
         for cell in header_cells:
             val = str(cell.value).strip().upper() if cell.value else ""
@@ -337,7 +356,15 @@ def parse_student_xlsx(file_bytes: bytes) -> tuple[list[StudentImport], list[str
 # ═════════════════════════════════════════════════════════════════════════════
 
 # Column name mappings (lowercase key → standard field)
-_ID_ALIASES = {"id", "reg_no", "regd_no", "regd.no", "registration_number", "regno", "regdno"}
+_ID_ALIASES = {
+    "id",
+    "reg_no",
+    "regd_no",
+    "regd.no",
+    "registration_number",
+    "regno",
+    "regdno",
+}
 _NAME_ALIASES = {"name", "student_name", "full_name", "studentname"}
 _DEPT_ALIASES = {"department", "dept"}
 _YEAR_ALIASES = {"year"}
@@ -384,7 +411,9 @@ def parse_student_csv(file_bytes: bytes) -> tuple[list[StudentImport], list[str]
     sec_col = _find_column(df.columns.tolist(), _SECTION_ALIASES)
 
     if id_col is None:
-        return [], ["Required column 'id' (or reg_no/regd_no/registration_number) not found."]
+        return [], [
+            "Required column 'id' (or reg_no/regd_no/registration_number) not found."
+        ]
     if name_col is None:
         return [], ["Required column 'name' (or student_name/full_name) not found."]
 
@@ -407,7 +436,9 @@ def parse_student_csv(file_bytes: bytes) -> tuple[list[StudentImport], list[str]
         sec = str(row[sec_col]).strip() if sec_col and row.get(sec_col) else None
 
         if not _STUDENT_ID_RE.match(student_id):
-            warnings.append(f"Row {idx + 2}: ID '{student_id}' doesn't match expected format.")
+            warnings.append(
+                f"Row {idx + 2}: ID '{student_id}' doesn't match expected format."
+            )
 
         students.append(
             StudentImport(
@@ -455,7 +486,8 @@ async def bulk_upsert_students(
     for student in students:
         try:
             result = await db.execute(
-                text("""
+                text(
+                    """
                     INSERT INTO students (id, name, department, year, section)
                     VALUES (:id, :name, :dept, :year, :section)
                     ON CONFLICT (id) DO UPDATE SET
@@ -464,7 +496,8 @@ async def bulk_upsert_students(
                         year = COALESCE(EXCLUDED.year, students.year),
                         section = COALESCE(EXCLUDED.section, students.section)
                     RETURNING (xmax = 0) AS is_insert
-                """),
+                """
+                ),
                 {
                     "id": student.id,
                     "name": student.name,
@@ -483,7 +516,9 @@ async def bulk_upsert_students(
             skipped += 1
 
     await db.commit()
-    logger.info("Bulk upsert: inserted=%d, updated=%d, skipped=%d", inserted, updated, skipped)
+    logger.info(
+        "Bulk upsert: inserted=%d, updated=%d, skipped=%d", inserted, updated, skipped
+    )
     return {"inserted": inserted, "updated": updated, "skipped": skipped}
 
 
@@ -538,7 +573,9 @@ async def process_face_enrollment(
     faces = detector.detect(image, conf_threshold=0.4, nms_threshold=0.4)
 
     if len(faces) == 0:
-        raise ValueError("No face detected in photo. Please upload a clear, front-facing photo.")
+        raise ValueError(
+            "No face detected in photo. Please upload a clear, front-facing photo."
+        )
     if len(faces) > 1:
         raise ValueError(
             f"Multiple faces detected ({len(faces)}) — use a photo with exactly 1 face."
@@ -566,13 +603,15 @@ async def process_face_enrollment(
     # Store embedding in database
     embedding_bytes = embedding.astype(np.float32).tobytes()
     await db.execute(
-        text("""
+        text(
+            """
             UPDATE students SET
                 photo_path = :photo_path,
                 embedding = :embedding,
                 embedding_updated_at = NOW()
             WHERE id = :id
-        """),
+        """
+        ),
         {
             "photo_path": relative_photo_path,
             "embedding": embedding_bytes,
@@ -605,7 +644,9 @@ async def process_face_enrollment(
     except Exception as e:
         logger.debug("Redis publish failed (non-critical): %s", e)
 
-    logger.info("Face enrolled for student %s (FAISS updated: %s)", student_id, faiss_updated)
+    logger.info(
+        "Face enrolled for student %s (FAISS updated: %s)", student_id, faiss_updated
+    )
 
     return {
         "student_id": student_id,
@@ -700,7 +741,9 @@ async def process_face_enrollment_multi(
         h, w = first_valid_image.shape[:2]
         if max(h, w) > max_dim:
             scale = max_dim / max(h, w)
-            first_valid_image = cv2.resize(first_valid_image, (int(w * scale), int(h * scale)))
+            first_valid_image = cv2.resize(
+                first_valid_image, (int(w * scale), int(h * scale))
+            )
         cv2.imwrite(str(photo_path), first_valid_image, [cv2.IMWRITE_JPEG_QUALITY, 90])
 
     relative_photo_path = f"photos/{photo_filename}"
@@ -839,7 +882,10 @@ def add_to_faiss(student_id: str, student_name: str, embedding: np.ndarray) -> N
         _save_student_map(smap)
 
         logger.info(
-            "FAISS: added %s at position %d (total: %d)", student_id, index.ntotal - 1, index.ntotal
+            "FAISS: added %s at position %d (total: %d)",
+            student_id,
+            index.ntotal - 1,
+            index.ntotal,
         )
 
 

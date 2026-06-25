@@ -27,7 +27,9 @@ def multi_scale_retinex(img: np.ndarray, sigma_list: list[float]) -> np.ndarray:
     return retinex
 
 
-def color_restoration(img: np.ndarray, alpha: float = 125, beta: float = 46) -> np.ndarray:
+def color_restoration(
+    img: np.ndarray, alpha: float = 125, beta: float = 46
+) -> np.ndarray:
     """Color restoration for MSRCR."""
     img_sum = np.sum(img, axis=2, keepdims=True)
     color_restoration_val = beta * (np.log10(alpha * img) - np.log10(img_sum))
@@ -54,7 +56,9 @@ def msrcr(
     return img_msrcr
 
 
-def simplest_color_balance(img: np.ndarray, low_clip: float, high_clip: float) -> np.ndarray:
+def simplest_color_balance(
+    img: np.ndarray, low_clip: float, high_clip: float
+) -> np.ndarray:
     """Clip limits to normalize Retinex output to valid pixel domain."""
     total = img.shape[0] * img.shape[1]
     for i in range(img.shape[2]):
@@ -145,7 +149,9 @@ def gray_world_white_balance(img: np.ndarray) -> np.ndarray:
     return np.clip(img_float, 0, 255).astype(np.uint8)
 
 
-def unsharp_mask(img: np.ndarray, sigma: float = 1.0, strength: float = 0.8) -> np.ndarray:
+def unsharp_mask(
+    img: np.ndarray, sigma: float = 1.0, strength: float = 0.8
+) -> np.ndarray:
     """Identity-preserving sharpening using Unsharp Masking technique."""
     blurred = cv2.GaussianBlur(img, (0, 0), sigma)
     sharpened = cv2.addWeighted(img, 1.0 + strength, blurred, -strength, 0)

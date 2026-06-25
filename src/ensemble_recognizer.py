@@ -80,7 +80,9 @@ class EnsembleFaceSystem:
                 for row in csv.DictReader(f):
                     sid = row.get("student_id", "")
                     if sid:
-                        self.student_meta[sid] = row.get("name", row.get("student_name", sid))
+                        self.student_meta[sid] = row.get(
+                            "name", row.get("student_name", sid)
+                        )
 
         self.indices, self.student_ids = self._build_dual_faiss(variants_dir)
 
@@ -99,7 +101,9 @@ class EnsembleFaceSystem:
             )
             return
         npy_files = [
-            f for f in os.listdir(variants_dir) if os.path.isdir(os.path.join(variants_dir, f))
+            f
+            for f in os.listdir(variants_dir)
+            if os.path.isdir(os.path.join(variants_dir, f))
         ]
         if not npy_files:
             logger.warning(
@@ -113,7 +117,9 @@ class EnsembleFaceSystem:
                 for row in csv.DictReader(f):
                     sid = row.get("student_id", "")
                     if sid:
-                        self.student_meta[sid] = row.get("name", row.get("student_name", sid))
+                        self.student_meta[sid] = row.get(
+                            "name", row.get("student_name", sid)
+                        )
         logger.info("Ensemble FAISS reloaded from %s.", variants_dir)
 
     def _load_adaface(self, model_dir: str):
@@ -135,7 +141,9 @@ class EnsembleFaceSystem:
                 logger.error(f"AdaFace models module not found at {models_init_path}")
                 return None
 
-            spec = importlib.util.spec_from_file_location("adaface_models", models_init_path)
+            spec = importlib.util.spec_from_file_location(
+                "adaface_models", models_init_path
+            )
             adaface_models = importlib.util.module_from_spec(spec)
 
             # Add the model directory to sys.path so submodules can be found
@@ -199,7 +207,9 @@ class EnsembleFaceSystem:
             if not acc.exists():
                 continue
             imgs = sorted(
-                p for p in acc.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"}
+                p
+                for p in acc.iterdir()
+                if p.suffix.lower() in {".jpg", ".jpeg", ".png"}
             )[:max_variants]
             if not imgs:
                 continue
@@ -295,7 +305,9 @@ class EnsembleFaceSystem:
                 break
         return seen
 
-    def process_face(self, aligned_bgr: np.ndarray, threshold: float, face_bbox_kps=None, top_k=2):
+    def process_face(
+        self, aligned_bgr: np.ndarray, threshold: float, face_bbox_kps=None, top_k=2
+    ):
         """
         Process a face crop through the Retinex enhancement and Dual-Model TTA.
         Checks Raw and Enhanced variants to find the highest match.
@@ -353,7 +365,9 @@ class EnsembleFaceSystem:
 
             # Cast this model's top-1 vote if it clears the threshold
             if _best_sid_this_model and _best_sim_this_model >= threshold:
-                _model_votes[_best_sid_this_model] = _model_votes.get(_best_sid_this_model, 0) + 1
+                _model_votes[_best_sid_this_model] = (
+                    _model_votes.get(_best_sid_this_model, 0) + 1
+                )
 
         if not all_matches:
             return []
@@ -364,7 +378,9 @@ class EnsembleFaceSystem:
                 all_matches[sid] = min(1.0, all_matches[sid] + 0.05)
 
         # Sort all discovered candidates by highest similarity
-        sorted_sids = sorted(all_matches.items(), key=lambda x: x[1], reverse=True)[:top_k]
+        sorted_sids = sorted(all_matches.items(), key=lambda x: x[1], reverse=True)[
+            :top_k
+        ]
 
         candidates = []
         for sid, sim in sorted_sids:
@@ -381,7 +397,11 @@ class EnsembleFaceSystem:
         return candidates
 
     def process_batch(
-        self, aligned_faces: list[np.ndarray], threshold: float, face_bbox_kps_list=None, top_k=2
+        self,
+        aligned_faces: list[np.ndarray],
+        threshold: float,
+        face_bbox_kps_list=None,
+        top_k=2,
     ):
         results = []
         for i, face in enumerate(aligned_faces):

@@ -72,7 +72,9 @@ class RTSPCameraThread(threading.Thread):
                     self.RECONNECT_DELAY_SEC * (2 ** max(0, self._failure_count - 1)),
                     self.MAX_RECONNECT_DELAY_SEC,
                 )
-                logger.warning("[%s] Reconnect backoff %.1fs (open failed)", self.camera_id, delay)
+                logger.warning(
+                    "[%s] Reconnect backoff %.1fs (open failed)", self.camera_id, delay
+                )
                 time.sleep(delay)
                 continue
 
@@ -83,11 +85,14 @@ class RTSPCameraThread(threading.Thread):
                 if not ret:
                     self._failure_count += 1
                     delay = min(
-                        self.RECONNECT_DELAY_SEC * (2 ** max(0, self._failure_count - 1)),
+                        self.RECONNECT_DELAY_SEC
+                        * (2 ** max(0, self._failure_count - 1)),
                         self.MAX_RECONNECT_DELAY_SEC,
                     )
                     logger.warning(
-                        "[%s] Stream lost — reconnecting in %ds.", self.camera_id, int(delay)
+                        "[%s] Stream lost — reconnecting in %ds.",
+                        self.camera_id,
+                        int(delay),
                     )
                     break
 
@@ -159,7 +164,9 @@ class MultiCameraCapture:
     def start(self) -> None:
         for t in self._threads:
             t.start()
-        logger.info("MultiCameraCapture: started %d camera thread(s).", len(self._threads))
+        logger.info(
+            "MultiCameraCapture: started %d camera thread(s).", len(self._threads)
+        )
 
     def stop(self) -> None:
         for t in self._threads:

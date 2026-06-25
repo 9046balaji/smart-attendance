@@ -84,7 +84,10 @@ async def list_sessions(
         params,
     )
     rows = result.mappings().all()
-    return [SessionOut(id=str(r["id"]), **{k: r[k] for k in r.keys() if k != "id"}) for r in rows]
+    return [
+        SessionOut(id=str(r["id"]), **{k: r[k] for k in r.keys() if k != "id"})
+        for r in rows
+    ]
 
 
 @router.post("/api/v1/sessions", response_model=SessionOut, status_code=201)
@@ -138,7 +141,9 @@ async def end_session(
 
     if row["timetable_slot_id"]:
         ts_result = await db.execute(
-            text("SELECT department, year, section FROM timetable_slots WHERE id = :tsid"),
+            text(
+                "SELECT department, year, section FROM timetable_slots WHERE id = :tsid"
+            ),
             {"tsid": row["timetable_slot_id"]},
         )
         ts_row = ts_result.mappings().first()

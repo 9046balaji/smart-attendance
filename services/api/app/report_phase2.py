@@ -44,7 +44,16 @@ _WHITE_FONT = Font(name="Calibri", color="FFFFFF", bold=True)
 _CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
 _LEFT = Alignment(horizontal="left", vertical="center", wrap_text=True)
 
-INT_TO_ROMAN = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII", 8: "VIII"}
+INT_TO_ROMAN = {
+    1: "I",
+    2: "II",
+    3: "III",
+    4: "IV",
+    5: "V",
+    6: "VI",
+    7: "VII",
+    8: "VIII",
+}
 
 
 def _pct_fill(pct: Decimal) -> tuple[PatternFill | None, Font | None]:
@@ -73,7 +82,9 @@ def _write_vfstr_header(
     row = 1
     ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=max_col)
     cell = ws.cell(
-        row=row, column=1, value="VIGNAN'S FOUNDATION FOR SCIENCE, TECHNOLOGY & RESEARCH"
+        row=row,
+        column=1,
+        value="VIGNAN'S FOUNDATION FOR SCIENCE, TECHNOLOGY & RESEARCH",
     )
     cell.font = _TITLE_FONT
     cell.alignment = _CENTER
@@ -175,7 +186,15 @@ def generate_section_attendance_report(
     ws_sum = wb.active
     ws_sum.title = "Summary"
     _write_summary_sheet(
-        ws_sum, students, all_subjects, department_code, year, section, semester, from_date, to_date
+        ws_sum,
+        students,
+        all_subjects,
+        department_code,
+        year,
+        section,
+        semester,
+        from_date,
+        to_date,
     )
 
     # ── Sheet 2: L-Attendance ────────────────────────────────────────────
@@ -256,7 +275,15 @@ def _write_summary_sheet(
 
     max_col = len(headers)
     start_row = _write_vfstr_header(
-        ws, max_col, dept, year, section, semester, from_date, to_date, "Attendance Summary Report"
+        ws,
+        max_col,
+        dept,
+        year,
+        section,
+        semester,
+        from_date,
+        to_date,
+        "Attendance Summary Report",
     )
 
     # Write header row
@@ -388,7 +415,15 @@ def _write_defaulter_summary_sheet(
 
     max_col = len(headers)
     start_row = _write_vfstr_header(
-        ws, max_col, dept, year, section, semester, from_date, to_date, "Defaulter List (Below 75%)"
+        ws,
+        max_col,
+        dept,
+        year,
+        section,
+        semester,
+        from_date,
+        to_date,
+        "Defaulter List (Below 75%)",
     )
 
     for c, h in enumerate(headers, 1):
@@ -457,14 +492,22 @@ def generate_defaulter_report(
 
     max_col = len(headers)
     start_row = _write_vfstr_header(
-        ws, max_col, department_code, year, section, semester, title="Attendance Defaulter List"
+        ws,
+        max_col,
+        department_code,
+        year,
+        section,
+        semester,
+        title="Attendance Defaulter List",
     )
 
     def _write_section_header(ws, row, label, max_col):
         ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=max_col)
         cell = ws.cell(row=row, column=1, value=label)
         cell.font = Font(name="Calibri", bold=True, size=12, color="FFFFFF")
-        cell.fill = PatternFill(start_color="D32F2F", end_color="D32F2F", fill_type="solid")
+        cell.fill = PatternFill(
+            start_color="D32F2F", end_color="D32F2F", fill_type="solid"
+        )
         cell.alignment = _CENTER
         return row + 1
 
@@ -488,12 +531,16 @@ def generate_defaulter_report(
                 pct = s.percentage if s else Decimal("0.00")
                 cell = ws.cell(row=row, column=col, value=float(pct))
                 fill, font = _pct_fill(pct)
-                _apply_cell_style(cell, fill=fill, font=font if fill else None, align=_CENTER)
+                _apply_cell_style(
+                    cell, fill=fill, font=font if fill else None, align=_CENTER
+                )
                 col += 1
 
             cell = ws.cell(row=row, column=col, value=float(d.overall_percentage))
             fill, font = _pct_fill(d.overall_percentage)
-            _apply_cell_style(cell, fill=fill, font=font if fill else None, align=_CENTER)
+            _apply_cell_style(
+                cell, fill=fill, font=font if fill else None, align=_CENTER
+            )
             row += 1
         return row
 
@@ -509,7 +556,9 @@ def generate_defaulter_report(
     row += 1  # spacer
 
     # AT RISK section
-    at_risk_fill = PatternFill(start_color="FF9800", end_color="FF9800", fill_type="solid")
+    at_risk_fill = PatternFill(
+        start_color="FF9800", end_color="FF9800", fill_type="solid"
+    )
     ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=max_col)
     cell = ws.cell(row=row, column=1, value="AT RISK (75% - 85%)")
     cell.font = Font(name="Calibri", bold=True, size=12, color="FFFFFF")
@@ -773,7 +822,9 @@ def generate_exam_eligibility_report(data: ExamEligibilityResponse) -> bytes:
         # Overall status
         cell = ws.cell(row=row, column=col, value=stu.overall_status.value.upper())
         sfill = status_fills.get(stu.overall_status.value)
-        _apply_cell_style(cell, fill=sfill, font=_WHITE_FONT if sfill else None, align=_CENTER)
+        _apply_cell_style(
+            cell, fill=sfill, font=_WHITE_FONT if sfill else None, align=_CENTER
+        )
 
     _auto_width(ws)
     return _to_bytes(wb)

@@ -17,17 +17,21 @@ from detector import DetectedFace, SCRFDDetector
 # ── Mock helpers ──────────────────────────────────────────────────────────────
 
 
-def _make_face(x1: float, y1: float, x2: float, y2: float,
-               score: float = 0.9) -> DetectedFace:
+def _make_face(
+    x1: float, y1: float, x2: float, y2: float, score: float = 0.9
+) -> DetectedFace:
     """Create a DetectedFace with plausible keypoints."""
     w, h = x2 - x1, y2 - y1
-    kps = np.array([
-        [x1 + 0.30 * w, y1 + 0.35 * h],
-        [x1 + 0.70 * w, y1 + 0.35 * h],
-        [x1 + 0.50 * w, y1 + 0.55 * h],
-        [x1 + 0.35 * w, y1 + 0.75 * h],
-        [x1 + 0.65 * w, y1 + 0.75 * h],
-    ], dtype=np.float32)
+    kps = np.array(
+        [
+            [x1 + 0.30 * w, y1 + 0.35 * h],
+            [x1 + 0.70 * w, y1 + 0.35 * h],
+            [x1 + 0.50 * w, y1 + 0.55 * h],
+            [x1 + 0.35 * w, y1 + 0.75 * h],
+            [x1 + 0.65 * w, y1 + 0.75 * h],
+        ],
+        dtype=np.float32,
+    )
     return DetectedFace(
         bbox=np.array([x1, y1, x2, y2], dtype=np.float32),
         score=score,
@@ -69,8 +73,10 @@ def test_nms_merge_single_face() -> None:
 
 def test_nms_merge_many_overlapping() -> None:
     """Multiple overlapping faces at the same position should merge to one."""
-    faces = [_make_face(100 + i, 100 + i, 200 + i, 200 + i, score=0.9 - i * 0.01)
-             for i in range(5)]
+    faces = [
+        _make_face(100 + i, 100 + i, 200 + i, 200 + i, score=0.9 - i * 0.01)
+        for i in range(5)
+    ]
     merged = SCRFDDetector._nms_merge(faces, nms_threshold=0.4)
     assert len(merged) == 1  # All overlap heavily
 

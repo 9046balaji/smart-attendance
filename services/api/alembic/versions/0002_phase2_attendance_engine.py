@@ -18,7 +18,8 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     # ── 1. attendance_status_enum ────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'attendance_status_enum') THEN
                 CREATE TYPE attendance_status_enum AS ENUM (
@@ -26,10 +27,12 @@ def upgrade() -> None:
                 );
             END IF;
         END $$;
-    """)
+    """
+    )
 
     # ── 2. attendance_records ────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS attendance_records (
             id SERIAL PRIMARY KEY,
             session_id UUID REFERENCES sessions(id) ON DELETE CASCADE,
@@ -45,10 +48,12 @@ def upgrade() -> None:
             updated_at TIMESTAMPTZ DEFAULT NOW(),
             UNIQUE(session_id, student_id)
         );
-    """)
+    """
+    )
 
     # ── 3. od_requests ───────────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS od_requests (
             id SERIAL PRIMARY KEY,
             student_id VARCHAR(20) REFERENCES students(id),
@@ -70,10 +75,12 @@ def upgrade() -> None:
             resolved_at TIMESTAMPTZ,
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
-    """)
+    """
+    )
 
     # ── 4. condonation_requests ──────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS condonation_requests (
             id SERIAL PRIMARY KEY,
             student_id VARCHAR(20) REFERENCES students(id),
@@ -90,10 +97,12 @@ def upgrade() -> None:
             resolved_at TIMESTAMPTZ,
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
-    """)
+    """
+    )
 
     # ── 5. review_cycles ─────────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS review_cycles (
             id SERIAL PRIMARY KEY,
             semester_start DATE NOT NULL,
@@ -104,10 +113,12 @@ def upgrade() -> None:
             report_path VARCHAR(500),
             notifications_sent INT DEFAULT 0
         );
-    """)
+    """
+    )
 
     # ── 6. notification_log ──────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS notification_log (
             id SERIAL PRIMARY KEY,
             student_id VARCHAR(20) REFERENCES students(id),
@@ -121,10 +132,12 @@ def upgrade() -> None:
             provider_message_id VARCHAR(200),
             error_message TEXT
         );
-    """)
+    """
+    )
 
     # ── 7. mooc_enrollments ──────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS mooc_enrollments (
             id SERIAL PRIMARY KEY,
             student_id VARCHAR(20) REFERENCES students(id),
@@ -143,10 +156,12 @@ def upgrade() -> None:
             academic_year VARCHAR(10),
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
-    """)
+    """
+    )
 
     # ── 8. Performance indexes ───────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE INDEX IF NOT EXISTS idx_attendance_records_session_student
             ON attendance_records (session_id, student_id);
         CREATE INDEX IF NOT EXISTS idx_attendance_records_student
@@ -181,7 +196,8 @@ def upgrade() -> None:
 
         CREATE INDEX IF NOT EXISTS idx_review_cycles_dept
             ON review_cycles (department_id, review_week);
-    """)
+    """
+    )
 
 
 def downgrade() -> None:
@@ -191,10 +207,12 @@ def downgrade() -> None:
     op.execute("DROP TABLE IF EXISTS condonation_requests CASCADE;")
     op.execute("DROP TABLE IF EXISTS od_requests CASCADE;")
     op.execute("DROP TABLE IF EXISTS attendance_records CASCADE;")
-    op.execute("""
+    op.execute(
+        """
         DO $$ BEGIN
             IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'attendance_status_enum') THEN
                 DROP TYPE attendance_status_enum;
             END IF;
         END $$;
-    """)
+    """
+    )

@@ -145,12 +145,35 @@ class TestTimetableXlsxParser:
 
         grid = [
             # Header row: Period | Mon | Tue | Wed | Thu | Fri | Sat
-            ["Period", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+            [
+                "Period",
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+            ],
             # Period 1
-            ["1", "CS101 | Dr. Smith | 301 | L", "MA201 | Dr. Jones | 302 | L",
-             "", "CS101 | Dr. Smith | 301 | T", "", ""],
+            [
+                "1",
+                "CS101 | Dr. Smith | 301 | L",
+                "MA201 | Dr. Jones | 302 | L",
+                "",
+                "CS101 | Dr. Smith | 301 | T",
+                "",
+                "",
+            ],
             # Period 2
-            ["2", "MA201 | Dr. Jones | 302 | L", "", "", "", "CS101 | Dr. Smith | LAB1 | P", ""],
+            [
+                "2",
+                "MA201 | Dr. Jones | 302 | L",
+                "",
+                "",
+                "",
+                "CS101 | Dr. Smith | LAB1 | P",
+                "",
+            ],
         ]
 
         xlsx = self._make_xlsx(grid)
@@ -375,14 +398,37 @@ class TestStudentImportParser:
         from app.students_v2 import parse_student_import_xlsx
 
         xlsx = self._make_student_xlsx(
-            ["student_id", "name", "email", "phone", "dob", "section",
-             "enrollment_date", "is_lateral_entry", "guardian_name",
-             "guardian_phone", "guardian_email", "guardian_relationship",
-             "guardian_language"],
             [
-                ["241FA18001", "Ravi Kumar", "ravi@vfstr.ac.in", "9876543210",
-                 "2005-06-15", "A", "2024-08-01", "No",
-                 "Suresh Kumar", "9876543211", "suresh@email.com", "father", "te"],
+                "student_id",
+                "name",
+                "email",
+                "phone",
+                "dob",
+                "section",
+                "enrollment_date",
+                "is_lateral_entry",
+                "guardian_name",
+                "guardian_phone",
+                "guardian_email",
+                "guardian_relationship",
+                "guardian_language",
+            ],
+            [
+                [
+                    "241FA18001",
+                    "Ravi Kumar",
+                    "ravi@vfstr.ac.in",
+                    "9876543210",
+                    "2005-06-15",
+                    "A",
+                    "2024-08-01",
+                    "No",
+                    "Suresh Kumar",
+                    "9876543211",
+                    "suresh@email.com",
+                    "father",
+                    "te",
+                ],
             ],
         )
 
@@ -468,10 +514,12 @@ class TestConstants:
         for p in range(1, 8):
             end_current = PERIOD_TIMES[p][1]
             start_next = PERIOD_TIMES[p + 1][0]
-            assert end_current <= start_next, \
-                f"Period {p} end ({end_current}) > Period {p+1} start ({start_next})"
+            assert (
+                end_current <= start_next
+            ), f"Period {p} end ({end_current}) > Period {p+1} start ({start_next})"
 
     def test_aliases_resolve_to_valid_codes(self):
         for alias, target in BRANCH_CODE_ALIASES.items():
-            assert target in BRANCH_CODES, \
-                f"Alias {alias} → {target} not in BRANCH_CODES"
+            assert (
+                target in BRANCH_CODES
+            ), f"Alias {alias} → {target} not in BRANCH_CODES"

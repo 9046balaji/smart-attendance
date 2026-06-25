@@ -193,7 +193,9 @@ def _run_vlm_inference(
         _tf = transforms.Compose(
             [
                 transforms.ToTensor(),
-                transforms.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
+                transforms.Normalize(
+                    mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)
+                ),
             ]
         )
         pv1 = _tf(live_pil).unsqueeze(0)
@@ -254,7 +256,9 @@ class VLMReviewer:
     ):
         self._model_dir = model_dir
         self._timeout_sec = timeout_sec
-        self._queue: queue.Queue[_VLMRequest | None] = queue.Queue(maxsize=max_queue_size)
+        self._queue: queue.Queue[_VLMRequest | None] = queue.Queue(
+            maxsize=max_queue_size
+        )
         self._thread: threading.Thread | None = None
         self._running = False
         self._model = None

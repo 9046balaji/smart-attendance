@@ -106,7 +106,11 @@ class FAISSIndex:
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(payload, f, indent=2)
             os.replace(tmp, path)
-            logger.info("Erasure log persisted: %d IDs at %s", len(self._removed_student_ids), path)
+            logger.info(
+                "Erasure log persisted: %d IDs at %s",
+                len(self._removed_student_ids),
+                path,
+            )
         except Exception as exc:
             logger.error("Failed to persist erasure log to %s: %s", path, exc)
 
@@ -122,7 +126,9 @@ class FAISSIndex:
         self._student_map_path = student_map_path
         self._threshold = cosine_threshold
         self._expected_model = expected_model
-        self._expected_dim = int(expected_embedding_dim) if expected_embedding_dim else None
+        self._expected_dim = (
+            int(expected_embedding_dim) if expected_embedding_dim else None
+        )
         self._lock = threading.RLock()
         self._key_path = os.getenv("FAISS_KEY_PATH", _default_key_path())
 
@@ -262,7 +268,9 @@ class FAISSIndex:
             matched=dist >= self._threshold,
         )
 
-    def search_batch(self, embeddings: np.ndarray, top_k: int = 2) -> list[BatchSearchResult]:
+    def search_batch(
+        self, embeddings: np.ndarray, top_k: int = 2
+    ) -> list[BatchSearchResult]:
         """
         Batch FAISS search for multiple embeddings.
 
@@ -392,7 +400,9 @@ class FAISSIndex:
         """
         with self._lock:
             if not os.path.exists(index_path) or not os.path.exists(map_path):
-                logger.warning("Far-distance FAISS index not found at %s — skipping.", index_path)
+                logger.warning(
+                    "Far-distance FAISS index not found at %s — skipping.", index_path
+                )
                 return
             try:
                 raw_idx, smap = self._read_index_and_map(index_path, map_path)
@@ -400,7 +410,9 @@ class FAISSIndex:
                 self._far_index = raw_idx
                 self._far_student_ids = [s["id"] for s in normalized]
                 self._far_student_names = [s.get("name", s["id"]) for s in normalized]
-                self._far_student_roll_numbers = [s.get("roll_number", "") for s in normalized]
+                self._far_student_roll_numbers = [
+                    s.get("roll_number", "") for s in normalized
+                ]
                 self._far_student_branches = [
                     s.get("branch", s.get("department", "")) for s in normalized
                 ]
@@ -414,7 +426,9 @@ class FAISSIndex:
                 logger.error("Failed to load far-distance FAISS: %s", exc)
                 self._far_index = None
 
-    def load_section_scope(self, section_index_path: str, section_student_map_path: str) -> None:
+    def load_section_scope(
+        self, section_index_path: str, section_student_map_path: str
+    ) -> None:
         """Load a section-scoped index; global index remains as fallback."""
         try:
             section_index, smap = self._read_index_and_map(
@@ -424,7 +438,9 @@ class FAISSIndex:
             sec_ids = [s["id"] for s in normalized]
             sec_names = [s.get("name", s["id"]) for s in normalized]
             sec_rolls = [s.get("roll_number", "") for s in normalized]
-            sec_branches = [s.get("branch", s.get("department", "")) for s in normalized]
+            sec_branches = [
+                s.get("branch", s.get("department", "")) for s in normalized
+            ]
             sec_sections = [s.get("section", "") for s in normalized]
             if int(section_index.ntotal) != len(sec_ids):
                 raise ValueError(
@@ -439,12 +455,16 @@ class FAISSIndex:
                 self._section_student_branches = sec_branches
                 self._section_student_sections = sec_sections
 
-            logger.info("Loaded section-scoped FAISS index: %d vectors", section_index.ntotal)
+            logger.info(
+                "Loaded section-scoped FAISS index: %d vectors", section_index.ntotal
+            )
         except Exception as exc:
             logger.error("Failed to load section-scoped FAISS index: %s", exc)
 
     def load(
-        self, candidate_index_path: str | None = None, candidate_student_map_path: str | None = None
+        self,
+        candidate_index_path: str | None = None,
+        candidate_student_map_path: str | None = None,
     ) -> None:
         """
         Load / reload index and student map from disk using candidate-first swap.
@@ -455,7 +475,9 @@ class FAISSIndex:
         - Hold lock only for in-memory pointer swap.
         """
         index_path = candidate_index_path or self._pick_candidate_path(self._index_path)
-        map_path = candidate_student_map_path or self._pick_candidate_path(self._student_map_path)
+        map_path = candidate_student_map_path or self._pick_candidate_path(
+            self._student_map_path
+        )
 
         try:
             # Read candidate artifacts outside lock to minimize contention.
@@ -465,7 +487,9 @@ class FAISSIndex:
             candidate_ids = [s["id"] for s in normalized]
             candidate_names = [s.get("name", s["id"]) for s in normalized]
             candidate_roll_numbers = [s.get("roll_number", "") for s in normalized]
-            candidate_branches = [s.get("branch", s.get("department", "")) for s in normalized]
+            candidate_branches = [
+                s.get("branch", s.get("department", "")) for s in normalized
+            ]
             candidate_sections = [s.get("section", "") for s in normalized]
 
             if int(new_index.ntotal) != len(candidate_ids):
@@ -493,7 +517,10 @@ class FAISSIndex:
             )
         except Exception as exc:
             logger.error(
-                "Failed to load FAISS candidate index (%s, %s): %s", index_path, map_path, exc
+                "Failed to load FAISS candidate index (%s, %s): %s",
+                index_path,
+                map_path,
+                exc,
             )
 
     def _normalize_student_map(self, raw_map, index_dim: int) -> list[dict]:
@@ -527,19 +554,27 @@ class FAISSIndex:
         if embedding_dim <= 0:
             raise ValueError("student_map envelope requires embedding_dim > 0")
         if embedding_dim != int(index_dim):
-            raise ValueError(f"FAISS dim mismatch: index={index_dim} map={embedding_dim}")
+            raise ValueError(
+                f"FAISS dim mismatch: index={index_dim} map={embedding_dim}"
+            )
         if self._expected_dim and embedding_dim != self._expected_dim:
             raise ValueError(
                 f"Embedding dim mismatch: expected={self._expected_dim} got={embedding_dim}"
             )
-        if self._expected_model and model_name and self._expected_model not in model_name:
+        if (
+            self._expected_model
+            and model_name
+            and self._expected_model not in model_name
+        ):
             raise ValueError(
                 f"Model mismatch: expected contains '{self._expected_model}', got '{model_name}'"
             )
 
         return students
 
-    def _read_index_and_map(self, index_path: str, map_path: str) -> tuple[faiss.Index, list[dict]]:
+    def _read_index_and_map(
+        self, index_path: str, map_path: str
+    ) -> tuple[faiss.Index, list[dict]]:
         """
         Read index and student map from either plaintext or encrypted artifacts.
 
@@ -634,7 +669,9 @@ class FAISSIndex:
             self._student_branches = ["" for _ in student_ids]
             self._student_sections = ["" for _ in student_ids]
             self._removed_student_ids &= set(self._student_ids)
-            logger.info("FAISS index built: %d vectors → %s", index.ntotal, self._index_path)
+            logger.info(
+                "FAISS index built: %d vectors → %s", index.ntotal, self._index_path
+            )
 
     def remove_student(self, student_id: str) -> bool:
         """
@@ -646,7 +683,10 @@ class FAISSIndex:
         call, so they will never be returned in results.
         """
         with self._lock:
-            if student_id not in self._student_ids and student_id not in self._removed_student_ids:
+            if (
+                student_id not in self._student_ids
+                and student_id not in self._removed_student_ids
+            ):
                 logger.warning(
                     "remove_student: student_id='%s' not found in index. Recording erasure anyway.",
                     student_id,
@@ -663,7 +703,10 @@ class FAISSIndex:
     def is_enrolled(self, student_id: str) -> bool:
         """Return True if the student is present in index and not removed."""
         with self._lock:
-            return student_id in self._student_ids and student_id not in self._removed_student_ids
+            return (
+                student_id in self._student_ids
+                and student_id not in self._removed_student_ids
+            )
 
     def get_student_name(self, student_id: str) -> str:
         """Resolve student name from loaded section/global maps."""

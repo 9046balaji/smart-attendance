@@ -122,7 +122,9 @@ def parse_student_id(student_id: str) -> dict:
 
     sid = student_id.strip().upper()
     if len(sid) != 10:
-        raise ValueError(f"Invalid student ID '{sid}': expected 10 characters, got {len(sid)}")
+        raise ValueError(
+            f"Invalid student ID '{sid}': expected 10 characters, got {len(sid)}"
+        )
 
     m = _STUDENT_ID_PATTERN.match(sid)
     if not m:
@@ -138,7 +140,9 @@ def parse_student_id(student_id: str) -> dict:
 
     # Validate study year
     if study_year < 1 or study_year > 4:
-        raise ValueError(f"Invalid study year '{study_year}' in student ID '{sid}': must be 1-4")
+        raise ValueError(
+            f"Invalid study year '{study_year}' in student ID '{sid}': must be 1-4"
+        )
 
     # Resolve branch code alias
     resolved_branch = BRANCH_CODE_ALIASES.get(branch_code, branch_code)

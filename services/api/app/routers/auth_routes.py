@@ -21,7 +21,14 @@ from ..auth import (
 from ..config import settings
 from ..database import get_db
 from ..rate_limiter import limiter
-from ..schemas import ChangePassword, Token, TokenRefresh, UserCreate, UserOut, UserUpdate
+from ..schemas import (
+    ChangePassword,
+    Token,
+    TokenRefresh,
+    UserCreate,
+    UserOut,
+    UserUpdate,
+)
 
 router = APIRouter(tags=["Auth"])
 
@@ -45,13 +52,23 @@ async def login(
         {"u": form.username},
     )
     user = result.mappings().first()
-    if not user or not user["is_active"] or not verify_password(form.password, user["hashed_pwd"]):
+    if (
+        not user
+        or not user["is_active"]
+        or not verify_password(form.password, user["hashed_pwd"])
+    ):
         if user:
-            await write_audit_log(db, user["id"], "login_failed", "auth", request=request)
+            await write_audit_log(
+                db, user["id"], "login_failed", "auth", request=request
+            )
             await db.commit()
         raise HTTPException(status_code=401, detail="Invalid username or password")
 
-    token_data = {"sub": user["username"], "role": user["role"], "dept": user["department"]}
+    token_data = {
+        "sub": user["username"],
+        "role": user["role"],
+        "dept": user["department"],
+    }
     access = create_access_token(token_data)
     refresh = create_refresh_token(token_data)
     await write_audit_log(db, user["id"], "login", "auth", request=request)
@@ -72,14 +89,20 @@ async def refresh_token(body: TokenRefresh, db: AsyncSession = Depends(get_db)):
 
     username = payload.get("sub")
     result = await db.execute(
-        text("SELECT id, username, role, department, is_active FROM users WHERE username = :u"),
+        text(
+            "SELECT id, username, role, department, is_active FROM users WHERE username = :u"
+        ),
         {"u": username},
     )
     user = result.mappings().first()
     if not user or not user["is_active"]:
         raise HTTPException(status_code=401, detail="User not found or inactive")
 
-    token_data = {"sub": user["username"], "role": user["role"], "dept": user["department"]}
+    token_data = {
+        "sub": user["username"],
+        "role": user["role"],
+        "dept": user["department"],
+    }
     access = create_access_token(token_data)
     refresh = create_refresh_token(token_data)
     return Token(access_token=access, refresh_token=refresh)
@@ -109,7 +132,9 @@ async def logout(
         if refresh_payload.get("type") == "refresh":
             refresh_jti = refresh_payload.get("jti")
             if refresh_jti:
-                await blacklist_token(refresh_jti, get_jti_remaining_ttl(refresh_payload))
+                await blacklist_token(
+                    refresh_jti, get_jti_remaining_ttl(refresh_payload)
+                )
                 refresh_revoked = True
 
     await write_audit_log(

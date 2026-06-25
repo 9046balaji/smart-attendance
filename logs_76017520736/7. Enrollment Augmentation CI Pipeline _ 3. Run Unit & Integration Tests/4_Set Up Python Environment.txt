@@ -1,0 +1,32 @@
+﻿2026-06-25T12:44:02.9027591Z Node 20 is being deprecated. This workflow is running with Node 24 by default. If you need to temporarily use Node 20, you can set the ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true environment variable. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+2026-06-25T12:44:02.9029716Z ##[group]Run actions/setup-python@v5
+2026-06-25T12:44:02.9029987Z with:
+2026-06-25T12:44:02.9030200Z   python-version: 3.11
+2026-06-25T12:44:02.9030426Z   cache: pip
+2026-06-25T12:44:02.9030758Z   cache-dependency-path: smartclass_enrollment_augmentation/requirements.txt
+2026-06-25T12:44:02.9031156Z   check-latest: false
+2026-06-25T12:44:02.9034627Z   token: ***
+2026-06-25T12:44:02.9034864Z   update-environment: true
+2026-06-25T12:44:02.9035116Z   allow-prereleases: false
+2026-06-25T12:44:02.9035341Z   freethreaded: false
+2026-06-25T12:44:02.9035555Z env:
+2026-06-25T12:44:02.9035768Z   REGISTRY_DOCKER_HUB: docker.io
+2026-06-25T12:44:02.9036040Z   IMAGE_NAME: smartclass/eap
+2026-06-25T12:44:02.9036341Z   ACTIONS_STEP_DEBUG: true
+2026-06-25T12:44:02.9036575Z   ACTIONS_RUNNER_DEBUG: true
+2026-06-25T12:44:02.9036807Z ##[endgroup]
+2026-06-25T12:44:03.0435680Z ##[group]Installed versions
+2026-06-25T12:44:03.0505174Z (node:2415) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-06-25T12:44:03.0506851Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-06-25T12:44:03.0507552Z Successfully set up CPython (3.11.15)
+2026-06-25T12:44:03.0509163Z ##[endgroup]
+2026-06-25T12:44:03.0819694Z [command]/opt/hostedtoolcache/Python/3.11.15/x64/bin/pip cache dir
+2026-06-25T12:44:03.4553340Z /home/runner/.cache/pip
+2026-06-25T12:44:03.5587892Z Cache hit for: setup-python-Linux-x64-24.04-Ubuntu-python-3.11.15-pip-068c131353468a4d220189a207d5d521b94a0df79078531fa1d33cca75f85c4b
+2026-06-25T12:44:03.5733290Z (node:2415) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-06-25T12:44:04.6142358Z Received 239075328 of 457832542 (52.2%), 227.5 MBs/sec
+2026-06-25T12:44:05.4515402Z Received 457832542 of 457832542 (100.0%), 237.4 MBs/sec
+2026-06-25T12:44:05.4516079Z Cache Size: ~437 MB (457832542 B)
+2026-06-25T12:44:05.4555736Z [command]/usr/bin/tar -xf /home/runner/work/_temp/95795bbf-7887-4fbc-af82-fe5ddbbff95b/cache.tzst -P -C /home/runner/work/smart-attendance/smart-attendance --use-compress-program unzstd
+2026-06-25T12:44:06.3990534Z Cache restored successfully
+2026-06-25T12:44:06.9570588Z Cache restored from key: setup-python-Linux-x64-24.04-Ubuntu-python-3.11.15-pip-068c131353468a4d220189a207d5d521b94a0df79078531fa1d33cca75f85c4b

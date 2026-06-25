@@ -25,7 +25,9 @@ def test_generate_enrollment_fallback_variants_respects_needed_count() -> None:
         assert img.dtype == np.uint8
 
 
-def test_generate_enrollment_fallback_variants_is_deterministic_for_noise_slot() -> None:
+def test_generate_enrollment_fallback_variants_is_deterministic_for_noise_slot() -> (
+    None
+):
     face = _make_face(2)
     a = generate_enrollment_fallback_variants(face, needed=7, random_seed=99)
     b = generate_enrollment_fallback_variants(face, needed=7, random_seed=99)

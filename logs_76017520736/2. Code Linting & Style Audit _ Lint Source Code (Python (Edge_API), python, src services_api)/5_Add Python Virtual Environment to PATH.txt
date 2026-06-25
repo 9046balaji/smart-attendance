@@ -1,0 +1,4 @@
+﻿2026-06-25T12:44:41.8693723Z ##[group]Run echo "$PWD/.venv/bin" >> $GITHUB_PATH
+2026-06-25T12:44:41.8694175Z [36;1mecho "$PWD/.venv/bin" >> $GITHUB_PATH[0m
+2026-06-25T12:44:41.8729726Z shell: /usr/bin/bash -e {0}
+2026-06-25T12:44:41.8730021Z ##[endgroup]

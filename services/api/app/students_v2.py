@@ -70,11 +70,15 @@ def parse_student_import_xlsx(file_bytes: bytes) -> tuple[list[dict], list[dict]
     max_row = ws.max_row or 20
 
     for row_idx in range(1, min(10, max_row + 1)):
-        row_cells = next(iter(ws.iter_rows(min_row=row_idx, max_row=row_idx, values_only=True)))
+        row_cells = next(
+            iter(ws.iter_rows(min_row=row_idx, max_row=row_idx, values_only=True))
+        )
         for col_idx, cell_val in enumerate(row_cells):
             if cell_val is None:
                 continue
-            normalized = str(cell_val).strip().lower().replace(" ", "_").replace(".", "")
+            normalized = (
+                str(cell_val).strip().lower().replace(" ", "_").replace(".", "")
+            )
             # Map common column name variants
             col_aliases = {
                 "student_id": "student_id",
@@ -205,7 +209,8 @@ def parse_student_import_xlsx(file_bytes: bytes) -> tuple[list[dict], list[dict]
                 "name": guardian_name,
                 "phone": _str(_get(row_data, "guardian_phone")),
                 "email": _str(_get(row_data, "guardian_email")),
-                "relationship": _str(_get(row_data, "guardian_relationship")) or "father",
+                "relationship": _str(_get(row_data, "guardian_relationship"))
+                or "father",
                 "preferred_language": _str(_get(row_data, "guardian_language")) or "en",
             }
 
@@ -258,7 +263,8 @@ async def bulk_import_students_v2(
             if exists:
                 # Update
                 await db.execute(
-                    text("""
+                    text(
+                        """
                         UPDATE students SET
                             name = :name,
                             email = :email,
@@ -271,7 +277,8 @@ async def bulk_import_students_v2(
                             enrollment_date = :enroll_date,
                             dob = :dob
                         WHERE id = :sid
-                    """),
+                    """
+                    ),
                     {
                         "sid": sid,
                         "name": row["name"],
@@ -291,7 +298,8 @@ async def bulk_import_students_v2(
             else:
                 # Insert
                 await db.execute(
-                    text("""
+                    text(
+                        """
                         INSERT INTO students
                             (id, name, email, phone, department, department_id,
                              year, section, is_lateral_entry, enrollment_date, dob,
@@ -300,7 +308,8 @@ async def bulk_import_students_v2(
                             (:sid, :name, :email, :phone, :dept, :dept_id,
                              :yr, :sec, :lateral, :enroll_date, :dob,
                              TRUE, NOW())
-                    """),
+                    """
+                    ),
                     {
                         "sid": sid,
                         "name": row["name"],
@@ -334,7 +343,8 @@ async def bulk_import_students_v2(
 
                 # Upsert guardian (match by student_id + name)
                 await db.execute(
-                    text("""
+                    text(
+                        """
                         INSERT INTO guardians
                             (student_id, name, relationship, phone, email,
                              whatsapp_number, preferred_language)
@@ -346,7 +356,8 @@ async def bulk_import_students_v2(
                             phone = COALESCE(EXCLUDED.phone, guardians.phone),
                             email = COALESCE(EXCLUDED.email, guardians.email),
                             whatsapp_number = COALESCE(EXCLUDED.whatsapp_number, guardians.whatsapp_number)
-                    """),
+                    """
+                    ),
                     {
                         "sid": sid,
                         "name": guardian["name"],
@@ -366,12 +377,18 @@ async def bulk_import_students_v2(
                 }
             )
             logger.warning(
-                "Student import error for %s: %s", row.get("student_id"), exc, exc_info=True
+                "Student import error for %s: %s",
+                row.get("student_id"),
+                exc,
+                exc_info=True,
             )
 
     await db.commit()
     logger.info(
-        "Student v2 import: %d created, %d updated, %d errors", created, updated, len(errors)
+        "Student v2 import: %d created, %d updated, %d errors",
+        created,
+        updated,
+        len(errors),
     )
     return created, updated, errors
 
@@ -381,7 +398,9 @@ async def bulk_import_students_v2(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-async def face_enroll_student_v2(db: AsyncSession, student_id: str, image_bytes: bytes) -> dict:
+async def face_enroll_student_v2(
+    db: AsyncSession, student_id: str, image_bytes: bytes
+) -> dict:
     """Process face enrollment: detect face, extract embedding, and dual-write.
 
     Writes both JSONB (face_encoding) and BYTEA (embedding) for compatibility.
@@ -463,7 +482,9 @@ async def face_enroll_student_v2(db: AsyncSession, student_id: str, image_bytes:
         else:
             import numpy as np
 
-            embedding = np.pad(embedding, (0, 512 - embedding.shape[0]), mode="constant")
+            embedding = np.pad(
+                embedding, (0, 512 - embedding.shape[0]), mode="constant"
+            )
 
     # IndexFlatIP expects unit-norm vectors for cosine similarity behavior.
     norm = float(np.linalg.norm(embedding))
@@ -474,7 +495,8 @@ async def face_enroll_student_v2(db: AsyncSession, student_id: str, image_bytes:
 
     # Store encoding + embedding and both image paths
     await db.execute(
-        text("""
+        text(
+            """
             UPDATE students SET
                 face_encoding = :enc::jsonb,
                 embedding = :emb_bytes,
@@ -483,7 +505,8 @@ async def face_enroll_student_v2(db: AsyncSession, student_id: str, image_bytes:
                 is_face_placeholder = :is_face_placeholder,
                 embedding_updated_at = NOW()
             WHERE id = :sid
-        """),
+        """
+        ),
         {
             "sid": student_id,
             "enc": json.dumps(encoding_list),
@@ -503,7 +526,9 @@ async def face_enroll_student_v2(db: AsyncSession, student_id: str, image_bytes:
             await asyncio.to_thread(add_to_faiss, student_id, student_name, embedding)
             faiss_index_updated = True
         except Exception as exc:
-            logger.error("Failed to update FAISS index for %s in v2 flow: %s", student_id, exc)
+            logger.error(
+                "Failed to update FAISS index for %s in v2 flow: %s", student_id, exc
+            )
 
     logger.info(
         "Face enrolled for student %s (dim=%d, placeholder=%s, faiss=%s)",
@@ -542,10 +567,12 @@ async def list_students_v2(
     params: dict = {"lim": limit, "off": offset}
 
     if department_code:
-        conditions.append("""
+        conditions.append(
+            """
             (s.department_id IN (SELECT id FROM departments WHERE code = :dept_code)
              OR s.department ILIKE '%' || :dept_code || '%')
-        """)
+        """
+        )
         params["dept_code"] = department_code.upper()
     if year is not None:
         conditions.append("s.year = :yr")
@@ -569,7 +596,8 @@ async def list_students_v2(
     total = count_result.scalar() or 0
 
     result = await db.execute(
-        text(f"""
+        text(
+            f"""
             SELECT s.id, s.name, s.email, s.phone, s.department, s.year,
                    s.section, s.campus_id, s.is_lateral_entry,
                    s.enrollment_date, s.dob, s.is_active,
@@ -581,7 +609,8 @@ async def list_students_v2(
             {where}
             ORDER BY s.name
             LIMIT :lim OFFSET :off
-        """),
+        """
+        ),
         params,
     )
     rows = [dict(r) for r in result.mappings().all()]

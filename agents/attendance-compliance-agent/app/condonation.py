@@ -1,6 +1,5 @@
 """Attendance condonation workflow (VFSTR R22)."""
 
-
 from sqlalchemy.orm import Session
 
 from .models import CondonationRecord, CondonationStatus
@@ -64,7 +63,9 @@ def approve_condonation(
     db: Session,
     request_id: str,
 ) -> CondonationRecord:
-    record = db.query(CondonationRecord).filter(CondonationRecord.id == request_id).first()
+    record = (
+        db.query(CondonationRecord).filter(CondonationRecord.id == request_id).first()
+    )
     if not record:
         raise ValueError(f"Condonation request {request_id} not found")
     if not record.fee_paid:
@@ -76,7 +77,9 @@ def approve_condonation(
 
 
 def reject_condonation(db: Session, request_id: str) -> CondonationRecord:
-    record = db.query(CondonationRecord).filter(CondonationRecord.id == request_id).first()
+    record = (
+        db.query(CondonationRecord).filter(CondonationRecord.id == request_id).first()
+    )
     if not record:
         raise ValueError(f"Condonation request {request_id} not found")
     record.status = CondonationStatus.REJECTED
@@ -86,7 +89,9 @@ def reject_condonation(db: Session, request_id: str) -> CondonationRecord:
 
 
 def pay_condonation_fee(db: Session, request_id: str) -> CondonationRecord:
-    record = db.query(CondonationRecord).filter(CondonationRecord.id == request_id).first()
+    record = (
+        db.query(CondonationRecord).filter(CondonationRecord.id == request_id).first()
+    )
     if not record:
         raise ValueError(f"Condonation request {request_id} not found")
     record.fee_paid = True
@@ -112,4 +117,6 @@ def get_condonation_requests(
 
 
 def get_condonation(db: Session, request_id: str) -> CondonationRecord | None:
-    return db.query(CondonationRecord).filter(CondonationRecord.id == request_id).first()
+    return (
+        db.query(CondonationRecord).filter(CondonationRecord.id == request_id).first()
+    )

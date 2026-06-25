@@ -46,7 +46,11 @@ class ValidateIndexTool(Tool):
         "schema version, model compatibility, and student record completeness."
     )
     inputs = {
-        "index_path": {"type": "string", "description": "Path to FAISS index.", "nullable": True}
+        "index_path": {
+            "type": "string",
+            "description": "Path to FAISS index.",
+            "nullable": True,
+        }
     }
     output_type = "string"
 
@@ -94,7 +98,12 @@ class CreateIndexTool(Tool):
     }
     output_type = "string"
 
-    def forward(self, index_path: str, dimension: int | None = None, encrypted: bool | None = None) -> str:
+    def forward(
+        self,
+        index_path: str,
+        dimension: int | None = None,
+        encrypted: bool | None = None,
+    ) -> str:
         if dimension is None:
             dimension = 512
         if encrypted is None:
@@ -120,7 +129,10 @@ class CreateIndexTool(Tool):
                 map_path = index_path + "_map.json"
 
             fi = FAISSIndex(
-                index_path=index_path, map_path=map_path, encryption_key=key, auto_load=False
+                index_path=index_path,
+                map_path=map_path,
+                encryption_key=key,
+                auto_load=False,
             )
             fi._index = index
             fi._student_map = {
@@ -131,9 +143,7 @@ class CreateIndexTool(Tool):
             }
 
             fi.save(encrypted=encrypted)
-            return (
-                f"INDEX CREATED\nDimension: {dimension}\nFile: {index_path}\nEncrypted: {encrypted}"
-            )
+            return f"INDEX CREATED\nDimension: {dimension}\nFile: {index_path}\nEncrypted: {encrypted}"
         except Exception as e:
             return f"ERROR: {type(e).__name__}: {e!s}"
 
@@ -154,7 +164,11 @@ class EnrollStudentTool(Tool):
     output_type = "string"
 
     def forward(
-        self, index_path: str, student_id: str, student_name: str, embedding: str | None = None
+        self,
+        index_path: str,
+        student_id: str,
+        student_name: str,
+        embedding: str | None = None,
     ) -> str:
         # SAFETY CHECK: Prevent use on production indices without explicit confirmation
         if "production" in index_path.lower() or "live" in index_path.lower():
@@ -174,9 +188,7 @@ class EnrollStudentTool(Tool):
 
             embedding_array = np.load(embedding)
             if embedding_array.shape != (512,):
-                return (
-                    f"ERROR: Embedding must be 512-dimensional. Got shape {embedding_array.shape}"
-                )
+                return f"ERROR: Embedding must be 512-dimensional. Got shape {embedding_array.shape}"
 
             fi.add_student(student_id, student_name, embedding_array.astype(np.float32))
             fi.save()  # Let save() decide encryption based on instance key
@@ -187,9 +199,7 @@ class EnrollStudentTool(Tool):
 
 class EraseStudentTool(Tool):
     name = "erase_student"
-    description = (
-        "DPDP Act Right to Erasure: remove student face vector, block from searches, log erasure."
-    )
+    description = "DPDP Act Right to Erasure: remove student face vector, block from searches, log erasure."
     inputs = {
         "index_path": {"type": "string", "description": "Path to FAISS index."},
         "student_id": {"type": "string", "description": "Student ID to erase."},
@@ -217,7 +227,11 @@ class ErasureStatusTool(Tool):
     name = "check_erasure_status"
     description = "Check DPDP erasure compliance status."
     inputs = {
-        "index_path": {"type": "string", "description": "Path to FAISS index.", "nullable": True}
+        "index_path": {
+            "type": "string",
+            "description": "Path to FAISS index.",
+            "nullable": True,
+        }
     }
     output_type = "string"
 
@@ -239,9 +253,14 @@ class ErasureStatusTool(Tool):
 
 class BuildSectionIndexTool(Tool):
     name = "build_section_index"
-    description = "Build a section-scoped FAISS index from master (reduces 15K to ~60 students)."
+    description = (
+        "Build a section-scoped FAISS index from master (reduces 15K to ~60 students)."
+    )
     inputs = {
-        "section_id": {"type": "string", "description": "Section ID (e.g., 'AIML-3-A')."},
+        "section_id": {
+            "type": "string",
+            "description": "Section ID (e.g., 'AIML-3-A').",
+        },
         "master_index_path": {
             "type": "string",
             "description": "Path to master index.",
@@ -288,7 +307,9 @@ class ListSectionIndicesTool(Tool):
                 try:
                     with open(os.path.join(section_dir, f)) as mf:
                         data = json.load(mf)
-                    sections.append(f"  {sid}: {len(data.get('students', []))} students")
+                    sections.append(
+                        f"  {sid}: {len(data.get('students', []))} students"
+                    )
                 except Exception:
                     sections.append(f"  {sid}: ERROR")
         return (
@@ -302,8 +323,15 @@ class DiagnoseErrorTool(Tool):
     name = "diagnose_error"
     description = "Diagnose FAISS index errors: FileNotFound, dim mismatch, model mismatch, decryption failure."
     inputs = {
-        "error_message": {"type": "string", "description": "Error message to diagnose."},
-        "index_path": {"type": "string", "description": "Optional index path.", "nullable": True},
+        "error_message": {
+            "type": "string",
+            "description": "Error message to diagnose.",
+        },
+        "index_path": {
+            "type": "string",
+            "description": "Optional index path.",
+            "nullable": True,
+        },
     }
     output_type = "string"
 
@@ -312,15 +340,17 @@ class DiagnoseErrorTool(Tool):
         if "not found" in e or "filenotfound" in e:
             return "DIAGNOSIS: Index not found.\nFix: Run python scripts/build_student_faiss.py"
         if "embedding_dim" in e or "dimension" in e:
-            return "DIAGNOSIS: Dimension mismatch.\nFix: Rebuild index with current model."
+            return (
+                "DIAGNOSIS: Dimension mismatch.\nFix: Rebuild index with current model."
+            )
         if "mismatch" in e and ("map" in e or "count" in e):
-            return "DIAGNOSIS: Index/Map mismatch.\nFix: Full rebuild from source photos."
+            return (
+                "DIAGNOSIS: Index/Map mismatch.\nFix: Full rebuild from source photos."
+            )
         if "model" in e and "mismatch" in e:
             return "DIAGNOSIS: Model mismatch.\nFix: Rebuild ALL indices with current model."
         if "decrypt" in e or "invalidtag" in e:
-            return (
-                "DIAGNOSIS: Decryption failure.\nFix: Check key at /dev/shm/faiss.key or env var."
-            )
+            return "DIAGNOSIS: Decryption failure.\nFix: Check key at /dev/shm/faiss.key or env var."
         return f"DIAGNOSIS: Unknown error.\nError: {error_message}\nTry: validate_index tool."
 
 
@@ -329,7 +359,11 @@ class IndexSearchTool(Tool):
     description = "Search FAISS index with random query (DEMO ONLY). WARNING: Results are meaningless for production use."
     inputs = {
         "index_path": {"type": "string", "description": "Path to FAISS index."},
-        "top_k": {"type": "integer", "description": "Number of results.", "nullable": True},
+        "top_k": {
+            "type": "integer",
+            "description": "Number of results.",
+            "nullable": True,
+        },
     }
     output_type = "string"
 
@@ -400,9 +434,7 @@ class PublishIndexUpdateTool(Tool):
 
 class RebuildIndexTool(Tool):
     name = "rebuild_index"
-    description = (
-        "Guide full index rebuild (model_upgrade, corruption, erasure_purge, bulk_enrollment)."
-    )
+    description = "Guide full index rebuild (model_upgrade, corruption, erasure_purge, bulk_enrollment)."
     inputs = {"reason": {"type": "string", "description": "Rebuild reason."}}
     output_type = "string"
 
@@ -423,7 +455,13 @@ class RebuildIndexTool(Tool):
 class EncryptionStatusTool(Tool):
     name = "check_encryption"
     description = "Check encryption key availability and index encryption status."
-    inputs = {"index_path": {"type": "string", "description": "Path to check.", "nullable": True}}
+    inputs = {
+        "index_path": {
+            "type": "string",
+            "description": "Path to check.",
+            "nullable": True,
+        }
+    }
     output_type = "string"
 
     def forward(self, index_path: str | None = None) -> str:

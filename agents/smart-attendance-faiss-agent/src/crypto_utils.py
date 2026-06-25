@@ -23,7 +23,9 @@ def generate_key() -> bytes:
     return AESGCM.generate_key(bit_length=256)
 
 
-def derive_key_from_passphrase(passphrase: str, salt: bytes | None = None) -> tuple[bytes, bytes]:
+def derive_key_from_passphrase(
+    passphrase: str, salt: bytes | None = None
+) -> tuple[bytes, bytes]:
     if salt is None:
         salt = secrets.token_bytes(16)
     kdf = PBKDF2HMAC(
@@ -53,37 +55,37 @@ def decrypt_bytes(blob: bytes, key: bytes) -> bytes:
 
 
 def encrypt_file(input_path: str, output_path: str, key: bytes) -> int:
-    with open(input_path, 'rb') as f:
+    with open(input_path, "rb") as f:
         plaintext = f.read()
     encrypted = encrypt_bytes(plaintext, key)
-    with open(output_path, 'wb') as f:
+    with open(output_path, "wb") as f:
         f.write(encrypted)
     return len(encrypted)
 
 
 def decrypt_file(input_path: str, output_path: str, key: bytes) -> int:
-    with open(input_path, 'rb') as f:
+    with open(input_path, "rb") as f:
         blob = f.read()
     plaintext = decrypt_bytes(blob, key)
-    with open(output_path, 'wb') as f:
+    with open(output_path, "wb") as f:
         f.write(plaintext)
     return len(plaintext)
 
 
 def decrypt_to_memory(file_path: str, key: bytes) -> bytes:
     """Decrypt directly into memory (no temp file). Preferred for FAISS loading."""
-    with open(file_path, 'rb') as f:
+    with open(file_path, "rb") as f:
         blob = f.read()
     return decrypt_bytes(blob, key)
 
 
 def load_key(key_path: str | None = None) -> bytes:
     if key_path and os.path.exists(key_path):
-        with open(key_path, 'rb') as f:
+        with open(key_path, "rb") as f:
             return f.read()
     for loc in KEY_LOCATIONS:
         if os.path.exists(loc):
-            with open(loc, 'rb') as f:
+            with open(loc, "rb") as f:
                 return f.read()
     env_key = os.environ.get("FAISS_ENCRYPTION_KEY")
     if env_key:
@@ -95,9 +97,11 @@ def load_key(key_path: str | None = None) -> bytes:
 
 def save_key(key: bytes, path: str | None = None) -> str:
     if path is None:
-        path = "/dev/shm/faiss.key" if os.path.isdir("/dev/shm") else "data/faiss.key.tmp"
+        path = (
+            "/dev/shm/faiss.key" if os.path.isdir("/dev/shm") else "data/faiss.key.tmp"
+        )
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, 'wb') as f:
+    with open(path, "wb") as f:
         f.write(key)
     os.chmod(path, 0o400)
     return path

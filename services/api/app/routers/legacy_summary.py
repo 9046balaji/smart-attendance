@@ -33,7 +33,9 @@ async def attendance_summary(
     department: str = Query(..., description="Department code, e.g. AIML"),
     year: int = Query(..., ge=1, le=6, description="Academic year"),
     section: str = Query(..., description="Section letter, e.g. A"),
-    from_date: date | None = Query(None, description="Start date (default: 90 days ago)"),
+    from_date: date | None = Query(
+        None, description="Start date (default: 90 days ago)"
+    ),
     to_date: date | None = Query(None, description="End date (default: today)"),
     current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
     db: AsyncSession = Depends(get_db),
@@ -46,11 +48,15 @@ async def attendance_summary(
         to_date = date.today()
 
     redis = await get_redis()
-    cached = await get_cached_summary(redis, department, year, section, from_date, to_date)
+    cached = await get_cached_summary(
+        redis, department, year, section, from_date, to_date
+    )
     if cached:
         data = cached
     else:
-        data = await compute_attendance_summary(db, department, year, section, from_date, to_date)
+        data = await compute_attendance_summary(
+            db, department, year, section, from_date, to_date
+        )
         await set_cached_summary(redis, data, from_date, to_date)
 
     return AttendanceSummaryResponse(
@@ -104,7 +110,9 @@ async def export_summary_report(
     if to_date is None:
         to_date = date.today()
 
-    data = await compute_attendance_summary(db, department, year, section, from_date, to_date)
+    data = await compute_attendance_summary(
+        db, department, year, section, from_date, to_date
+    )
     xlsx_bytes = generate_summary_report(data)
 
     filename = f"Attendance_{year}_{department}_{section}_{from_date}_{to_date}.xlsx"
@@ -155,7 +163,9 @@ async def attendance_alerts(
 
 
 @router.get("/api/v1/faiss/index")
-async def download_faiss_index(current_user=Depends(require_role("superadmin", "admin"))):
+async def download_faiss_index(
+    current_user=Depends(require_role("superadmin", "admin"))
+):
     """Download faiss_index.bin for edge node synchronization."""
     path = str(FAISS_INDEX_PATH)
     import os as _os
@@ -176,7 +186,9 @@ async def download_faiss_index(current_user=Depends(require_role("superadmin", "
 
 
 @router.get("/api/v1/faiss/student-map")
-async def download_student_map(current_user=Depends(require_role("superadmin", "admin"))):
+async def download_student_map(
+    current_user=Depends(require_role("superadmin", "admin"))
+):
     """Download student_map.json for edge node synchronization."""
     import json as _json
 

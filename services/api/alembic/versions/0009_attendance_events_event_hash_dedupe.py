@@ -101,7 +101,9 @@ def upgrade() -> None:
 def downgrade() -> None:
     with op.get_context().autocommit_block():
         op.execute("DROP INDEX CONCURRENTLY IF EXISTS uq_attendance_events_event_hash;")
-        op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_attendance_events_event_hash;")
+        op.execute(
+            "DROP INDEX CONCURRENTLY IF EXISTS idx_attendance_events_event_hash;"
+        )
 
     op.execute(
         """

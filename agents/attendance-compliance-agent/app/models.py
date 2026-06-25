@@ -28,7 +28,9 @@ Base = declarative_base()
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./attendance.db")
 
 if DATABASE_URL.startswith("sqlite"):
-    print("WARNING: Using SQLite database. For production, set DATABASE_URL to PostgreSQL connection string.")
+    print(
+        "WARNING: Using SQLite database. For production, set DATABASE_URL to PostgreSQL connection string."
+    )
     engine = create_engine(DATABASE_URL, echo=False)
 else:
     # PostgreSQL configuration
@@ -78,6 +80,7 @@ class HolidayType(str, PyEnum):
 
 
 # ── Core Models ────────────────────────────────────────────────────────────
+
 
 class Student(Base):
     __tablename__ = "students"
@@ -131,7 +134,9 @@ class SessionRecord(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     subject = relationship("Subject")
-    attendance_events = relationship("AttendanceEvent", back_populates="session", cascade="all, delete")
+    attendance_events = relationship(
+        "AttendanceEvent", back_populates="session", cascade="all, delete"
+    )
 
 
 class AttendanceEvent(Base):
@@ -147,7 +152,11 @@ class AttendanceEvent(Base):
     session = relationship("SessionRecord", back_populates="attendance_events")
     student = relationship("Student")
 
-    __table_args__ = (UniqueConstraint("session_id", "student_id", name="uq_attendance_session_student"),)
+    __table_args__ = (
+        UniqueConstraint(
+            "session_id", "student_id", name="uq_attendance_session_student"
+        ),
+    )
 
 
 class Holiday(Base):

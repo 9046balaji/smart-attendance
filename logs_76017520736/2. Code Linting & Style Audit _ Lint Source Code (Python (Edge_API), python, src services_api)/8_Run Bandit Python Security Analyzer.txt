@@ -1,0 +1,849 @@
+﻿2026-06-25T12:44:42.1860659Z ##[group]Run bandit -r src services/api -s B104,B108
+2026-06-25T12:44:42.1861329Z [36;1mbandit -r src services/api -s B104,B108[0m
+2026-06-25T12:44:42.1895531Z shell: /usr/bin/bash -e {0}
+2026-06-25T12:44:42.1895813Z ##[endgroup]
+2026-06-25T12:44:43.4227555Z [main]	INFO	profile include tests: None
+2026-06-25T12:44:43.4229008Z [main]	INFO	profile exclude tests: None
+2026-06-25T12:44:43.4229894Z [main]	INFO	cli include tests: None
+2026-06-25T12:44:43.4231040Z [main]	INFO	cli exclude tests: B104,B108
+2026-06-25T12:44:43.4231871Z [main]	INFO	running on Python 3.11.15
+2026-06-25T12:44:44.7198880Z [tester]	WARNING	nosec encountered (B608), but no failed test on file src/event_sender.py:358
+2026-06-25T12:44:45.0945157Z Working... ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:01
+2026-06-25T12:44:45.0988881Z Run started:2026-06-25 12:44:45.094789+00:00
+2026-06-25T12:44:45.0989323Z 
+2026-06-25T12:44:45.0989689Z Test results:
+2026-06-25T12:44:45.0990647Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.0991827Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.0992546Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.0993601Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.0994699Z    Location: services/api/app/attendance_calculator.py:86:17
+2026-06-25T12:44:45.0995445Z 85	        result = await self.db.execute(
+2026-06-25T12:44:45.0996119Z 86	            text(f"""
+2026-06-25T12:44:45.0996662Z 87	                SELECT
+2026-06-25T12:44:45.1018988Z 88	                    s.id AS student_id,
+2026-06-25T12:44:45.1029140Z 89	                    s.name AS student_name,
+2026-06-25T12:44:45.1032065Z 90	                    sess.subject_id,
+2026-06-25T12:44:45.1032719Z 91	                    sub.code AS subject_code,
+2026-06-25T12:44:45.1033335Z 92	                    sub.name AS subject_name,
+2026-06-25T12:44:45.1033913Z 93	                    sess.session_type,
+2026-06-25T12:44:45.1034536Z 94	                    COUNT(sess.id) AS total_sessions,
+2026-06-25T12:44:45.1035172Z 95	                    COUNT(ar.id) FILTER (
+2026-06-25T12:44:45.1035853Z 96	                        WHERE ar.status IN ('present', 'late', 'od_present')
+2026-06-25T12:44:45.1036564Z 97	                    ) AS attended_sessions
+2026-06-25T12:44:45.1037128Z 98	                FROM students s
+2026-06-25T12:44:45.1037682Z 99	                JOIN sessions sess
+2026-06-25T12:44:45.1038770Z 100	                    ON sess.department_id = :dept_id
+2026-06-25T12:44:45.1039617Z 101	                   AND sess.year = :year
+2026-06-25T12:44:45.1040211Z 102	                   AND sess.section = :section
+2026-06-25T12:44:45.1041132Z 103	                   AND sess.status IN ('completed', 'ongoing')
+2026-06-25T12:44:45.1041852Z 104	                   AND sess.subject_id IS NOT NULL
+2026-06-25T12:44:45.1042577Z 105	                   AND (:from_date IS NULL OR sess.session_date >= :from_date)
+2026-06-25T12:44:45.1043415Z 106	                   AND (:to_date IS NULL OR sess.session_date <= :to_date)
+2026-06-25T12:44:45.1044123Z 107	                   AND (
+2026-06-25T12:44:45.1044732Z 108	                        COALESCE(s.is_lateral_entry, FALSE) = FALSE
+2026-06-25T12:44:45.1045435Z 109	                        OR s.enrollment_date IS NULL
+2026-06-25T12:44:45.1046101Z 110	                        OR sess.session_date >= s.enrollment_date
+2026-06-25T12:44:45.1046749Z 111	                   )
+2026-06-25T12:44:45.1047311Z 112	                JOIN subjects sub ON sub.id = sess.subject_id
+2026-06-25T12:44:45.1047969Z 113	                LEFT JOIN attendance_records ar
+2026-06-25T12:44:45.1049280Z 114	                    ON ar.session_id = sess.id
+2026-06-25T12:44:45.1050108Z 115	                   AND ar.student_id = s.id
+2026-06-25T12:44:45.1050736Z 116	                WHERE s.department_id = :dept_id
+2026-06-25T12:44:45.1051352Z 117	                  AND s.year = :year
+2026-06-25T12:44:45.1052413Z 118	                  AND s.section = :section
+2026-06-25T12:44:45.1053029Z 119	                  AND s.is_active = TRUE
+2026-06-25T12:44:45.1053597Z 120	                  {student_filter}
+2026-06-25T12:44:45.1054143Z 121	                  {semester_filter}
+2026-06-25T12:44:45.1054916Z 122	                GROUP BY s.id, s.name, sess.subject_id, sub.code, sub.name, sess.session_type
+2026-06-25T12:44:45.1056049Z 123	                ORDER BY s.name, sub.code, sess.session_type
+2026-06-25T12:44:45.1056716Z 124	            """),
+2026-06-25T12:44:45.1057171Z 125	            params,
+2026-06-25T12:44:45.1057519Z 
+2026-06-25T12:44:45.1057833Z --------------------------------------------------
+2026-06-25T12:44:45.1059208Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1065302Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1066048Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1067048Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1068001Z    Location: services/api/app/attendance_calculator.py:480:19
+2026-06-25T12:44:45.1068901Z 479	
+2026-06-25T12:44:45.1069311Z 480	        sql = text(f"""
+2026-06-25T12:44:45.1069843Z 481	            SELECT s.id, s.name, s.section
+2026-06-25T12:44:45.1070400Z 482	            FROM students s
+2026-06-25T12:44:45.1071000Z 483	            LEFT JOIN departments d ON s.department_id = d.id
+2026-06-25T12:44:45.1071634Z 484	            WHERE {where}
+2026-06-25T12:44:45.1072128Z 485	            ORDER BY s.name
+2026-06-25T12:44:45.1072599Z 486	        """)
+2026-06-25T12:44:45.1073095Z 487	        result = await self.db.execute(sql, params)
+2026-06-25T12:44:45.1073573Z 
+2026-06-25T12:44:45.1073873Z --------------------------------------------------
+2026-06-25T12:44:45.1077885Z >> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+2026-06-25T12:44:45.1078838Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1079536Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1080470Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+2026-06-25T12:44:45.1081428Z    Location: services/api/app/enrollment_sections/enrollment.py:95:4
+2026-06-25T12:44:45.1082177Z 94	        return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+2026-06-25T12:44:45.1082911Z 95	    except Exception:
+2026-06-25T12:44:45.1090846Z 96	        pass
+2026-06-25T12:44:45.1091407Z 97	
+2026-06-25T12:44:45.1091707Z 
+2026-06-25T12:44:45.1092009Z --------------------------------------------------
+2026-06-25T12:44:45.1093044Z >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+2026-06-25T12:44:45.1094062Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1094841Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1095739Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+2026-06-25T12:44:45.1096817Z    Location: services/api/app/enrollment_sections/enrollment.py:862:4
+2026-06-25T12:44:45.1097535Z 861	    """
+2026-06-25T12:44:45.1098093Z 862	    assert len(embeddings) == len(student_ids) == len(student_names)
+2026-06-25T12:44:45.1099005Z 863	
+2026-06-25T12:44:45.1099302Z 
+2026-06-25T12:44:45.1099605Z --------------------------------------------------
+2026-06-25T12:44:45.1100612Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1101581Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1102243Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1103194Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1104100Z    Location: services/api/app/holidays.py:237:13
+2026-06-25T12:44:45.1104716Z 236	    result = await db.execute(
+2026-06-25T12:44:45.1105576Z 237	        text(f"""
+2026-06-25T12:44:45.1106181Z 238	            SELECT id, campus_id, holiday_date, name, type, created_at
+2026-06-25T12:44:45.1106874Z 239	            FROM holidays
+2026-06-25T12:44:45.1107371Z 240	            {where}
+2026-06-25T12:44:45.1107847Z 241	            ORDER BY holiday_date
+2026-06-25T12:44:45.1108578Z 242	        """),
+2026-06-25T12:44:45.1109045Z 243	        params,
+2026-06-25T12:44:45.1109595Z 
+2026-06-25T12:44:45.1109895Z --------------------------------------------------
+2026-06-25T12:44:45.1110591Z >> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+2026-06-25T12:44:45.1111250Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1111913Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1112849Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+2026-06-25T12:44:45.1113767Z    Location: services/api/app/redis_consumer.py:50:4
+2026-06-25T12:44:45.1114554Z 49	        await pool.xgroup_create(stream, group, id="0", mkstream=True)
+2026-06-25T12:44:45.1115319Z 50	    except Exception:
+2026-06-25T12:44:45.1115860Z 51	        pass  # group already exists
+2026-06-25T12:44:45.1116413Z 52	
+2026-06-25T12:44:45.1116844Z 
+2026-06-25T12:44:45.1117150Z --------------------------------------------------
+2026-06-25T12:44:45.1118148Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1119387Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1120087Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1121078Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1122032Z    Location: services/api/app/routers/audit_routes.py:68:12
+2026-06-25T12:44:45.1122662Z 67	        text(
+2026-06-25T12:44:45.1123082Z 68	            f"""
+2026-06-25T12:44:45.1123627Z 69	            SELECT id, user_id, action, resource, resource_id,
+2026-06-25T12:44:45.1129613Z 70	                   details, ip_address::text AS ip_address, user_agent, created_at
+2026-06-25T12:44:45.1130585Z 71	            FROM audit_log
+2026-06-25T12:44:45.1131098Z 72	            {where}
+2026-06-25T12:44:45.1131606Z 73	            ORDER BY created_at DESC
+2026-06-25T12:44:45.1132190Z 74	            LIMIT :limit OFFSET :offset
+2026-06-25T12:44:45.1132747Z 75	            """
+2026-06-25T12:44:45.1133204Z 76	        ),
+2026-06-25T12:44:45.1133521Z 
+2026-06-25T12:44:45.1133828Z --------------------------------------------------
+2026-06-25T12:44:45.1134846Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1135878Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1136585Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1137593Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1138816Z    Location: services/api/app/routers/auth_routes.py:226:12
+2026-06-25T12:44:45.1139487Z 225	        text(
+2026-06-25T12:44:45.1139944Z 226	            f"""
+2026-06-25T12:44:45.1140456Z 227	            UPDATE users SET {", ".join(sets)}
+2026-06-25T12:44:45.1141064Z 228	            WHERE id = :uid
+2026-06-25T12:44:45.1142162Z 229	            RETURNING id, username, email, full_name, role, department, is_active, created_at
+2026-06-25T12:44:45.1143009Z 230	            """
+2026-06-25T12:44:45.1143458Z 231	        ),
+2026-06-25T12:44:45.1143771Z 
+2026-06-25T12:44:45.1144073Z --------------------------------------------------
+2026-06-25T12:44:45.1145062Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1146076Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1146759Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1147742Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1149247Z    Location: services/api/app/routers/frontend_integration.py:38:12
+2026-06-25T12:44:45.1149977Z 37	        text(
+2026-06-25T12:44:45.1150414Z 38	            f"""
+2026-06-25T12:44:45.1150872Z 39	            WITH base AS (
+2026-06-25T12:44:45.1151353Z 40	                SELECT
+2026-06-25T12:44:45.1152045Z 41	                    date_trunc('week', COALESCE(s.started_at, NOW()))::date AS week_start,
+2026-06-25T12:44:45.1153253Z 42	                    COALESCE(ts.session_type::text, s.session_type::text, 'L') AS session_type,
+2026-06-25T12:44:45.1154060Z 43	                    fa.student_id,
+2026-06-25T12:44:45.1154835Z 44	                    CASE WHEN fa.status IN ('present', 'late', 'od_present') THEN 1 ELSE 0 END AS present,
+2026-06-25T12:44:45.1155680Z 45	                    1 AS total
+2026-06-25T12:44:45.1156189Z 46	                FROM sessions s
+2026-06-25T12:44:45.1156851Z 47	                LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
+2026-06-25T12:44:45.1157654Z 48	                LEFT JOIN attendance_records fa ON fa.session_id = s.id
+2026-06-25T12:44:45.1158317Z 49	                {where_sql}
+2026-06-25T12:44:45.1159013Z 50	            ),
+2026-06-25T12:44:45.1159469Z 51	            per_student AS (
+2026-06-25T12:44:45.1159998Z 52	                SELECT week_start, student_id,
+2026-06-25T12:44:45.1160611Z 53	                       CASE WHEN SUM(total) = 0 THEN 0
+2026-06-25T12:44:45.1161437Z 54	                            ELSE (100.0 * SUM(present) / SUM(total)) END AS pct
+2026-06-25T12:44:45.1162116Z 55	                FROM base
+2026-06-25T12:44:45.1162649Z 56	                WHERE student_id IS NOT NULL
+2026-06-25T12:44:45.1163256Z 57	                GROUP BY week_start, student_id
+2026-06-25T12:44:45.1163811Z 58	            )
+2026-06-25T12:44:45.1164246Z 59	            SELECT
+2026-06-25T12:44:45.1164807Z 60	                EXTRACT(WEEK FROM b.week_start)::int AS week_number,
+2026-06-25T12:44:45.1165466Z 61	                b.week_start,
+2026-06-25T12:44:45.1166073Z 62	                (b.week_start + INTERVAL '6 days')::date AS week_end,
+2026-06-25T12:44:45.1166769Z 63	                ROUND(CASE WHEN SUM(b.total) = 0 THEN 0
+2026-06-25T12:44:45.1167519Z 64	                           ELSE 100.0 * SUM(b.present) / SUM(b.total) END, 2) AS percentage,
+2026-06-25T12:44:45.1168664Z 65	                COUNT(DISTINCT ps.student_id) FILTER (WHERE ps.pct < 75) AS students_below_75,
+2026-06-25T12:44:45.1169707Z 66	                COUNT(DISTINCT ps.student_id) FILTER (WHERE ps.pct < 65) AS students_below_65,
+2026-06-25T12:44:45.1170587Z 67	                COUNT(DISTINCT b.student_id) AS total_students,
+2026-06-25T12:44:45.1171439Z 68	                ROUND(CASE WHEN SUM(b.total) FILTER (WHERE b.session_type = 'L') = 0 THEN 0
+2026-06-25T12:44:45.1172395Z 69	                           ELSE 100.0 * SUM(b.present) FILTER (WHERE b.session_type = 'L')
+2026-06-25T12:44:45.1173378Z 70	                                / SUM(b.total) FILTER (WHERE b.session_type = 'L') END, 2) AS l_percentage,
+2026-06-25T12:44:45.1174413Z 71	                ROUND(CASE WHEN SUM(b.total) FILTER (WHERE b.session_type = 'T') = 0 THEN 0
+2026-06-25T12:44:45.1175959Z 72	                           ELSE 100.0 * SUM(b.present) FILTER (WHERE b.session_type = 'T')
+2026-06-25T12:44:45.1176988Z 73	                                / SUM(b.total) FILTER (WHERE b.session_type = 'T') END, 2) AS t_percentage,
+2026-06-25T12:44:45.1178045Z 74	                ROUND(CASE WHEN SUM(b.total) FILTER (WHERE b.session_type = 'P') = 0 THEN 0
+2026-06-25T12:44:45.1179206Z 75	                           ELSE 100.0 * SUM(b.present) FILTER (WHERE b.session_type = 'P')
+2026-06-25T12:44:45.1180205Z 76	                                / SUM(b.total) FILTER (WHERE b.session_type = 'P') END, 2) AS p_percentage
+2026-06-25T12:44:45.1180965Z 77	            FROM base b
+2026-06-25T12:44:45.1181645Z 78	            LEFT JOIN per_student ps ON ps.week_start = b.week_start AND ps.student_id = b.student_id
+2026-06-25T12:44:45.1182754Z 79	            GROUP BY b.week_start
+2026-06-25T12:44:45.1183242Z 80	            ORDER BY b.week_start
+2026-06-25T12:44:45.1183701Z 81	            """
+2026-06-25T12:44:45.1184093Z 82	        ),
+2026-06-25T12:44:45.1184372Z 
+2026-06-25T12:44:45.1184641Z --------------------------------------------------
+2026-06-25T12:44:45.1185509Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1186572Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1187178Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1188037Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1189316Z    Location: services/api/app/routers/frontend_integration.py:297:12
+2026-06-25T12:44:45.1189956Z 296	        text(
+2026-06-25T12:44:45.1190359Z 297	            f"""
+2026-06-25T12:44:45.1190767Z 298	            SELECT
+2026-06-25T12:44:45.1191214Z 299	                st.id AS student_id,
+2026-06-25T12:44:45.1191738Z 300	                st.name AS student_name,
+2026-06-25T12:44:45.1192275Z 301	                st.section,
+2026-06-25T12:44:45.1192902Z 302	                COALESCE(ts.subject_code, s.subject, 'GEN') AS subject_code,
+2026-06-25T12:44:45.1193785Z 303	                COALESCE(ts.subject_name, s.subject, 'General') AS subject_name,
+2026-06-25T12:44:45.1195022Z 304	                COALESCE(ts.session_type::text, s.session_type::text, 'L') AS session_type,
+2026-06-25T12:44:45.1196092Z 305	                COUNT(*) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) AS attended,
+2026-06-25T12:44:45.1196937Z 306	                COUNT(*) AS total,
+2026-06-25T12:44:45.1197935Z 307	                ROUND(100.0 * COUNT(*) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) / NULLIF(COUNT(*),0), 2) AS percentage
+2026-06-25T12:44:45.1199159Z 308	            FROM attendance_records fa
+2026-06-25T12:44:45.1199801Z 309	            JOIN sessions s ON s.id = fa.session_id
+2026-06-25T12:44:45.1200577Z 310	            LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
+2026-06-25T12:44:45.1201334Z 311	            JOIN students st ON st.id = fa.student_id
+2026-06-25T12:44:45.1201904Z 312	            WHERE {where_sql}
+2026-06-25T12:44:45.1202623Z 313	            GROUP BY st.id, st.name, st.section, subject_code, subject_name, session_type
+2026-06-25T12:44:45.1203975Z 314	            HAVING ROUND(100.0 * COUNT(*) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) / NULLIF(COUNT(*),0), 2) < 75
+2026-06-25T12:44:45.1205071Z 315	            ORDER BY percentage ASC
+2026-06-25T12:44:45.1205658Z 316	            """
+2026-06-25T12:44:45.1206122Z 317	        ),
+2026-06-25T12:44:45.1206460Z 
+2026-06-25T12:44:45.1206789Z --------------------------------------------------
+2026-06-25T12:44:45.1207826Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1209028Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1209778Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1210778Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1211816Z    Location: services/api/app/routers/frontend_integration.py:365:12
+2026-06-25T12:44:45.1212618Z 364	        text(
+2026-06-25T12:44:45.1213158Z 365	            f"""
+2026-06-25T12:44:45.1213623Z 366	            SELECT
+2026-06-25T12:44:45.1214105Z 367	                st.id AS student_id,
+2026-06-25T12:44:45.1214677Z 368	                st.name AS student_name,
+2026-06-25T12:44:45.1215236Z 369	                st.section,
+2026-06-25T12:44:45.1215899Z 370	                COALESCE(ts.subject_code, s.subject, 'GEN') AS subject_code,
+2026-06-25T12:44:45.1216768Z 371	                COALESCE(ts.subject_name, s.subject, 'General') AS subject_name,
+2026-06-25T12:44:45.1217725Z 372	                COALESCE(ts.session_type::text, s.session_type::text, 'L') AS session_type,
+2026-06-25T12:44:45.1219190Z 373	                COUNT(*) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) AS attended,
+2026-06-25T12:44:45.1220048Z 374	                COUNT(*) AS total,
+2026-06-25T12:44:45.1221022Z 375	                ROUND(100.0 * COUNT(*) FILTER (WHERE fa.status IN ('present', 'late', 'od_present')) / NULLIF(COUNT(*),0), 2) AS percentage
+2026-06-25T12:44:45.1222215Z 376	            FROM attendance_records fa
+2026-06-25T12:44:45.1222847Z 377	            JOIN sessions s ON s.id = fa.session_id
+2026-06-25T12:44:45.1223578Z 378	            LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
+2026-06-25T12:44:45.1224330Z 379	            JOIN students st ON st.id = fa.student_id
+2026-06-25T12:44:45.1224949Z 380	            WHERE {where_sql}
+2026-06-25T12:44:45.1225666Z 381	            GROUP BY st.id, st.name, st.section, subject_code, subject_name, session_type
+2026-06-25T12:44:45.1226460Z 382	            ORDER BY st.name, subject_code
+2026-06-25T12:44:45.1227026Z 383	            """
+2026-06-25T12:44:45.1227464Z 384	        ),
+2026-06-25T12:44:45.1227770Z 
+2026-06-25T12:44:45.1228067Z --------------------------------------------------
+2026-06-25T12:44:45.1229221Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1230204Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1230880Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1231831Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1232879Z    Location: services/api/app/routers/section_enrollment_routes.py:249:12
+2026-06-25T12:44:45.1233605Z 248	        text(
+2026-06-25T12:44:45.1234050Z 249	            f"""
+2026-06-25T12:44:45.1234683Z 250	             SELECT id, name, department, year, section, enrolled_at, is_active,
+2026-06-25T12:44:45.1235653Z 251	                 (face_image_path IS NOT NULL OR face_encoding IS NOT NULL) AS has_face_enrolled
+2026-06-25T12:44:45.1236446Z 252	            FROM students
+2026-06-25T12:44:45.1236930Z 253	            {where}
+2026-06-25T12:44:45.1237396Z 254	            ORDER BY name
+2026-06-25T12:44:45.1237910Z 255	            LIMIT :limit OFFSET :offset
+2026-06-25T12:44:45.1238645Z 256	            """
+2026-06-25T12:44:45.1239101Z 257	        ),
+2026-06-25T12:44:45.1239407Z 
+2026-06-25T12:44:45.1239717Z --------------------------------------------------
+2026-06-25T12:44:45.1240694Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1241690Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1242371Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1243334Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1244317Z    Location: services/api/app/routers/sessions_routes.py:68:12
+2026-06-25T12:44:45.1245007Z 67	        text(
+2026-06-25T12:44:45.1245464Z 68	            f"""
+2026-06-25T12:44:45.1245997Z 69	            SELECT s.id, s.room_id, s.class_id, s.subject,
+2026-06-25T12:44:45.1246660Z 70	                   s.started_at, s.ended_at,
+2026-06-25T12:44:45.1247289Z 71	                   COUNT(ae.id) AS event_count
+2026-06-25T12:44:45.1247886Z 72	            FROM sessions s
+2026-06-25T12:44:45.1248725Z 73	            LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
+2026-06-25T12:44:45.1249499Z 74	            LEFT JOIN attendance_events ae
+2026-06-25T12:44:45.1250142Z 75	                ON ae.session_id = s.id::text
+2026-06-25T12:44:45.1250808Z 76	               AND ae.created_at BETWEEN s.started_at
+2026-06-25T12:44:45.1251498Z 77	                                      AND COALESCE(s.ended_at, NOW())
+2026-06-25T12:44:45.1252138Z 78	            {where}
+2026-06-25T12:44:45.1252615Z 79	            GROUP BY s.id
+2026-06-25T12:44:45.1253135Z 80	            ORDER BY s.started_at DESC
+2026-06-25T12:44:45.1253899Z 81	            LIMIT :limit OFFSET :offset
+2026-06-25T12:44:45.1254453Z 82	            """
+2026-06-25T12:44:45.1254882Z 83	        ),
+2026-06-25T12:44:45.1255202Z 
+2026-06-25T12:44:45.1255500Z --------------------------------------------------
+2026-06-25T12:44:45.1256500Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1257698Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1258578Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1259592Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1260673Z    Location: services/api/app/routers/student_enrollment_routes.py:280:12
+2026-06-25T12:44:45.1261427Z 279	        text(
+2026-06-25T12:44:45.1261876Z 280	            f"""
+2026-06-25T12:44:45.1262526Z 281	            SELECT id, name, department, year, section, enrolled_at, is_active,
+2026-06-25T12:44:45.1263383Z 282	                   (photo_path IS NOT NULL) AS has_face_enrolled
+2026-06-25T12:44:45.1264044Z 283	            FROM students
+2026-06-25T12:44:45.1264562Z 284	            {where}
+2026-06-25T12:44:45.1265032Z 285	            ORDER BY name
+2026-06-25T12:44:45.1265565Z 286	            LIMIT :limit OFFSET :offset
+2026-06-25T12:44:45.1266140Z 287	            """
+2026-06-25T12:44:45.1266589Z 288	        ),
+2026-06-25T12:44:45.1266912Z 
+2026-06-25T12:44:45.1267215Z --------------------------------------------------
+2026-06-25T12:44:45.1268146Z >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'stub-token-for-extension'
+2026-06-25T12:44:45.1269350Z    Severity: Low   Confidence: Medium
+2026-06-25T12:44:45.1270056Z    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+2026-06-25T12:44:45.1271065Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+2026-06-25T12:44:45.1272122Z    Location: services/api/app/routers/student_portal_routes.py:32:28
+2026-06-25T12:44:45.1273016Z 31	    """Stub to suppress 404 logs from browser extensions like Fatkun."""
+2026-06-25T12:44:45.1273957Z 32	    return {"status": "ok", "token": "stub-token-for-extension"}
+2026-06-25T12:44:45.1274693Z 33	
+2026-06-25T12:44:45.1275002Z 
+2026-06-25T12:44:45.1275311Z --------------------------------------------------
+2026-06-25T12:44:45.1276121Z >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'bearer'
+2026-06-25T12:44:45.1277043Z    Severity: Low   Confidence: Medium
+2026-06-25T12:44:45.1277734Z    CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+2026-06-25T12:44:45.1278929Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+2026-06-25T12:44:45.1280018Z    Location: services/api/app/routers/student_portal_routes.py:124:8
+2026-06-25T12:44:45.1280791Z 123	        "refresh_token": refresh,
+2026-06-25T12:44:45.1281371Z 124	        "token_type": "bearer",
+2026-06-25T12:44:45.1281925Z 125	    }
+2026-06-25T12:44:45.1282368Z 126	
+2026-06-25T12:44:45.1282790Z 127	
+2026-06-25T12:44:45.1283240Z 128	@router.get("/api/v1/student/me")
+2026-06-25T12:44:45.1283983Z 129	async def student_me(current_student=Depends(get_current_student)):
+2026-06-25T12:44:45.1284622Z 
+2026-06-25T12:44:45.1284937Z --------------------------------------------------
+2026-06-25T12:44:45.1285668Z >> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+2026-06-25T12:44:45.1286356Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1287052Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1288032Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+2026-06-25T12:44:45.1289186Z    Location: services/api/app/routers/system_ops.py:97:4
+2026-06-25T12:44:45.1289856Z 96	                )
+2026-06-25T12:44:45.1290343Z 97	    except Exception:
+2026-06-25T12:44:45.1290847Z 98	        pass
+2026-06-25T12:44:45.1291292Z 99	
+2026-06-25T12:44:45.1291588Z 
+2026-06-25T12:44:45.1292223Z --------------------------------------------------
+2026-06-25T12:44:45.1293260Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1294390Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1295113Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1296140Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1297539Z    Location: services/api/app/routers/timetable_routes.py:107:12
+2026-06-25T12:44:45.1298266Z 106	        text(
+2026-06-25T12:44:45.1298937Z 107	            f"""
+2026-06-25T12:44:45.1299515Z 108	            SELECT ts.id, ts.department, ts.year, ts.section,
+2026-06-25T12:44:45.1300304Z 109	                   ts.day_of_week, ts.period, ts.start_time, ts.end_time,
+2026-06-25T12:44:45.1301109Z 110	                   ts.subject_code, ts.subject_name, ts.room_id,
+2026-06-25T12:44:45.1301842Z 111	                   ts.faculty_name, ts.is_lab, ts.effective_from
+2026-06-25T12:44:45.1302520Z 112	            FROM timetable_slots ts
+2026-06-25T12:44:45.1303047Z 113	            {where}
+2026-06-25T12:44:45.1303717Z 114	            ORDER BY ts.department, ts.year, ts.section, ts.day_of_week, ts.period
+2026-06-25T12:44:45.1304456Z 115	            """
+2026-06-25T12:44:45.1304890Z 116	        ),
+2026-06-25T12:44:45.1305211Z 
+2026-06-25T12:44:45.1305513Z --------------------------------------------------
+2026-06-25T12:44:45.1306453Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1307400Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1308075Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1309250Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1310231Z    Location: services/api/app/routers/webhook_routes.py:156:12
+2026-06-25T12:44:45.1310889Z 155	        text(
+2026-06-25T12:44:45.1311317Z 156	            f"""
+2026-06-25T12:44:45.1311878Z 157	            SELECT ae.id, ae.device_id, ae.room_id, ae.student_id,
+2026-06-25T12:44:45.1312625Z 158	                   COALESCE(s.name, ae.student_id) AS student_name,
+2026-06-25T12:44:45.1313424Z 159	                   ae.session_id, ae.confidence, ae.camera_id, ae.created_at
+2026-06-25T12:44:45.1314189Z 160	            FROM attendance_events ae
+2026-06-25T12:44:45.1314859Z 161	            LEFT JOIN students s ON ae.student_id = s.id
+2026-06-25T12:44:45.1315497Z 162	            {where}
+2026-06-25T12:44:45.1316016Z 163	            ORDER BY ae.created_at DESC
+2026-06-25T12:44:45.1316631Z 164	            LIMIT :limit OFFSET :offset
+2026-06-25T12:44:45.1317224Z 165	            """
+2026-06-25T12:44:45.1317679Z 166	        ),
+2026-06-25T12:44:45.1317993Z 
+2026-06-25T12:44:45.1318287Z --------------------------------------------------
+2026-06-25T12:44:45.1319497Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1320554Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1321258Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1322281Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1323342Z    Location: services/api/app/routers/webhook_routes.py:201:12
+2026-06-25T12:44:45.1324034Z 200	        text(
+2026-06-25T12:44:45.1324473Z 201	            f"""
+2026-06-25T12:44:45.1325061Z 202	            SELECT ae.id, ae.device_id, ae.room_id, ae.student_id,
+2026-06-25T12:44:45.1325806Z 203	                   COALESCE(s.name, ae.student_id) AS student_name,
+2026-06-25T12:44:45.1326539Z 204	                   ae.session_id, ae.confidence, ae.camera_id, ae.created_at
+2026-06-25T12:44:45.1327190Z 205	            FROM attendance_events ae
+2026-06-25T12:44:45.1327763Z 206	            LEFT JOIN students s ON ae.student_id = s.id
+2026-06-25T12:44:45.1328830Z 207	            {where}
+2026-06-25T12:44:45.1329287Z 208	            ORDER BY ae.created_at
+2026-06-25T12:44:45.1329766Z 209	            """
+2026-06-25T12:44:45.1330161Z 210	        ),
+2026-06-25T12:44:45.1330447Z 
+2026-06-25T12:44:45.1330729Z --------------------------------------------------
+2026-06-25T12:44:45.1331375Z >> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+2026-06-25T12:44:45.1332238Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1332888Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1333785Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+2026-06-25T12:44:45.1334747Z    Location: services/api/app/routers/webhook_routes.py:302:4
+2026-06-25T12:44:45.1335424Z 301	            )
+2026-06-25T12:44:45.1335897Z 302	    except Exception:
+2026-06-25T12:44:45.1336401Z 303	        pass
+2026-06-25T12:44:45.1336884Z 304	
+2026-06-25T12:44:45.1337243Z 
+2026-06-25T12:44:45.1337636Z --------------------------------------------------
+2026-06-25T12:44:45.1338973Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1339982Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1340656Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1341646Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1342600Z    Location: services/api/app/routes_phase2.py:1032:12
+2026-06-25T12:44:45.1343212Z 1031	        text(
+2026-06-25T12:44:45.1343677Z 1032	            "SELECT * FROM od_requests"
+2026-06-25T12:44:45.1344242Z 1033	            + where
+2026-06-25T12:44:45.1344836Z 1034	            + " ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+2026-06-25T12:44:45.1345379Z 
+2026-06-25T12:44:45.1345679Z --------------------------------------------------
+2026-06-25T12:44:45.1346655Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1347650Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1348506Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1349480Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1350405Z    Location: services/api/app/routes_phase2.py:1189:12
+2026-06-25T12:44:45.1351030Z 1188	        text(
+2026-06-25T12:44:45.1351563Z 1189	            "SELECT * FROM condonation_requests"
+2026-06-25T12:44:45.1352143Z 1190	            + where
+2026-06-25T12:44:45.1352731Z 1191	            + " ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+2026-06-25T12:44:45.1353298Z 
+2026-06-25T12:44:45.1353592Z --------------------------------------------------
+2026-06-25T12:44:45.1354573Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1355543Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1356238Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1357189Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1358092Z    Location: services/api/app/routes_phase2.py:1319:13
+2026-06-25T12:44:45.1358880Z 1318	    result = await db.execute(
+2026-06-25T12:44:45.1359387Z 1319	        text(f"""
+2026-06-25T12:44:45.1359809Z 1320	            SELECT
+2026-06-25T12:44:45.1360326Z 1321	                u.full_name AS faculty_name,
+2026-06-25T12:44:45.1360963Z 1322	                sub.name AS subject_name,
+2026-06-25T12:44:45.1361560Z 1323	                sess.section,
+2026-06-25T12:44:45.1362143Z 1324	                COUNT(sess.id) AS total_scheduled,
+2026-06-25T12:44:45.1363021Z 1325	                COUNT(sess.id) FILTER (WHERE sess.status = 'completed') AS total_conducted
+2026-06-25T12:44:45.1363871Z 1326	            FROM sessions sess
+2026-06-25T12:44:45.1364715Z 1327	            JOIN users u ON sess.faculty_id = u.id
+2026-06-25T12:44:45.1365421Z 1328	            JOIN subjects sub ON sess.subject_id = sub.id
+2026-06-25T12:44:45.1366150Z 1329	            WHERE sess.department_id = :dept_id
+2026-06-25T12:44:45.1366764Z 1330	              {date_where}
+2026-06-25T12:44:45.1367369Z 1331	            GROUP BY u.full_name, sub.name, sess.section
+2026-06-25T12:44:45.1368538Z 1332	            ORDER BY u.full_name, sub.name, sess.section
+2026-06-25T12:44:45.1369304Z 1333	        """),
+2026-06-25T12:44:45.1369757Z 1334	        params,
+2026-06-25T12:44:45.1370129Z 
+2026-06-25T12:44:45.1370432Z --------------------------------------------------
+2026-06-25T12:44:45.1371165Z >> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+2026-06-25T12:44:45.1371861Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1372554Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1373513Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+2026-06-25T12:44:45.1374477Z    Location: services/api/app/section_faiss.py:220:8
+2026-06-25T12:44:45.1375146Z 219	                return len(smap)
+2026-06-25T12:44:45.1375718Z 220	        except Exception:
+2026-06-25T12:44:45.1376248Z 221	            pass
+2026-06-25T12:44:45.1376720Z 222	
+2026-06-25T12:44:45.1377021Z 
+2026-06-25T12:44:45.1377343Z --------------------------------------------------
+2026-06-25T12:44:45.1378067Z >> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+2026-06-25T12:44:45.1378955Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1379677Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1380718Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+2026-06-25T12:44:45.1381629Z    Location: services/api/app/students_v2.py:40:4
+2026-06-25T12:44:45.1382345Z 39	        return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+2026-06-25T12:44:45.1382980Z 40	    except Exception:
+2026-06-25T12:44:45.1383488Z 41	        pass
+2026-06-25T12:44:45.1383926Z 42	
+2026-06-25T12:44:45.1384219Z 
+2026-06-25T12:44:45.1384523Z --------------------------------------------------
+2026-06-25T12:44:45.1385529Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1386525Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1387207Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1388273Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1389430Z    Location: services/api/app/students_v2.py:566:13
+2026-06-25T12:44:45.1390086Z 565	    count_result = await db.execute(
+2026-06-25T12:44:45.1390746Z 566	        text(f"SELECT COUNT(*) FROM students s {where}"),
+2026-06-25T12:44:45.1391387Z 567	        params,
+2026-06-25T12:44:45.1391716Z 
+2026-06-25T12:44:45.1392031Z --------------------------------------------------
+2026-06-25T12:44:45.1393064Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1394102Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1394886Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1395908Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1396909Z    Location: services/api/app/students_v2.py:572:13
+2026-06-25T12:44:45.1397520Z 571	    result = await db.execute(
+2026-06-25T12:44:45.1398072Z 572	        text(f"""
+2026-06-25T12:44:45.1398903Z 573	            SELECT s.id, s.name, s.email, s.phone, s.department, s.year,
+2026-06-25T12:44:45.1399765Z 574	                   s.section, s.campus_id, s.is_lateral_entry,
+2026-06-25T12:44:45.1400513Z 575	                   s.enrollment_date, s.dob, s.is_active,
+2026-06-25T12:44:45.1401457Z 576	                   (s.face_encoding IS NOT NULL OR s.face_image_path IS NOT NULL) AS has_face_enrolled,
+2026-06-25T12:44:45.1402618Z 577	                   s.enrolled_at AS created_at,
+2026-06-25T12:44:45.1403286Z 578	                   d.code AS department_code
+2026-06-25T12:44:45.1403901Z 579	            FROM students s
+2026-06-25T12:44:45.1404540Z 580	            LEFT JOIN departments d ON d.id = s.department_id
+2026-06-25T12:44:45.1405221Z 581	            {where}
+2026-06-25T12:44:45.1405921Z 582	            ORDER BY s.name
+2026-06-25T12:44:45.1406468Z 583	            LIMIT :lim OFFSET :off
+2026-06-25T12:44:45.1407024Z 584	        """),
+2026-06-25T12:44:45.1407475Z 585	        params,
+2026-06-25T12:44:45.1407812Z 
+2026-06-25T12:44:45.1408114Z --------------------------------------------------
+2026-06-25T12:44:45.1409359Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1410353Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1411020Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1411988Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1412884Z    Location: services/api/app/summary.py:403:13
+2026-06-25T12:44:45.1413473Z 402	    sec_result = await db.execute(
+2026-06-25T12:44:45.1414026Z 403	        text(f"""
+2026-06-25T12:44:45.1414581Z 404	            SELECT DISTINCT department, year, section
+2026-06-25T12:44:45.1415231Z 405	            FROM students
+2026-06-25T12:44:45.1415778Z 406	            WHERE is_active = TRUE AND {section_where}
+2026-06-25T12:44:45.1416405Z 407	            ORDER BY department, year, section
+2026-06-25T12:44:45.1416970Z 408	        """),
+2026-06-25T12:44:45.1417405Z 409	        params,
+2026-06-25T12:44:45.1417727Z 
+2026-06-25T12:44:45.1418027Z --------------------------------------------------
+2026-06-25T12:44:45.1419215Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1420273Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1420986Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1421978Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1422970Z    Location: services/api/app/timetable.py:464:13
+2026-06-25T12:44:45.1423626Z 463	    result = await db.execute(
+2026-06-25T12:44:45.1424172Z 464	        text(f"""
+2026-06-25T12:44:45.1424635Z 465	            SELECT ts.*
+2026-06-25T12:44:45.1425166Z 466	            FROM timetable_slots ts
+2026-06-25T12:44:45.1425780Z 467	            LEFT JOIN sessions s
+2026-06-25T12:44:45.1426372Z 468	                ON s.timetable_slot_id = ts.id
+2026-06-25T12:44:45.1427022Z 469	               AND s.started_at::date = :today
+2026-06-25T12:44:45.1427595Z 470	            WHERE {where_clause}
+2026-06-25T12:44:45.1428125Z 471	              AND s.id IS NULL
+2026-06-25T12:44:45.1428846Z 472	        """),
+2026-06-25T12:44:45.1429368Z 473	        params,
+2026-06-25T12:44:45.1429745Z 
+2026-06-25T12:44:45.1430036Z --------------------------------------------------
+2026-06-25T12:44:45.1430977Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1431933Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1432580Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1433521Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1434421Z    Location: services/api/app/timetable.py:516:13
+2026-06-25T12:44:45.1435030Z 515	    total_result = await db.execute(
+2026-06-25T12:44:45.1435594Z 516	        text(f"""
+2026-06-25T12:44:45.1436111Z 517	            SELECT COUNT(*) FROM timetable_slots ts
+2026-06-25T12:44:45.1436756Z 518	            WHERE {where_clause}
+2026-06-25T12:44:45.1437279Z 519	        """),
+2026-06-25T12:44:45.1437721Z 520	        params,
+2026-06-25T12:44:45.1438056Z 
+2026-06-25T12:44:45.1438766Z --------------------------------------------------
+2026-06-25T12:44:45.1439781Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1440780Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1441477Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1442464Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1443635Z    Location: services/api/app/timetable_v2.py:465:13
+2026-06-25T12:44:45.1444296Z 464	    holidays_result = await db.execute(
+2026-06-25T12:44:45.1444884Z 465	        text(f"""
+2026-06-25T12:44:45.1445419Z 466	            SELECT holiday_date, name FROM holidays
+2026-06-25T12:44:45.1446108Z 467	            WHERE {" AND ".join(holiday_conditions)}
+2026-06-25T12:44:45.1446707Z 468	        """),
+2026-06-25T12:44:45.1447235Z 469	        holiday_params,
+2026-06-25T12:44:45.1447601Z 
+2026-06-25T12:44:45.1447904Z --------------------------------------------------
+2026-06-25T12:44:45.1449083Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1450031Z    Severity: Medium   Confidence: Low
+2026-06-25T12:44:45.1450710Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1451693Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1452678Z    Location: services/api/app/timetable_v2.py:509:17
+2026-06-25T12:44:45.1453332Z 508	        slots_result = await db.execute(
+2026-06-25T12:44:45.1453909Z 509	            text(f"""
+2026-06-25T12:44:45.1454541Z 510	                SELECT ts.id, ts.subject_code, ts.subject_name, ts.room_id,
+2026-06-25T12:44:45.1455386Z 511	                       ts.start_time, ts.end_time, ts.department, ts.year,
+2026-06-25T12:44:45.1456182Z 512	                       ts.section, ts.faculty_name, ts.subject_id,
+2026-06-25T12:44:45.1456944Z 513	                       ts.faculty_id, ts.room_id_fk, ts.department_id,
+2026-06-25T12:44:45.1457684Z 514	                       ts.session_type, ts.campus_id
+2026-06-25T12:44:45.1458320Z 515	                FROM timetable_slots ts
+2026-06-25T12:44:45.1459130Z 516	                WHERE {" AND ".join(slot_conditions)}
+2026-06-25T12:44:45.1459801Z 517	            """),
+2026-06-25T12:44:45.1460291Z 518	            slot_params,
+2026-06-25T12:44:45.1460664Z 
+2026-06-25T12:44:45.1460969Z --------------------------------------------------
+2026-06-25T12:44:45.1461660Z >> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+2026-06-25T12:44:45.1462337Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1463031Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1463974Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+2026-06-25T12:44:45.1464828Z    Location: src/edge_metrics.py:285:12
+2026-06-25T12:44:45.1465386Z 284	                )
+2026-06-25T12:44:45.1465863Z 285	            except Exception:
+2026-06-25T12:44:45.1466469Z 286	                # Must never crash pipeline if Redis is down.
+2026-06-25T12:44:45.1467109Z 287	                pass
+2026-06-25T12:44:45.1467583Z 288	            time.sleep(30)
+2026-06-25T12:44:45.1467963Z 
+2026-06-25T12:44:45.1468264Z --------------------------------------------------
+2026-06-25T12:44:45.1469138Z >> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+2026-06-25T12:44:45.1469802Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1470503Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1471484Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+2026-06-25T12:44:45.1472358Z    Location: src/edge_metrics.py:308:8
+2026-06-25T12:44:45.1472938Z 307	                        break
+2026-06-25T12:44:45.1473479Z 308	        except Exception:
+2026-06-25T12:44:45.1474013Z 309	            pass
+2026-06-25T12:44:45.1474804Z 310	        time.sleep(5)
+2026-06-25T12:44:45.1475191Z 
+2026-06-25T12:44:45.1475505Z --------------------------------------------------
+2026-06-25T12:44:45.1476244Z >> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+2026-06-25T12:44:45.1476962Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1477668Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1478991Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+2026-06-25T12:44:45.1479881Z    Location: src/event_sender.py:152:16
+2026-06-25T12:44:45.1480496Z 151	                    self._db_conn.close()
+2026-06-25T12:44:45.1481106Z 152	                except Exception:
+2026-06-25T12:44:45.1481674Z 153	                    pass
+2026-06-25T12:44:45.1482216Z 154	                self._db_conn = None
+2026-06-25T12:44:45.1482654Z 
+2026-06-25T12:44:45.1482969Z --------------------------------------------------
+2026-06-25T12:44:45.1484067Z >> Issue: [B310:blacklist] Audit url open for permitted schemes. Allowing use of file:/ or custom schemes is often unexpected.
+2026-06-25T12:44:45.1485300Z    Severity: Medium   Confidence: High
+2026-06-25T12:44:45.1486201Z    CWE: CWE-22 (https://cwe.mitre.org/data/definitions/22.html)
+2026-06-25T12:44:45.1487410Z    More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b310-urllib-urlopen
+2026-06-25T12:44:45.1489217Z    Location: src/event_sender.py:226:17
+2026-06-25T12:44:45.1490021Z 225	            ctx = self._ssl_ctx
+2026-06-25T12:44:45.1491038Z 226	            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+2026-06-25T12:44:45.1492080Z 227	                return resp.status < 400
+2026-06-25T12:44:45.1492586Z 
+2026-06-25T12:44:45.1493032Z --------------------------------------------------
+2026-06-25T12:44:45.1494215Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1495434Z    Severity: Medium   Confidence: Medium
+2026-06-25T12:44:45.1496363Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1497430Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1498688Z    Location: src/event_sender.py:348:28
+2026-06-25T12:44:45.1499587Z 347	                        con.execute(  # nosec B608
+2026-06-25T12:44:45.1500567Z 348	                            f"DELETE FROM pending_events WHERE id IN ({placeholders})", sent_ids
+2026-06-25T12:44:45.1501612Z 349	                        )
+2026-06-25T12:44:45.1502077Z 
+2026-06-25T12:44:45.1502420Z --------------------------------------------------
+2026-06-25T12:44:45.1503689Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1504904Z    Severity: Medium   Confidence: Medium
+2026-06-25T12:44:45.1523206Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1524310Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1525289Z    Location: src/event_sender.py:354:28
+2026-06-25T12:44:45.1526045Z 353	                        con.execute(  # nosec B608
+2026-06-25T12:44:45.1526882Z 354	                            f"INSERT INTO dead_events (payload, created, failed_at) "
+2026-06-25T12:44:45.1527900Z 355	                            f"SELECT payload, created, ? FROM pending_events WHERE id IN ({ph_d})",
+2026-06-25T12:44:45.1529189Z 356	                            [time.time(), *dead_ids],
+2026-06-25T12:44:45.1529694Z 
+2026-06-25T12:44:45.1530027Z --------------------------------------------------
+2026-06-25T12:44:45.1531061Z >> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.
+2026-06-25T12:44:45.1532109Z    Severity: Medium   Confidence: Medium
+2026-06-25T12:44:45.1532838Z    CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)
+2026-06-25T12:44:45.1534161Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html
+2026-06-25T12:44:45.1535118Z    Location: src/event_sender.py:367:28
+2026-06-25T12:44:45.1535750Z 366	                        con.execute(  # nosec B608
+2026-06-25T12:44:45.1536591Z 367	                            f"UPDATE pending_events SET retries = retries + 1 WHERE id IN ({ph_r})",
+2026-06-25T12:44:45.1537681Z 368	                            remaining_ids,
+2026-06-25T12:44:45.1538131Z 
+2026-06-25T12:44:45.1538683Z --------------------------------------------------
+2026-06-25T12:44:45.1539718Z >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+2026-06-25T12:44:45.1540715Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1541378Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1542264Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+2026-06-25T12:44:45.1543118Z    Location: src/face_align.py:68:4
+2026-06-25T12:44:45.1543672Z 67	    """
+2026-06-25T12:44:45.1544189Z 68	    assert src.shape == (5, 2) and dst.shape == (5, 2)
+2026-06-25T12:44:45.1544828Z 69	
+2026-06-25T12:44:45.1545125Z 
+2026-06-25T12:44:45.1545437Z --------------------------------------------------
+2026-06-25T12:44:45.1546517Z >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+2026-06-25T12:44:45.1547598Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1548316Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1549469Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+2026-06-25T12:44:45.1550327Z    Location: src/faiss_search.py:606:8
+2026-06-25T12:44:45.1550891Z 605	        """
+2026-06-25T12:44:45.1551508Z 606	        assert len(embeddings) == len(student_ids) == len(student_names)
+2026-06-25T12:44:45.1552276Z 607	        dim = embeddings.shape[1]
+2026-06-25T12:44:45.1552717Z 
+2026-06-25T12:44:45.1553019Z --------------------------------------------------
+2026-06-25T12:44:45.1554109Z >> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+2026-06-25T12:44:45.1555188Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1555900Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1556862Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+2026-06-25T12:44:45.1557740Z    Location: src/main_pipeline.py:352:16
+2026-06-25T12:44:45.1558674Z 351	                # Issue #1 defensive check: ensure alignment prior to zipping
+2026-06-25T12:44:45.1559568Z 352	                assert len(candidate_tracks) == len(batch_results), (
+2026-06-25T12:44:45.1560367Z 353	                    "Track and batch result lengths diverged"
+2026-06-25T12:44:45.1561032Z 354	                )
+2026-06-25T12:44:45.1561500Z 355	
+2026-06-25T12:44:45.1561820Z 
+2026-06-25T12:44:45.1562128Z --------------------------------------------------
+2026-06-25T12:44:45.1563212Z >> Issue: [B310:blacklist] Audit url open for permitted schemes. Allowing use of file:/ or custom schemes is often unexpected.
+2026-06-25T12:44:45.1564318Z    Severity: Medium   Confidence: High
+2026-06-25T12:44:45.1565014Z    CWE: CWE-22 (https://cwe.mitre.org/data/definitions/22.html)
+2026-06-25T12:44:45.1566072Z    More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b310-urllib-urlopen
+2026-06-25T12:44:45.1567068Z    Location: src/sync_client.py:120:17
+2026-06-25T12:44:45.1567776Z 119	            req = urllib.request.Request(key_url, headers=self._headers())
+2026-06-25T12:44:45.1568793Z 120	            with urllib.request.urlopen(req, timeout=10) as resp:
+2026-06-25T12:44:45.1569524Z 121	                payload = json.loads(resp.read())
+2026-06-25T12:44:45.1570000Z 
+2026-06-25T12:44:45.1570299Z --------------------------------------------------
+2026-06-25T12:44:45.1571236Z >> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+2026-06-25T12:44:45.1572005Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1572711Z    CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+2026-06-25T12:44:45.1573618Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b110_try_except_pass.html
+2026-06-25T12:44:45.1574431Z    Location: src/sync_client.py:135:12
+2026-06-25T12:44:45.1575189Z 134	                os.chmod(key_path, 0o400)
+2026-06-25T12:44:45.1575752Z 135	            except Exception:
+2026-06-25T12:44:45.1576272Z 136	                pass
+2026-06-25T12:44:45.1576775Z 137	
+2026-06-25T12:44:45.1577091Z 
+2026-06-25T12:44:45.1577413Z --------------------------------------------------
+2026-06-25T12:44:45.1578735Z >> Issue: [B310:blacklist] Audit url open for permitted schemes. Allowing use of file:/ or custom schemes is often unexpected.
+2026-06-25T12:44:45.1579886Z    Severity: Medium   Confidence: High
+2026-06-25T12:44:45.1580619Z    CWE: CWE-22 (https://cwe.mitre.org/data/definitions/22.html)
+2026-06-25T12:44:45.1581737Z    More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b310-urllib-urlopen
+2026-06-25T12:44:45.1582928Z    Location: src/sync_client.py:156:21
+2026-06-25T12:44:45.1583917Z 155	                req = urllib.request.Request(full_url, headers=self._headers())
+2026-06-25T12:44:45.1585074Z 156	                with urllib.request.urlopen(req, timeout=10) as resp:
+2026-06-25T12:44:45.1585983Z 157	                    data = json.loads(resp.read())
+2026-06-25T12:44:45.1586473Z 
+2026-06-25T12:44:45.1586777Z --------------------------------------------------
+2026-06-25T12:44:45.1587730Z >> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+2026-06-25T12:44:45.1588863Z    Severity: Low   Confidence: High
+2026-06-25T12:44:45.1589510Z    CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+2026-06-25T12:44:45.1590454Z    More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b311-random
+2026-06-25T12:44:45.1591353Z    Location: src/sync_client.py:177:17
+2026-06-25T12:44:45.1591896Z 176	
+2026-06-25T12:44:45.1592340Z 177	        jitter = random.uniform(0, 90)
+2026-06-25T12:44:45.1593049Z 178	        logger.info("FAISS sync startup jitter: sleeping %.1fs", jitter)
+2026-06-25T12:44:45.1593636Z 
+2026-06-25T12:44:45.1593955Z --------------------------------------------------
+2026-06-25T12:44:45.1595081Z >> Issue: [B310:blacklist] Audit url open for permitted schemes. Allowing use of file:/ or custom schemes is often unexpected.
+2026-06-25T12:44:45.1596208Z    Severity: Medium   Confidence: High
+2026-06-25T12:44:45.1596939Z    CWE: CWE-22 (https://cwe.mitre.org/data/definitions/22.html)
+2026-06-25T12:44:45.1598038Z    More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b310-urllib-urlopen
+2026-06-25T12:44:45.1599294Z    Location: src/sync_client.py:207:29
+2026-06-25T12:44:45.1600150Z 206	                        req_cs = urllib.request.Request(checksum_url, headers=self._headers())
+2026-06-25T12:44:45.1601200Z 207	                        with urllib.request.urlopen(req_cs, timeout=10) as resp_cs:
+2026-06-25T12:44:45.1602155Z 208	                            remote_checksum = resp_cs.read().decode("utf-8").strip()
+2026-06-25T12:44:45.1602799Z 
+2026-06-25T12:44:45.1603119Z --------------------------------------------------
+2026-06-25T12:44:45.1604245Z >> Issue: [B310:blacklist] Audit url open for permitted schemes. Allowing use of file:/ or custom schemes is often unexpected.
+2026-06-25T12:44:45.1605378Z    Severity: Medium   Confidence: High
+2026-06-25T12:44:45.1606106Z    CWE: CWE-22 (https://cwe.mitre.org/data/definitions/22.html)
+2026-06-25T12:44:45.1607203Z    More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b310-urllib-urlopen
+2026-06-25T12:44:45.1608211Z    Location: src/sync_client.py:223:21
+2026-06-25T12:44:45.1608973Z 222	                )
+2026-06-25T12:44:45.1609831Z 223	                with urllib.request.urlopen(req, timeout=30) as resp:
+2026-06-25T12:44:45.1610624Z 224	                    index_bytes = resp.read()
+2026-06-25T12:44:45.1611113Z 
+2026-06-25T12:44:45.1611435Z --------------------------------------------------
+2026-06-25T12:44:45.1612550Z >> Issue: [B310:blacklist] Audit url open for permitted schemes. Allowing use of file:/ or custom schemes is often unexpected.
+2026-06-25T12:44:45.1613841Z    Severity: Medium   Confidence: High
+2026-06-25T12:44:45.1614513Z    CWE: CWE-22 (https://cwe.mitre.org/data/definitions/22.html)
+2026-06-25T12:44:45.1615554Z    More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b310-urllib-urlopen
+2026-06-25T12:44:45.1616487Z    Location: src/sync_client.py:253:21
+2026-06-25T12:44:45.1617212Z 252	                req2 = urllib.request.Request(map_url, headers=self._headers())
+2026-06-25T12:44:45.1618072Z 253	                with urllib.request.urlopen(req2, timeout=10) as resp2:
+2026-06-25T12:44:45.1618966Z 254	                    map_data = resp2.read()
+2026-06-25T12:44:45.1619390Z 
+2026-06-25T12:44:45.1619678Z --------------------------------------------------
+2026-06-25T12:44:45.1620622Z >> Issue: [B310:blacklist] Audit url open for permitted schemes. Allowing use of file:/ or custom schemes is often unexpected.
+2026-06-25T12:44:45.1621581Z    Severity: Medium   Confidence: High
+2026-06-25T12:44:45.1622210Z    CWE: CWE-22 (https://cwe.mitre.org/data/definitions/22.html)
+2026-06-25T12:44:45.1623122Z    More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b310-urllib-urlopen
+2026-06-25T12:44:45.1623950Z    Location: src/sync_client.py:412:13
+2026-06-25T12:44:45.1624438Z 411	        )
+2026-06-25T12:44:45.1624943Z 412	        with urllib.request.urlopen(req, timeout=30) as resp:
+2026-06-25T12:44:45.1625560Z 413	            index_bytes = resp.read()
+2026-06-25T12:44:45.1625956Z 
+2026-06-25T12:44:45.1626226Z --------------------------------------------------
+2026-06-25T12:44:45.1627165Z >> Issue: [B310:blacklist] Audit url open for permitted schemes. Allowing use of file:/ or custom schemes is often unexpected.
+2026-06-25T12:44:45.1628272Z    Severity: Medium   Confidence: High
+2026-06-25T12:44:45.1629198Z    CWE: CWE-22 (https://cwe.mitre.org/data/definitions/22.html)
+2026-06-25T12:44:45.1630318Z    More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b310-urllib-urlopen
+2026-06-25T12:44:45.1631376Z    Location: src/sync_client.py:435:13
+2026-06-25T12:44:45.1632174Z 434	        req2 = urllib.request.Request(map_url, headers=self._headers())
+2026-06-25T12:44:45.1633113Z 435	        with urllib.request.urlopen(req2, timeout=10) as resp2:
+2026-06-25T12:44:45.1633885Z 436	            map_data = resp2.read()
+2026-06-25T12:44:45.1634351Z 
+2026-06-25T12:44:45.1634678Z --------------------------------------------------
+2026-06-25T12:44:45.1635829Z >> Issue: [B615:huggingface_unsafe_download] Unsafe Hugging Face Hub download without revision pinning in from_pretrained()
+2026-06-25T12:44:45.1636991Z    Severity: Medium   Confidence: High
+2026-06-25T12:44:45.1637743Z    CWE: CWE-494 (https://cwe.mitre.org/data/definitions/494.html)
+2026-06-25T12:44:45.1639086Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b615_huggingface_unsafe_download.html
+2026-06-25T12:44:45.1640103Z    Location: src/vlm_reviewer.py:113:20
+2026-06-25T12:44:45.1640937Z 112	        logger.info("VLMReviewer: loading InternVL2-2B from %s ...", model_dir)
+2026-06-25T12:44:45.1641882Z 113	        tokenizer = AutoTokenizer.from_pretrained(
+2026-06-25T12:44:45.1642559Z 114	            model_dir,
+2026-06-25T12:44:45.1643109Z 115	            trust_remote_code=True,
+2026-06-25T12:44:45.1643722Z 116	            use_fast=False,
+2026-06-25T12:44:45.1644275Z 117	        )
+2026-06-25T12:44:45.1644799Z 118	        model = AutoModel.from_pretrained(
+2026-06-25T12:44:45.1645300Z 
+2026-06-25T12:44:45.1645630Z --------------------------------------------------
+2026-06-25T12:44:45.1646783Z >> Issue: [B615:huggingface_unsafe_download] Unsafe Hugging Face Hub download without revision pinning in from_pretrained()
+2026-06-25T12:44:45.1648157Z    Severity: Medium   Confidence: High
+2026-06-25T12:44:45.1649126Z    CWE: CWE-494 (https://cwe.mitre.org/data/definitions/494.html)
+2026-06-25T12:44:45.1650237Z    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b615_huggingface_unsafe_download.html
+2026-06-25T12:44:45.1651438Z    Location: src/vlm_reviewer.py:118:16
+2026-06-25T12:44:45.1652048Z 117	        )
+2026-06-25T12:44:45.1652573Z 118	        model = AutoModel.from_pretrained(
+2026-06-25T12:44:45.1653224Z 119	            model_dir,
+2026-06-25T12:44:45.1653779Z 120	            trust_remote_code=True,
+2026-06-25T12:44:45.1654402Z 121	            torch_dtype="auto",
+2026-06-25T12:44:45.1654993Z 122	            low_cpu_mem_usage=True,
+2026-06-25T12:44:45.1655712Z 123	            load_in_4bit=True,  # BNB INT4, requires bitsandbytes
+2026-06-25T12:44:45.1656434Z 124	        )
+2026-06-25T12:44:45.1656894Z 125	        model.eval()
+2026-06-25T12:44:45.1657265Z 
+2026-06-25T12:44:45.1657582Z --------------------------------------------------
+2026-06-25T12:44:45.1658065Z 
+2026-06-25T12:44:45.1658515Z Code scanned:
+2026-06-25T12:44:45.1659023Z 	Total lines of code: 18029
+2026-06-25T12:44:45.1659574Z 	Total lines skipped (#nosec): 0
+2026-06-25T12:44:45.1660434Z 	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 1
+2026-06-25T12:44:45.1661228Z 
+2026-06-25T12:44:45.1661495Z Run metrics:
+2026-06-25T12:44:45.1661983Z 	Total issues (by severity):
+2026-06-25T12:44:45.1662535Z 		Undefined: 0
+2026-06-25T12:44:45.1662984Z 		Low: 17
+2026-06-25T12:44:45.1663422Z 		Medium: 37
+2026-06-25T12:44:45.1663875Z 		High: 0
+2026-06-25T12:44:45.1664328Z 	Total issues (by confidence):
+2026-06-25T12:44:45.1664839Z 		Undefined: 0
+2026-06-25T12:44:45.1665293Z 		Low: 24
+2026-06-25T12:44:45.1665814Z 		Medium: 5
+2026-06-25T12:44:45.1666260Z 		High: 25
+2026-06-25T12:44:45.1666760Z Files skipped (0):
+2026-06-25T12:44:45.1718242Z ##[error]Process completed with exit code 1.

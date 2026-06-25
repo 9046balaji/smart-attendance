@@ -4,7 +4,13 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
-from .models import AttendanceEvent, AttendanceStatus, ODRequest, ODStatus, SessionRecord
+from .models import (
+    AttendanceEvent,
+    AttendanceStatus,
+    ODRequest,
+    ODStatus,
+    SessionRecord,
+)
 
 VALID_OD_REASONS = [
     "sports",
@@ -32,7 +38,9 @@ def create_od_request(
         reason_lower.startswith(v) for v in VALID_OD_REASONS
     )
     if not valid:
-        raise ValueError(f"Invalid OD reason: {reason}. Must be one of: {VALID_OD_REASONS}")
+        raise ValueError(
+            f"Invalid OD reason: {reason}. Must be one of: {VALID_OD_REASONS}"
+        )
 
     od = ODRequest(
         student_id=student_id,
@@ -82,11 +90,7 @@ def approve_od_hod(
     db.refresh(od)
 
     # Update attendance events for the OD date
-    sessions = (
-        db.query(SessionRecord)
-        .filter(SessionRecord.date == od.date)
-        .all()
-    )
+    sessions = db.query(SessionRecord).filter(SessionRecord.date == od.date).all()
     for session in sessions:
         event = (
             db.query(AttendanceEvent)

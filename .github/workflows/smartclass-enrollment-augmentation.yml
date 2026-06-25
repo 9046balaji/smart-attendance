@@ -82,6 +82,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
+      actions: read
     defaults:
       run:
         working-directory: smartclass_enrollment_augmentation
@@ -170,6 +171,7 @@ jobs:
         uses: codecov/codecov-action@v4
         continue-on-error: true
         with:
+          token: ${{ secrets.CODECOV_TOKEN }}
           file: coverage.xml
           flags: unittests
           name: codecov-umbrella

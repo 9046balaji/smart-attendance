@@ -132,6 +132,7 @@ You manage the full infrastructure stack:
 # Agent Construction
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def create_agent():
     """Create the SmartClass Ops Agent with all tools and configuration."""
 
@@ -172,14 +173,14 @@ if __name__ == "__main__":
     # Get auth credentials from environment
     auth_user = os.environ.get("AGENT_UI_USER", "admin")
     auth_password = os.environ.get("AGENT_UI_PASSWORD")
-    
+
     if not auth_password:
         logger.warning("No AGENT_UI_PASSWORD set - agent will be unprotected!")
         auth = None
     else:
         auth = (auth_user, auth_password)
         logger.info(f"Starting ops agent with authentication for user: {auth_user}")
-    
+
     agent = create_agent()
 
     # Launch Gradio UI

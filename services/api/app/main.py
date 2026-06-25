@@ -51,7 +51,9 @@ from .timetable import session_scheduler
 logger = logging.getLogger(__name__)
 
 try:
-    Instrumentator = importlib.import_module("prometheus_fastapi_instrumentator").Instrumentator
+    Instrumentator = importlib.import_module(
+        "prometheus_fastapi_instrumentator"
+    ).Instrumentator
 except Exception:  # pragma: no cover - fallback for local envs without deps
     Instrumentator = None
 
@@ -85,7 +87,9 @@ async def lifespan(app: FastAPI):
 
         subscribe_to_faiss_updates(settings.redis_url)
     except Exception as _sub_exc:
-        logger.warning("Section FAISS subscriber start failed (non-fatal): %s", _sub_exc)
+        logger.warning(
+            "Section FAISS subscriber start failed (non-fatal): %s", _sub_exc
+        )
 
     if not settings.DISABLE_BUILTIN_WORKER:
         _consumer_task = asyncio.create_task(start_redis_consumer())
@@ -113,7 +117,9 @@ app = FastAPI(
 )
 
 if Instrumentator:
-    Instrumentator().instrument(app).expose(app, include_in_schema=False, should_gzip=True)
+    Instrumentator().instrument(app).expose(
+        app, include_in_schema=False, should_gzip=True
+    )
 
 # ── Phase 1 VFSTR routes ────────────────────────────────────────────────────
 app.include_router(phase1_router, tags=["Phase 1 — VFSTR"])

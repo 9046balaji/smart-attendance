@@ -1,0 +1,207 @@
+﻿2026-06-25T12:44:48.4459053Z ##[group]Run if [ -d tests/ ]; then
+2026-06-25T12:44:48.4459446Z [36;1mif [ -d tests/ ]; then[0m
+2026-06-25T12:44:48.4459716Z [36;1m  pytest tests/ \[0m
+2026-06-25T12:44:48.4459978Z [36;1m    --cov=pipeline \[0m
+2026-06-25T12:44:48.4460234Z [36;1m    --cov=hub \[0m
+2026-06-25T12:44:48.4460463Z [36;1m    --cov=edge \[0m
+2026-06-25T12:44:48.4460707Z [36;1m    --cov=utils \[0m
+2026-06-25T12:44:48.4460952Z [36;1m    --cov=monitoring \[0m
+2026-06-25T12:44:48.4461208Z [36;1m    --cov-report=xml \[0m
+2026-06-25T12:44:48.4461460Z [36;1m    --cov-report=html \[0m
+2026-06-25T12:44:48.4461726Z [36;1m    -v[0m
+2026-06-25T12:44:48.4461942Z [36;1melse[0m
+2026-06-25T12:44:48.4462219Z [36;1m  echo "⚠️  No tests directory found at tests/"[0m
+2026-06-25T12:44:48.4462550Z [36;1mfi[0m
+2026-06-25T12:44:48.4498726Z shell: /usr/bin/bash -e {0}
+2026-06-25T12:44:48.4499006Z env:
+2026-06-25T12:44:48.4499218Z   REGISTRY_DOCKER_HUB: docker.io
+2026-06-25T12:44:48.4499498Z   IMAGE_NAME: smartclass/eap
+2026-06-25T12:44:48.4499811Z   ACTIONS_STEP_DEBUG: true
+2026-06-25T12:44:48.4500061Z   ACTIONS_RUNNER_DEBUG: true
+2026-06-25T12:44:48.4500383Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:48.4500833Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.15/x64/lib/pkgconfig
+2026-06-25T12:44:48.4501267Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:48.4501655Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:48.4502039Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:48.4502424Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.15/x64/lib
+2026-06-25T12:44:48.4503015Z   DATABASE_URL: ***localhost:5432/eap_test
+2026-06-25T12:44:48.4503322Z ##[endgroup]
+2026-06-25T12:44:49.2453608Z ============================= test session starts ==============================
+2026-06-25T12:44:49.2455040Z platform linux -- Python 3.11.15, pytest-8.1.1, pluggy-1.6.0 -- /opt/hostedtoolcache/Python/3.11.15/x64/bin/python
+2026-06-25T12:44:49.2456294Z cachedir: .pytest_cache
+2026-06-25T12:44:49.2457257Z rootdir: /home/runner/work/smart-attendance/smart-attendance/smartclass_enrollment_augmentation
+2026-06-25T12:44:49.2458245Z configfile: pytest.ini
+2026-06-25T12:44:49.2458827Z plugins: xdist-3.8.0, cov-5.0.0
+2026-06-25T12:44:54.5817757Z collecting ... collected 154 items
+2026-06-25T12:44:54.5818578Z 
+2026-06-25T12:44:54.5861906Z tests/test_aggregator.py::TestAddStudent::test_add_single_student PASSED [  0%]
+2026-06-25T12:44:54.5909992Z tests/test_aggregator.py::TestAddStudent::test_add_multiple_students PASSED [  1%]
+2026-06-25T12:44:54.5929332Z tests/test_aggregator.py::TestAddStudent::test_rejects_empty_embeddings PASSED [  1%]
+2026-06-25T12:44:54.5946131Z tests/test_aggregator.py::TestAddStudent::test_rejects_wrong_dimension PASSED [  2%]
+2026-06-25T12:44:54.5965873Z tests/test_aggregator.py::TestStudentMap::test_map_contains_required_fields PASSED [  3%]
+2026-06-25T12:44:54.5984665Z tests/test_aggregator.py::TestStudentMap::test_student_id_preserved_as_id PASSED [  3%]
+2026-06-25T12:44:54.6015448Z tests/test_aggregator.py::TestBundleSave::test_save_creates_all_files PASSED [  4%]
+2026-06-25T12:44:54.6043210Z tests/test_aggregator.py::TestBundleSave::test_student_map_json_valid PASSED [  5%]
+2026-06-25T12:44:54.6069312Z tests/test_aggregator.py::TestBundleSave::test_manifest_has_checksums PASSED [  5%]
+2026-06-25T12:44:54.6124722Z tests/test_aggregator.py::TestBundleSave::test_faiss_index_searchable PASSED [  6%]
+2026-06-25T12:44:54.6144807Z tests/test_aggregator.py::TestBundleSave::test_single_embedding_preserved PASSED [  7%]
+2026-06-25T12:44:54.6204822Z tests/test_aggregator.py::TestBundleSave::test_final_embedding_is_normalized PASSED [  7%]
+2026-06-25T12:44:54.6242100Z tests/test_aggregator_weights.py::TestDefaultWeighting::test_single_embedding PASSED [  8%]
+2026-06-25T12:44:54.6283688Z tests/test_aggregator_weights.py::TestDefaultWeighting::test_multiple_embeddings PASSED [  9%]
+2026-06-25T12:44:54.6400754Z tests/test_aggregator_weights.py::TestDefaultWeighting::test_deterministic PASSED [  9%]
+2026-06-25T12:44:54.6443188Z tests/test_aggregator_weights.py::TestExternalWeights::test_valid_external_weights PASSED [ 10%]
+2026-06-25T12:44:54.6488992Z tests/test_aggregator_weights.py::TestExternalWeights::test_invalid_length_fallback PASSED [ 11%]
+2026-06-25T12:44:54.6528142Z tests/test_aggregator_weights.py::TestExternalWeights::test_zero_sum_fallback PASSED [ 11%]
+2026-06-25T12:44:54.6568602Z tests/test_aggregator_weights.py::TestExternalWeights::test_negative_weights_fallback PASSED [ 12%]
+2026-06-25T12:44:54.6616011Z tests/test_aggregator_weights.py::TestExternalWeights::test_none_weights_default PASSED [ 12%]
+2026-06-25T12:44:54.6655237Z tests/test_aggregator_weights.py::TestWeightDiagnostics::test_diagnostics_present PASSED [ 13%]
+2026-06-25T12:44:54.6693394Z tests/test_aggregator_weights.py::TestWeightDiagnostics::test_diagnostics_values_reasonable PASSED [ 14%]
+2026-06-25T12:44:54.6732620Z tests/test_aggregator_weights.py::TestWeightDiagnostics::test_weight_mode_recorded PASSED [ 14%]
+2026-06-25T12:44:54.6766812Z tests/test_aggregator_weights.py::TestEdgeCases::test_empty_embeddings_raises PASSED [ 15%]
+2026-06-25T12:44:54.6802157Z tests/test_aggregator_weights.py::TestEdgeCases::test_dimension_mismatch_raises PASSED [ 16%]
+2026-06-25T12:44:54.6852209Z tests/test_aggregator_weights.py::TestEdgeCases::test_multiple_students PASSED [ 16%]
+2026-06-25T12:44:54.6885110Z tests/test_bundle_migration.py::test_migrate_legacy_dict_to_envelope PASSED [ 17%]
+2026-06-25T12:44:54.6890830Z tests/test_bundle_migration.py::test_migrate_list_to_envelope PASSED     [ 18%]
+2026-06-25T12:44:54.6904760Z tests/test_bundle_migration.py::test_reject_bad_input_type PASSED        [ 18%]
+2026-06-25T12:44:54.6991245Z tests/test_config_loader.py::TestLoadConfigDefaults::test_enable_tier2_defaults_to_true PASSED [ 19%]
+2026-06-25T12:44:54.7052821Z tests/test_config_loader.py::TestLoadConfigDefaults::test_enable_tier3_defaults_to_false PASSED [ 20%]
+2026-06-25T12:44:54.7107034Z tests/test_config_loader.py::TestLoadConfigDefaults::test_random_seed_propagated PASSED [ 20%]
+2026-06-25T12:44:54.7159435Z tests/test_config_loader.py::TestLoadConfigValidation::test_threshold_below_zero_raises PASSED [ 21%]
+2026-06-25T12:44:54.7211689Z tests/test_config_loader.py::TestLoadConfigValidation::test_threshold_above_one_raises PASSED [ 22%]
+2026-06-25T12:44:54.7225577Z tests/test_config_loader.py::TestLoadConfigFileHandling::test_missing_file_raises_file_not_found PASSED [ 22%]
+2026-06-25T12:44:54.7279087Z tests/test_config_loader.py::TestLoadConfigFileHandling::test_valid_config_returns_dict PASSED [ 23%]
+2026-06-25T12:44:54.7331802Z tests/test_config_loader.py::TestNewConfigDefaults::test_restoration_defaults PASSED [ 24%]
+2026-06-25T12:44:54.7385062Z tests/test_config_loader.py::TestNewConfigDefaults::test_detector_defaults PASSED [ 24%]
+2026-06-25T12:44:54.7437403Z tests/test_config_loader.py::TestNewConfigDefaults::test_embedding_defaults PASSED [ 25%]
+2026-06-25T12:44:54.7490210Z tests/test_config_loader.py::TestNewConfigDefaults::test_aggregation_defaults PASSED [ 25%]
+2026-06-25T12:44:54.7550321Z tests/test_config_loader.py::TestNewConfigValidation::test_invalid_detector_mode_raises PASSED [ 26%]
+2026-06-25T12:44:54.7649899Z tests/test_config_loader.py::TestNewConfigValidation::test_valid_detector_modes PASSED [ 27%]
+2026-06-25T12:44:54.7710745Z tests/test_config_loader.py::TestNewConfigValidation::test_invalid_embedding_backend_raises PASSED [ 27%]
+2026-06-25T12:44:54.7849743Z tests/test_config_loader.py::TestNewConfigValidation::test_valid_embedding_backends PASSED [ 28%]
+2026-06-25T12:44:54.7910414Z tests/test_config_loader.py::TestNewConfigValidation::test_invalid_aggregation_mode_raises PASSED [ 29%]
+2026-06-25T12:44:54.8010848Z tests/test_config_loader.py::TestNewConfigValidation::test_valid_aggregation_modes PASSED [ 29%]
+2026-06-25T12:44:54.8071425Z tests/test_config_loader.py::TestNewConfigValidation::test_invalid_restoration_status_raises PASSED [ 30%]
+2026-06-25T12:44:54.8131057Z tests/test_config_loader.py::TestNewConfigValidation::test_restoration_max_sim_drop_out_of_range PASSED [ 31%]
+2026-06-25T12:44:54.8191205Z tests/test_config_loader.py::TestNewConfigValidation::test_restoration_max_sim_drop_negative PASSED [ 31%]
+2026-06-25T12:44:56.2844272Z tests/test_drift_healer.py::TestHealthyStudent::test_no_outliers_detected PASSED [ 32%]
+2026-06-25T12:44:56.2869572Z tests/test_drift_healer.py::TestHealthyStudent::test_skips_students_with_few_embeddings PASSED [ 33%]
+2026-06-25T12:44:56.2914074Z tests/test_drift_healer.py::TestDriftedStudent::test_outliers_detected_in_dry_run PASSED [ 33%]
+2026-06-25T12:44:56.2960137Z tests/test_drift_healer.py::TestDriftedStudent::test_drift_ratio_flag PASSED [ 34%]
+2026-06-25T12:44:56.3023608Z tests/test_drift_healer.py::TestConfigSensitivity::test_tighter_eps_finds_more_outliers PASSED [ 35%]
+2026-06-25T12:44:56.3085924Z tests/test_drift_healer.py::TestConfigSensitivity::test_higher_min_samples_is_stricter PASSED [ 35%]
+2026-06-25T12:44:56.3130876Z tests/test_drift_healer.py::TestReportGeneration::test_report_file_created PASSED [ 36%]
+2026-06-25T12:44:56.3189200Z tests/test_drift_healer.py::TestReportGeneration::test_multiple_students_in_report PASSED [ 37%]
+2026-06-25T12:44:56.3202024Z tests/test_edge_schema_compat.py::TestReverseMapSchemaCompat::test_schema_v1_single_idx PASSED [ 37%]
+2026-06-25T12:44:56.3215410Z tests/test_edge_schema_compat.py::TestReverseMapSchemaCompat::test_schema_v2_indices_list PASSED [ 38%]
+2026-06-25T12:44:56.3227650Z tests/test_edge_schema_compat.py::TestReverseMapSchemaCompat::test_empty_students PASSED [ 38%]
+2026-06-25T12:44:56.3244872Z tests/test_edge_schema_compat.py::TestReverseMapSchemaCompat::test_missing_students_key PASSED [ 39%]
+2026-06-25T12:44:56.3257834Z tests/test_edge_schema_compat.py::TestStudentEntrySchema::test_required_fields_present PASSED [ 40%]
+2026-06-25T12:44:56.3270534Z tests/test_edge_schema_compat.py::TestStudentEntrySchema::test_field_types PASSED [ 40%]
+2026-06-25T12:44:56.3283441Z tests/test_edge_schema_compat.py::TestStudentMapPayload::test_v1_schema_parseable PASSED [ 41%]
+2026-06-25T12:44:56.3296456Z tests/test_edge_schema_compat.py::TestStudentMapPayload::test_v2_backward_compat PASSED [ 42%]
+2026-06-25T12:44:56.3308858Z tests/test_edge_schema_compat.py::TestEdgeCompilerImports::test_compile_edge_bundle_importable PASSED [ 42%]
+2026-06-25T12:44:56.3321075Z tests/test_edge_schema_compat.py::TestEdgeCompilerImports::test_get_reverse_map_importable PASSED [ 43%]
+2026-06-25T12:44:56.3334781Z tests/test_edge_schema_compat.py::TestEdgeCompilerImports::test_compile_edge_bundles_importable PASSED [ 44%]
+2026-06-25T12:44:56.3375850Z tests/test_identity_validator.py::TestEmbeddingExtraction::test_embedding_shape PASSED [ 44%]
+2026-06-25T12:44:56.3406538Z tests/test_identity_validator.py::TestEmbeddingExtraction::test_embedding_dtype PASSED [ 45%]
+2026-06-25T12:44:56.3435471Z tests/test_identity_validator.py::TestEmbeddingExtraction::test_embedding_l2_normalized PASSED [ 46%]
+2026-06-25T12:44:56.3457739Z tests/test_identity_validator.py::TestEmbeddingExtraction::test_rejects_none_input PASSED [ 46%]
+2026-06-25T12:44:56.3479932Z tests/test_identity_validator.py::TestEmbeddingExtraction::test_rejects_wrong_shape PASSED [ 47%]
+2026-06-25T12:44:56.3501257Z tests/test_identity_validator.py::TestEmbeddingExtraction::test_rejects_wrong_dtype PASSED [ 48%]
+2026-06-25T12:44:56.3532540Z tests/test_identity_validator.py::TestValidation::test_identical_image_passes PASSED [ 48%]
+2026-06-25T12:44:56.3553035Z tests/test_identity_validator.py::TestValidation::test_threshold_boundary PASSED [ 49%]
+2026-06-25T12:44:56.3589409Z tests/test_identity_validator.py::TestValidation::test_batch_validate_separates_accepted_rejected PASSED [ 50%]
+2026-06-25T12:44:56.3621913Z tests/test_identity_validator.py::TestValidation::test_batch_validate_accepted_format PASSED [ 50%]
+2026-06-25T12:44:56.3634230Z tests/test_identity_validator_backends.py::TestBackendRegistry::test_registry_contains_mobilefacenet PASSED [ 51%]
+2026-06-25T12:44:56.3646154Z tests/test_identity_validator_backends.py::TestBackendRegistry::test_registry_contains_adaface PASSED [ 51%]
+2026-06-25T12:44:56.3657859Z tests/test_identity_validator_backends.py::TestBackendRegistry::test_registry_contains_magface PASSED [ 52%]
+2026-06-25T12:44:56.3672048Z tests/test_identity_validator_backends.py::TestBackendRegistry::test_unknown_backend_raises PASSED [ 53%]
+2026-06-25T12:44:56.3695346Z tests/test_identity_validator_backends.py::TestFutureBackendStubs::test_adaface_is_implemented PASSED [ 53%]
+2026-06-25T12:44:56.3707398Z tests/test_identity_validator_backends.py::TestFutureBackendStubs::test_adaface_backend_name_property PASSED [ 54%]
+2026-06-25T12:44:56.3720751Z tests/test_identity_validator_backends.py::TestFutureBackendStubs::test_magface_not_implemented PASSED [ 55%]
+2026-06-25T12:44:56.3732821Z tests/test_identity_validator_backends.py::TestFutureBackendStubs::test_magface_backend_name PASSED [ 55%]
+2026-06-25T12:44:56.3745588Z tests/test_identity_validator_backends.py::TestEmbeddingBackendABC::test_default_embedding_dim PASSED [ 56%]
+2026-06-25T12:44:56.3757741Z tests/test_identity_validator_backends.py::TestEmbeddingBackendABC::test_abstract_methods_required PASSED [ 57%]
+2026-06-25T12:44:56.3770470Z tests/test_identity_validator_backends.py::TestIdentityValidatorInterface::test_init_signature_has_backend_name PASSED [ 57%]
+2026-06-25T12:44:56.3782987Z tests/test_identity_validator_backends.py::TestIdentityValidatorInterface::test_init_signature_has_threshold PASSED [ 58%]
+2026-06-25T12:44:56.3795346Z tests/test_identity_validator_backends.py::TestIdentityValidatorInterface::test_batch_validate_signature PASSED [ 59%]
+2026-06-25T12:44:56.3807462Z tests/test_identity_validator_backends.py::TestIdentityValidatorInterface::test_validate_signature PASSED [ 59%]
+2026-06-25T12:44:56.3819548Z tests/test_identity_validator_backends.py::TestIdentityValidatorInterface::test_get_embedding_signature PASSED [ 60%]
+2026-06-25T12:44:56.3831106Z tests/test_identity_validator_backends.py::TestMobileFaceNetBackendInterface::test_backend_name PASSED [ 61%]
+2026-06-25T12:44:56.3843691Z tests/test_identity_validator_backends.py::TestMobileFaceNetBackendInterface::test_inherits_embedding_backend PASSED [ 61%]
+2026-06-25T12:44:56.3872223Z tests/test_integration.py::TestEdgeNodeCompatibility::test_faiss_searcher_contract PASSED [ 62%]
+2026-06-25T12:44:56.3896471Z tests/test_integration.py::TestEdgeNodeCompatibility::test_bundle_files_complete PASSED [ 62%]
+2026-06-25T12:44:56.3930578Z tests/test_integration.py::TestEdgeNodeCompatibility::test_student_map_sequential_keys PASSED [ 63%]
+2026-06-25T12:44:56.3966549Z tests/test_integration.py::TestReportGeneration::test_generates_html_file PASSED [ 64%]
+2026-06-25T12:44:56.4019984Z tests/test_integration.py::TestCSVParsing::test_parses_valid_csv PASSED  [ 64%]
+2026-06-25T12:44:56.4038341Z tests/test_integration.py::TestCSVParsing::test_rejects_missing_columns PASSED [ 65%]
+2026-06-25T12:44:56.4092082Z tests/test_p2_components.py::test_ghostfacenet_registry PASSED           [ 66%]
+2026-06-25T12:44:56.4141019Z tests/test_p2_components.py::test_ghostfacenet_backbone_inference PASSED [ 66%]
+2026-06-25T12:44:56.4192309Z tests/test_p2_components.py::test_extreme_pose_config PASSED             [ 67%]
+2026-06-25T12:44:56.4385431Z tests/test_p2_components.py::test_extreme_pose_pnp_fallback PASSED       [ 68%]
+2026-06-25T12:44:56.4570409Z tests/test_p2_components.py::test_extreme_pose_synthesizer PASSED        [ 68%]
+2026-06-25T12:44:56.4635843Z tests/test_p2_components.py::test_neural_adapter_passthrough PASSED      [ 69%]
+2026-06-25T12:44:56.4650292Z tests/test_p2_components.py::test_neural_adapter_torch_training SKIPPED  [ 70%]
+2026-06-25T12:44:56.4895483Z tests/test_p2_components.py::test_lru_subcenter_pool_stability_gating PASSED [ 70%]
+2026-06-25T12:44:56.4916558Z tests/test_p2_components.py::test_lru_eviction PASSED                    [ 71%]
+2026-06-25T12:44:56.6127300Z tests/test_tier1.py::TestTier1AugmentorBasics::test_augment_returns_10_variants PASSED [ 72%]
+2026-06-25T12:44:56.6196096Z tests/test_tier1.py::TestTier1AugmentorBasics::test_all_variants_named PASSED [ 72%]
+2026-06-25T12:44:56.6262677Z tests/test_tier1.py::TestTier1AugmentorBasics::test_all_unique_names PASSED [ 73%]
+2026-06-25T12:44:56.6329329Z tests/test_tier1.py::TestTier1AugmentorBasics::test_all_correct_shape PASSED [ 74%]
+2026-06-25T12:44:56.6397499Z tests/test_tier1.py::TestTier1AugmentorBasics::test_all_correct_dtype PASSED [ 74%]
+2026-06-25T12:44:56.6465727Z tests/test_tier1.py::TestTier1AugmentorBasics::test_all_valid_pixel_range PASSED [ 75%]
+2026-06-25T12:44:56.6540657Z tests/test_tier1.py::TestTier1SpecificTransforms::test_flip_horizontal_is_mirror PASSED [ 75%]
+2026-06-25T12:44:56.6610700Z tests/test_tier1.py::TestTier1SpecificTransforms::test_grayscale_has_equal_channels PASSED [ 76%]
+2026-06-25T12:44:56.6678147Z tests/test_tier1.py::TestTier1SpecificTransforms::test_brightness_up_is_brighter PASSED [ 77%]
+2026-06-25T12:44:56.6745217Z tests/test_tier1.py::TestTier1SpecificTransforms::test_brightness_down_is_darker PASSED [ 77%]
+2026-06-25T12:44:56.6813579Z tests/test_tier1.py::TestTier1SpecificTransforms::test_gaussian_blur_reduces_variance PASSED [ 78%]
+2026-06-25T12:44:56.6880356Z tests/test_tier1.py::TestTier1SpecificTransforms::test_noise_changes_pixels PASSED [ 79%]
+2026-06-25T12:44:56.6947164Z tests/test_tier1.py::TestTier1SpecificTransforms::test_jpeg_compress_changes_pixels PASSED [ 79%]
+2026-06-25T12:44:56.7069946Z tests/test_tier1.py::TestTier1Reproducibility::test_same_seed_same_output PASSED [ 80%]
+2026-06-25T12:44:56.7187355Z tests/test_tier1.py::TestTier1Reproducibility::test_different_seed_different_output PASSED [ 81%]
+2026-06-25T12:44:56.7204589Z tests/test_tier1.py::TestTier1InputValidation::test_rejects_none_input PASSED [ 81%]
+2026-06-25T12:44:56.7221118Z tests/test_tier1.py::TestTier1InputValidation::test_rejects_wrong_shape PASSED [ 82%]
+2026-06-25T12:44:56.7238809Z tests/test_tier1.py::TestTier1InputValidation::test_rejects_wrong_dtype PASSED [ 83%]
+2026-06-25T12:44:56.8822692Z tests/test_tier2.py::TestTier2BasicBehavior::test_augment_returns_list PASSED [ 83%]
+2026-06-25T12:44:56.9052440Z tests/test_tier2.py::TestTier2BasicBehavior::test_all_correct_shape PASSED [ 84%]
+2026-06-25T12:44:56.9264445Z tests/test_tier2.py::TestTier2BasicBehavior::test_all_correct_dtype PASSED [ 85%]
+2026-06-25T12:44:56.9492713Z tests/test_tier2.py::TestTier2BasicBehavior::test_minimum_variants_without_mediapipe PASSED [ 85%]
+2026-06-25T12:44:56.9698881Z tests/test_tier2.py::TestTier2Illumination::test_left_illumination_gradient PASSED [ 86%]
+2026-06-25T12:44:56.9905500Z tests/test_tier2.py::TestTier2Illumination::test_right_illumination_gradient PASSED [ 87%]
+2026-06-25T12:44:57.0112255Z tests/test_tier2.py::TestTier2Occlusion::test_top_occlusion_has_black_top PASSED [ 87%]
+2026-06-25T12:44:57.0323693Z tests/test_tier2.py::TestTier2Occlusion::test_left_occlusion_has_black_left PASSED [ 88%]
+2026-06-25T12:44:57.0526772Z tests/test_tier2.py::TestTier2Occlusion::test_bottom_occlusion_has_black_bottom PASSED [ 88%]
+2026-06-25T12:44:57.0739682Z tests/test_tier2.py::TestTier2Distance::test_distance_far_is_blurrier PASSED [ 89%]
+2026-06-25T12:44:57.0876153Z tests/test_tier2.py::TestTier2InputValidation::test_rejects_wrong_shape PASSED [ 90%]
+2026-06-25T12:44:57.1014955Z tests/test_tier2.py::TestTier2InputValidation::test_rejects_none_input PASSED [ 90%]
+2026-06-25T12:44:57.1304533Z tests/test_utils.py::TestConfigLoader::test_load_default_config PASSED   [ 91%]
+2026-06-25T12:44:57.1319194Z tests/test_utils.py::TestConfigLoader::test_missing_config_raises PASSED [ 92%]
+2026-06-25T12:44:57.1332510Z tests/test_utils.py::TestConfigLoader::test_deep_merge_overrides PASSED  [ 92%]
+2026-06-25T12:44:57.1353426Z tests/test_utils.py::TestConfigLoader::test_validate_rejects_bad_threshold PASSED [ 93%]
+2026-06-25T12:44:57.1369244Z tests/test_utils.py::TestConfigLoader::test_validate_rejects_zero_variants PASSED [ 94%]
+2026-06-25T12:44:57.1405180Z tests/test_utils.py::TestConfigLoader::test_custom_config_merges_with_defaults PASSED [ 94%]
+2026-06-25T12:44:57.1423230Z tests/test_utils.py::TestAuditLogger::test_writes_jsonl_format PASSED    [ 95%]
+2026-06-25T12:44:57.1442689Z tests/test_utils.py::TestAuditLogger::test_student_id_is_hashed PASSED   [ 96%]
+2026-06-25T12:44:57.1459351Z tests/test_utils.py::TestAuditLogger::test_no_pii_in_log PASSED          [ 96%]
+2026-06-25T12:44:57.1475840Z tests/test_utils.py::TestAuditLogger::test_batch_summary_has_all_fields PASSED [ 97%]
+2026-06-25T12:44:57.1489653Z tests/test_utils.py::TestCheckpointManager::test_should_checkpoint_at_interval PASSED [ 98%]
+2026-06-25T12:44:57.1513587Z tests/test_utils.py::TestCheckpointManager::test_save_and_load_roundtrip PASSED [ 98%]
+2026-06-25T12:44:57.1527839Z tests/test_utils.py::TestCheckpointManager::test_no_checkpoint_returns_none PASSED [ 99%]
+2026-06-25T12:44:59.5942197Z tests/test_utils.py::TestCheckpointManager::test_clear_checkpoint_removes_files PASSED [100%]
+2026-06-25T12:44:59.5943172Z 
+2026-06-25T12:44:59.5943701Z =============================== warnings summary ===============================
+2026-06-25T12:44:59.5945353Z ../../../../../../opt/hostedtoolcache/Python/3.11.15/x64/lib/python3.11/site-packages/faiss/loader.py:28
+2026-06-25T12:44:59.5947161Z   /opt/hostedtoolcache/Python/3.11.15/x64/lib/python3.11/site-packages/faiss/loader.py:28: DeprecationWarning: distutils Version classes are deprecated. Use packaging.version instead.
+2026-06-25T12:44:59.5948618Z     if LooseVersion(numpy.__version__) >= "1.19":
+2026-06-25T12:44:59.5949099Z 
+2026-06-25T12:44:59.5949793Z ../../../../../../opt/hostedtoolcache/Python/3.11.15/x64/lib/python3.11/site-packages/setuptools/_distutils/version.py:336
+2026-06-25T12:44:59.5951665Z   /opt/hostedtoolcache/Python/3.11.15/x64/lib/python3.11/site-packages/setuptools/_distutils/version.py:336: DeprecationWarning: distutils Version classes are deprecated. Use packaging.version instead.
+2026-06-25T12:44:59.5953118Z     other = LooseVersion(other)
+2026-06-25T12:44:59.5953511Z 
+2026-06-25T12:44:59.5954175Z -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2026-06-25T12:44:59.5954810Z 
+2026-06-25T12:44:59.5955228Z ---------- coverage: platform linux, python 3.11.15-final-0 ----------
+2026-06-25T12:44:59.5955945Z Coverage HTML written to dir htmlcov
+2026-06-25T12:44:59.5956518Z Coverage XML written to file coverage.xml
+2026-06-25T12:44:59.5956950Z 
+2026-06-25T12:44:59.5957364Z ================= 153 passed, 1 skipped, 2 warnings in 10.36s ==================

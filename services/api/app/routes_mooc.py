@@ -16,7 +16,16 @@ import logging
 import os
 from datetime import date, datetime, timezone
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,7 +66,8 @@ async def mooc_enroll(
         raise HTTPException(404, f"Student {body.student_id} not found")
 
     result = await db.execute(
-        text("""
+        text(
+            """
             INSERT INTO mooc_enrollments
                 (student_id, course_name, platform, course_code, credits,
                  enrollment_date, semester, academic_year)
@@ -65,7 +75,8 @@ async def mooc_enroll(
                 (:student_id, :course_name, :platform, :course_code, :credits,
                  :enrollment_date, :semester, :academic_year)
             RETURNING *
-        """),
+        """
+        ),
         {
             "student_id": body.student_id,
             "course_name": body.course_name,
@@ -122,7 +133,8 @@ async def mooc_complete(
             f.write(content)
 
     await db.execute(
-        text("""
+        text(
+            """
             UPDATE mooc_enrollments
             SET completion_date = :completion_date,
                 completion_status = 'completed',
@@ -130,7 +142,8 @@ async def mooc_complete(
                 verified_by = :verified_by,
                 verified_at = :verified_at
             WHERE id = :eid
-        """),
+        """
+        ),
         {
             "eid": enrollment_id,
             "completion_date": completion_date,
@@ -166,11 +179,13 @@ async def get_student_mooc(
 ):
     """Return all MOOC enrollments for a student."""
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT * FROM mooc_enrollments
             WHERE student_id = :sid
             ORDER BY enrollment_date DESC NULLS LAST, created_at DESC
-        """),
+        """
+        ),
         {"sid": student_id},
     )
     return [MOOCEnrollmentOut(**dict(r)) for r in result.mappings().all()]
@@ -190,7 +205,8 @@ async def mooc_summary_report(
     """Section-wise MOOC completion summary. R22 requires 9 elective credits via MOOC."""
     # Get students in this department/year
     students_result = await db.execute(
-        text("""
+        text(
+            """
             SELECT s.id, s.name, s.section
             FROM students s
             LEFT JOIN departments d ON s.department_id = d.id
@@ -198,7 +214,8 @@ async def mooc_summary_report(
               AND s.year = :year
               AND s.is_active = TRUE
             ORDER BY s.section, s.name
-        """),
+        """
+        ),
         {"dept": department_code, "year": year},
     )
     students = students_result.mappings().all()
@@ -207,14 +224,18 @@ async def mooc_summary_report(
     met_9_credits = 0
 
     student_ids = [s["id"] for s in students]
-    enrollments_by_student: dict[str, list[MOOCEnrollmentOut]] = {sid: [] for sid in student_ids}
+    enrollments_by_student: dict[str, list[MOOCEnrollmentOut]] = {
+        sid: [] for sid in student_ids
+    }
     if student_ids:
         all_enrollments_result = await db.execute(
-            text("""
+            text(
+                """
                 SELECT * FROM mooc_enrollments
                 WHERE student_id = ANY(:student_ids)
                 ORDER BY student_id, enrollment_date DESC NULLS LAST, created_at DESC
-            """),
+            """
+            ),
             {"student_ids": student_ids},
         )
         for r in all_enrollments_result.mappings().all():
@@ -337,7 +358,11 @@ def _generate_mooc_xlsx(data: MOOCSummaryResponse) -> bytes:
         column=1,
         value=f"Students Met 9 Credits: {data.students_met_9_credits}",
     )
-    pct = (data.students_met_9_credits / data.total_students * 100) if data.total_students else 0
+    pct = (
+        (data.students_met_9_credits / data.total_students * 100)
+        if data.total_students
+        else 0
+    )
     ws.cell(row=summary_row + 2, column=1, value=f"Completion Rate: {pct:.1f}%")
 
     _auto_width(ws)

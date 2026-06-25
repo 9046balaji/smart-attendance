@@ -39,7 +39,9 @@ def _latest_payload(db_path: Path) -> dict:
     return json.loads(row[0])
 
 
-def test_send_falls_back_to_sqlite_when_redis_and_http_fail(monkeypatch, tmp_path: Path) -> None:
+def test_send_falls_back_to_sqlite_when_redis_and_http_fail(
+    monkeypatch, tmp_path: Path
+) -> None:
     db_path = tmp_path / "offline_queue.db"
 
     monkeypatch.setattr(EventSender, "_start_retry_thread", lambda self: None)
@@ -147,13 +149,17 @@ def test_sqlite_queue_respects_max_pending(monkeypatch, tmp_path: Path) -> None:
     assert _count_pending(db_path) == 1
 
 
-def test_retry_thread_drains_queued_events_when_transport_recovers(monkeypatch, tmp_path: Path) -> None:
+def test_retry_thread_drains_queued_events_when_transport_recovers(
+    monkeypatch, tmp_path: Path
+) -> None:
     db_path = tmp_path / "offline_queue.db"
 
     # Use a mutable dict to control success dynamically and avoid race conditions.
     transport_success = {"value": False}
 
-    monkeypatch.setattr(EventSender, "_try_redis", lambda self, payload: transport_success["value"])
+    monkeypatch.setattr(
+        EventSender, "_try_redis", lambda self, payload: transport_success["value"]
+    )
     monkeypatch.setattr(EventSender, "_try_http", lambda self, payload: False)
 
     sender = EventSender(

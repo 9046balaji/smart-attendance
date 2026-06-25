@@ -12,7 +12,9 @@ from ..runtime import get_redis
 
 router = APIRouter(tags=["System Ops"])
 
-PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+PROJECT_ROOT = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "..")
+)
 DATA_DIR = os.path.join(PROJECT_ROOT, "data")
 
 
@@ -26,7 +28,9 @@ def _get_master_key_hex() -> str:
     key_hex = os.getenv("FAISS_MASTER_KEY", "")
     if key_hex:
         if len(key_hex) != 64:
-            raise HTTPException(500, "Invalid FAISS_MASTER_KEY length; expected 64 hex chars")
+            raise HTTPException(
+                500, "Invalid FAISS_MASTER_KEY length; expected 64 hex chars"
+            )
         try:
             bytes.fromhex(key_hex)
         except ValueError as exc:
@@ -59,7 +63,12 @@ def _stream_file(path: str) -> StreamingResponse:
 @router.get("/api/v1/health")
 async def health_detailed(current_user=Depends(require_role("superadmin", "admin"))):
     """Detailed health check — returns DB, Redis, and edge node status."""
-    result = {"status": "ok", "db": "disconnected", "redis": "disconnected", "edge_nodes": []}
+    result = {
+        "status": "ok",
+        "db": "disconnected",
+        "redis": "disconnected",
+        "edge_nodes": [],
+    }
 
     try:
         async with async_session_factory() as db:
@@ -114,7 +123,9 @@ async def attendance_rates(
     """Return attendance rate percentages for today, this week, and this month."""
     today_start = datetime.combine(date.today(), time.min)
     tomorrow = datetime.combine(date.today() + timedelta(days=1), time.min)
-    week_start = datetime.combine(date.today() - timedelta(days=date.today().weekday()), time.min)
+    week_start = datetime.combine(
+        date.today() - timedelta(days=date.today().weekday()), time.min
+    )
     month_start = datetime.combine(date.today().replace(day=1), time.min)
 
     async def _rate(start, end):
@@ -155,7 +166,9 @@ async def stats_overview(
     tomorrow = datetime.combine(date.today() + timedelta(days=1), time.min)
 
     r1 = await db.execute(
-        text("SELECT COUNT(*) FROM sessions WHERE started_at::date = :today AND ended_at IS NULL"),
+        text(
+            "SELECT COUNT(*) FROM sessions WHERE started_at::date = :today AND ended_at IS NULL"
+        ),
         {"today": date.today()},
     )
     active_sessions = r1.scalar() or 0
@@ -172,7 +185,9 @@ async def stats_overview(
     total_students = r3.scalar() or 0
 
     r4 = await db.execute(
-        text("SELECT COUNT(*) FROM edge_nodes WHERE last_seen >= NOW() - INTERVAL '5 minutes'")
+        text(
+            "SELECT COUNT(*) FROM edge_nodes WHERE last_seen >= NOW() - INTERVAL '5 minutes'"
+        )
     )
     devices_online = r4.scalar() or 0
 

@@ -387,7 +387,9 @@ async def compliance_eligibility(
     rows = []
     for r in result.mappings().all():
         pct = float(r["percentage"] or 0)
-        eligibility = "eligible" if pct >= 75 else ("conditional" if pct >= 65 else "barred")
+        eligibility = (
+            "eligible" if pct >= 75 else ("conditional" if pct >= 65 else "barred")
+        )
         rows.append(
             {
                 "student_id": r["student_id"],
@@ -555,7 +557,9 @@ async def delete_guardian(
     db: AsyncSession = Depends(get_db),
 ):
     await db.execute(
-        text("DELETE FROM guardians WHERE id = :guardian_id AND student_id = :student_id"),
+        text(
+            "DELETE FROM guardians WHERE id = :guardian_id AND student_id = :student_id"
+        ),
         {"guardian_id": guardian_id, "student_id": student_id},
     )
     await db.commit()
@@ -654,7 +658,9 @@ async def mooc_import(
             values = ["" if v is None else str(v).strip() for v in record]
             rows.append(dict(zip(header, values, strict=False)))
     else:
-        raise HTTPException(status_code=422, detail="Only .csv, .xls, .xlsx files are supported")
+        raise HTTPException(
+            status_code=422, detail="Only .csv, .xls, .xlsx files are supported"
+        )
 
     imported = 0
     for row in rows:
@@ -672,12 +678,12 @@ async def mooc_import(
         completion_status = (
             "completed"
             if status_raw == "completed"
-            else "failed"
-            if status_raw == "dropped"
-            else "enrolled"
+            else "failed" if status_raw == "dropped" else "enrolled"
         )
         credits = (
-            int(float(row.get("credits") or 0)) if str(row.get("credits") or "").strip() else 0
+            int(float(row.get("credits") or 0))
+            if str(row.get("credits") or "").strip()
+            else 0
         )
 
         await db.execute(

@@ -32,11 +32,13 @@ async def create_holiday(
 
     # Check if sessions exist for this date + campus
     sessions_result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, class_id, subject FROM sessions
             WHERE session_date = :hd
               AND (campus_id = :cid OR campus_id IS NULL)
-        """),
+        """
+        ),
         {"hd": holiday_date, "cid": campus_id},
     )
     existing_sessions = sessions_result.mappings().all()
@@ -48,7 +50,9 @@ async def create_holiday(
                     text("UPDATE sessions SET status = 'cancelled' WHERE id = :sid"),
                     {"sid": sess["id"]},
                 )
-            warnings.append(f"{len(existing_sessions)} session(s) cancelled for {holiday_date}")
+            warnings.append(
+                f"{len(existing_sessions)} session(s) cancelled for {holiday_date}"
+            )
         else:
             warnings.append(
                 f"{len(existing_sessions)} session(s) exist for {holiday_date}. "
@@ -56,13 +60,15 @@ async def create_holiday(
             )
 
     result = await db.execute(
-        text("""
+        text(
+            """
             INSERT INTO holidays (campus_id, holiday_date, name, type)
             VALUES (:cid, :hd, :name, :type)
             ON CONFLICT (campus_id, holiday_date) DO UPDATE SET
                 name = EXCLUDED.name, type = EXCLUDED.type
             RETURNING id, campus_id, holiday_date, name, type, created_at
-        """),
+        """
+        ),
         {"cid": campus_id, "hd": holiday_date, "name": name, "type": holiday_type},
     )
     row = result.mappings().first()
@@ -119,7 +125,9 @@ async def import_holidays_bulk(
                     holiday_date = datetime.strptime(holiday_date, "%Y-%m-%d").date()
                 except ValueError:
                     try:
-                        holiday_date = datetime.strptime(holiday_date, "%d/%m/%Y").date()
+                        holiday_date = datetime.strptime(
+                            holiday_date, "%d/%m/%Y"
+                        ).date()
                     except ValueError:
                         errors.append(
                             {
@@ -145,13 +153,20 @@ async def import_holidays_bulk(
                 continue
 
             await db.execute(
-                text("""
+                text(
+                    """
                     INSERT INTO holidays (campus_id, holiday_date, name, type)
                     VALUES (:cid, :hd, :name, :type)
                     ON CONFLICT (campus_id, holiday_date) DO UPDATE SET
                         name = EXCLUDED.name, type = EXCLUDED.type
-                """),
-                {"cid": campus_id, "hd": holiday_date, "name": name, "type": holiday_type},
+                """
+                ),
+                {
+                    "cid": campus_id,
+                    "hd": holiday_date,
+                    "name": name,
+                    "type": holiday_type,
+                },
             )
             created += 1
 
@@ -234,12 +249,14 @@ async def list_holidays(
 
     where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
     result = await db.execute(
-        text(f"""
+        text(
+            f"""
             SELECT id, campus_id, holiday_date, name, type, created_at
             FROM holidays
             {where}
             ORDER BY holiday_date
-        """),
+        """
+        ),
         params,
     )
     return [dict(r) for r in result.mappings().all()]

@@ -1,0 +1,27 @@
+﻿2026-06-25T12:44:03.0703603Z Node 20 is being deprecated. This workflow is running with Node 24 by default. If you need to temporarily use Node 20, you can set the ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true environment variable. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+2026-06-25T12:44:03.0704658Z ##[group]Run actions/setup-node@v4
+2026-06-25T12:44:03.0704891Z with:
+2026-06-25T12:44:03.0705058Z   node-version: 20
+2026-06-25T12:44:03.0705282Z   always-auth: false
+2026-06-25T12:44:03.0705467Z   check-latest: false
+2026-06-25T12:44:03.0708342Z   token: ***
+2026-06-25T12:44:03.0708518Z env:
+2026-06-25T12:44:03.0708735Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:03.0709084Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.15/x64/lib/pkgconfig
+2026-06-25T12:44:03.0709427Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:03.0709745Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:03.0710103Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:03.0710401Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.15/x64/lib
+2026-06-25T12:44:03.0710677Z ##[endgroup]
+2026-06-25T12:44:03.2725539Z Attempting to download 20...
+2026-06-25T12:44:03.2872210Z (node:2002) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-06-25T12:44:03.2885339Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-06-25T12:44:04.0206631Z Acquiring 20.20.2 - x64 from https://github.com/actions/node-versions/releases/download/20.20.2-23521894959/node-20.20.2-linux-x64.tar.gz
+2026-06-25T12:44:04.4774002Z Extracting ...
+2026-06-25T12:44:04.4954019Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/dbbd9c60-545a-4dbf-bddb-c64cd8b21611 -f /home/runner/work/_temp/c2156b31-ac77-467a-b5c6-39a417a0769f
+2026-06-25T12:44:05.5597556Z Adding to the cache ...
+2026-06-25T12:44:10.4353102Z ##[group]Environment details
+2026-06-25T12:44:10.6953317Z node: v20.20.2
+2026-06-25T12:44:10.6954100Z npm: 10.8.2
+2026-06-25T12:44:10.6954614Z yarn: 1.22.22
+2026-06-25T12:44:10.6964387Z ##[endgroup]

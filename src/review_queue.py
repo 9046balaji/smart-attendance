@@ -64,7 +64,10 @@ class ReviewQueue:
     """
 
     def __init__(
-        self, log_dir: str = "logs", similarity_low: float = 0.40, similarity_high: float = 0.55
+        self,
+        log_dir: str = "logs",
+        similarity_low: float = 0.40,
+        similarity_high: float = 0.55,
     ):
         self._log_dir = Path(log_dir)
         self._crops_dir = self._log_dir / "review_crops"
@@ -104,7 +107,9 @@ class ReviewQueue:
                 acc = sdir / "accepted"
                 if acc.exists():
                     imgs = sorted(
-                        p for p in acc.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"}
+                        p
+                        for p in acc.iterdir()
+                        if p.suffix.lower() in {".jpg", ".jpeg", ".png"}
                     )
                     if imgs:
                         return str(imgs[0])
@@ -185,7 +190,9 @@ class ReviewQueue:
                     ReviewCandidate(
                         student_id=c.get("student_id", c.get("id", "")),
                         student_name=c.get("student_name", c.get("name", "")),
-                        similarity=float(c.get("similarity", c.get("cosine_similarity", 0.0))),
+                        similarity=float(
+                            c.get("similarity", c.get("cosine_similarity", 0.0))
+                        ),
                         rank=i + 1,
                     )
                 )

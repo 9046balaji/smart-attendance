@@ -74,8 +74,12 @@ class EventSender:
         self._http_cfg = config.get("http_fallback", {})
         self._queue_cfg = config.get("offline_queue", {})
         self._api_key = config.get("api_key", os.getenv("EDGE_API_KEY", ""))
-        self._db_path = self._queue_cfg.get("db_path", "/opt/smartclass/data/offline_queue.db")
-        self._audit_log_path = config.get("audit_log_path", "/opt/smartclass/data/audit.log")
+        self._db_path = self._queue_cfg.get(
+            "db_path", "/opt/smartclass/data/offline_queue.db"
+        )
+        self._audit_log_path = config.get(
+            "audit_log_path", "/opt/smartclass/data/audit.log"
+        )
 
         self._redis_client: redis.Redis | None = None
         self._redis_lock = threading.Lock()
@@ -134,7 +138,9 @@ class EventSender:
         try:
             with self._db_lock:
                 con = self._get_db_conn()
-                count = int(con.execute("SELECT COUNT(*) FROM pending_events").fetchone()[0])
+                count = int(
+                    con.execute("SELECT COUNT(*) FROM pending_events").fetchone()[0]
+                )
             return count
         except Exception as exc:
             logger.debug("Queue depth read failed: %s", exc)
@@ -164,7 +170,11 @@ class EventSender:
         # Issue #12: Use API key bytes directly for HMAC
         key_material = self._api_key.encode("utf-8")
         canonical = json.dumps(
-            {k: v for k, v in payload_dict.items() if k not in {"edge_signature", "edge_sig_algo"}},
+            {
+                k: v
+                for k, v in payload_dict.items()
+                if k not in {"edge_signature", "edge_sig_algo"}
+            },
             ensure_ascii=True,
             separators=(",", ":"),
             sort_keys=True,
@@ -192,7 +202,9 @@ class EventSender:
                 self._redis_client = redis.Redis(
                     host=self._redis_cfg.get("host", "127.0.0.1"),
                     port=int(self._redis_cfg.get("port", 6379)),
-                    password=os.getenv("REDIS_PASSWORD", self._redis_cfg.get("password", "")),
+                    password=os.getenv(
+                        "REDIS_PASSWORD", self._redis_cfg.get("password", "")
+                    ),
                     ssl=self._redis_cfg.get("tls", False),
                     ssl_certfile=self._redis_cfg.get("mtls", {}).get("cert"),
                     ssl_keyfile=self._redis_cfg.get("mtls", {}).get("key"),
@@ -240,23 +252,27 @@ class EventSender:
         con.execute("PRAGMA journal_mode=WAL")
         # M-1: Wait up to 5 seconds before raising 'database is locked'.
         con.execute("PRAGMA busy_timeout=5000")
-        con.execute("""
+        con.execute(
+            """
             CREATE TABLE IF NOT EXISTS pending_events (
                 id       INTEGER PRIMARY KEY AUTOINCREMENT,
                 payload  TEXT    NOT NULL,
                 created  REAL    NOT NULL,
                 retries  INTEGER NOT NULL DEFAULT 0
             )
-        """)
+        """
+        )
         # MI-3: Dead-letter table for events that exceeded MAX_RETRIES.
-        con.execute("""
+        con.execute(
+            """
             CREATE TABLE IF NOT EXISTS dead_events (
                 id        INTEGER PRIMARY KEY AUTOINCREMENT,
                 payload   TEXT    NOT NULL,
                 created   REAL    NOT NULL,
                 failed_at REAL    NOT NULL
             )
-        """)
+        """
+        )
         con.commit()
         con.close()
 
@@ -281,7 +297,9 @@ class EventSender:
                     )
                     con.commit()
                 else:
-                    logger.warning("Offline queue full (%d). Event dropped.", max_pending)
+                    logger.warning(
+                        "Offline queue full (%d). Event dropped.", max_pending
+                    )
         except Exception as exc:
             logger.error("SQLite enqueue failed: %s", exc)
 
@@ -345,7 +363,8 @@ class EventSender:
                     if sent_ids:
                         placeholders = ",".join("?" * len(sent_ids))
                         con.execute(  # nosec B608
-                            f"DELETE FROM pending_events WHERE id IN ({placeholders})", sent_ids
+                            f"DELETE FROM pending_events WHERE id IN ({placeholders})",
+                            sent_ids,
                         )
 
                     if dead_ids:
@@ -355,7 +374,9 @@ class EventSender:
                             f"SELECT payload, created, ? FROM pending_events WHERE id IN ({ph_d})",
                             [time.time(), *dead_ids],
                         )
-                        con.execute(f"DELETE FROM pending_events WHERE id IN ({ph_d})", dead_ids)  # nosec B608
+                        con.execute(
+                            f"DELETE FROM pending_events WHERE id IN ({ph_d})", dead_ids
+                        )  # nosec B608
 
                     # Increment retries for remaining rows (not sent, not dead-lettered)
                     remaining_ids = [
@@ -396,7 +417,9 @@ class EventSender:
         if not (cert and key and ca):
             return None
         if not all(os.path.exists(p) for p in [cert, key, ca]):
-            logger.warning("mTLS cert files missing — falling back to unauthenticated TLS.")
+            logger.warning(
+                "mTLS cert files missing — falling back to unauthenticated TLS."
+            )
             return None
 
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)

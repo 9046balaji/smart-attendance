@@ -70,7 +70,12 @@ def approve_hod(request_id: str, hod_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{request_id}/reject")
-def reject(request_id: str, rejected_by: str, reason: str | None = None, db: Session = Depends(get_db)):
+def reject(
+    request_id: str,
+    rejected_by: str,
+    reason: str | None = None,
+    db: Session = Depends(get_db),
+):
     try:
         od = reject_od(db, request_id, rejected_by, reason)
         return _od_out(od)
@@ -79,7 +84,11 @@ def reject(request_id: str, rejected_by: str, reason: str | None = None, db: Ses
 
 
 @router.get("/", response_model=list[ODOut])
-def list_od(student_id: str | None = None, status: str | None = None, db: Session = Depends(get_db)):
+def list_od(
+    student_id: str | None = None,
+    status: str | None = None,
+    db: Session = Depends(get_db),
+):
     st = ODStatus(status) if status else None
     ods = get_od_requests(db, student_id, st)
     return [_od_out(o) for o in ods]

@@ -1,0 +1,5 @@
+﻿2026-06-25T12:44:41.9298197Z ##[group]Run ruff check src services/api
+2026-06-25T12:44:41.9298882Z [36;1mruff check src services/api[0m
+2026-06-25T12:44:41.9963198Z shell: /usr/bin/bash -e {0}
+2026-06-25T12:44:41.9963527Z ##[endgroup]
+2026-06-25T12:44:42.0823057Z All checks passed!

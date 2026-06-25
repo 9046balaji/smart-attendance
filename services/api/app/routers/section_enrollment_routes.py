@@ -65,11 +65,13 @@ async def enroll_face_section(
     """
     # Verify student exists and belongs to section
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, name, department, year, section 
             FROM students 
             WHERE id = :id AND is_active = TRUE
-        """),
+        """
+        ),
         {"id": student_id},
     )
     student_row = result.mappings().first()
@@ -154,13 +156,15 @@ async def enroll_face_section(
     face_encoding_json = json.dumps(embedding.tolist())
 
     await db.execute(
-        text("""
+        text(
+            """
             UPDATE students SET
                 face_image_path = :face_image_path,
                 face_encoding = CAST(:face_encoding AS jsonb),
                 enrolled_at = NOW()
             WHERE id = :id
-        """),
+        """
+        ),
         {
             "face_image_path": relative_photo_path,
             "face_encoding": face_encoding_json,
@@ -285,11 +289,13 @@ async def validate_section_attendance(
     Returns validation result with section membership info.
     """
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, name, department, year, section 
             FROM students 
             WHERE id = :id AND is_active = TRUE
-        """),
+        """
+        ),
         {"id": student_id},
     )
     student_row = result.mappings().first()
@@ -327,9 +333,11 @@ async def validate_section_attendance(
         "student_id": student_id,
         "student_name": student_row["name"],
         "section_id": section_id,
-        "student_section": f"{actual_dept}-{actual_year}-{actual_section}"
-        if actual_year
-        else f"{actual_dept}-{actual_section}",
+        "student_section": (
+            f"{actual_dept}-{actual_year}-{actual_section}"
+            if actual_year
+            else f"{actual_dept}-{actual_section}"
+        ),
         "matches_section": is_member,
         "match_details": {
             "department": dept_match,
@@ -369,7 +377,10 @@ async def sync_section_index(
         "section_index_sync",
         "sections",
         resource_id=canonical_section_id,
-        details={"section_id": canonical_section_id, "students_added": result["students_added"]},
+        details={
+            "section_id": canonical_section_id,
+            "students_added": result["students_added"],
+        },
         request=None,
     )
 

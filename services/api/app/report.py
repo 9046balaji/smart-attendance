@@ -65,14 +65,20 @@ def generate_xlsx(rows: list[dict], title: str = "Attendance Report") -> bytes:
         if isinstance(created, str):
             created = datetime.fromisoformat(created)
 
-        ws.cell(row=r_idx, column=1, value=created.strftime("%Y-%m-%d") if created else "")
-        ws.cell(row=r_idx, column=2, value=created.strftime("%H:%M:%S") if created else "")
+        ws.cell(
+            row=r_idx, column=1, value=created.strftime("%Y-%m-%d") if created else ""
+        )
+        ws.cell(
+            row=r_idx, column=2, value=created.strftime("%H:%M:%S") if created else ""
+        )
         ws.cell(row=r_idx, column=3, value=row.get("student_id", ""))
         ws.cell(row=r_idx, column=4, value=row.get("student_name", ""))
         ws.cell(row=r_idx, column=5, value=row.get("room_id", ""))
         ws.cell(row=r_idx, column=6, value=row.get("session_id", ""))
 
-        conf_cell = ws.cell(row=r_idx, column=7, value=round(row.get("confidence") or 0, 4))
+        conf_cell = ws.cell(
+            row=r_idx, column=7, value=round(row.get("confidence") or 0, 4)
+        )
         conf_cell.number_format = "0.0000"
 
         ws.cell(row=r_idx, column=8, value=row.get("device_id", ""))
@@ -203,7 +209,10 @@ def generate_summary_report(
     # Fixed columns (merged across 3 rows)
     for col_idx, label in [(1, "SL"), (2, "REGD.NO"), (3, "NAME")]:
         ws.merge_cells(
-            start_row=HEADER_ROW1, start_column=col_idx, end_row=HEADER_ROW3, end_column=col_idx
+            start_row=HEADER_ROW1,
+            start_column=col_idx,
+            end_row=HEADER_ROW3,
+            end_column=col_idx,
         )
         cell = ws.cell(row=HEADER_ROW1, column=col_idx, value=label)
         cell.font = _HDR_FONT
@@ -240,7 +249,10 @@ def generate_summary_report(
     # TOTAL % column (merged across 3 rows)
     total_col = last_col_idx
     ws.merge_cells(
-        start_row=HEADER_ROW1, start_column=total_col, end_row=HEADER_ROW3, end_column=total_col
+        start_row=HEADER_ROW1,
+        start_column=total_col,
+        end_row=HEADER_ROW3,
+        end_column=total_col,
     )
     cell = ws.cell(row=HEADER_ROW1, column=total_col, value="TOTAL %")
     cell.font = _HDR_FONT

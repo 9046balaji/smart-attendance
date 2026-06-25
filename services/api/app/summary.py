@@ -91,7 +91,8 @@ class AlertsData:
 
 # ── Core computation ─────────────────────────────────────────────────────────
 
-_SUMMARY_SQL = text("""
+_SUMMARY_SQL = text(
+    """
     SELECT
         s.id            AS student_id,
         s.name          AS student_name,
@@ -126,7 +127,8 @@ _SUMMARY_SQL = text("""
       AND s.is_active  = TRUE
     GROUP BY s.id, s.name, sess_sub.subject_code, sess_sub.subject_name
     ORDER BY s.name, sess_sub.subject_code
-""")
+"""
+)
 
 
 async def compute_attendance_summary(
@@ -165,14 +167,20 @@ async def compute_attendance_summary(
 
         # Subject info — track max conducted across students
         if scode not in subject_map:
-            subject_map[scode] = SubjectInfoData(code=scode, name=sname, total_sessions=conducted)
+            subject_map[scode] = SubjectInfoData(
+                code=scode, name=sname, total_sessions=conducted
+            )
         else:
-            subject_map[scode].total_sessions = max(subject_map[scode].total_sessions, conducted)
+            subject_map[scode].total_sessions = max(
+                subject_map[scode].total_sessions, conducted
+            )
 
         # Student info
         sid = row["student_id"]
         if sid not in student_map:
-            student_map[sid] = StudentSummaryData(id=sid, name=row["student_name"], subjects={})
+            student_map[sid] = StudentSummaryData(
+                id=sid, name=row["student_name"], subjects={}
+            )
         student_map[sid].subjects[scode] = SubjectAttendanceData(
             attended=attended,
             conducted=conducted,
@@ -184,7 +192,9 @@ async def compute_attendance_summary(
         total_attended = sum(sa.attended for sa in student.subjects.values())
         total_conducted = sum(sa.conducted for sa in student.subjects.values())
         student.total_percentage = (
-            round(100.0 * total_attended / total_conducted, 1) if total_conducted > 0 else 0.0
+            round(100.0 * total_attended / total_conducted, 1)
+            if total_conducted > 0
+            else 0.0
         )
 
     students_list = sorted(student_map.values(), key=lambda s: s.name)
@@ -237,7 +247,9 @@ def _deserialize(raw: str) -> AttendanceSummaryData:
     subjects = [SubjectInfoData(**s) for s in d.get("subjects", [])]
     students = []
     for st in d.get("students", []):
-        subs = {k: SubjectAttendanceData(**v) for k, v in st.get("subjects", {}).items()}
+        subs = {
+            k: SubjectAttendanceData(**v) for k, v in st.get("subjects", {}).items()
+        }
         students.append(
             StudentSummaryData(
                 id=st["id"],
@@ -315,7 +327,8 @@ async def invalidate_summary_cache(
 
 # ── Absent backfill ──────────────────────────────────────────────────────────
 
-_ABSENT_INSERT_SQL = text("""
+_ABSENT_INSERT_SQL = text(
+    """
     INSERT INTO attendance_records (
         session_id,
         student_id,
@@ -345,7 +358,8 @@ _ABSENT_INSERT_SQL = text("""
           WHERE fa.session_id = :session_id AND fa.student_id = s.id
       )
         ON CONFLICT (session_id, student_id) DO NOTHING
-""")
+"""
+)
 
 
 async def compute_absent_insertions(db: AsyncSession, session_id: UUID) -> int:
@@ -396,16 +410,20 @@ async def get_attendance_alerts(
         section_filter_parts.append("s.section = :sec")
         params["sec"] = section
 
-    section_where = (" AND ".join(section_filter_parts)) if section_filter_parts else "TRUE"
+    section_where = (
+        (" AND ".join(section_filter_parts)) if section_filter_parts else "TRUE"
+    )
 
     # Fetch distinct sections matching the filter
     sec_result = await db.execute(
-        text(f"""
+        text(
+            f"""
             SELECT DISTINCT department, year, section
             FROM students
             WHERE is_active = TRUE AND {section_where}
             ORDER BY department, year, section
-        """),
+        """
+        ),
         params,
     )
     sections = sec_result.mappings().all()

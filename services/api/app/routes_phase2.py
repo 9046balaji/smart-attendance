@@ -93,7 +93,9 @@ def _serialize_od_request(row: Mapping[str, Any]) -> ODRequestOut:
             "role_label": "Faculty Reviewer",
             "status": "pending" if status == "pending" else "complete",
             "actor_id": str(data.get("faculty_approved_by") or "") or None,
-            "timestamp": data.get("resolved_at") if status == "faculty_approved" else None,
+            "timestamp": (
+                data.get("resolved_at") if status == "faculty_approved" else None
+            ),
             # TODO(api): capture dedicated faculty-stage note and timestamp columns.
             "comment": None,
         },
@@ -103,14 +105,14 @@ def _serialize_od_request(row: Mapping[str, Any]) -> ODRequestOut:
             "status": (
                 "rejected"
                 if status == "rejected"
-                else "complete"
-                if status in {"hod_approved", "approved"}
-                else "pending"
+                else "complete" if status in {"hod_approved", "approved"} else "pending"
             ),
             "actor_id": str(data.get("hod_approved_by") or "") or None,
-            "timestamp": data.get("resolved_at")
-            if status in {"hod_approved", "approved", "rejected"}
-            else None,
+            "timestamp": (
+                data.get("resolved_at")
+                if status in {"hod_approved", "approved", "rejected"}
+                else None
+            ),
             "comment": data.get("rejection_reason"),
         },
     ]
@@ -145,11 +147,11 @@ def _serialize_condonation_request(row: Mapping[str, Any]) -> CondonationRequest
         {
             "step": "Rejected" if decision == "rejected" else "Approved",
             "role_label": "Final Decision",
-            "status": "rejected"
-            if decision == "rejected"
-            else "complete"
-            if decision == "approved"
-            else "pending",
+            "status": (
+                "rejected"
+                if decision == "rejected"
+                else "complete" if decision == "approved" else "pending"
+            ),
             "actor_id": str(data.get("hod_id") or "") or None,
             "timestamp": data.get("resolved_at") if decision != "pending" else None,
             "comment": data.get("hod_remarks"),
@@ -188,7 +190,9 @@ async def mark_attendance(
 
     # Faculty can only mark their own sessions (admin/superadmin bypass)
     if current_user["role"] == "faculty":
-        if sess_row["faculty_id"] and str(sess_row["faculty_id"]) != str(current_user["id"]):
+        if sess_row["faculty_id"] and str(sess_row["faculty_id"]) != str(
+            current_user["id"]
+        ):
             raise HTTPException(403, "You are not assigned to this session")
 
     marked = 0
@@ -202,12 +206,18 @@ async def mark_attendance(
             {"sid": item.student_id},
         )
         if not stu.mappings().first():
-            errors.append({"student_id": item.student_id, "error": "Student not found or inactive"})
+            errors.append(
+                {
+                    "student_id": item.student_id,
+                    "error": "Student not found or inactive",
+                }
+            )
             continue
 
         # Upsert attendance record
         result = await db.execute(
-            text("""
+            text(
+                """
                 INSERT INTO attendance_records
                     (session_id, student_id, status, marked_by, marked_at,
                      face_confidence, marked_via)
@@ -223,7 +233,8 @@ async def mark_attendance(
                     marked_via = EXCLUDED.marked_via,
                     updated_at = NOW()
                 RETURNING (xmax = 0) AS was_insert
-            """),
+            """
+            ),
             {
                 "session_id": session_id,
                 "student_id": item.student_id,
@@ -242,7 +253,9 @@ async def mark_attendance(
 
     # Update session status to completed
     await db.execute(
-        text("UPDATE sessions SET status = 'completed' WHERE id = :sid AND status != 'cancelled'"),
+        text(
+            "UPDATE sessions SET status = 'completed' WHERE id = :sid AND status != 'cancelled'"
+        ),
         {"sid": session_id},
     )
     await db.commit()
@@ -271,10 +284,12 @@ async def mark_attendance_bulk(
     session_id = body.session_id
 
     sess = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, status, department_id, year, section
             FROM sessions WHERE id = :sid
-        """),
+        """
+        ),
         {"sid": session_id},
     )
     sess_row = sess.mappings().first()
@@ -285,13 +300,15 @@ async def mark_attendance_bulk(
 
     # Get all students in the section
     all_students = await db.execute(
-        text("""
+        text(
+            """
             SELECT s.id FROM students s
             WHERE s.department_id = :dept_id
               AND s.year = :year
               AND s.section = :section
               AND s.is_active = TRUE
-        """),
+        """
+        ),
         {
             "dept_id": sess_row["department_id"],
             "year": sess_row["year"],
@@ -303,7 +320,8 @@ async def mark_attendance_bulk(
     # Fallback if department_id based lookup returns nothing
     if not all_ids:
         all_students = await db.execute(
-            text("""
+            text(
+                """
                 SELECT s.id FROM students s
                 LEFT JOIN departments d ON s.department_id = d.id
                 WHERE (s.department = (
@@ -312,7 +330,8 @@ async def mark_attendance_bulk(
                   AND s.year = :year
                   AND s.section = :section
                   AND s.is_active = TRUE
-            """),
+            """
+            ),
             {
                 "dept_id": sess_row["department_id"],
                 "year": sess_row["year"],
@@ -329,7 +348,8 @@ async def mark_attendance_bulk(
     for sid in all_ids:
         status = "present" if sid in present_set else "absent"
         result = await db.execute(
-            text("""
+            text(
+                """
                 INSERT INTO attendance_records
                     (session_id, student_id, status, marked_by, marked_at, marked_via)
                 VALUES
@@ -342,7 +362,8 @@ async def mark_attendance_bulk(
                     marked_via = EXCLUDED.marked_via,
                     updated_at = NOW()
                 RETURNING (xmax = 0) AS was_insert
-            """),
+            """
+            ),
             {
                 "session_id": session_id,
                 "student_id": sid,
@@ -364,7 +385,9 @@ async def mark_attendance_bulk(
         errors.append({"student_id": uid, "error": "Not in section roster"})
 
     await db.execute(
-        text("UPDATE sessions SET status = 'completed' WHERE id = :sid AND status != 'cancelled'"),
+        text(
+            "UPDATE sessions SET status = 'completed' WHERE id = :sid AND status != 'cancelled'"
+        ),
         {"sid": session_id},
     )
     await db.commit()
@@ -400,7 +423,8 @@ async def override_attendance(
         raise HTTPException(404, f"Attendance record {record_id} not found")
 
     await db.execute(
-        text("""
+        text(
+            """
             UPDATE attendance_records
             SET status = :status,
                 override_reason = :reason,
@@ -409,7 +433,8 @@ async def override_attendance(
                 marked_at = :marked_at,
                 updated_at = NOW()
             WHERE id = :rid
-        """),
+        """
+        ),
         {
             "rid": record_id,
             "status": body.status.value,
@@ -448,7 +473,10 @@ async def override_attendance(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-@router.get("/attendance/summary/student/{student_id}", response_model=StudentFullSummaryResponse)
+@router.get(
+    "/attendance/summary/student/{student_id}",
+    response_model=StudentFullSummaryResponse,
+)
 @limiter.limit("60/minute")
 async def get_student_summary(
     request: Request,
@@ -568,7 +596,9 @@ async def get_defaulters(
     )
 
     barred = [d for d in defaulters if d.overall_percentage < Decimal("75")]
-    at_risk = [d for d in defaulters if Decimal("75") <= d.overall_percentage < Decimal("85")]
+    at_risk = [
+        d for d in defaulters if Decimal("75") <= d.overall_percentage < Decimal("85")
+    ]
 
     if export_format == "xlsx":
         buf = await asyncio.to_thread(
@@ -624,7 +654,8 @@ async def get_exam_eligibility(
     dept_id = dept_row["id"]
 
     students_result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, name
             FROM students
             WHERE department_id = :dept_id
@@ -632,7 +663,8 @@ async def get_exam_eligibility(
               AND section = :section
               AND is_active = TRUE
             ORDER BY name
-        """),
+        """
+        ),
         {"dept_id": dept_id, "year": year, "section": section},
     )
     students = students_result.mappings().all()
@@ -650,7 +682,8 @@ async def get_exam_eligibility(
 
     # One preloaded section query for all student x subject x session_type stats.
     stats_result = await db.execute(
-        text("""
+        text(
+            """
             SELECT
                 s.id AS student_id,
                 s.name AS student_name,
@@ -685,7 +718,8 @@ async def get_exam_eligibility(
               AND sub.semester = :semester
             GROUP BY s.id, s.name, sess.subject_id, sub.code, sub.name, sess.session_type
             ORDER BY s.name, sub.code, sess.session_type
-        """),
+        """
+        ),
         {
             "dept_id": dept_id,
             "year": year,
@@ -696,13 +730,15 @@ async def get_exam_eligibility(
     stats_rows = stats_result.mappings().all()
 
     cond_result = await db.execute(
-        text("""
+        text(
+            """
             SELECT student_id, subject_id, COALESCE(SUM(sessions_condoned), 0) AS condoned
             FROM condonation_requests
             WHERE hod_decision = 'approved'
               AND student_id = ANY(:student_ids)
             GROUP BY student_id, subject_id
-        """),
+        """
+        ),
         {"student_ids": student_ids},
     )
     cond_map = {
@@ -730,15 +766,20 @@ async def get_exam_eligibility(
     for stu in students:
         sid = stu["id"]
         subj_keys = sorted(
-            [k for k in stats_map.keys() if k[0] == sid], key=lambda k: stats_map[k]["subject_code"]
+            [k for k in stats_map.keys() if k[0] == sid],
+            key=lambda k: stats_map[k]["subject_code"],
         )
         elig_results = []
         overall_status = EligibilityStatus.eligible
 
         for _, subj_id in subj_keys:
             data = stats_map[(sid, subj_id)]
-            total_sessions = data["L"]["total"] + data["T"]["total"] + data["P"]["total"]
-            total_attended = data["L"]["attended"] + data["T"]["attended"] + data["P"]["attended"]
+            total_sessions = (
+                data["L"]["total"] + data["T"]["total"] + data["P"]["total"]
+            )
+            total_attended = (
+                data["L"]["attended"] + data["T"]["attended"] + data["P"]["attended"]
+            )
             raw = (
                 Decimal("0.00")
                 if total_sessions == 0
@@ -752,9 +793,9 @@ async def get_exam_eligibility(
             effective = (
                 Decimal("0.00")
                 if total_sessions == 0
-                else (Decimal(effective_attended * 100) / Decimal(total_sessions)).quantize(
-                    Decimal("0.01")
-                )
+                else (
+                    Decimal(effective_attended * 100) / Decimal(total_sessions)
+                ).quantize(Decimal("0.01"))
             )
 
             if effective >= Decimal("75"):
@@ -767,7 +808,9 @@ async def get_exam_eligibility(
             shortfall = 0
             if effective < Decimal("75") and total_sessions > 0:
                 needed = int(
-                    (Decimal("0.75") * total_sessions).to_integral_value(rounding=ROUND_HALF_UP)
+                    (Decimal("0.75") * total_sessions).to_integral_value(
+                        rounding=ROUND_HALF_UP
+                    )
                 )
                 shortfall = max(0, needed - total_attended)
 
@@ -816,7 +859,9 @@ async def get_exam_eligibility(
         return StreamingResponse(
             io.BytesIO(buf),
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": "attachment; filename=exam_eligibility.xlsx"},
+            headers={
+                "Content-Disposition": "attachment; filename=exam_eligibility.xlsx"
+            },
         )
 
     return resp
@@ -853,11 +898,13 @@ async def create_od_request(
             raise HTTPException(404, f"Session {sid} not found")
 
     result = await db.execute(
-        text("""
+        text(
+            """
             INSERT INTO od_requests (student_id, session_ids, reason, event_name, event_type)
             VALUES (:student_id, :session_ids, :reason, :event_name, :event_type)
             RETURNING *
-        """),
+        """
+        ),
         {
             "student_id": body.student_id,
             "session_ids": body.session_ids,
@@ -925,26 +972,32 @@ async def approve_od_request(
     if body.status.value == "rejected":
         update_fields["rejection_reason"] = body.rejection_reason
         await db.execute(
-            text("""
+            text(
+                """
                 UPDATE od_requests
                 SET status = 'rejected',
                     rejection_reason = :rejection_reason,
                     resolved_at = :now
                 WHERE id = :oid
-            """),
+            """
+            ),
             update_fields,
         )
     elif role == "faculty":
         if rec_row["status"] != "pending":
-            raise HTTPException(400, "Faculty can approve/reject only pending OD requests")
+            raise HTTPException(
+                400, "Faculty can approve/reject only pending OD requests"
+            )
         await db.execute(
-            text("""
+            text(
+                """
                 UPDATE od_requests
                 SET status = 'faculty_approved',
                     faculty_approved_by = :uid,
                     resolved_at = :now
                 WHERE id = :oid
-            """),
+            """
+            ),
             {**update_fields, "uid": current_user["id"]},
         )
     elif role in ("admin", "superadmin"):
@@ -954,24 +1007,28 @@ async def approve_od_request(
                 "HOD approval requires OD request to be faculty_approved",
             )
         await db.execute(
-            text("""
+            text(
+                """
                 UPDATE od_requests
                 SET status = 'hod_approved',
                     hod_approved_by = :uid,
                     resolved_at = :now
                 WHERE id = :oid
-            """),
+            """
+            ),
             {**update_fields, "uid": current_user["id"]},
         )
 
         # When HOD approves, update attendance records to od_present
         for sid in rec_row["session_ids"]:
             await db.execute(
-                text("""
+                text(
+                    """
                     UPDATE attendance_records
                     SET status = 'od_present', updated_at = NOW()
                     WHERE session_id = :sess_id AND student_id = :stu_id
-                """),
+                """
+                ),
                 {"sess_id": sid, "stu_id": rec_row["student_id"]},
             )
     else:
@@ -1043,7 +1100,9 @@ async def list_od_requests(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-@router.post("/condonation-requests", response_model=CondonationRequestOut, status_code=201)
+@router.post(
+    "/condonation-requests", response_model=CondonationRequestOut, status_code=201
+)
 async def create_condonation_request(
     body: CondonationRequestCreate,
     request: Request,
@@ -1065,13 +1124,15 @@ async def create_condonation_request(
             f.write(content)
 
     result = await db.execute(
-        text("""
+        text(
+            """
             INSERT INTO condonation_requests
                 (student_id, subject_id, session_ids, reason, supporting_doc_path)
             VALUES
                 (:student_id, :subject_id, :session_ids, :reason, :doc_path)
             RETURNING *
-        """),
+        """
+        ),
         {
             "student_id": body.student_id,
             "subject_id": body.subject_id,
@@ -1096,7 +1157,9 @@ async def create_condonation_request(
     return _serialize_condonation_request(row)
 
 
-@router.patch("/condonation-requests/{cond_id}/decide", response_model=CondonationRequestOut)
+@router.patch(
+    "/condonation-requests/{cond_id}/decide", response_model=CondonationRequestOut
+)
 async def decide_condonation(
     cond_id: int,
     body: CondonationDecisionRequest,
@@ -1113,7 +1176,8 @@ async def decide_condonation(
         raise HTTPException(404, f"Condonation request {cond_id} not found")
 
     await db.execute(
-        text("""
+        text(
+            """
             UPDATE condonation_requests
             SET hod_id = :hod_id,
                 hod_decision = :decision,
@@ -1121,7 +1185,8 @@ async def decide_condonation(
                 sessions_condoned = :condoned,
                 resolved_at = :now
             WHERE id = :cid
-        """),
+        """
+        ),
         {
             "cid": cond_id,
             "hod_id": current_user["id"],
@@ -1139,7 +1204,10 @@ async def decide_condonation(
         "condonation_decide",
         "condonation_requests",
         resource_id=str(cond_id),
-        details={"decision": body.hod_decision.value, "sessions_condoned": body.sessions_condoned},
+        details={
+            "decision": body.hod_decision.value,
+            "sessions_condoned": body.sessions_condoned,
+        },
         request=request,
     )
     await db.commit()
@@ -1264,7 +1332,9 @@ async def report_defaulter_list(
     )
 
     barred = [d for d in defaulters if d.overall_percentage < Decimal("75")]
-    at_risk = [d for d in defaulters if Decimal("75") <= d.overall_percentage < Decimal("85")]
+    at_risk = [
+        d for d in defaulters if Decimal("75") <= d.overall_percentage < Decimal("85")
+    ]
 
     buf = await asyncio.to_thread(
         generate_defaulter_report,
@@ -1316,7 +1386,8 @@ async def report_faculty_load(
     date_where = (" AND " + " AND ".join(date_clauses)) if date_clauses else ""
 
     result = await db.execute(
-        text(f"""
+        text(
+            f"""
             SELECT
                 u.full_name AS faculty_name,
                 sub.name AS subject_name,
@@ -1330,7 +1401,8 @@ async def report_faculty_load(
               {date_where}
             GROUP BY u.full_name, sub.name, sess.section
             ORDER BY u.full_name, sub.name, sess.section
-        """),
+        """
+        ),
         params,
     )
     rows = result.mappings().all()
@@ -1388,11 +1460,13 @@ async def report_semester_summary(
 
     # Find all sections
     sections_result = await db.execute(
-        text("""
+        text(
+            """
             SELECT DISTINCT year, section FROM students
             WHERE department_id = :dept_id AND is_active = TRUE
             ORDER BY year, section
-        """),
+        """
+        ),
         {"dept_id": dept_row["id"]},
     )
     sections = sections_result.mappings().all()

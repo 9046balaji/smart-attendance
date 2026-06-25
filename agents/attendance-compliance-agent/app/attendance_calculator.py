@@ -67,6 +67,7 @@ def _get_holiday_dates(db: Session, section: str) -> set:
         elif affects.startswith("["):
             try:
                 import json
+
                 sections = json.loads(affects)
                 if section in sections:
                     holiday_dates.add(h.date)
@@ -232,12 +233,14 @@ def get_defaulting_students(
     for student in all_data:
         for subj in student["subjects"]:
             if subj["percentage"] < threshold:
-                defaulters.append({
-                    "student_id": student["student_id"],
-                    "student_name": student["student_name"],
-                    "subject_code": subj["subject_code"],
-                    "subject_name": subj["subject_name"],
-                    "percentage": subj["percentage"],
-                    "status": subj["status"],
-                })
+                defaulters.append(
+                    {
+                        "student_id": student["student_id"],
+                        "student_name": student["student_name"],
+                        "subject_code": subj["subject_code"],
+                        "subject_name": subj["subject_name"],
+                        "percentage": subj["percentage"],
+                        "status": subj["status"],
+                    }
+                )
     return defaulters

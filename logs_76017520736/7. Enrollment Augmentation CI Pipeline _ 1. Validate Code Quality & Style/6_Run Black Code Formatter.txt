@@ -1,0 +1,21 @@
+﻿2026-06-25T12:44:59.1410069Z ##[group]Run black --check pipeline/ hub/ edge/ utils/ monitoring/
+2026-06-25T12:44:59.1410560Z [36;1mblack --check pipeline/ hub/ edge/ utils/ monitoring/[0m
+2026-06-25T12:44:59.1430558Z shell: /usr/bin/bash -e {0}
+2026-06-25T12:44:59.1430828Z env:
+2026-06-25T12:44:59.1431038Z   REGISTRY_DOCKER_HUB: docker.io
+2026-06-25T12:44:59.1431299Z   IMAGE_NAME: smartclass/eap
+2026-06-25T12:44:59.1431554Z   ACTIONS_STEP_DEBUG: true
+2026-06-25T12:44:59.1431790Z   ACTIONS_RUNNER_DEBUG: true
+2026-06-25T12:44:59.1432092Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:59.1432507Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.15/x64/lib/pkgconfig
+2026-06-25T12:44:59.1432920Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:59.1433288Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:59.1433655Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.15/x64
+2026-06-25T12:44:59.1434024Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.15/x64/lib
+2026-06-25T12:44:59.1434391Z ##[endgroup]
+2026-06-25T12:45:00.1926662Z would reformat /home/runner/work/smart-attendance/smart-attendance/smartclass_enrollment_augmentation/monitoring/health.py
+2026-06-25T12:45:00.6247082Z would reformat /home/runner/work/smart-attendance/smart-attendance/smartclass_enrollment_augmentation/pipeline/embedding_aggregator_v2_subcenter.py
+2026-06-25T12:45:01.2195410Z 
+2026-06-25T12:45:01.2206978Z Oh no! 💥 💔 💥
+2026-06-25T12:45:01.2207854Z 2 files would be reformatted, 36 files would be left unchanged.
+2026-06-25T12:45:01.2452789Z ##[error]Process completed with exit code 1.

@@ -44,7 +44,11 @@ def test_candidate_swap_prefers_new_files(tmp_path) -> None:
 
 
 def test_invalid_candidate_does_not_clobber_active_index(tmp_path) -> None:
-    idx = FAISSIndex(str(tmp_path / "index.bin"), str(tmp_path / "map.json"), expected_embedding_dim=512)
+    idx = FAISSIndex(
+        str(tmp_path / "index.bin"),
+        str(tmp_path / "map.json"),
+        expected_embedding_dim=512,
+    )
 
     idx._index = _FakeIndex(1, 512)  # type: ignore[assignment]
     idx._student_ids = ["ACTIVE"]
@@ -59,14 +63,21 @@ def test_invalid_candidate_does_not_clobber_active_index(tmp_path) -> None:
         }
 
     idx._read_index_and_map = bad_reader  # type: ignore[attr-defined]
-    idx.load(candidate_index_path="candidate.index", candidate_student_map_path="candidate.map")
+    idx.load(
+        candidate_index_path="candidate.index",
+        candidate_student_map_path="candidate.map",
+    )
 
     assert idx._student_ids == ["ACTIVE"]
     assert idx.total_enrolled == 1
 
 
 def test_envelope_requires_dimension_match(tmp_path) -> None:
-    idx = FAISSIndex(str(tmp_path / "index.bin"), str(tmp_path / "map.json"), expected_embedding_dim=512)
+    idx = FAISSIndex(
+        str(tmp_path / "index.bin"),
+        str(tmp_path / "map.json"),
+        expected_embedding_dim=512,
+    )
 
     envelope = {
         "schema_version": 1,

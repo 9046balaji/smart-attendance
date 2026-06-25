@@ -147,12 +147,17 @@ def add_to_section_faiss(
 
         except Exception as e:
             logger.error(
-                "Failed to add to section FAISS for %s in section %s: %s", student_id, section_id, e
+                "Failed to add to section FAISS for %s in section %s: %s",
+                student_id,
+                section_id,
+                e,
             )
             return False
 
 
-def search_in_section(section_id: str, embedding: np.ndarray, top_k: int = 5) -> list[dict]:
+def search_in_section(
+    section_id: str, embedding: np.ndarray, top_k: int = 5
+) -> list[dict]:
     """
     Search for a student in a section-specific FAISS index.
 
@@ -332,7 +337,8 @@ def _search_master_with_section_filter(
             if dept_ok and year_ok and sec_ok:
                 results.append(
                     {
-                        "student_id": student.get("id") or student.get("student_id", ""),
+                        "student_id": student.get("id")
+                        or student.get("student_id", ""),
                         "student_name": student.get("name", ""),
                         "distance": float(distances[0][i]),
                         "rank": len(results) + 1,
@@ -350,7 +356,9 @@ def _search_master_with_section_filter(
         return results
 
     except Exception as e:
-        logger.error("Master-index fallback search failed for section %s: %s", section_id, e)
+        logger.error(
+            "Master-index fallback search failed for section %s: %s", section_id, e
+        )
         return []
 
 
@@ -432,10 +440,16 @@ def build_section_index_from_master(section_id: str) -> dict:
                 len(new_smap),
                 len(smap),
             )
-            return {"section_id": section_id, "students_added": len(new_smap), "success": True}
+            return {
+                "section_id": section_id,
+                "students_added": len(new_smap),
+                "success": True,
+            }
 
         except Exception as e:
-            logger.error("build_section_index_from_master failed for %s: %s", section_id, e)
+            logger.error(
+                "build_section_index_from_master failed for %s: %s", section_id, e
+            )
             return {
                 "section_id": section_id,
                 "students_added": 0,
@@ -489,7 +503,9 @@ def subscribe_to_faiss_updates(redis_url: str) -> None:
 
     with _subscriber_lock:
         if _subscriber_thread is not None and _subscriber_thread.is_alive():
-            logger.debug("section_faiss subscriber already running — skipping duplicate start")
+            logger.debug(
+                "section_faiss subscriber already running — skipping duplicate start"
+            )
             return
 
         def _loop() -> None:
@@ -527,7 +543,9 @@ def subscribe_to_faiss_updates(redis_url: str) -> None:
                         section_id: str | None = None
                         try:
                             payload = json.loads(message["data"])
-                            section_id = payload.get("section_id") or payload.get("section")
+                            section_id = payload.get("section_id") or payload.get(
+                                "section"
+                            )
                             student_id = payload.get("student_id", "?")
                             logger.info(
                                 "section_faiss: received faiss_update for student=%s section=%s",
@@ -556,11 +574,15 @@ def subscribe_to_faiss_updates(redis_url: str) -> None:
                                 )
                         else:
                             # No section_id in payload — rebuild all known sections
-                            existing = list(SECTION_INDEX_DIR.glob("section_*_index.bin"))
+                            existing = list(
+                                SECTION_INDEX_DIR.glob("section_*_index.bin")
+                            )
                             for idx_path in existing:
                                 # Extract section_id from filename: section_<id>_index.bin
                                 name = idx_path.stem  # "section_AIML-3-D_index"
-                                if name.startswith("section_") and name.endswith("_index"):
+                                if name.startswith("section_") and name.endswith(
+                                    "_index"
+                                ):
                                     sid = name[len("section_") : -len("_index")]
                                     build_section_index_from_master(sid)
 

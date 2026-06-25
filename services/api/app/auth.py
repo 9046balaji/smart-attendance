@@ -71,7 +71,9 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
 
 def create_refresh_token(data: dict) -> str:
     payload = data.copy()
-    expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    expire = datetime.now(timezone.utc) + timedelta(
+        days=settings.REFRESH_TOKEN_EXPIRE_DAYS
+    )
     payload.update(
         {
             "exp": expire,
@@ -145,11 +147,13 @@ async def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, username, email, full_name, hashed_pwd,
                    role, department, is_active, created_at
             FROM users WHERE username = :username
-        """),
+        """
+        ),
         {"username": username},
     )
     user = result.mappings().first()
@@ -196,11 +200,13 @@ async def verify_edge_api_key(
 
     key_hash = hashlib.sha256(api_key.encode()).hexdigest()
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, device_id, api_key, expires_at
             FROM edge_api_keys
             WHERE api_key = :key_hash AND is_active = TRUE
-        """),
+        """
+        ),
         {"key_hash": key_hash},
     )
     edge_key = result.mappings().first()
@@ -261,12 +267,14 @@ async def write_audit_log(
     ip = request.client.host if request and request.client else None
     ua = request.headers.get("user-agent") if request else None
     await db.execute(
-        text("""
+        text(
+            """
             INSERT INTO audit_log (user_id, action, resource, resource_id,
                                    details, ip_address, user_agent)
             VALUES (:user_id, :action, :resource, :resource_id,
                     CAST(:details AS jsonb), CAST(:ip AS inet), :ua)
-        """),
+        """
+        ),
         {
             "user_id": user_id,
             "action": action,

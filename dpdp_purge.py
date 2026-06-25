@@ -45,17 +45,29 @@ def _get_retention_months(cfg: dict) -> int:
 
 def _get_db_path(cfg: dict) -> str:
     # Prefer top-level offline_queue, then fallback to central.offline_queue.
-    offq = cfg.get("offline_queue", {}) if isinstance(cfg.get("offline_queue", {}), dict) else {}
+    offq = (
+        cfg.get("offline_queue", {})
+        if isinstance(cfg.get("offline_queue", {}), dict)
+        else {}
+    )
     if "db_path" in offq:
         return str(offq["db_path"])
 
-    central_cfg = cfg.get("central", {}) if isinstance(cfg.get("central", {}), dict) else {}
-    central_offq = central_cfg.get("offline_queue", {}) if isinstance(central_cfg.get("offline_queue", {}), dict) else {}
+    central_cfg = (
+        cfg.get("central", {}) if isinstance(cfg.get("central", {}), dict) else {}
+    )
+    central_offq = (
+        central_cfg.get("offline_queue", {})
+        if isinstance(central_cfg.get("offline_queue", {}), dict)
+        else {}
+    )
     return str(central_offq.get("db_path", "data/offline_queue.db"))
 
 
 def _get_audit_log_path(cfg: dict) -> str:
-    central_cfg = cfg.get("central", {}) if isinstance(cfg.get("central", {}), dict) else {}
+    central_cfg = (
+        cfg.get("central", {}) if isinstance(cfg.get("central", {}), dict) else {}
+    )
     return str(central_cfg.get("audit_log_path", "data/audit.log"))
 
 
@@ -123,7 +135,9 @@ def purge_audit_log(audit_path: str, cutoff: float, dry_run: bool) -> int:
     if str(audit_parent):
         audit_parent.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.NamedTemporaryFile("w", delete=False, encoding="utf-8", dir=str(audit_parent or ".")) as tmp:
+    with tempfile.NamedTemporaryFile(
+        "w", delete=False, encoding="utf-8", dir=str(audit_parent or ".")
+    ) as tmp:
         for line in keep_lines:
             tmp.write(line + "\n")
         tmp_path = tmp.name
@@ -147,8 +161,12 @@ def write_purge_record(record_path: str, records_deleted: int, dry_run: bool) ->
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="DPDP retention purge utility")
-    parser.add_argument("--config", default="config/edge_config.yaml", help="Path to edge config")
-    parser.add_argument("--dry-run", action="store_true", help="Print purge counts without deleting")
+    parser.add_argument(
+        "--config", default="config/edge_config.yaml", help="Path to edge config"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Print purge counts without deleting"
+    )
     args = parser.parse_args()
 
     logging.basicConfig(

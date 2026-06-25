@@ -84,9 +84,12 @@ if _PROM_AVAILABLE:
         "smartclass_detection_latency_ms", "Last detection inference latency in ms"
     )
     cpu_temp_gauge = _gauge("smartclass_cpu_temp_celsius", "CPU temperature in Celsius")
-    memory_usage_gauge = _gauge("smartclass_memory_usage_percent", "System memory usage %")
+    memory_usage_gauge = _gauge(
+        "smartclass_memory_usage_percent", "System memory usage %"
+    )
     offline_queue_gauge = _gauge(
-        "smartclass_offline_queue_depth", "Number of events pending in SQLite offline queue"
+        "smartclass_offline_queue_depth",
+        "Number of events pending in SQLite offline queue",
     )
     active_tracks_gauge = _gauge(
         "smartclass_active_tracks", "Number of currently active face tracks"
@@ -168,7 +171,9 @@ class HealthServer:
     def start(self) -> None:
         handler_cls = self._build_handler()
         server = HTTPServer(("0.0.0.0", self._port), handler_cls)
-        t = threading.Thread(target=server.serve_forever, daemon=True, name="health-server")
+        t = threading.Thread(
+            target=server.serve_forever, daemon=True, name="health-server"
+        )
         t.start()
         logger.info("Health server started on port %d", self._port)
 
@@ -192,9 +197,11 @@ class HealthServer:
                         "faiss_enrolled": int(snap["faiss_enrolled"]),
                         "last_recognition_ts": float(snap["last_recognition_ts"]),
                         "clock_valid": bool(snap.get("clock_valid", True)),
-                        "clock_state": "clock_valid"
-                        if bool(snap.get("clock_valid", True))
-                        else "clock_invalid",
+                        "clock_state": (
+                            "clock_valid"
+                            if bool(snap.get("clock_valid", True))
+                            else "clock_invalid"
+                        ),
                     }
                     self._write_json(
                         HTTPStatus.SERVICE_UNAVAILABLE if degraded else HTTPStatus.OK,
@@ -299,7 +306,9 @@ def _collect_system_metrics() -> None:
                 memory_usage_gauge.set(psutil.virtual_memory().percent)
 
                 temps = (
-                    psutil.sensors_temperatures() if hasattr(psutil, "sensors_temperatures") else {}
+                    psutil.sensors_temperatures()
+                    if hasattr(psutil, "sensors_temperatures")
+                    else {}
                 )
                 for key in ("cpu_thermal", "coretemp", "k10temp", "acpitz"):
                     if temps.get(key):
@@ -324,7 +333,9 @@ def start_metrics_server(
         start_http_server(port)
         logger.info("Prometheus metrics server started on port %d", port)
 
-    t = threading.Thread(target=_collect_system_metrics, daemon=True, name="sys-metrics")
+    t = threading.Thread(
+        target=_collect_system_metrics, daemon=True, name="sys-metrics"
+    )
     t.start()
 
     # Also expose a simple JSON /health endpoint and Redis heartbeat.
@@ -336,7 +347,9 @@ def start_metrics_server(
     )
 
 
-def start_health_server(port: int, device_id: str, room_id: str, redis_cfg: dict) -> None:
+def start_health_server(
+    port: int, device_id: str, room_id: str, redis_cfg: dict
+) -> None:
     """Start health HTTP server and Redis heartbeat publisher once."""
     global _health_server_instance, _heartbeat_instance
 

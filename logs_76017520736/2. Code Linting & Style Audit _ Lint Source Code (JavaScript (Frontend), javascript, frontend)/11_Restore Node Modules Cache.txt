@@ -1,0 +1,19 @@
+﻿2026-06-25T12:44:44.6192609Z Node 20 is being deprecated. This workflow is running with Node 24 by default. If you need to temporarily use Node 20, you can set the ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true environment variable. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+2026-06-25T12:44:44.6193899Z ##[group]Run actions/cache@v4
+2026-06-25T12:44:44.6194148Z with:
+2026-06-25T12:44:44.6194357Z   path: frontend/node_modules
+2026-06-25T12:44:44.6194773Z   key: Linux-node-20-32e64ebcaab5378cd930e4c165ad8c9e984e56f077617b7de6e05ddaacb64d9b
+2026-06-25T12:44:44.6195217Z   enableCrossOsArchive: false
+2026-06-25T12:44:44.6195472Z   fail-on-cache-miss: false
+2026-06-25T12:44:44.6195707Z   lookup-only: false
+2026-06-25T12:44:44.6195925Z   save-always: false
+2026-06-25T12:44:44.6196135Z ##[endgroup]
+2026-06-25T12:44:44.7316739Z (node:2150) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-06-25T12:44:44.7320131Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-06-25T12:44:44.8468833Z Cache hit for: Linux-node-20-32e64ebcaab5378cd930e4c165ad8c9e984e56f077617b7de6e05ddaacb64d9b
+2026-06-25T12:44:44.8627837Z (node:2150) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-06-25T12:44:45.1712522Z Received 35576072 of 35576072 (100.0%), 122.0 MBs/sec
+2026-06-25T12:44:45.1713653Z Cache Size: ~34 MB (35576072 B)
+2026-06-25T12:44:45.1804717Z [command]/usr/bin/tar -xf /home/runner/work/_temp/cf1c891c-a5b8-45f8-953b-63359db5f3d9/cache.tzst -P -C /home/runner/work/smart-attendance/smart-attendance --use-compress-program unzstd
+2026-06-25T12:44:46.4184031Z Cache restored successfully
+2026-06-25T12:44:46.4287902Z Cache restored from key: Linux-node-20-32e64ebcaab5378cd930e4c165ad8c9e984e56f077617b7de6e05ddaacb64d9b

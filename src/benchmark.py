@@ -23,7 +23,9 @@ def main() -> None:
     parser.add_argument("--frames", type=int, default=500)
     args = parser.parse_args()
 
-    logger.info("Starting benchmark stub with config=%s frames=%d", args.config, args.frames)
+    logger.info(
+        "Starting benchmark stub with config=%s frames=%d", args.config, args.frames
+    )
     start_metrics_server(9100)
 
     # Simulate frame processing metrics so dashboards remain functional in local stack tests.
@@ -39,7 +41,9 @@ def main() -> None:
         )
         time.sleep(0.05)
 
-    logger.info("Benchmark frames complete; keeping process alive for compose health checks")
+    logger.info(
+        "Benchmark frames complete; keeping process alive for compose health checks"
+    )
     while True:
         time.sleep(30)
 

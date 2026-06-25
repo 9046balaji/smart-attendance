@@ -1,0 +1,40 @@
+﻿2026-06-25T12:43:44.5452561Z Current runner version: '2.335.1'
+2026-06-25T12:43:44.5479442Z ##[group]Runner Image Provisioner
+2026-06-25T12:43:44.5480599Z Hosted Compute Agent
+2026-06-25T12:43:44.5481277Z Version: 20260611.554
+2026-06-25T12:43:44.5481919Z Commit: 5e0782fdc9014723d3be820dd114dd31555c2bd1
+2026-06-25T12:43:44.5482715Z Build Date: 2026-06-11T21:40:46Z
+2026-06-25T12:43:44.5484054Z Worker ID: {0c124ed4-df2b-4eb9-9d0d-57bfab4024b4}
+2026-06-25T12:43:44.5484914Z Azure Region: westus3
+2026-06-25T12:43:44.5485562Z ##[endgroup]
+2026-06-25T12:43:44.5487110Z ##[group]Operating System
+2026-06-25T12:43:44.5488230Z Ubuntu
+2026-06-25T12:43:44.5488811Z 24.04.4
+2026-06-25T12:43:44.5489317Z LTS
+2026-06-25T12:43:44.5489955Z ##[endgroup]
+2026-06-25T12:43:44.5490527Z ##[group]Runner Image
+2026-06-25T12:43:44.5491188Z Image: ubuntu-24.04
+2026-06-25T12:43:44.5492121Z Version: 20260622.220.1
+2026-06-25T12:43:44.5493401Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20260622.220/images/ubuntu/Ubuntu2404-Readme.md
+2026-06-25T12:43:44.5495318Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20260622.220
+2026-06-25T12:43:44.5497249Z ##[endgroup]
+2026-06-25T12:43:44.5501086Z ##[group]GITHUB_TOKEN Permissions
+2026-06-25T12:43:44.5507145Z Contents: read
+2026-06-25T12:43:44.5508173Z Metadata: read
+2026-06-25T12:43:44.5509055Z SecurityEvents: write
+2026-06-25T12:43:44.5510108Z ##[endgroup]
+2026-06-25T12:43:44.5513503Z Secret source: Actions
+2026-06-25T12:43:44.5514754Z Prepare workflow directory
+2026-06-25T12:43:44.6076368Z Prepare all required actions
+2026-06-25T12:43:44.6128631Z Getting action download info
+2026-06-25T12:43:44.9662972Z Download action repository 'actions/checkout@v4' (SHA:34e114876b0b11c390a56381ad16ebd13914f8d5)
+2026-06-25T12:43:45.0788852Z Download action repository 'aquasecurity/trivy-action@master' (SHA:cf5c088a69634cd13ccddc735d7926162c31f9a6)
+2026-06-25T12:43:45.7241523Z Download action repository 'github/codeql-action@v3' (SHA:dd903d2e4f5405488e5ef1422510ee31c8b32357)
+2026-06-25T12:43:46.8663869Z Getting action download info
+2026-06-25T12:43:47.0050924Z Download action repository 'aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567' (SHA:81e514348e19b6112ce2a7e3ecbafe19c1e1f567)
+2026-06-25T12:43:47.2289469Z Download action repository 'actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae' (SHA:27d5ce7f107fe9357f9df03efb73ab90386fccae)
+2026-06-25T12:43:47.4455604Z Getting action download info
+2026-06-25T12:43:47.5951512Z Download action repository 'actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb' (SHA:9255dc7a253b0ccc959486e2bca901246202afeb)
+2026-06-25T12:43:47.8370781Z Download action repository 'actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8' (SHA:8e8c483db84b4bee98b60c0593521ed34d9990e8)
+2026-06-25T12:43:47.9723847Z Uses: 9046balaji/smart-attendance/.github/workflows/smartclass-enrollment-augmentation.yml@refs/heads/main (8e16f08f8d5ad460514b3ed7a0d82457565233d9)
+2026-06-25T12:43:47.9728640Z Complete job name: 7. Enrollment Augmentation CI Pipeline / 2. Static Security Scanning (SAST)

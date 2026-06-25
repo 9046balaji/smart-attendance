@@ -28,7 +28,9 @@ from app.models import (
 
 # Use file-based SQLite for tests to avoid in-memory thread/connection issues
 SQLALCHEMY_DATABASE_URL = f"sqlite:///{tempfile.mktemp(suffix='.db')}"
-engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
+engine = create_engine(
+    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
+)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
@@ -49,10 +51,29 @@ def setup_db():
     Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()
     # Seed data
-    db.add(Student(id="2024CS001", name="Alice", section="AIML-3-A", branch="CS", semester="S3", email="alice@test.com"))
-    db.add(Student(id="2024CS002", name="Bob", section="AIML-3-A", branch="CS", semester="S3"))
-    db.add(Subject(code="CS201", name="Data Structures", credits=4, branch="CS", semester="S3"))
-    db.add(Subject(code="CS202", name="Algorithms", credits=4, branch="CS", semester="S3"))
+    db.add(
+        Student(
+            id="2024CS001",
+            name="Alice",
+            section="AIML-3-A",
+            branch="CS",
+            semester="S3",
+            email="alice@test.com",
+        )
+    )
+    db.add(
+        Student(
+            id="2024CS002", name="Bob", section="AIML-3-A", branch="CS", semester="S3"
+        )
+    )
+    db.add(
+        Subject(
+            code="CS201", name="Data Structures", credits=4, branch="CS", semester="S3"
+        )
+    )
+    db.add(
+        Subject(code="CS202", name="Algorithms", credits=4, branch="CS", semester="S3")
+    )
     db.commit()
     db.close()
     yield
@@ -60,6 +81,7 @@ def setup_db():
 
 
 # ── Health & Root ──────────────────────────────────────────────────────────
+
 
 def test_health():
     r = client.get("/health")
@@ -75,14 +97,18 @@ def test_root():
 
 # ── Students ───────────────────────────────────────────────────────────────
 
+
 def test_create_student():
-    r = client.post("/students/", json={
-        "id": "2024CS003",
-        "name": "Charlie",
-        "section": "AIML-3-A",
-        "branch": "CS",
-        "semester": "S3",
-    })
+    r = client.post(
+        "/students/",
+        json={
+            "id": "2024CS003",
+            "name": "Charlie",
+            "section": "AIML-3-A",
+            "branch": "CS",
+            "semester": "S3",
+        },
+    )
     assert r.status_code == 200
     data = r.json()
     assert data["id"] == "2024CS003"
@@ -104,12 +130,16 @@ def test_get_student():
 
 # ── Subjects ───────────────────────────────────────────────────────────────
 
+
 def test_create_subject():
-    r = client.post("/subjects/", json={
-        "code": "CS203",
-        "name": "DBMS",
-        "credits": 3,
-    })
+    r = client.post(
+        "/subjects/",
+        json={
+            "code": "CS203",
+            "name": "DBMS",
+            "credits": 3,
+        },
+    )
     assert r.status_code == 200
 
 
@@ -122,19 +152,23 @@ def test_list_subjects():
 
 # ── Timetable & Sessions ───────────────────────────────────────────────────
 
+
 def test_create_timetable_slot():
-    r = client.post("/timetable/slots", json={
-        "day_of_week": 0,
-        "start_time": "09:00",
-        "end_time": "09:50",
-        "subject_code": "CS201",
-        "session_type": "L",
-        "section": "AIML-3-A",
-        "faculty_id": "FAC001",
-        "room_id": "A101",
-        "effective_from": "2026-01-01",
-        "effective_to": "2026-05-31",
-    })
+    r = client.post(
+        "/timetable/slots",
+        json={
+            "day_of_week": 0,
+            "start_time": "09:00",
+            "end_time": "09:50",
+            "subject_code": "CS201",
+            "session_type": "L",
+            "section": "AIML-3-A",
+            "faculty_id": "FAC001",
+            "room_id": "A101",
+            "effective_from": "2026-01-01",
+            "effective_to": "2026-05-31",
+        },
+    )
     assert r.status_code == 200
     data = r.json()
     assert data["subject_code"] == "CS201"
@@ -143,115 +177,149 @@ def test_create_timetable_slot():
 
 def test_generate_sessions():
     # First create a slot for Monday
-    client.post("/timetable/slots", json={
-        "day_of_week": 0,
-        "start_time": "09:00",
-        "end_time": "09:50",
-        "subject_code": "CS201",
-        "session_type": "L",
-        "section": "AIML-3-A",
-        "faculty_id": "FAC001",
-        "room_id": "A101",
-        "effective_from": "2026-01-01",
-        "effective_to": "2026-05-31",
-    })
+    client.post(
+        "/timetable/slots",
+        json={
+            "day_of_week": 0,
+            "start_time": "09:00",
+            "end_time": "09:50",
+            "subject_code": "CS201",
+            "session_type": "L",
+            "section": "AIML-3-A",
+            "faculty_id": "FAC001",
+            "room_id": "A101",
+            "effective_from": "2026-01-01",
+            "effective_to": "2026-05-31",
+        },
+    )
     # 2026-01-05 is a Monday
-    r = client.post("/timetable/generate-sessions/2026-01-05", params={"section": "AIML-3-A"})
+    r = client.post(
+        "/timetable/generate-sessions/2026-01-05", params={"section": "AIML-3-A"}
+    )
     assert r.status_code == 200
     data = r.json()
     assert data["created"] == 1
 
 
 def test_generate_sessions_no_duplicate():
-    client.post("/timetable/slots", json={
-        "day_of_week": 0,
-        "start_time": "10:00",
-        "end_time": "10:50",
-        "subject_code": "CS201",
-        "session_type": "L",
-        "section": "AIML-3-A",
-        "faculty_id": "FAC001",
-        "room_id": "A101",
-        "effective_from": "2026-01-01",
-        "effective_to": "2026-05-31",
-    })
-    client.post("/timetable/generate-sessions/2026-01-05", params={"section": "AIML-3-A"})
-    r = client.post("/timetable/generate-sessions/2026-01-05", params={"section": "AIML-3-A"})
+    client.post(
+        "/timetable/slots",
+        json={
+            "day_of_week": 0,
+            "start_time": "10:00",
+            "end_time": "10:50",
+            "subject_code": "CS201",
+            "session_type": "L",
+            "section": "AIML-3-A",
+            "faculty_id": "FAC001",
+            "room_id": "A101",
+            "effective_from": "2026-01-01",
+            "effective_to": "2026-05-31",
+        },
+    )
+    client.post(
+        "/timetable/generate-sessions/2026-01-05", params={"section": "AIML-3-A"}
+    )
+    r = client.post(
+        "/timetable/generate-sessions/2026-01-05", params={"section": "AIML-3-A"}
+    )
     data = r.json()
     assert data["created"] == 0
 
 
 # ── Holidays ───────────────────────────────────────────────────────────────
 
+
 def test_add_holiday():
-    r = client.post("/holidays/", json={
-        "date": "2026-01-05",
-        "name": "Holi",
-        "type": "university_holiday",
-        "affects_sections": "all",
-    })
+    r = client.post(
+        "/holidays/",
+        json={
+            "date": "2026-01-05",
+            "name": "Holi",
+            "type": "university_holiday",
+            "affects_sections": "all",
+        },
+    )
     assert r.status_code == 200
     assert r.json()["name"] == "Holi"
 
 
 def test_sessions_skipped_on_holiday():
     # Create slot for Monday
-    client.post("/timetable/slots", json={
-        "day_of_week": 0,
-        "start_time": "09:00",
-        "end_time": "09:50",
-        "subject_code": "CS201",
-        "session_type": "L",
-        "section": "AIML-3-A",
-        "faculty_id": "FAC001",
-        "room_id": "A101",
-        "effective_from": "2026-01-01",
-        "effective_to": "2026-05-31",
-    })
+    client.post(
+        "/timetable/slots",
+        json={
+            "day_of_week": 0,
+            "start_time": "09:00",
+            "end_time": "09:50",
+            "subject_code": "CS201",
+            "session_type": "L",
+            "section": "AIML-3-A",
+            "faculty_id": "FAC001",
+            "room_id": "A101",
+            "effective_from": "2026-01-01",
+            "effective_to": "2026-05-31",
+        },
+    )
     # Add holiday on Jan 5
-    client.post("/holidays/", json={
-        "date": "2026-01-05",
-        "name": "Holi",
-        "type": "university_holiday",
-        "affects_sections": "all",
-    })
-    r = client.post("/timetable/generate-sessions/2026-01-05", params={"section": "AIML-3-A"})
+    client.post(
+        "/holidays/",
+        json={
+            "date": "2026-01-05",
+            "name": "Holi",
+            "type": "university_holiday",
+            "affects_sections": "all",
+        },
+    )
+    r = client.post(
+        "/timetable/generate-sessions/2026-01-05", params={"section": "AIML-3-A"}
+    )
     data = r.json()
     assert data["created"] == 0
 
 
 # ── Attendance Marking ─────────────────────────────────────────────────────
 
+
 def test_mark_attendance():
     # Create slot and session
-    client.post("/timetable/slots", json={
-        "day_of_week": 0,
-        "start_time": "09:00",
-        "end_time": "09:50",
-        "subject_code": "CS201",
-        "session_type": "L",
-        "section": "AIML-3-A",
-        "faculty_id": "FAC001",
-        "room_id": "A101",
-        "effective_from": "2026-01-01",
-        "effective_to": "2026-05-31",
-    })
-    gen = client.post("/timetable/generate-sessions/2026-01-05", params={"section": "AIML-3-A"})
+    client.post(
+        "/timetable/slots",
+        json={
+            "day_of_week": 0,
+            "start_time": "09:00",
+            "end_time": "09:50",
+            "subject_code": "CS201",
+            "session_type": "L",
+            "section": "AIML-3-A",
+            "faculty_id": "FAC001",
+            "room_id": "A101",
+            "effective_from": "2026-01-01",
+            "effective_to": "2026-05-31",
+        },
+    )
+    gen = client.post(
+        "/timetable/generate-sessions/2026-01-05", params={"section": "AIML-3-A"}
+    )
     sessions = gen.json()["sessions"]
     assert len(sessions) == 1
     session_id = sessions[0]["id"]
 
-    r = client.post("/attendance/mark", json={
-        "session_id": session_id,
-        "student_id": "2024CS001",
-        "status": "present",
-        "marked_by": "FAC001",
-    })
+    r = client.post(
+        "/attendance/mark",
+        json={
+            "session_id": session_id,
+            "student_id": "2024CS001",
+            "status": "present",
+            "marked_by": "FAC001",
+        },
+    )
     assert r.status_code == 200
     assert r.json()["status"] == "present"
 
 
 # ── Attendance Calculation ──────────────────────────────────────────────────
+
 
 def test_attendance_calculation():
     db = TestingSessionLocal()
@@ -259,18 +327,20 @@ def test_attendance_calculation():
     from app.timetable import generate_sessions_for_date, mark_attendance
 
     # Create slot
-    db.add(TimetableSlot(
-        day_of_week=0,
-        start_time=dt_time(9, 0),
-        end_time=dt_time(9, 50),
-        subject_code="CS201",
-        session_type=SessionType.LECTURE,
-        section="AIML-3-A",
-        faculty_id="FAC001",
-        room_id="A101",
-        effective_from=dt_date(2026, 1, 1),
-        effective_to=dt_date(2026, 5, 31),
-    ))
+    db.add(
+        TimetableSlot(
+            day_of_week=0,
+            start_time=dt_time(9, 0),
+            end_time=dt_time(9, 50),
+            subject_code="CS201",
+            session_type=SessionType.LECTURE,
+            section="AIML-3-A",
+            faculty_id="FAC001",
+            room_id="A101",
+            effective_from=dt_date(2026, 1, 1),
+            effective_to=dt_date(2026, 5, 31),
+        )
+    )
     db.commit()
 
     # Generate 2 sessions (2 Mondays)
@@ -278,8 +348,16 @@ def test_attendance_calculation():
     generate_sessions_for_date(db, dt_date(2026, 1, 12))
 
     # Mark Alice present for both, Bob absent for one
-    sess1 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 5)).first()
-    sess2 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 12)).first()
+    sess1 = (
+        db.query(SessionRecord)
+        .filter(SessionRecord.date == dt_date(2026, 1, 5))
+        .first()
+    )
+    sess2 = (
+        db.query(SessionRecord)
+        .filter(SessionRecord.date == dt_date(2026, 1, 12))
+        .first()
+    )
 
     mark_attendance(db, sess1.id, "2024CS001", "present", "FAC001")
     mark_attendance(db, sess2.id, "2024CS001", "present", "FAC001")
@@ -298,18 +376,20 @@ def test_attendance_calculation_with_holiday():
     from app.holidays import add_holiday
     from app.timetable import generate_sessions_for_date, mark_attendance
 
-    db.add(TimetableSlot(
-        day_of_week=0,
-        start_time=dt_time(9, 0),
-        end_time=dt_time(9, 50),
-        subject_code="CS201",
-        session_type=SessionType.LECTURE,
-        section="AIML-3-A",
-        faculty_id="FAC001",
-        room_id="A101",
-        effective_from=dt_date(2026, 1, 1),
-        effective_to=dt_date(2026, 5, 31),
-    ))
+    db.add(
+        TimetableSlot(
+            day_of_week=0,
+            start_time=dt_time(9, 0),
+            end_time=dt_time(9, 50),
+            subject_code="CS201",
+            session_type=SessionType.LECTURE,
+            section="AIML-3-A",
+            faculty_id="FAC001",
+            room_id="A101",
+            effective_from=dt_date(2026, 1, 1),
+            effective_to=dt_date(2026, 5, 31),
+        )
+    )
     db.commit()
 
     # Jan 5, 12, 19 are Mondays
@@ -320,8 +400,16 @@ def test_attendance_calculation_with_holiday():
     # Make Jan 12 a holiday
     add_holiday(db, dt_date(2026, 1, 12), "Holi", HolidayType.UNIVERSITY, "all")
 
-    sess1 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 5)).first()
-    sess3 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 19)).first()
+    sess1 = (
+        db.query(SessionRecord)
+        .filter(SessionRecord.date == dt_date(2026, 1, 5))
+        .first()
+    )
+    sess3 = (
+        db.query(SessionRecord)
+        .filter(SessionRecord.date == dt_date(2026, 1, 19))
+        .first()
+    )
 
     mark_attendance(db, sess1.id, "2024CS001", "present", "FAC001")
     mark_attendance(db, sess3.id, "2024CS001", "absent", "FAC001")
@@ -338,33 +426,42 @@ def test_attendance_calculation_with_holiday():
 
 # ── OD Workflow ────────────────────────────────────────────────────────────
 
+
 def test_od_workflow():
     db = TestingSessionLocal()
     from app.attendance_calculator import calculate_attendance_percentage
     from app.od_workflow import approve_od_faculty, approve_od_hod, create_od_request
     from app.timetable import generate_sessions_for_date, mark_attendance
 
-    db.add(TimetableSlot(
-        day_of_week=0,
-        start_time=dt_time(9, 0),
-        end_time=dt_time(9, 50),
-        subject_code="CS201",
-        session_type=SessionType.LECTURE,
-        section="AIML-3-A",
-        faculty_id="FAC001",
-        room_id="A101",
-        effective_from=dt_date(2026, 1, 1),
-        effective_to=dt_date(2026, 5, 31),
-    ))
+    db.add(
+        TimetableSlot(
+            day_of_week=0,
+            start_time=dt_time(9, 0),
+            end_time=dt_time(9, 50),
+            subject_code="CS201",
+            session_type=SessionType.LECTURE,
+            section="AIML-3-A",
+            faculty_id="FAC001",
+            room_id="A101",
+            effective_from=dt_date(2026, 1, 1),
+            effective_to=dt_date(2026, 5, 31),
+        )
+    )
     db.commit()
 
     generate_sessions_for_date(db, dt_date(2026, 1, 5))
 
-    sess1 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 5)).first()
+    sess1 = (
+        db.query(SessionRecord)
+        .filter(SessionRecord.date == dt_date(2026, 1, 5))
+        .first()
+    )
     mark_attendance(db, sess1.id, "2024CS001", "absent", "FAC001")
 
     # Create OD request
-    od = create_od_request(db, "2024CS001", dt_date(2026, 1, 5), "sports event", "doc.pdf")
+    od = create_od_request(
+        db, "2024CS001", dt_date(2026, 1, 5), "sports event", "doc.pdf"
+    )
     assert od.status.value == "pending"
 
     approve_od_faculty(db, od.id, "FAC001")
@@ -379,11 +476,14 @@ def test_od_workflow():
 
 
 def test_od_api():
-    r = client.post("/od/", json={
-        "student_id": "2024CS001",
-        "date": "2026-03-15",
-        "reason": "sports event",
-    })
+    r = client.post(
+        "/od/",
+        json={
+            "student_id": "2024CS001",
+            "date": "2026-03-15",
+            "reason": "sports event",
+        },
+    )
     assert r.status_code == 200
     od_id = r.json()["id"]
 
@@ -398,12 +498,19 @@ def test_od_api():
 
 # ── Condonation ────────────────────────────────────────────────────────────
 
+
 def test_condonation_rules():
     db = TestingSessionLocal()
-    from app.condonation import approve_condonation, create_condonation_request, pay_condonation_fee
+    from app.condonation import (
+        approve_condonation,
+        create_condonation_request,
+        pay_condonation_fee,
+    )
 
     # 68.5% -> first condonation (65-74)
-    rec = create_condonation_request(db, "2024CS001", "CS201", 68.5, "S3", fee_paid=False)
+    rec = create_condonation_request(
+        db, "2024CS001", "CS201", 68.5, "S3", fee_paid=False
+    )
     assert rec.status.value == "pending"
 
     # Cannot approve without fee
@@ -417,7 +524,9 @@ def test_condonation_rules():
     assert rec.status.value == "approved"
 
     # Below 65% with 1 approved condonation, but above 55% -> second condonation allowed
-    rec2 = create_condonation_request(db, "2024CS001", "CS202", 60.0, "S3", fee_paid=False)
+    rec2 = create_condonation_request(
+        db, "2024CS001", "CS202", 60.0, "S3", fee_paid=False
+    )
     assert rec2.status.value == "pending"
 
     # Below 55% with 1 approved condonation -> should fail
@@ -428,13 +537,16 @@ def test_condonation_rules():
 
 
 def test_condonation_api():
-    r = client.post("/condonation/", json={
-        "student_id": "2024CS001",
-        "subject_code": "CS201",
-        "attendance_percent": 68.5,
-        "semester": "S3",
-        "fee_paid": False,
-    })
+    r = client.post(
+        "/condonation/",
+        json={
+            "student_id": "2024CS001",
+            "subject_code": "CS201",
+            "attendance_percent": 68.5,
+            "semester": "S3",
+            "fee_paid": False,
+        },
+    )
     assert r.status_code == 200
     rec_id = r.json()["id"]
 
@@ -449,35 +561,45 @@ def test_condonation_api():
 
 # ── Reports ─────────────────────────────────────────────────────────────────
 
+
 def test_daily_attendance_report():
     db = TestingSessionLocal()
     from app.timetable import generate_sessions_for_date, mark_attendance
 
-    db.add(TimetableSlot(
-        day_of_week=0,
-        start_time=dt_time(9, 0),
-        end_time=dt_time(9, 50),
-        subject_code="CS201",
-        session_type=SessionType.LECTURE,
-        section="AIML-3-A",
-        faculty_id="FAC001",
-        room_id="A101",
-        effective_from=dt_date(2026, 1, 1),
-        effective_to=dt_date(2026, 5, 31),
-    ))
+    db.add(
+        TimetableSlot(
+            day_of_week=0,
+            start_time=dt_time(9, 0),
+            end_time=dt_time(9, 50),
+            subject_code="CS201",
+            session_type=SessionType.LECTURE,
+            section="AIML-3-A",
+            faculty_id="FAC001",
+            room_id="A101",
+            effective_from=dt_date(2026, 1, 1),
+            effective_to=dt_date(2026, 5, 31),
+        )
+    )
     db.commit()
 
     generate_sessions_for_date(db, dt_date(2026, 1, 5))
-    sess1 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 5)).first()
+    sess1 = (
+        db.query(SessionRecord)
+        .filter(SessionRecord.date == dt_date(2026, 1, 5))
+        .first()
+    )
     mark_attendance(db, sess1.id, "2024CS001", "present", "FAC001")
     mark_attendance(db, sess1.id, "2024CS002", "absent", "FAC001")
 
-    r = client.post("/reports/", json={
-        "report_type": "daily_attendance",
-        "section": "AIML-3-A",
-        "date_range": {"start": "2026-01-05", "end": "2026-01-05"},
-        "output_format": "json",
-    })
+    r = client.post(
+        "/reports/",
+        json={
+            "report_type": "daily_attendance",
+            "section": "AIML-3-A",
+            "date_range": {"start": "2026-01-05", "end": "2026-01-05"},
+            "output_format": "json",
+        },
+    )
     db.close()
     assert r.status_code == 200
     data = r.json()
@@ -489,30 +611,39 @@ def test_subject_wise_report_json():
     db = TestingSessionLocal()
     from app.timetable import generate_sessions_for_date, mark_attendance
 
-    db.add(TimetableSlot(
-        day_of_week=0,
-        start_time=dt_time(9, 0),
-        end_time=dt_time(9, 50),
-        subject_code="CS201",
-        session_type=SessionType.LECTURE,
-        section="AIML-3-A",
-        faculty_id="FAC001",
-        room_id="A101",
-        effective_from=dt_date(2026, 1, 1),
-        effective_to=dt_date(2026, 5, 31),
-    ))
+    db.add(
+        TimetableSlot(
+            day_of_week=0,
+            start_time=dt_time(9, 0),
+            end_time=dt_time(9, 50),
+            subject_code="CS201",
+            session_type=SessionType.LECTURE,
+            section="AIML-3-A",
+            faculty_id="FAC001",
+            room_id="A101",
+            effective_from=dt_date(2026, 1, 1),
+            effective_to=dt_date(2026, 5, 31),
+        )
+    )
     db.commit()
 
     generate_sessions_for_date(db, dt_date(2026, 1, 5))
-    sess1 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 5)).first()
+    sess1 = (
+        db.query(SessionRecord)
+        .filter(SessionRecord.date == dt_date(2026, 1, 5))
+        .first()
+    )
     mark_attendance(db, sess1.id, "2024CS001", "present", "FAC001")
 
-    r = client.post("/reports/", json={
-        "report_type": "subject_wise_summary",
-        "section": "AIML-3-A",
-        "date_range": {"start": "2026-01-01", "end": "2026-01-31"},
-        "output_format": "json",
-    })
+    r = client.post(
+        "/reports/",
+        json={
+            "report_type": "subject_wise_summary",
+            "section": "AIML-3-A",
+            "date_range": {"start": "2026-01-01", "end": "2026-01-31"},
+            "output_format": "json",
+        },
+    )
     db.close()
     assert r.status_code == 200
     data = r.json()
@@ -524,18 +655,20 @@ def test_defaulter_report():
     db = TestingSessionLocal()
     from app.timetable import generate_sessions_for_date, mark_attendance
 
-    db.add(TimetableSlot(
-        day_of_week=0,
-        start_time=dt_time(9, 0),
-        end_time=dt_time(9, 50),
-        subject_code="CS201",
-        session_type=SessionType.LECTURE,
-        section="AIML-3-A",
-        faculty_id="FAC001",
-        room_id="A101",
-        effective_from=dt_date(2026, 1, 1),
-        effective_to=dt_date(2026, 5, 31),
-    ))
+    db.add(
+        TimetableSlot(
+            day_of_week=0,
+            start_time=dt_time(9, 0),
+            end_time=dt_time(9, 50),
+            subject_code="CS201",
+            session_type=SessionType.LECTURE,
+            section="AIML-3-A",
+            faculty_id="FAC001",
+            room_id="A101",
+            effective_from=dt_date(2026, 1, 1),
+            effective_to=dt_date(2026, 5, 31),
+        )
+    )
     db.commit()
 
     # 3 sessions
@@ -548,12 +681,15 @@ def test_defaulter_report():
         s = db.query(SessionRecord).filter(SessionRecord.date == d).first()
         mark_attendance(db, s.id, "2024CS002", "absent", "FAC001")
 
-    r = client.post("/reports/", json={
-        "report_type": "defaulter_report",
-        "section": "AIML-3-A",
-        "date_range": {"start": "2026-01-01", "end": "2026-01-31"},
-        "output_format": "json",
-    })
+    r = client.post(
+        "/reports/",
+        json={
+            "report_type": "defaulter_report",
+            "section": "AIML-3-A",
+            "date_range": {"start": "2026-01-01", "end": "2026-01-31"},
+            "output_format": "json",
+        },
+    )
     db.close()
     assert r.status_code == 200
     data = r.json()
@@ -568,30 +704,39 @@ def test_report_csv_export():
     db = TestingSessionLocal()
     from app.timetable import generate_sessions_for_date, mark_attendance
 
-    db.add(TimetableSlot(
-        day_of_week=0,
-        start_time=dt_time(9, 0),
-        end_time=dt_time(9, 50),
-        subject_code="CS201",
-        session_type=SessionType.LECTURE,
-        section="AIML-3-A",
-        faculty_id="FAC001",
-        room_id="A101",
-        effective_from=dt_date(2026, 1, 1),
-        effective_to=dt_date(2026, 5, 31),
-    ))
+    db.add(
+        TimetableSlot(
+            day_of_week=0,
+            start_time=dt_time(9, 0),
+            end_time=dt_time(9, 50),
+            subject_code="CS201",
+            session_type=SessionType.LECTURE,
+            section="AIML-3-A",
+            faculty_id="FAC001",
+            room_id="A101",
+            effective_from=dt_date(2026, 1, 1),
+            effective_to=dt_date(2026, 5, 31),
+        )
+    )
     db.commit()
 
     generate_sessions_for_date(db, dt_date(2026, 1, 5))
-    sess1 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 5)).first()
+    sess1 = (
+        db.query(SessionRecord)
+        .filter(SessionRecord.date == dt_date(2026, 1, 5))
+        .first()
+    )
     mark_attendance(db, sess1.id, "2024CS001", "present", "FAC001")
 
-    r = client.post("/reports/", json={
-        "report_type": "subject_wise_summary",
-        "section": "AIML-3-A",
-        "date_range": {"start": "2026-01-01", "end": "2026-01-31"},
-        "output_format": "csv",
-    })
+    r = client.post(
+        "/reports/",
+        json={
+            "report_type": "subject_wise_summary",
+            "section": "AIML-3-A",
+            "date_range": {"start": "2026-01-01", "end": "2026-01-31"},
+            "output_format": "csv",
+        },
+    )
     db.close()
     assert r.status_code == 200
     assert "text/csv" in r.headers.get("content-type", "")
@@ -603,30 +748,39 @@ def test_report_xlsx_export():
     db = TestingSessionLocal()
     from app.timetable import generate_sessions_for_date, mark_attendance
 
-    db.add(TimetableSlot(
-        day_of_week=0,
-        start_time=dt_time(9, 0),
-        end_time=dt_time(9, 50),
-        subject_code="CS201",
-        session_type=SessionType.LECTURE,
-        section="AIML-3-A",
-        faculty_id="FAC001",
-        room_id="A101",
-        effective_from=dt_date(2026, 1, 1),
-        effective_to=dt_date(2026, 5, 31),
-    ))
+    db.add(
+        TimetableSlot(
+            day_of_week=0,
+            start_time=dt_time(9, 0),
+            end_time=dt_time(9, 50),
+            subject_code="CS201",
+            session_type=SessionType.LECTURE,
+            section="AIML-3-A",
+            faculty_id="FAC001",
+            room_id="A101",
+            effective_from=dt_date(2026, 1, 1),
+            effective_to=dt_date(2026, 5, 31),
+        )
+    )
     db.commit()
 
     generate_sessions_for_date(db, dt_date(2026, 1, 5))
-    sess1 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 5)).first()
+    sess1 = (
+        db.query(SessionRecord)
+        .filter(SessionRecord.date == dt_date(2026, 1, 5))
+        .first()
+    )
     mark_attendance(db, sess1.id, "2024CS001", "present", "FAC001")
 
-    r = client.post("/reports/", json={
-        "report_type": "subject_wise_summary",
-        "section": "AIML-3-A",
-        "date_range": {"start": "2026-01-01", "end": "2026-01-31"},
-        "output_format": "xlsx",
-    })
+    r = client.post(
+        "/reports/",
+        json={
+            "report_type": "subject_wise_summary",
+            "section": "AIML-3-A",
+            "date_range": {"start": "2026-01-01", "end": "2026-01-31"},
+            "output_format": "xlsx",
+        },
+    )
     db.close()
     assert r.status_code == 200
     ctype = r.headers.get("content-type", "")
@@ -636,26 +790,33 @@ def test_report_xlsx_export():
 
 # ── Edge Cases ─────────────────────────────────────────────────────────────
 
+
 def test_duplicate_attendance_update():
     db = TestingSessionLocal()
     from app.timetable import generate_sessions_for_date, mark_attendance
 
-    db.add(TimetableSlot(
-        day_of_week=0,
-        start_time=dt_time(9, 0),
-        end_time=dt_time(9, 50),
-        subject_code="CS201",
-        session_type=SessionType.LECTURE,
-        section="AIML-3-A",
-        faculty_id="FAC001",
-        room_id="A101",
-        effective_from=dt_date(2026, 1, 1),
-        effective_to=dt_date(2026, 5, 31),
-    ))
+    db.add(
+        TimetableSlot(
+            day_of_week=0,
+            start_time=dt_time(9, 0),
+            end_time=dt_time(9, 50),
+            subject_code="CS201",
+            session_type=SessionType.LECTURE,
+            section="AIML-3-A",
+            faculty_id="FAC001",
+            room_id="A101",
+            effective_from=dt_date(2026, 1, 1),
+            effective_to=dt_date(2026, 5, 31),
+        )
+    )
     db.commit()
 
     generate_sessions_for_date(db, dt_date(2026, 1, 5))
-    sess1 = db.query(SessionRecord).filter(SessionRecord.date == dt_date(2026, 1, 5)).first()
+    sess1 = (
+        db.query(SessionRecord)
+        .filter(SessionRecord.date == dt_date(2026, 1, 5))
+        .first()
+    )
 
     mark_attendance(db, sess1.id, "2024CS001", "absent", "FAC001")
     r2 = mark_attendance(db, sess1.id, "2024CS001", "present", "FAC001")
@@ -664,17 +825,21 @@ def test_duplicate_attendance_update():
 
 
 def test_invalid_od_reason():
-    r = client.post("/od/", json={
-        "student_id": "2024CS001",
-        "date": "2026-03-15",
-        "reason": "just chilling",
-    })
+    r = client.post(
+        "/od/",
+        json={
+            "student_id": "2024CS001",
+            "date": "2026-03-15",
+            "reason": "just chilling",
+        },
+    )
     assert r.status_code == 400
 
 
 def test_no_sessions_zero_attendance():
     db = TestingSessionLocal()
     from app.attendance_calculator import calculate_attendance_percentage
+
     result = calculate_attendance_percentage(db, "2024CS001", "CS201")
     assert result.total_sessions == 0
     assert result.percentage == 0.0

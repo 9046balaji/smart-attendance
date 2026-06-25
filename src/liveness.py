@@ -27,7 +27,10 @@ class TemporalLivenessChecker:
     """
 
     def __init__(
-        self, min_frames: int = 5, min_motion_variance: float = 1.5, max_rigid_variance: float = 0.5
+        self,
+        min_frames: int = 5,
+        min_motion_variance: float = 1.5,
+        max_rigid_variance: float = 0.5,
     ):
         self.min_frames = min_frames
 

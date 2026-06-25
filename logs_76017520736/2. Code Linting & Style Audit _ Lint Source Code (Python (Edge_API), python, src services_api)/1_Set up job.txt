@@ -1,0 +1,40 @@
+﻿2026-06-25T12:44:26.8043702Z Current runner version: '2.335.1'
+2026-06-25T12:44:26.8081268Z ##[group]Runner Image Provisioner
+2026-06-25T12:44:26.8082691Z Hosted Compute Agent
+2026-06-25T12:44:26.8083818Z Version: 20260611.554
+2026-06-25T12:44:26.8084985Z Commit: 5e0782fdc9014723d3be820dd114dd31555c2bd1
+2026-06-25T12:44:26.8086447Z Build Date: 2026-06-11T21:40:46Z
+2026-06-25T12:44:26.8087707Z Worker ID: {c015ba00-5fe0-4b44-ac4c-b0baaf5caf40}
+2026-06-25T12:44:26.8089350Z Azure Region: westcentralus
+2026-06-25T12:44:26.8090668Z ##[endgroup]
+2026-06-25T12:44:26.8093000Z ##[group]Operating System
+2026-06-25T12:44:26.8094077Z Ubuntu
+2026-06-25T12:44:26.8094919Z 24.04.4
+2026-06-25T12:44:26.8095736Z LTS
+2026-06-25T12:44:26.8097232Z ##[endgroup]
+2026-06-25T12:44:26.8098190Z ##[group]Runner Image
+2026-06-25T12:44:26.8099737Z Image: ubuntu-24.04
+2026-06-25T12:44:26.8100743Z Version: 20260615.205.1
+2026-06-25T12:44:26.8102550Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20260615.205/images/ubuntu/Ubuntu2404-Readme.md
+2026-06-25T12:44:26.8105460Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20260615.205
+2026-06-25T12:44:26.8107163Z ##[endgroup]
+2026-06-25T12:44:26.8109660Z ##[group]GITHUB_TOKEN Permissions
+2026-06-25T12:44:26.8112997Z Contents: read
+2026-06-25T12:44:26.8114039Z Metadata: read
+2026-06-25T12:44:26.8115087Z Packages: write
+2026-06-25T12:44:26.8116303Z SecurityEvents: write
+2026-06-25T12:44:26.8117350Z ##[endgroup]
+2026-06-25T12:44:26.8120957Z Secret source: Actions
+2026-06-25T12:44:26.8122623Z Prepare workflow directory
+2026-06-25T12:44:26.8639375Z Prepare all required actions
+2026-06-25T12:44:26.8699429Z Getting action download info
+2026-06-25T12:44:27.2727829Z Download action repository 'actions/checkout@v4' (SHA:34e114876b0b11c390a56381ad16ebd13914f8d5)
+2026-06-25T12:44:27.3610736Z Download action repository 'actions/cache@v4' (SHA:0057852bfaa89a56745cba8c7296529d2fc39830)
+2026-06-25T12:44:27.4804153Z Download action repository 'hadolint/hadolint-action@v3.1.0' (SHA:54c9adbab1582c2ef04b2016b760714a4bfde3cf)
+2026-06-25T12:44:27.7300557Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-06-25T12:44:27.9546164Z Uses: 9046balaji/smart-attendance/.github/workflows/reusable-lint.yml@refs/heads/main (8e16f08f8d5ad460514b3ed7a0d82457565233d9)
+2026-06-25T12:44:27.9551517Z ##[group] Inputs
+2026-06-25T12:44:27.9552077Z   python-version: 3.11
+2026-06-25T12:44:27.9552573Z   node-version: 20
+2026-06-25T12:44:27.9553018Z ##[endgroup]
+2026-06-25T12:44:27.9553847Z Complete job name: 2. Code Linting & Style Audit / Lint Source Code (Python (Edge/API), python, src services/api)

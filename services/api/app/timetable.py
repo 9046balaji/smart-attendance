@@ -123,7 +123,14 @@ def parse_timetable_xlsx(
     seen: set[tuple] = set()
     deduped: list[TimetableSlotCreate] = []
     for s in all_slots:
-        key = (s.department, s.year, s.section, s.day_of_week, s.period, s.effective_from)
+        key = (
+            s.department,
+            s.year,
+            s.section,
+            s.day_of_week,
+            s.period,
+            s.effective_from,
+        )
         if key in seen:
             warnings.append(
                 f"Duplicate slot skipped: {s.department} Y{s.year}-{s.section} "
@@ -151,7 +158,9 @@ def _parse_sheet(
             sheet_name,
             re.IGNORECASE,
         )
-    department = dept_match.group(1).upper() if dept_match else sheet_name.strip().upper()
+    department = (
+        dept_match.group(1).upper() if dept_match else sheet_name.strip().upper()
+    )
 
     # ── Extract year + section from early rows ───────────────────────────
     year_int: int | None = None
@@ -172,7 +181,9 @@ def _parse_sheet(
             break
 
     if year_int is None or section is None:
-        warnings.append(f"Sheet '{sheet_name}': could not extract year/section — skipping")
+        warnings.append(
+            f"Sheet '{sheet_name}': could not extract year/section — skipping"
+        )
         return []
 
     # ── Find header row (contains day names) ─────────────────────────────
@@ -301,7 +312,9 @@ def _parse_sheet(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-async def upsert_timetable_slots(db: AsyncSession, slots: list[TimetableSlotCreate]) -> int:
+async def upsert_timetable_slots(
+    db: AsyncSession, slots: list[TimetableSlotCreate]
+) -> int:
     """Insert or update timetable_slots using ON CONFLICT upsert.
 
     Returns the number of rows upserted.
@@ -312,7 +325,8 @@ async def upsert_timetable_slots(db: AsyncSession, slots: list[TimetableSlotCrea
     count = 0
     for s in slots:
         await db.execute(
-            text("""
+            text(
+                """
                 INSERT INTO timetable_slots
                     (department, year, section, day_of_week, period,
                      start_time, end_time, subject_code, subject_name,
@@ -330,7 +344,8 @@ async def upsert_timetable_slots(db: AsyncSession, slots: list[TimetableSlotCrea
                     room_id       = EXCLUDED.room_id,
                     faculty_name  = EXCLUDED.faculty_name,
                     is_lab        = EXCLUDED.is_lab
-            """),
+            """
+            ),
             {
                 "department": s.department,
                 "year": s.year,
@@ -370,7 +385,8 @@ async def get_today_schedule(
     dow = python_weekday_to_dow(today.weekday())
 
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT ts.period, ts.start_time, ts.end_time,
                    ts.subject_name, ts.room_id, ts.faculty_name,
                    s.id AS session_id, s.started_at, s.ended_at
@@ -384,7 +400,8 @@ async def get_today_schedule(
               AND ts.day_of_week = :dow
               AND ts.effective_to IS NULL
             ORDER BY ts.period
-        """),
+        """
+        ),
         {"dept": department, "year": year, "sec": section, "dow": dow, "today": today},
     )
 
@@ -461,7 +478,8 @@ async def create_sessions_from_timetable(
     where_clause = " AND ".join(conditions)
 
     result = await db.execute(
-        text(f"""
+        text(
+            f"""
             SELECT ts.*
             FROM timetable_slots ts
             LEFT JOIN sessions s
@@ -469,7 +487,8 @@ async def create_sessions_from_timetable(
                AND s.started_at::date = :today
             WHERE {where_clause}
               AND s.id IS NULL
-        """),
+        """
+        ),
         params,
     )
     slots_to_create = result.mappings().all()
@@ -483,13 +502,15 @@ async def create_sessions_from_timetable(
         class_id = f"{slot['department']}-{slot['year']}{slot['section']}"
 
         row = await db.execute(
-            text("""
+            text(
+                """
                 INSERT INTO sessions
                     (room_id, class_id, subject, started_at, ended_at, timetable_slot_id)
                 VALUES
                     (:room_id, :class_id, :subject, :started_at, :ended_at, :ts_id)
                 RETURNING id
-            """),
+            """
+            ),
             {
                 "room_id": slot["room_id"] or "TBD",
                 "class_id": class_id,
@@ -513,10 +534,12 @@ async def create_sessions_from_timetable(
 
     # Count skipped (already had sessions)
     total_result = await db.execute(
-        text(f"""
+        text(
+            f"""
             SELECT COUNT(*) FROM timetable_slots ts
             WHERE {where_clause}
-        """),
+        """
+        ),
         params,
     )
     total_slots = total_result.scalar() or 0
@@ -557,7 +580,8 @@ async def session_scheduler() -> None:
             async with async_session_factory() as db:
                 # ── Auto-create sessions for upcoming periods ────────
                 upcoming = await db.execute(
-                    text("""
+                    text(
+                        """
                         SELECT ts.* FROM timetable_slots ts
                         LEFT JOIN sessions s
                             ON s.timetable_slot_id = ts.id
@@ -568,7 +592,8 @@ async def session_scheduler() -> None:
                                                     AND ts.start_time >= cast(:now_time as time)
                           AND ts.start_time <= cast(:now_time as time) + INTERVAL '5 minutes'
                           AND s.id IS NULL
-                    """),
+                    """
+                    ),
                     {
                         "today": today,
                         "dow": dow,
@@ -581,14 +606,16 @@ async def session_scheduler() -> None:
                     class_id = f"{slot['department']}-{slot['year']}{slot['section']}"
 
                     await db.execute(
-                        text("""
+                        text(
+                            """
                             INSERT INTO sessions
                                 (room_id, class_id, subject, started_at, ended_at,
                                  timetable_slot_id)
                             VALUES
                                 (:room_id, :class_id, :subject, :started_at, :ended_at,
                                  :ts_id)
-                        """),
+                        """
+                        ),
                         {
                             "room_id": slot["room_id"] or "TBD",
                             "class_id": class_id,
@@ -608,7 +635,8 @@ async def session_scheduler() -> None:
 
                 # ── Auto-close past sessions ─────────────────────────
                 closed = await db.execute(
-                    text("""
+                    text(
+                        """
                         UPDATE sessions SET ended_at = NOW()
                         WHERE ended_at IS NULL
                           AND started_at::date = :today
@@ -618,7 +646,8 @@ async def session_scheduler() -> None:
                               WHERE end_time < cast(:now_time as time)
                           )
                         RETURNING id
-                    """),
+                    """
+                    ),
                     {"today": today, "now_time": now_time.replace(microsecond=0)},
                 )
                 closed_ids = [str(r[0]) for r in closed.fetchall()]
@@ -627,7 +656,9 @@ async def session_scheduler() -> None:
                 await db.commit()
 
                 if closed_ids:
-                    logger.info("Auto-closed %d session(s): %s", len(closed_ids), closed_ids)
+                    logger.info(
+                        "Auto-closed %d session(s): %s", len(closed_ids), closed_ids
+                    )
                     # Backfill absent records for each closed session
                     from uuid import UUID as _UUID
 
@@ -636,10 +667,16 @@ async def session_scheduler() -> None:
                     for sid in closed_ids:
                         try:
                             async with async_session_factory() as backfill_db:
-                                count = await compute_absent_insertions(backfill_db, _UUID(sid))
-                            logger.info("Inserted %d absent records for session %s", count, sid)
+                                count = await compute_absent_insertions(
+                                    backfill_db, _UUID(sid)
+                                )
+                            logger.info(
+                                "Inserted %d absent records for session %s", count, sid
+                            )
                         except Exception as exc:
-                            logger.error("Failed absent backfill for session %s: %s", sid, exc)
+                            logger.error(
+                                "Failed absent backfill for session %s: %s", sid, exc
+                            )
 
         except asyncio.CancelledError:
             logger.info("Session scheduler cancelled")

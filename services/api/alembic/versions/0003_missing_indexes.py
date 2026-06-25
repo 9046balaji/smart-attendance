@@ -118,16 +118,26 @@ def upgrade() -> None:
 def downgrade() -> None:
     # DROP INDEX CONCURRENTLY cannot run inside a transaction.
     with op.get_context().autocommit_block():
-        op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_students_dept_year_section_active;")
-        op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_attendance_events_student_created;")
+        op.execute(
+            "DROP INDEX CONCURRENTLY IF EXISTS idx_students_dept_year_section_active;"
+        )
+        op.execute(
+            "DROP INDEX CONCURRENTLY IF EXISTS idx_attendance_events_student_created;"
+        )
         op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_attendance_events_session;")
         op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_sessions_status_date;")
         op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_sessions_dept_year_section;")
         op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_sessions_started_at;")
-        op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_timetable_slots_dow_effective;")
-        op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_attendance_records_student_status;")
+        op.execute(
+            "DROP INDEX CONCURRENTLY IF EXISTS idx_timetable_slots_dow_effective;"
+        )
+        op.execute(
+            "DROP INDEX CONCURRENTLY IF EXISTS idx_attendance_records_student_status;"
+        )
         op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_od_requests_session_ids_gin;")
         op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_mooc_student_status;")
 
         if _table_exists("final_attendance"):
-            op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_final_attendance_session_student;")
+            op.execute(
+                "DROP INDEX CONCURRENTLY IF EXISTS idx_final_attendance_session_student;"
+            )

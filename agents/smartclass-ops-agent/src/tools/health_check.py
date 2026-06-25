@@ -32,10 +32,14 @@ Returns status of each service with diagnostics."""
 
         checks = {
             "api": lambda: self._check_http(f"http://{host}:8000/health", "API Server"),
-            "edge": lambda: self._check_http(f"http://{host}:9100/metrics", "Edge Node"),
+            "edge": lambda: self._check_http(
+                f"http://{host}:9100/metrics", "Edge Node"
+            ),
             "redis": lambda: self._check_redis(host),
             "postgres": lambda: self._check_postgres(host),
-            "prometheus": lambda: self._check_http(f"http://{host}:9090/-/healthy", "Prometheus"),
+            "prometheus": lambda: self._check_http(
+                f"http://{host}:9090/-/healthy", "Prometheus"
+            ),
             "frontend": lambda: self._check_http(f"http://{host}:5173", "Frontend"),
         }
 
@@ -52,6 +56,7 @@ Returns status of each service with diagnostics."""
 
     def _check_http(self, url: str, name: str) -> str:
         import requests
+
         try:
             resp = requests.get(url, timeout=5)
             if resp.ok:
@@ -74,7 +79,9 @@ Returns status of each service with diagnostics."""
         try:
             result = subprocess.run(
                 ["redis-cli", "-h", host, "ping"],
-                capture_output=True, text=True, timeout=5
+                capture_output=True,
+                text=True,
+                timeout=5,
             )
             if "PONG" in result.stdout:
                 return "✅ **Redis**: PONG (healthy)"
@@ -89,7 +96,9 @@ Returns status of each service with diagnostics."""
         try:
             result = subprocess.run(
                 ["pg_isready", "-h", host, "-p", "5432"],
-                capture_output=True, text=True, timeout=5
+                capture_output=True,
+                text=True,
+                timeout=5,
             )
             if result.returncode == 0:
                 return "✅ **PostgreSQL**: Accepting connections"

@@ -1,0 +1,31 @@
+﻿2026-06-25T12:45:10.9490661Z Current runner version: '2.335.1'
+2026-06-25T12:45:10.9525561Z ##[group]Runner Image Provisioner
+2026-06-25T12:45:10.9527032Z Hosted Compute Agent
+2026-06-25T12:45:10.9527994Z Version: 20260611.554
+2026-06-25T12:45:10.9529071Z Commit: 5e0782fdc9014723d3be820dd114dd31555c2bd1
+2026-06-25T12:45:10.9530310Z Build Date: 2026-06-11T21:40:46Z
+2026-06-25T12:45:10.9531551Z Worker ID: {60c0f5de-bcd5-4433-83c4-36c1e2e35fec}
+2026-06-25T12:45:10.9532801Z Azure Region: eastus
+2026-06-25T12:45:10.9533735Z ##[endgroup]
+2026-06-25T12:45:10.9536435Z ##[group]Operating System
+2026-06-25T12:45:10.9537510Z Ubuntu
+2026-06-25T12:45:10.9538403Z 24.04.4
+2026-06-25T12:45:10.9539276Z LTS
+2026-06-25T12:45:10.9540103Z ##[endgroup]
+2026-06-25T12:45:10.9541224Z ##[group]Runner Image
+2026-06-25T12:45:10.9542285Z Image: ubuntu-24.04
+2026-06-25T12:45:10.9543202Z Version: 20260615.205.1
+2026-06-25T12:45:10.9545386Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20260615.205/images/ubuntu/Ubuntu2404-Readme.md
+2026-06-25T12:45:10.9548881Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20260615.205
+2026-06-25T12:45:10.9550623Z ##[endgroup]
+2026-06-25T12:45:10.9552853Z ##[group]GITHUB_TOKEN Permissions
+2026-06-25T12:45:10.9556305Z Contents: read
+2026-06-25T12:45:10.9557424Z Metadata: read
+2026-06-25T12:45:10.9558384Z Packages: write
+2026-06-25T12:45:10.9559835Z SecurityEvents: write
+2026-06-25T12:45:10.9560901Z ##[endgroup]
+2026-06-25T12:45:10.9563758Z Secret source: Actions
+2026-06-25T12:45:10.9565319Z Prepare workflow directory
+2026-06-25T12:45:11.0122220Z Prepare all required actions
+2026-06-25T12:45:11.0207510Z Uses: 9046balaji/smart-attendance/.github/workflows/smartclass-enrollment-augmentation.yml@refs/heads/main (8e16f08f8d5ad460514b3ed7a0d82457565233d9)
+2026-06-25T12:45:11.0216111Z Complete job name: 7. Enrollment Augmentation CI Pipeline / 5. Notify Pipeline Status

@@ -18,17 +18,20 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     # ── 1. Campuses ──────────────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS campuses (
             id SERIAL PRIMARY KEY,
             name VARCHAR(100) NOT NULL,
             code VARCHAR(20) UNIQUE NOT NULL,
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
-    """)
+    """
+    )
 
     # ── 2. Departments ───────────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS departments (
             id SERIAL PRIMARY KEY,
             campus_id INT REFERENCES campuses(id),
@@ -37,10 +40,12 @@ def upgrade() -> None:
             code VARCHAR(10) UNIQUE NOT NULL,
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
-    """)
+    """
+    )
 
     # ── 3. Rooms ─────────────────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS rooms (
             id SERIAL PRIMARY KEY,
             campus_id INT REFERENCES campuses(id),
@@ -49,10 +54,12 @@ def upgrade() -> None:
             capacity INT,
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
-    """)
+    """
+    )
 
     # ── 4. Subjects ──────────────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS subjects (
             id SERIAL PRIMARY KEY,
             code VARCHAR(30) UNIQUE NOT NULL,
@@ -66,19 +73,23 @@ def upgrade() -> None:
             has_practical BOOLEAN DEFAULT FALSE,
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
-    """)
+    """
+    )
 
     # ── 5. session_type_enum ─────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'session_type_enum') THEN
                 CREATE TYPE session_type_enum AS ENUM ('L', 'T', 'P');
             END IF;
         END $$;
-    """)
+    """
+    )
 
     # ── 6. Holidays ──────────────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS holidays (
             id SERIAL PRIMARY KEY,
             campus_id INT REFERENCES campuses(id),
@@ -88,10 +99,12 @@ def upgrade() -> None:
             created_at TIMESTAMPTZ DEFAULT NOW(),
             UNIQUE (campus_id, holiday_date)
         );
-    """)
+    """
+    )
 
     # ── 7. Add v2 columns to timetable_slots ─────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         DO $$ BEGIN
             IF NOT EXISTS (
                 SELECT 1 FROM information_schema.columns
@@ -130,10 +143,12 @@ def upgrade() -> None:
                 ALTER TABLE timetable_slots ADD COLUMN campus_id INT REFERENCES campuses(id);
             END IF;
         END $$;
-    """)
+    """
+    )
 
     # ── 8. Add v2 columns to sessions ────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         DO $$ BEGIN
             IF NOT EXISTS (
                 SELECT 1 FROM information_schema.columns
@@ -221,10 +236,12 @@ def upgrade() -> None:
                 ALTER TABLE sessions ADD COLUMN substitute_faculty_id UUID REFERENCES users(id);
             END IF;
         END $$;
-    """)
+    """
+    )
 
     # ── 9. Unique constraint on sessions (timetable_slot_id, session_date)
-    op.execute("""
+    op.execute(
+        """
         DO $$ BEGIN
             IF NOT EXISTS (
                 SELECT 1 FROM pg_indexes
@@ -243,10 +260,12 @@ def upgrade() -> None:
                     WHERE timetable_slot_id IS NOT NULL AND session_date IS NOT NULL;
             END IF;
         END $$;
-    """)
+    """
+    )
 
     # ── 10. Add v2 columns to students ───────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         DO $$ BEGIN
             IF NOT EXISTS (
                 SELECT 1 FROM information_schema.columns
@@ -303,10 +322,12 @@ def upgrade() -> None:
                 ALTER TABLE students ADD COLUMN face_image_path VARCHAR(500);
             END IF;
         END $$;
-    """)
+    """
+    )
 
     # ── 11. Guardians ────────────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE TABLE IF NOT EXISTS guardians (
             id SERIAL PRIMARY KEY,
             student_id VARCHAR(20) REFERENCES students(id) ON DELETE CASCADE,
@@ -321,10 +342,12 @@ def upgrade() -> None:
             opt_out_whatsapp BOOLEAN DEFAULT FALSE,
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
-    """)
+    """
+    )
 
     # ── Indexes ──────────────────────────────────────────────────────────
-    op.execute("""
+    op.execute(
+        """
         CREATE INDEX IF NOT EXISTS idx_holidays_campus_date
             ON holidays (campus_id, holiday_date);
         CREATE INDEX IF NOT EXISTS idx_guardians_student
@@ -337,7 +360,8 @@ def upgrade() -> None:
             ON subjects (department_id);
         CREATE INDEX IF NOT EXISTS idx_sessions_date
             ON sessions (session_date);
-    """)
+    """
+    )
 
 
 def downgrade() -> None:
@@ -347,10 +371,12 @@ def downgrade() -> None:
     op.execute("DROP TABLE IF EXISTS rooms CASCADE;")
     op.execute("DROP TABLE IF EXISTS departments CASCADE;")
     op.execute("DROP TABLE IF EXISTS campuses CASCADE;")
-    op.execute("""
+    op.execute(
+        """
         DO $$ BEGIN
             IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'session_type_enum') THEN
                 DROP TYPE session_type_enum;
             END IF;
         END $$;
-    """)
+    """
+    )

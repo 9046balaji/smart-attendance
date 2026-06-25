@@ -7,7 +7,16 @@ Mounts under the main FastAPI app. All write endpoints require admin/superadmin 
 import logging
 from datetime import date
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth import get_current_user, require_role, write_audit_log
@@ -98,7 +107,9 @@ async def upload_timetable(
         )
 
     # Store in DB
-    created, store_warnings, store_errors = await store_timetable_slots_v2(db, slots, force=force)
+    created, store_warnings, store_errors = await store_timetable_slots_v2(
+        db, slots, force=force
+    )
 
     all_warnings = warnings + store_warnings
     all_errors = parse_errors + store_errors
@@ -230,7 +241,11 @@ async def import_students_v2(
     created, updated, import_errors = await bulk_import_students_v2(db, rows)
 
     all_errors = [
-        {"row": e.get("row", 0), "student_id": e.get("student_id"), "reason": e.get("reason", "")}
+        {
+            "row": e.get("row", 0),
+            "student_id": e.get("student_id"),
+            "reason": e.get("reason", ""),
+        }
         for e in parse_errors + import_errors
     ]
 
@@ -427,7 +442,9 @@ async def import_holidays_endpoint(
     )
     await db.commit()
 
-    return HolidayImportResponse(total=created + len(errors), created=created, errors=errors)
+    return HolidayImportResponse(
+        total=created + len(errors), created=created, errors=errors
+    )
 
 
 @router.get("/api/v1/holidays", response_model=list[HolidayOut])
@@ -439,7 +456,9 @@ async def get_holidays(
     db: AsyncSession = Depends(get_db),
 ):
     """List holidays with optional campus/date filters."""
-    rows = await list_holidays(db, campus_id=campus_id, from_date=from_date, to_date=to_date)
+    rows = await list_holidays(
+        db, campus_id=campus_id, from_date=from_date, to_date=to_date
+    )
     return [HolidayOut(**r) for r in rows]
 
 

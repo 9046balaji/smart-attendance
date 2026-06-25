@@ -1,0 +1,30 @@
+﻿2026-06-25T12:45:18.6951010Z Current runner version: '2.335.1'
+2026-06-25T12:45:18.6990937Z ##[group]Runner Image Provisioner
+2026-06-25T12:45:18.6992884Z Hosted Compute Agent
+2026-06-25T12:45:18.6993978Z Version: 20260611.554
+2026-06-25T12:45:18.6995172Z Commit: 5e0782fdc9014723d3be820dd114dd31555c2bd1
+2026-06-25T12:45:18.6996644Z Build Date: 2026-06-11T21:40:46Z
+2026-06-25T12:45:18.6997911Z Worker ID: {a04e3efc-4b84-4505-91bf-c7ab22534d5d}
+2026-06-25T12:45:18.6999269Z Azure Region: westus
+2026-06-25T12:45:18.7000359Z ##[endgroup]
+2026-06-25T12:45:18.7003684Z ##[group]Operating System
+2026-06-25T12:45:18.7004936Z Ubuntu
+2026-06-25T12:45:18.7005852Z 24.04.4
+2026-06-25T12:45:18.7006881Z LTS
+2026-06-25T12:45:18.7007858Z ##[endgroup]
+2026-06-25T12:45:18.7008900Z ##[group]Runner Image
+2026-06-25T12:45:18.7010053Z Image: ubuntu-24.04
+2026-06-25T12:45:18.7011032Z Version: 20260622.220.1
+2026-06-25T12:45:18.7013189Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20260622.220/images/ubuntu/Ubuntu2404-Readme.md
+2026-06-25T12:45:18.7016468Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20260622.220
+2026-06-25T12:45:18.7018320Z ##[endgroup]
+2026-06-25T12:45:18.7020670Z ##[group]GITHUB_TOKEN Permissions
+2026-06-25T12:45:18.7024690Z Contents: read
+2026-06-25T12:45:18.7025803Z Metadata: read
+2026-06-25T12:45:18.7027474Z Packages: write
+2026-06-25T12:45:18.7028699Z SecurityEvents: write
+2026-06-25T12:45:18.7029821Z ##[endgroup]
+2026-06-25T12:45:18.7033751Z Secret source: Actions
+2026-06-25T12:45:18.7035349Z Prepare workflow directory
+2026-06-25T12:45:18.7912160Z Prepare all required actions
+2026-06-25T12:45:18.8002721Z Complete job name: 8. Final CI Status Report

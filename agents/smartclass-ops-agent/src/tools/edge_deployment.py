@@ -13,7 +13,7 @@ Bundles contain FAISS indexes, student maps, edge config, and model files."""
     inputs = {
         "action": {
             "type": "string",
-            "description": "One of: create_bundle, list_bundles, deploy_status, register_node, bundle_info"
+            "description": "One of: create_bundle, list_bundles, deploy_status, register_node, bundle_info",
         },
         "section": {
             "type": "string",
@@ -36,7 +36,9 @@ Bundles contain FAISS indexes, student maps, edge config, and model files."""
     DEPLOY_DIR = os.environ.get("DEPLOY_DIR", "/opt/smartclass/data/deploy")
     SCRIPTS_DIR = os.environ.get("SCRIPTS_DIR", "/opt/smartclass/scripts")
 
-    def forward(self, action: str, section: str = "", node_id: str = "", node_address: str = "") -> str:
+    def forward(
+        self, action: str, section: str = "", node_id: str = "", node_address: str = ""
+    ) -> str:
         action = action.strip().lower()
 
         if action == "create_bundle":
@@ -81,8 +83,14 @@ Bundles contain FAISS indexes, student maps, edge config, and model files."""
         bundles = []
         for f in os.listdir(self.DEPLOY_DIR):
             full_path = os.path.join(self.DEPLOY_DIR, f)
-            size_mb = os.path.getsize(full_path) / (1024 * 1024) if os.path.isfile(full_path) else 0
-            bundles.append(f"  📦 {f} ({size_mb:.1f} MB)" if size_mb > 0 else f"  📁 {f}/")
+            size_mb = (
+                os.path.getsize(full_path) / (1024 * 1024)
+                if os.path.isfile(full_path)
+                else 0
+            )
+            bundles.append(
+                f"  📦 {f} ({size_mb:.1f} MB)" if size_mb > 0 else f"  📁 {f}/"
+            )
 
         if not bundles:
             return "Info: No bundles found in deploy directory"

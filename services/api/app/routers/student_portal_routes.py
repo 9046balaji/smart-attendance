@@ -46,7 +46,9 @@ def _normalize_date(value: str) -> date:
     try:
         return datetime.strptime(value, "%Y-%m-%d").date()
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Date must be in YYYY-MM-DD format") from exc
+        raise HTTPException(
+            status_code=400, detail="Date must be in YYYY-MM-DD format"
+        ) from exc
 
 
 async def get_current_student(
@@ -65,7 +67,9 @@ async def get_current_student(
         raise HTTPException(status_code=403, detail="Student access required")
 
     subject = str(payload.get("sub") or "")
-    student_id = subject.split("student:", 1)[1] if subject.startswith("student:") else subject
+    student_id = (
+        subject.split("student:", 1)[1] if subject.startswith("student:") else subject
+    )
     if not student_id:
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
@@ -134,7 +138,11 @@ async def student_me(current_student=Depends(get_current_student)):
         "displayName": current_student["name"],
         "role": "student",
         "department": current_student["department"],
-        "year": int(current_student["year"] or 0) if current_student["year"] is not None else None,
+        "year": (
+            int(current_student["year"] or 0)
+            if current_student["year"] is not None
+            else None
+        ),
         "section": current_student["section"],
         "roll_number": current_student["id"],
         "is_active": bool(current_student["is_active"]),
@@ -168,7 +176,9 @@ async def student_attendance(
         attended = int(r["attended"] or 0)
         total = int(r["total"] or 0)
         pct = round((attended * 100.0 / total), 2) if total > 0 else 0.0
-        eligibility = "eligible" if pct >= 75 else ("conditional" if pct >= 65 else "barred")
+        eligibility = (
+            "eligible" if pct >= 75 else ("conditional" if pct >= 65 else "barred")
+        )
         rows.append(
             {
                 "subject_name": r["subject_name"],
@@ -202,9 +212,11 @@ async def student_od_requests(
         {
             "id": str(r["id"]),
             "event_name": r["event_name"] or "OD Request",
-            "status": "approved"
-            if r["status"] in ("hod_approved", "approved")
-            else ("rejected" if r["status"] == "rejected" else "pending"),
+            "status": (
+                "approved"
+                if r["status"] in ("hod_approved", "approved")
+                else ("rejected" if r["status"] == "rejected" else "pending")
+            ),
             "requested_at": r["requested_at"].isoformat() if r["requested_at"] else "",
         }
         for r in result.mappings().all()
@@ -219,8 +231,12 @@ async def student_eligibility(
     if not attendance_rows:
         return {"overall_percentage": 0.0, "overall_status": "barred", "subjects": []}
 
-    overall = round(sum(float(r["percentage"]) for r in attendance_rows) / len(attendance_rows), 2)
-    overall_status = "eligible" if overall >= 75 else ("conditional" if overall >= 65 else "barred")
+    overall = round(
+        sum(float(r["percentage"]) for r in attendance_rows) / len(attendance_rows), 2
+    )
+    overall_status = (
+        "eligible" if overall >= 75 else ("conditional" if overall >= 65 else "barred")
+    )
 
     return {
         "overall_percentage": overall,

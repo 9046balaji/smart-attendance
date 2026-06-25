@@ -13,7 +13,7 @@ Use this to start/stop services, check status, view logs, or rebuild after code 
     inputs = {
         "action": {
             "type": "string",
-            "description": "Docker compose action. One of: up, down, restart, ps, logs, build, pull, exec"
+            "description": "Docker compose action. One of: up, down, restart, ps, logs, build, pull, exec",
         },
         "service": {
             "type": "string",
@@ -28,16 +28,53 @@ Use this to start/stop services, check status, view logs, or rebuild after code 
     }
     output_type = "string"
 
-    ALLOWED_ACTIONS = {"up", "down", "restart", "ps", "logs", "build", "pull", "exec", "top", "config"}
-    ALLOWED_SERVICES = {"redis", "postgres", "api", "api_worker", "edge", "frontend", "prometheus", ""}
+    ALLOWED_ACTIONS = {
+        "up",
+        "down",
+        "restart",
+        "ps",
+        "logs",
+        "build",
+        "pull",
+        "exec",
+        "top",
+        "config",
+    }
+    ALLOWED_SERVICES = {
+        "redis",
+        "postgres",
+        "api",
+        "api_worker",
+        "edge",
+        "frontend",
+        "prometheus",
+        "",
+    }
     PROJECT_DIR = os.environ.get("SMARTCLASS_PROJECT_DIR", "/opt/smartclass")
-    
+
     # Safety: Allowlist of safe flags per action to prevent destructive operations
     SAFE_OPTIONS = {
-        "up": {"-d", "--detach", "--build", "--force-recreate", "--no-deps", "--remove-orphans"},
-        "down": {"--remove-orphans"},  # Explicitly NO -v flag to prevent volume deletion
+        "up": {
+            "-d",
+            "--detach",
+            "--build",
+            "--force-recreate",
+            "--no-deps",
+            "--remove-orphans",
+        },
+        "down": {
+            "--remove-orphans"
+        },  # Explicitly NO -v flag to prevent volume deletion
         "restart": set(),
-        "logs": {"--tail", "--follow", "-f", "--since", "--until", "-t", "--timestamps"},
+        "logs": {
+            "--tail",
+            "--follow",
+            "-f",
+            "--since",
+            "--until",
+            "-t",
+            "--timestamps",
+        },
         "ps": {"-a", "--all", "--services", "--filter"},
         "build": {"--no-cache", "--pull", "--parallel"},
         "pull": {"--parallel"},
@@ -51,11 +88,15 @@ Use this to start/stop services, check status, view logs, or rebuild after code 
             # Input validation
             action = action.strip().lower()
             if action not in self.ALLOWED_ACTIONS:
-                raise ValueError(f"❌ Invalid action '{action}'. Allowed: {', '.join(sorted(self.ALLOWED_ACTIONS))}")
+                raise ValueError(
+                    f"❌ Invalid action '{action}'. Allowed: {', '.join(sorted(self.ALLOWED_ACTIONS))}"
+                )
 
             service = (service or "").strip().lower()
             if service and service not in self.ALLOWED_SERVICES:
-                raise ValueError(f"❌ Unknown service '{service}'. Allowed: {', '.join(sorted(self.ALLOWED_SERVICES - {''}))}")
+                raise ValueError(
+                    f"❌ Unknown service '{service}'. Allowed: {', '.join(sorted(self.ALLOWED_SERVICES - {''}))}"
+                )
 
             # Validate options against allowlist
             if options:
@@ -63,8 +104,13 @@ Use this to start/stop services, check status, view logs, or rebuild after code 
                 safe_options = self.SAFE_OPTIONS.get(action, set())
                 for opt in option_list:
                     # Check if option starts with any allowed option (for options with values like --tail=50)
-                    if not any(opt.startswith(safe_opt) or opt == safe_opt for safe_opt in safe_options):
-                        raise ValueError(f"❌ Unsafe option '{opt}' for action '{action}'. Allowed options: {', '.join(sorted(safe_options)) if safe_options else 'none'}")
+                    if not any(
+                        opt.startswith(safe_opt) or opt == safe_opt
+                        for safe_opt in safe_options
+                    ):
+                        raise ValueError(
+                            f"❌ Unsafe option '{opt}' for action '{action}'. Allowed options: {', '.join(sorted(safe_options)) if safe_options else 'none'}"
+                        )
 
             # Build command
             cmd = ["docker", "compose"]
@@ -95,7 +141,7 @@ Use this to start/stop services, check status, view logs, or rebuild after code 
             status = "✅" if result.returncode == 0 else "❌"
             print(f"[docker_compose] Return code: {result.returncode}")
             return f"{status} `docker compose {action} {service} {options}` (rc={result.returncode})\n\n{output}"
-            
+
         except subprocess.TimeoutExpired:
             return "⚠️ Command timed out after 120 seconds"
         except FileNotFoundError:

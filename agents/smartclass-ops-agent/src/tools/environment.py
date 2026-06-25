@@ -12,7 +12,7 @@ Never exposes secret values — only validates their presence."""
     inputs = {
         "action": {
             "type": "string",
-            "description": "One of: validate (check .env), template (generate .env.example), show (display redacted config), check_missing (find missing required vars)"
+            "description": "One of: validate (check .env), template (generate .env.example), show (display redacted config), check_missing (find missing required vars)",
         },
         "environment": {
             "type": "string",
@@ -29,12 +29,25 @@ Never exposes secret values — only validates their presence."""
 
     REQUIRED_VARS = {
         "development": {
-            "central": ["DATABASE_URL", "REDIS_URL", "JWT_SECRET_KEY", "CORS_ORIGINS", "ENVIRONMENT"],
+            "central": [
+                "DATABASE_URL",
+                "REDIS_URL",
+                "JWT_SECRET_KEY",
+                "CORS_ORIGINS",
+                "ENVIRONMENT",
+            ],
             "edge": ["REDIS_URL", "EDGE_CONFIG_PATH", "PYTHONPATH"],
             "frontend": ["VITE_API_URL"],
         },
         "production": {
-            "central": ["DATABASE_URL", "REDIS_URL", "JWT_SECRET_KEY", "CORS_ORIGINS", "ENVIRONMENT", "REDIS_PASSWORD"],
+            "central": [
+                "DATABASE_URL",
+                "REDIS_URL",
+                "JWT_SECRET_KEY",
+                "CORS_ORIGINS",
+                "ENVIRONMENT",
+                "REDIS_PASSWORD",
+            ],
             "edge": ["REDIS_URL", "REDIS_PASSWORD", "EDGE_CONFIG_PATH", "PYTHONPATH"],
             "frontend": ["VITE_API_URL"],
         },
@@ -89,14 +102,18 @@ SECTION_KEY=<SECTION_KEY>
 """,
     }
 
-    def forward(self, action: str, environment: str = "development", env_file_path: str = "") -> str:
+    def forward(
+        self, action: str, environment: str = "development", env_file_path: str = ""
+    ) -> str:
         action = action.strip().lower()
         environment = (environment or "development").strip().lower()
         env_file_path = env_file_path or "/opt/smartclass/.env"
 
         if action == "template":
             template = self.TEMPLATES.get(environment, self.TEMPLATES["development"])
-            return f"📄 `.env` template for **{environment}**:\n\n```env\n{template}\n```"
+            return (
+                f"📄 `.env` template for **{environment}**:\n\n```env\n{template}\n```"
+            )
 
         elif action in {"validate", "check_missing"}:
             return self._validate_env(env_file_path, environment)
@@ -117,11 +134,17 @@ SECTION_KEY=<SECTION_KEY>
         defined_vars = set()
         for line in lines:
             cleaned_line = line.strip()
-            if cleaned_line and not cleaned_line.startswith("#") and "=" in cleaned_line:
+            if (
+                cleaned_line
+                and not cleaned_line.startswith("#")
+                and "=" in cleaned_line
+            ):
                 var_name = cleaned_line.split("=", 1)[0].strip()
                 defined_vars.add(var_name)
 
-        required = self.REQUIRED_VARS.get(environment, self.REQUIRED_VARS["development"])
+        required = self.REQUIRED_VARS.get(
+            environment, self.REQUIRED_VARS["development"]
+        )
         all_required = set()
         for vars_list in required.values():
             all_required.update(vars_list)
@@ -141,7 +164,9 @@ SECTION_KEY=<SECTION_KEY>
             lines_out.append("")
 
         if extra:
-            lines_out.append("Info: **Additional variables (not required but present):**")
+            lines_out.append(
+                "Info: **Additional variables (not required but present):**"
+            )
             for var in sorted(extra):
                 lines_out.append(f"  - `{var}`")
 
@@ -150,7 +175,9 @@ SECTION_KEY=<SECTION_KEY>
             if line.startswith("JWT_SECRET_KEY="):
                 value = line.split("=", 1)[1].strip()
                 if len(value) < 32:
-                    lines_out.append("\n⚠️ JWT_SECRET_KEY appears too short (< 256 bits). Use `openssl rand -hex 32` to generate.")
+                    lines_out.append(
+                        "\n⚠️ JWT_SECRET_KEY appears too short (< 256 bits). Use `openssl rand -hex 32` to generate."
+                    )
 
         return "\n".join(lines_out)
 

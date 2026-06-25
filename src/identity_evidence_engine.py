@@ -82,7 +82,9 @@ class IdentityEvidenceEngine:
 
         for student_id, evidence_list in list(self.pool.items()):
             # Temporal expiry
-            valid_evidence = [e for e in evidence_list if now - e["ts"] <= self.max_evidence_age]
+            valid_evidence = [
+                e for e in evidence_list if now - e["ts"] <= self.max_evidence_age
+            ]
             self.pool[student_id] = valid_evidence
 
             if not valid_evidence:
@@ -128,7 +130,9 @@ class IdentityEvidenceEngine:
 
         for student_id in list(self.pool.keys()):
             valid_evidence = [
-                e for e in self.pool[student_id] if now - e["ts"] <= self.max_evidence_age
+                e
+                for e in self.pool[student_id]
+                if now - e["ts"] <= self.max_evidence_age
             ]
             if not valid_evidence:
                 del self.pool[student_id]

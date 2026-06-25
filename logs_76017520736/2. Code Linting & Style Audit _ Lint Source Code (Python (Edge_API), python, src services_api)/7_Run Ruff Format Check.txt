@@ -1,0 +1,5 @@
+﻿2026-06-25T12:44:42.0906107Z ##[group]Run ruff format --check src services/api
+2026-06-25T12:44:42.0906542Z [36;1mruff format --check src services/api[0m
+2026-06-25T12:44:42.0939511Z shell: /usr/bin/bash -e {0}
+2026-06-25T12:44:42.0939788Z ##[endgroup]
+2026-06-25T12:44:42.1769397Z 80 files already formatted

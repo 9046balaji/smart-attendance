@@ -110,13 +110,19 @@ class CameraPipeline:
         self._room_id = room_id
 
         self._detect_every_base = int(pipeline_cfg.get("detect_every_n_frames", 3))
-        self._recognize_every_base = int(pipeline_cfg.get("recognize_every_m_frames", 5))
+        self._recognize_every_base = int(
+            pipeline_cfg.get("recognize_every_m_frames", 5)
+        )
         self._idle_no_face_sec = float(pipeline_cfg.get("idle_no_face_sec", 5))
         self._idle_detect_every = int(
-            pipeline_cfg.get("idle_detect_every_n_frames", max(self._detect_every_base, 10))
+            pipeline_cfg.get(
+                "idle_detect_every_n_frames", max(self._detect_every_base, 10)
+            )
         )
         self._idle_recognize_every = int(
-            pipeline_cfg.get("idle_recognize_every_m_frames", max(self._recognize_every_base, 20))
+            pipeline_cfg.get(
+                "idle_recognize_every_m_frames", max(self._recognize_every_base, 20)
+            )
         )
         self._cooldown_sec = float(pipeline_cfg.get("attendance_cooldown_sec", 30))
         self._max_frame_age_sec = float(pipeline_cfg.get("max_frame_age_sec", 0.5))
@@ -161,7 +167,9 @@ class CameraPipeline:
         self._liveness = TemporalLivenessChecker(min_frames=5, min_motion_variance=1.5)
 
         # Temporal aggregation config
-        self._temporal_enabled = bool(pipeline_cfg.get("temporal_aggregation_enabled", False))
+        self._temporal_enabled = bool(
+            pipeline_cfg.get("temporal_aggregation_enabled", False)
+        )
         self._candidate_accept_threshold = float(
             pipeline_cfg.get("candidate_accept_threshold", 0.45)
         )
@@ -172,7 +180,9 @@ class CameraPipeline:
         self._final_similarity_threshold = float(
             pipeline_cfg.get("final_similarity_threshold", 0.55)
         )
-        self._final_margin_threshold = float(pipeline_cfg.get("final_margin_threshold", 0.05))
+        self._final_margin_threshold = float(
+            pipeline_cfg.get("final_margin_threshold", 0.05)
+        )
         self._id_stability_ratio = float(pipeline_cfg.get("id_stability_ratio", 0.70))
 
         # Review queue config
@@ -187,7 +197,9 @@ class CameraPipeline:
         )
 
         self._tracker = ByteTracker()
-        self._identity_engine = IdentityEvidenceEngine(max_evidence_age=5.0, cleanup_interval=5.0)
+        self._identity_engine = IdentityEvidenceEngine(
+            max_evidence_age=5.0, cleanup_interval=5.0
+        )
         self._frame_num = 0
         self._last_sent = attendance_last_sent
 
@@ -225,7 +237,9 @@ class CameraPipeline:
 
         idle_mode = (now - self._last_activity_ts) >= self._idle_no_face_sec
         detect_every = self._idle_detect_every if idle_mode else self._detect_every_base
-        recognize_every = self._idle_recognize_every if idle_mode else self._recognize_every_base
+        recognize_every = (
+            self._idle_recognize_every if idle_mode else self._recognize_every_base
+        )
 
         detect_ms = 0.0
         recog_ms = 0.0
@@ -258,7 +272,9 @@ class CameraPipeline:
 
         if self._frame_num % max(1, recognize_every) == 0 and session:
             # Get tracks that need recognition (not yet confirmed)
-            unrecognized = [t for t in self._tracker.get_unrecognized() if not t.temporal_confirmed]
+            unrecognized = [
+                t for t in self._tracker.get_unrecognized() if not t.temporal_confirmed
+            ]
             candidate_tracks = []
             aligned_faces = []
             quality_scores = []
@@ -298,7 +314,9 @@ class CameraPipeline:
                         # Between detections, reuse the latest aligned crop rather than warping
                         # current pixels with stale keypoints.
                         aligned = getattr(track, "last_aligned_face", None)
-                        aligned_ts = float(getattr(track, "last_aligned_ts", 0.0) or 0.0)
+                        aligned_ts = float(
+                            getattr(track, "last_aligned_ts", 0.0) or 0.0
+                        )
                         if aligned is None:
                             continue
                         if (now - aligned_ts) > max(1.5, self._max_frame_age_sec * 3.0):
@@ -307,7 +325,9 @@ class CameraPipeline:
                     # Quality scoring gate (FIQA equivalent including Pose + Blur)
                     if self._quality_enabled and self._quality_scorer:
                         if detect_ran and getattr(track, "age", 1) == 0:
-                            qr = self._quality_scorer.score(aligned, track.bbox, track.kps)
+                            qr = self._quality_scorer.score(
+                                aligned, track.bbox, track.kps
+                            )
                             if qr.rejected:
                                 logger.debug(
                                     "[%s] quality reject track=%d reason=%s score=%.3f",
@@ -319,28 +339,42 @@ class CameraPipeline:
                                 track.failed_attempts += 1
                                 continue
                             track.last_quality_score = float(qr.quality_score)
-                        quality_scores.append(float(getattr(track, "last_quality_score", 1.0)))
+                        quality_scores.append(
+                            float(getattr(track, "last_quality_score", 1.0))
+                        )
                     else:
                         quality_scores.append(1.0)
 
                     # RC-5 fix: conditional enhancement for dark/blurry crops before embedding
-                    _pipe_gray = cv2.cvtColor(aligned.astype(np.uint8), cv2.COLOR_BGR2GRAY)
-                    if _pipe_gray.mean() < 60 or cv2.Laplacian(_pipe_gray, cv2.CV_64F).var() < 15:
+                    _pipe_gray = cv2.cvtColor(
+                        aligned.astype(np.uint8), cv2.COLOR_BGR2GRAY
+                    )
+                    if (
+                        _pipe_gray.mean() < 60
+                        or cv2.Laplacian(_pipe_gray, cv2.CV_64F).var() < 15
+                    ):
                         aligned = _enhance_face(aligned)
 
                     aligned_faces.append(aligned)
                     candidate_tracks.append(track)
                 except Exception as exc:
-                    logger.debug("Alignment error for track %d: %s", track.track_id, exc)
+                    logger.debug(
+                        "Alignment error for track %d: %s", track.track_id, exc
+                    )
 
             if aligned_faces:
                 t_rec = time.time()
 
                 # Use Ensemble subsystem natively if provided
                 if hasattr(self._recognizer, "process_batch"):
-                    face_bbox_kps_batch = [(track.kps, track.bbox) for track in candidate_tracks]
+                    face_bbox_kps_batch = [
+                        (track.kps, track.bbox) for track in candidate_tracks
+                    ]
                     batch_results = self._recognizer.process_batch(
-                        aligned_faces, self._accept_threshold, face_bbox_kps_batch, top_k=5
+                        aligned_faces,
+                        self._accept_threshold,
+                        face_bbox_kps_batch,
+                        top_k=5,
                     )
                 else:
                     embeddings = self._recognizer.get_embeddings_batch(aligned_faces)
@@ -349,9 +383,9 @@ class CameraPipeline:
                 recog_ms = (time.time() - t_rec) * 1000.0
 
                 # Issue #1 defensive check: ensure alignment prior to zipping
-                assert len(candidate_tracks) == len(batch_results), (
-                    "Track and batch result lengths diverged"
-                )
+                assert len(candidate_tracks) == len(
+                    batch_results
+                ), "Track and batch result lengths diverged"
 
                 for i, (track, result) in enumerate(
                     zip(candidate_tracks, batch_results, strict=False)
@@ -370,8 +404,12 @@ class CameraPipeline:
                         self._review_queue.add(
                             track_id=track.track_id,
                             camera_id=self._camera_id,
-                            quality_score=quality_scores[i] if i < len(quality_scores) else 1.0,
-                            candidates=[self._candidate_to_dict(c) for c in result.candidates],
+                            quality_score=(
+                                quality_scores[i] if i < len(quality_scores) else 1.0
+                            ),
+                            candidates=[
+                                self._candidate_to_dict(c) for c in result.candidates
+                            ],
                             crop=aligned_faces[i] if i < len(aligned_faces) else None,
                             session_id=session.get("id", ""),
                         )
@@ -498,7 +536,9 @@ class CameraPipeline:
             nose_mid_x_ratio = abs(float(nose[0]) - eyes_mid_x) / width
 
             return (
-                0.18 <= eye_dx_ratio <= 0.60 and eye_dy_ratio <= 0.12 and nose_mid_x_ratio <= 0.18
+                0.18 <= eye_dx_ratio <= 0.60
+                and eye_dy_ratio <= 0.12
+                and nose_mid_x_ratio <= 0.18
             )
         except Exception:
             return False
@@ -537,7 +577,9 @@ class CameraPipeline:
             name = candidate.get("student_name") or candidate.get("name", "")
         else:
             sid = getattr(candidate, "student_id", None) or getattr(candidate, "id", "")
-            name = getattr(candidate, "student_name", None) or getattr(candidate, "name", "")
+            name = getattr(candidate, "student_name", None) or getattr(
+                candidate, "name", ""
+            )
         return {
             "student_id": sid,
             "student_name": name,
@@ -552,11 +594,15 @@ class EdgePipeline:
         with open(config_path, encoding="utf-8") as f:
             self._cfg = yaml.safe_load(f)
 
-        id_file = self._cfg["device"].get("id_file", "/opt/smartclass/config/device_id.txt")
+        id_file = self._cfg["device"].get(
+            "id_file", "/opt/smartclass/config/device_id.txt"
+        )
         self._device_id = self._load_device_id(id_file)
         self._room_id = self._cfg["device"].get("room_id", "UNKNOWN")
 
-        logger.info("EdgePipeline init: device=%s room=%s", self._device_id, self._room_id)
+        logger.info(
+            "EdgePipeline init: device=%s room=%s", self._device_id, self._room_id
+        )
 
         log_cfg = self._cfg.get("logging", {})
         log_level = getattr(logging, log_cfg.get("level", "INFO").upper(), logging.INFO)
@@ -580,7 +626,9 @@ class EdgePipeline:
         logging.getLogger().setLevel(log_level)
 
         ort_cfg = self._cfg.get("onnxruntime", {})
-        self._detector = SCRFDDetector(self._cfg["models"]["detection"]["path"], ort_cfg)
+        self._detector = SCRFDDetector(
+            self._cfg["models"]["detection"]["path"], ort_cfg
+        )
         self._base_recognizer = MobileFaceNetRecognizer(
             self._cfg["models"]["recognition"]["path"],
             ort_cfg,
@@ -594,7 +642,9 @@ class EdgePipeline:
                 self._cfg["models"]["recognition"].get("cosine_threshold", 0.65),
             ),
             expected_model=os.path.basename(self._cfg["models"]["recognition"]["path"]),
-            expected_embedding_dim=self._cfg["models"]["recognition"].get("embedding_dim", 512),
+            expected_embedding_dim=self._cfg["models"]["recognition"].get(
+                "embedding_dim", 512
+            ),
         )
         section_index_path = self._cfg.get("faiss", {}).get("section_index_path")
         section_map_path = self._cfg.get("faiss", {}).get("section_student_map_path")
@@ -615,7 +665,9 @@ class EdgePipeline:
                 )
                 logger.info("Ensemble recognizer enabled for camera pipelines.")
             except Exception as exc:
-                logger.exception("Ensemble init failed, falling back to MobileFaceNet: %s", exc)
+                logger.exception(
+                    "Ensemble init failed, falling back to MobileFaceNet: %s", exc
+                )
                 self._recognizer = self._base_recognizer
 
         self._sender = EventSender(self._cfg.get("central", {}), self._device_id)
@@ -754,7 +806,9 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="SmartClass Edge Node")
     default_config = os.environ.get("EDGE_CONFIG_PATH", "./config/edge_config.yaml")
-    parser.add_argument("--config", default=default_config, help="Path to edge_config.yaml")
+    parser.add_argument(
+        "--config", default=default_config, help="Path to edge_config.yaml"
+    )
     args = parser.parse_args()
 
     pipeline = EdgePipeline(args.config)

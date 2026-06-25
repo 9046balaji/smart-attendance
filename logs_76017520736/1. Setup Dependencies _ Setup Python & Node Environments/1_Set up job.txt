@@ -1,0 +1,40 @@
+﻿2026-06-25T12:43:42.9232868Z Current runner version: '2.335.1'
+2026-06-25T12:43:42.9256146Z ##[group]Runner Image Provisioner
+2026-06-25T12:43:42.9256959Z Hosted Compute Agent
+2026-06-25T12:43:42.9257449Z Version: 20260611.554
+2026-06-25T12:43:42.9258344Z Commit: 5e0782fdc9014723d3be820dd114dd31555c2bd1
+2026-06-25T12:43:42.9258982Z Build Date: 2026-06-11T21:40:46Z
+2026-06-25T12:43:42.9259568Z Worker ID: {b39a0737-a80c-4b5d-ad4b-b60c16336b57}
+2026-06-25T12:43:42.9260188Z Azure Region: westus
+2026-06-25T12:43:42.9260660Z ##[endgroup]
+2026-06-25T12:43:42.9261838Z ##[group]Operating System
+2026-06-25T12:43:42.9262415Z Ubuntu
+2026-06-25T12:43:42.9262844Z 24.04.4
+2026-06-25T12:43:42.9263319Z LTS
+2026-06-25T12:43:42.9263760Z ##[endgroup]
+2026-06-25T12:43:42.9264211Z ##[group]Runner Image
+2026-06-25T12:43:42.9264751Z Image: ubuntu-24.04
+2026-06-25T12:43:42.9265215Z Version: 20260622.220.1
+2026-06-25T12:43:42.9266483Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20260622.220/images/ubuntu/Ubuntu2404-Readme.md
+2026-06-25T12:43:42.9267991Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20260622.220
+2026-06-25T12:43:42.9268834Z ##[endgroup]
+2026-06-25T12:43:42.9269946Z ##[group]GITHUB_TOKEN Permissions
+2026-06-25T12:43:42.9271705Z Contents: read
+2026-06-25T12:43:42.9272216Z Metadata: read
+2026-06-25T12:43:42.9272779Z Packages: write
+2026-06-25T12:43:42.9273291Z SecurityEvents: write
+2026-06-25T12:43:42.9273770Z ##[endgroup]
+2026-06-25T12:43:42.9275560Z Secret source: Actions
+2026-06-25T12:43:42.9276156Z Prepare workflow directory
+2026-06-25T12:43:42.9537683Z Prepare all required actions
+2026-06-25T12:43:42.9568488Z Getting action download info
+2026-06-25T12:43:43.3714042Z Download action repository 'actions/checkout@v4' (SHA:34e114876b0b11c390a56381ad16ebd13914f8d5)
+2026-06-25T12:43:43.4909158Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-06-25T12:43:43.9030365Z Download action repository 'actions/cache@v4' (SHA:0057852bfaa89a56745cba8c7296529d2fc39830)
+2026-06-25T12:43:44.8229831Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-06-25T12:43:46.2724527Z Uses: 9046balaji/smart-attendance/.github/workflows/reusable-setup-deps.yml@refs/heads/main (8e16f08f8d5ad460514b3ed7a0d82457565233d9)
+2026-06-25T12:43:46.2728014Z ##[group] Inputs
+2026-06-25T12:43:46.2728280Z   python-version: 3.11
+2026-06-25T12:43:46.2728476Z   node-version: 20
+2026-06-25T12:43:46.2728657Z ##[endgroup]
+2026-06-25T12:43:46.2728924Z Complete job name: 1. Setup Dependencies / Setup Python & Node Environments

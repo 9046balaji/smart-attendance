@@ -35,14 +35,18 @@ def generate(data: ReportRequest, db: Session = Depends(get_db)):
             return Response(
                 content=csv_content,
                 media_type="text/csv",
-                headers={"Content-Disposition": f'attachment; filename="{data.report_type}.csv"'},
+                headers={
+                    "Content-Disposition": f'attachment; filename="{data.report_type}.csv"'
+                },
             )
         elif data.output_format == "xlsx":
             xlsx_bytes = report.pop("xlsx_bytes", b"")
             return Response(
                 content=xlsx_bytes,
                 media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                headers={"Content-Disposition": f'attachment; filename="{data.report_type}.xlsx"'},
+                headers={
+                    "Content-Disposition": f'attachment; filename="{data.report_type}.xlsx"'
+                },
             )
         else:
             return report

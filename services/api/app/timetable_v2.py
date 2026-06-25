@@ -184,7 +184,9 @@ def parse_timetable_xlsx_v2(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
-async def _resolve_faculty(db: AsyncSession, faculty_name: str) -> tuple[str | None, str | None]:
+async def _resolve_faculty(
+    db: AsyncSession, faculty_name: str
+) -> tuple[str | None, str | None]:
     """Fuzzy-match faculty name against users table.
 
     Returns (user_id, matched_name) or (None, None).
@@ -194,13 +196,15 @@ async def _resolve_faculty(db: AsyncSession, faculty_name: str) -> tuple[str | N
 
     # Exact match first
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, full_name FROM users
             WHERE role IN ('faculty', 'admin', 'superadmin')
               AND is_active = TRUE
               AND LOWER(full_name) = LOWER(:name)
             LIMIT 1
-        """),
+        """
+        ),
         {"name": faculty_name},
     )
     row = result.mappings().first()
@@ -209,11 +213,13 @@ async def _resolve_faculty(db: AsyncSession, faculty_name: str) -> tuple[str | N
 
     # Fuzzy match
     all_result = await db.execute(
-        text("""
+        text(
+            """
             SELECT id, full_name FROM users
             WHERE role IN ('faculty', 'admin', 'superadmin')
               AND is_active = TRUE
-        """)
+        """
+        )
     )
     all_faculty = {r["full_name"]: str(r["id"]) for r in all_result.mappings().all()}
     if not all_faculty:
@@ -246,11 +252,13 @@ async def _resolve_or_create_subject(
 
     # Create new subject with code as name placeholder
     result = await db.execute(
-        text("""
+        text(
+            """
             INSERT INTO subjects (code, name, department_id)
             VALUES (:code, :name, :dept_id)
             RETURNING id
-        """),
+        """
+        ),
         {"code": code, "name": code, "dept_id": department_id},
     )
     return result.scalar_one()
@@ -301,9 +309,13 @@ async def store_timetable_slots_v2(
             dept_code = slot["department_code"]
             dept_id = await _get_department_id(db, dept_code)
 
-            subject_id = await _resolve_or_create_subject(db, slot["subject_code"], dept_id)
+            subject_id = await _resolve_or_create_subject(
+                db, slot["subject_code"], dept_id
+            )
 
-            faculty_id, matched_faculty = await _resolve_faculty(db, slot.get("faculty_name"))
+            faculty_id, matched_faculty = await _resolve_faculty(
+                db, slot.get("faculty_name")
+            )
             if slot.get("faculty_name") and not faculty_id:
                 warnings.append(
                     f"Faculty '{slot['faculty_name']}' not found "
@@ -319,13 +331,15 @@ async def store_timetable_slots_v2(
 
             # Check for duplicate
             dup = await db.execute(
-                text("""
+                text(
+                    """
                     SELECT id FROM timetable_slots
                     WHERE department = :dept AND year = :yr AND section = :sec
                       AND day_of_week = :dow AND period = :period
                       AND effective_from = :eff
                       AND effective_to IS NULL
-                """),
+                """
+                ),
                 {
                     "dept": dept_code,
                     "yr": slot["year"],
@@ -348,7 +362,8 @@ async def store_timetable_slots_v2(
             if existing and force:
                 # Update existing
                 await db.execute(
-                    text("""
+                    text(
+                        """
                         UPDATE timetable_slots SET
                             subject_code = :subj_code,
                             subject_name = :subj_code,
@@ -362,7 +377,8 @@ async def store_timetable_slots_v2(
                             start_time = :st::time,
                             end_time = :et::time
                         WHERE id = :id
-                    """),
+                    """
+                    ),
                     {
                         "subj_code": slot["subject_code"],
                         "subj_id": subject_id,
@@ -381,7 +397,8 @@ async def store_timetable_slots_v2(
             else:
                 # Insert new
                 await db.execute(
-                    text("""
+                    text(
+                        """
                         INSERT INTO timetable_slots
                             (department, year, section, day_of_week, period,
                              start_time, end_time, subject_code, subject_name,
@@ -394,7 +411,8 @@ async def store_timetable_slots_v2(
                              :room, :faculty_name, :is_lab, :eff,
                              :dept_id, :subj_id, :faculty_id, :room_fk,
                              :stype, NULL)
-                    """),
+                    """
+                    ),
                     {
                         "dept": dept_code,
                         "yr": slot["year"],
@@ -462,10 +480,12 @@ async def generate_sessions_for_range(
         holiday_params["cid"] = campus_id
 
     holidays_result = await db.execute(
-        text(f"""
+        text(
+            f"""
             SELECT holiday_date, name FROM holidays
             WHERE {" AND ".join(holiday_conditions)}
-        """),
+        """
+        ),
         holiday_params,
     )
     holidays_by_date: dict[date, str] = {
@@ -481,7 +501,9 @@ async def generate_sessions_for_range(
 
         # Skip holidays
         if current in holidays_by_date:
-            days_skipped_holiday.append(f"{current.isoformat()} ({holidays_by_date[current]})")
+            days_skipped_holiday.append(
+                f"{current.isoformat()} ({holidays_by_date[current]})"
+            )
             current += timedelta(days=1)
             continue
 
@@ -506,7 +528,8 @@ async def generate_sessions_for_range(
             slot_params["cid"] = campus_id
 
         slots_result = await db.execute(
-            text(f"""
+            text(
+                f"""
                 SELECT ts.id, ts.subject_code, ts.subject_name, ts.room_id,
                        ts.start_time, ts.end_time, ts.department, ts.year,
                        ts.section, ts.faculty_name, ts.subject_id,
@@ -514,7 +537,8 @@ async def generate_sessions_for_range(
                        ts.session_type, ts.campus_id
                 FROM timetable_slots ts
                 WHERE {" AND ".join(slot_conditions)}
-            """),
+            """
+            ),
             slot_params,
         )
         slots = slots_result.mappings().all()
@@ -522,10 +546,12 @@ async def generate_sessions_for_range(
         for slot in slots:
             # Check if session already exists for this slot+date
             existing = await db.execute(
-                text("""
+                text(
+                    """
                     SELECT id FROM sessions
                     WHERE timetable_slot_id = :tsid AND session_date = :sd
-                """),
+                """
+                ),
                 {"tsid": slot["id"], "sd": current},
             )
             if existing.first():
@@ -545,7 +571,8 @@ async def generate_sessions_for_range(
             session_type_val = slot.get("session_type") or "L"
 
             await db.execute(
-                text("""
+                text(
+                    """
                     INSERT INTO sessions
                         (room_id, class_id, subject, started_at, ended_at,
                          timetable_slot_id, subject_id, faculty_id, room_id_fk,
@@ -558,7 +585,8 @@ async def generate_sessions_for_range(
                          :dept_id, :yr, :sec, :sd,
                          :st, :et, :stype, :camp_id,
                          'scheduled')
-                """),
+                """
+                ),
                 {
                     "room_id": slot["room_id"] or "TBD",
                     "class_id": class_id,
@@ -610,7 +638,8 @@ async def get_timetable_week(
 
     # Get timetable slots
     result = await db.execute(
-        text("""
+        text(
+            """
             SELECT ts.id, ts.day_of_week, ts.period AS period_number,
                    ts.start_time, ts.end_time,
                    ts.subject_code, ts.subject_name,
@@ -623,7 +652,8 @@ async def get_timetable_week(
               AND ts.effective_from <= :ws
               AND (ts.effective_to IS NULL OR ts.effective_to >= :ws)
             ORDER BY ts.day_of_week, ts.period
-        """),
+        """
+        ),
         {
             "dept": department_code.upper(),
             "yr": year,
@@ -635,10 +665,12 @@ async def get_timetable_week(
 
     # Get holidays for the week
     holidays_result = await db.execute(
-        text("""
+        text(
+            """
             SELECT holiday_date, name, type FROM holidays
             WHERE holiday_date >= :ws AND holiday_date <= :we
-        """),
+        """
+        ),
         {"ws": week_start, "we": week_end},
     )
     holiday_rows = holidays_result.mappings().all()

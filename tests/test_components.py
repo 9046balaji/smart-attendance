@@ -50,11 +50,12 @@ ORT_CFG = {
         "graph_optimization_level": "ORT_ENABLE_ALL",
         "enable_mem_pattern": True,
         "enable_cpu_mem_arena": True,
-    }
+    },
 }
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture(scope="session")
 def detector():
@@ -109,6 +110,7 @@ def _get_person_with_multiple_images(min_count: int = 5) -> tuple[str, list[str]
 # ═══════════════════════════════════════════════════════════════════════════════
 # DETECTOR TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class TestSCRFDDetector:
     """Tests for the SCRFD face detector."""
@@ -170,8 +172,13 @@ class TestSCRFDDetector:
 
     def test_detect_multiple_people(self, detector):
         """Detection on multiple different people should all succeed."""
-        people = ["George_W_Bush", "Colin_Powell", "Tony_Blair",
-                  "Ariel_Sharon", "Hugo_Chavez"]
+        people = [
+            "George_W_Bush",
+            "Colin_Powell",
+            "Tony_Blair",
+            "Ariel_Sharon",
+            "Hugo_Chavez",
+        ]
         for name in people:
             try:
                 img = _get_lfw_image(name, 1)
@@ -199,6 +206,7 @@ class TestSCRFDDetector:
 # ═══════════════════════════════════════════════════════════════════════════════
 # FACE ALIGNMENT TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class TestFaceAlignment:
     """Tests for 5-point similarity alignment."""
@@ -238,6 +246,7 @@ class TestFaceAlignment:
 # ═══════════════════════════════════════════════════════════════════════════════
 # RECOGNIZER TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class TestMobileFaceNetRecognizer:
     """Tests for the MobileFaceNet embedding extractor."""
@@ -335,6 +344,7 @@ class TestMobileFaceNetRecognizer:
 # FAISS INDEX TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class TestFAISSIndex:
     """Tests for FAISS embedding search."""
 
@@ -377,9 +387,11 @@ class TestFAISSIndex:
         emb = recognizer.get_embedding(aligned)
         result = faiss_index.search(emb)
 
-        print(f"  Search for {target['name']}: matched={result.matched}, "
-              f"sim={result.cosine_similarity:.4f}, "
-              f"returned={result.student_name}")
+        print(
+            f"  Search for {target['name']}: matched={result.matched}, "
+            f"sim={result.cosine_similarity:.4f}, "
+            f"returned={result.student_name}"
+        )
         assert result.cosine_similarity > 0.3, "Similarity too low for enrolled person"
 
     def test_search_latency(self, faiss_index):
@@ -434,6 +446,7 @@ class TestFAISSIndex:
     def test_thread_safety(self, faiss_index):
         """Concurrent searches should not crash."""
         import threading
+
         errors = []
 
         def search_loop():
@@ -457,6 +470,7 @@ class TestFAISSIndex:
 # ═══════════════════════════════════════════════════════════════════════════════
 # TRACKER TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class TestByteTracker:
     """Tests for ByteTrack multi-object tracker."""
@@ -592,11 +606,13 @@ class TestIoU:
 # TIMETABLE TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class TestTimetableSession:
     """Tests for timetable session parsing."""
 
     def test_free_run_when_disabled(self):
         from src.main_pipeline import TimetableSession
+
         tt = TimetableSession({"enabled": False})
         session = tt.current_session()
         assert session is not None
@@ -604,6 +620,7 @@ class TestTimetableSession:
 
     def test_day_in_range(self):
         from src.main_pipeline import TimetableSession
+
         assert TimetableSession._day_in_range("Mon", "Mon-Fri")
         assert TimetableSession._day_in_range("Fri", "Mon-Fri")
         assert not TimetableSession._day_in_range("Sat", "Mon-Fri")
@@ -611,6 +628,7 @@ class TestTimetableSession:
 
     def test_day_in_list(self):
         from src.main_pipeline import TimetableSession
+
         assert TimetableSession._day_in_range("Mon", "Mon,Wed,Fri")
         assert not TimetableSession._day_in_range("Tue", "Mon,Wed,Fri")
 
@@ -618,6 +636,7 @@ class TestTimetableSession:
 # ═══════════════════════════════════════════════════════════════════════════════
 # END-TO-END PIPELINE TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class TestEndToEnd:
     """End-to-end tests: detect → align → embed → search."""
@@ -653,10 +672,12 @@ class TestEndToEnd:
                 tested += 1
                 if result.matched and result.student_name == entry["name"]:
                     matches += 1
-                print(f"  {entry['name']} img#{img_num}: "
-                      f"matched={result.matched}, "
-                      f"sim={result.cosine_similarity:.4f}, "
-                      f"returned={result.student_name}")
+                print(
+                    f"  {entry['name']} img#{img_num}: "
+                    f"matched={result.matched}, "
+                    f"sim={result.cosine_similarity:.4f}, "
+                    f"returned={result.student_name}"
+                )
                 break
 
         if tested > 0:
@@ -676,7 +697,9 @@ class TestEndToEnd:
         # Find someone NOT enrolled
         unenrolled = None
         for name in sorted(os.listdir(LFW_DIR)):
-            if name not in enrolled_names and os.path.isdir(os.path.join(LFW_DIR, name)):
+            if name not in enrolled_names and os.path.isdir(
+                os.path.join(LFW_DIR, name)
+            ):
                 imgs = os.listdir(os.path.join(LFW_DIR, name))
                 if imgs:
                     unenrolled = name
@@ -693,8 +716,10 @@ class TestEndToEnd:
         emb = recognizer.get_embedding(aligned)
         result = faiss_index.search(emb)
 
-        print(f"  Unenrolled ({unenrolled}): sim={result.cosine_similarity:.4f}, "
-              f"matched={result.matched}")
+        print(
+            f"  Unenrolled ({unenrolled}): sim={result.cosine_similarity:.4f}, "
+            f"matched={result.matched}"
+        )
         # With strict threshold, unenrolled person should generally not match
         # Using the same threshold as index (0.45 - lenient for testing)
 
@@ -730,6 +755,7 @@ class TestEndToEnd:
 # LFW VERIFICATION BENCHMARK
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class TestLFWVerification:
     """Run LFW-format pair verification to measure model accuracy."""
 
@@ -744,7 +770,12 @@ class TestLFWVerification:
                     name, num1, num2 = parts[0], int(parts[1]), int(parts[2])
                     pairs.append((name, num1, name, num2))
                 elif not is_match and len(parts) >= 4:
-                    name1, num1, name2, num2 = parts[0], int(parts[1]), parts[2], int(parts[3])
+                    name1, num1, name2, num2 = (
+                        parts[0],
+                        int(parts[1]),
+                        parts[2],
+                        int(parts[3]),
+                    )
                     pairs.append((name1, num1, name2, num2))
         return pairs
 
@@ -800,15 +831,19 @@ class TestLFWVerification:
         avg_match = np.mean(match_sims)
         avg_mismatch = np.mean(mismatch_sims)
         print("\n  LFW Verification Results (DevTest subset):")
-        print(f"  Matched pairs:    n={len(match_sims)}, "
-              f"avg_sim={avg_match:.4f}, min={min(match_sims):.4f}, max={max(match_sims):.4f}")
-        print(f"  Mismatched pairs: n={len(mismatch_sims)}, "
-              f"avg_sim={avg_mismatch:.4f}, min={min(mismatch_sims):.4f}, max={max(mismatch_sims):.4f}")
+        print(
+            f"  Matched pairs:    n={len(match_sims)}, "
+            f"avg_sim={avg_match:.4f}, min={min(match_sims):.4f}, max={max(match_sims):.4f}"
+        )
+        print(
+            f"  Mismatched pairs: n={len(mismatch_sims)}, "
+            f"avg_sim={avg_mismatch:.4f}, min={min(mismatch_sims):.4f}, max={max(mismatch_sims):.4f}"
+        )
 
         # Check separation between match and mismatch distributions
-        assert avg_match > avg_mismatch, (
-            f"Match avg ({avg_match:.4f}) should be > mismatch avg ({avg_mismatch:.4f})"
-        )
+        assert (
+            avg_match > avg_mismatch
+        ), f"Match avg ({avg_match:.4f}) should be > mismatch avg ({avg_mismatch:.4f})"
 
         # Measure accuracy at the configured threshold (0.45)
         threshold = 0.45
@@ -816,8 +851,10 @@ class TestLFWVerification:
         tn = sum(1 for s in mismatch_sims if s < threshold)
         total = len(match_sims) + len(mismatch_sims)
         accuracy = (tp + tn) / total
-        print(f"  Accuracy @ threshold={threshold}: {accuracy:.1%} "
-              f"(TP={tp}/{len(match_sims)}, TN={tn}/{len(mismatch_sims)})")
+        print(
+            f"  Accuracy @ threshold={threshold}: {accuracy:.1%} "
+            f"(TP={tp}/{len(match_sims)}, TN={tn}/{len(mismatch_sims)})"
+        )
 
         # We expect at least 80% accuracy on LFW with MobileFaceNet
         assert accuracy >= 0.7, f"Verification accuracy too low: {accuracy:.1%}"
@@ -826,6 +863,7 @@ class TestLFWVerification:
 # ═══════════════════════════════════════════════════════════════════════════════
 # EDGE METRICS TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
+
 
 class TestEdgeMetrics:
     """Tests for Prometheus metrics exporter."""
@@ -836,10 +874,15 @@ class TestEdgeMetrics:
             update_pipeline_metrics,
             update_queue_depth,
         )
+
         # Should not raise
         update_pipeline_metrics(
-            fps=15.0, num_faces=2, num_recognized=1,
-            detect_ms=50.0, recog_ms=30.0, active_tracks=3
+            fps=15.0,
+            num_faces=2,
+            num_recognized=1,
+            detect_ms=50.0,
+            recog_ms=30.0,
+            active_tracks=3,
         )
         update_queue_depth(0)
 
@@ -848,12 +891,14 @@ class TestEdgeMetrics:
 # EVENT SENDER TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 class TestEventSender:
     """Tests for event sender offline queue."""
 
     def test_sqlite_queue_creation(self):
         """Offline SQLite queue should be created on init."""
         from src.event_sender import EventSender
+
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = os.path.join(tmpdir, "test_queue.db")
             cfg = {
@@ -874,6 +919,7 @@ class TestEventSender:
         import sqlite3
 
         from src.event_sender import AttendanceEvent, EventSender
+
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = os.path.join(tmpdir, "test_queue.db")
             cfg = {

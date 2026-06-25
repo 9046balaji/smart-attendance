@@ -123,7 +123,9 @@ class Track:
         if total_votes < min_confirm_frames:
             return ans
 
-        best_id = max(self.candidate_votes, key=lambda sid: len(self.candidate_votes[sid]))
+        best_id = max(
+            self.candidate_votes, key=lambda sid: len(self.candidate_votes[sid])
+        )
         best_count = len(self.candidate_votes[best_id])
 
         stability = best_count / max(total_votes, 1)
@@ -136,7 +138,13 @@ class Track:
         if avg_sim < final_similarity_threshold or avg_margin < final_margin_threshold:
             return False, "", "", avg_sim, avg_margin
 
-        return True, best_id, self.candidate_names.get(best_id, best_id), avg_sim, avg_margin
+        return (
+            True,
+            best_id,
+            self.candidate_names.get(best_id, best_id),
+            avg_sim,
+            avg_margin,
+        )
 
     @property
     def total_candidate_votes(self) -> int:
@@ -160,7 +168,9 @@ class Track:
         if s > 0 and r > 0:
             w = np.sqrt(s * r)
             h = s / w
-            self.bbox = np.array([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], dtype=np.float32)
+            self.bbox = np.array(
+                [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], dtype=np.float32
+            )
 
     def update(self, face: DetectedFace) -> None:
         """Kalman update step with a new matched detection."""
@@ -225,7 +235,9 @@ class ByteTracker:
          across frames without re-recognizing."
     """
 
-    def __init__(self, max_age: int = 30, min_hits: int = 3, iou_threshold: float = 0.3):
+    def __init__(
+        self, max_age: int = 30, min_hits: int = 3, iou_threshold: float = 0.3
+    ):
         self.max_age = max_age  # frames before a lost track is deleted
         self.min_hits = min_hits  # frames before track is confirmed
         self.iou_threshold = iou_threshold
@@ -288,7 +300,11 @@ class ByteTracker:
     @property
     def freshly_matched_tracks(self) -> list[Track]:
         """Tracks that were matched to a detection THIS frame (age == 0)."""
-        return [t for t in self._tracks if t.state in ("confirmed", "tentative") and t.age == 0]
+        return [
+            t
+            for t in self._tracks
+            if t.state in ("confirmed", "tentative") and t.age == 0
+        ]
 
     @property
     def coasting_tracks(self) -> list[Track]:
@@ -300,7 +316,9 @@ class ByteTracker:
         Returns confirmed tracks that do not yet have a confirmed identity.
         Used by the recognition stage (Performance Upgrade Plan §Strategy 4).
         """
-        return [t for t in self._tracks if t.state == "confirmed" and not t.is_recognized]
+        return [
+            t for t in self._tracks if t.state == "confirmed" and not t.is_recognized
+        ]
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 
@@ -325,7 +343,9 @@ class ByteTracker:
                 matched_trk_set.add(t_i)
 
         unmatched_det = [i for i in range(len(detections)) if i not in matched_det_set]
-        unmatched_trk = [i for i in range(len(self._tracks)) if i not in matched_trk_set]
+        unmatched_trk = [
+            i for i in range(len(self._tracks)) if i not in matched_trk_set
+        ]
 
         return matched, unmatched_det, unmatched_trk
 
