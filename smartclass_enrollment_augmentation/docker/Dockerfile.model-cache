@@ -55,7 +55,7 @@ COPY download_models.py /build/download_models.py
 # ============================================================================
 # Stage 3: Runtime
 # ============================================================================
-FROM python:${PYTHON_VERSION}-slim
+FROM gcr.io/distroless/python3-debian12
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
@@ -69,21 +69,12 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
       com.smartclass.service="model-cache" \
       com.smartclass.monitoring="true"
 
-WORKDIR /app
-
-RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
-    curl \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
-# Create non-root user first to establish home directory
-RUN useradd -m -u 1000 model-user
-
 # Copy Python packages to unprivileged user's directory
-COPY --from=builder --chown=model-user:model-user /root/.local /home/model-user/.local
-COPY --from=model-downloader --chown=model-user:model-user /models /models
+COPY --from=builder --chown=65532:65532 /root/.local /home/model-user/.local
+COPY --from=model-downloader --chown=65532:65532 /models /models
 
 ENV PATH=/home/model-user/.local/bin:$PATH \
+    PYTHONPATH=/app:/home/model-user/.local/lib/python3.11/site-packages \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
@@ -94,17 +85,13 @@ ENV PATH=/home/model-user/.local/bin:$PATH \
     HF_CACHE=/models/huggingface \
     LOG_LEVEL=INFO
 
-COPY . /app/
+COPY --chown=65532:65532 . /app/
+WORKDIR /app
 
-# Setup directories and permissions while still root
-RUN mkdir -p /app/logs && \
-    chown -R model-user:model-user /app /models
+# Setup directories and permissions
+COPY --from=builder --chown=65532:65532 /tmp /app/logs
 
-USER model-user
-
-# Health check — clean fail-fast, no error masking
-HEALTHCHECK --interval=20s --timeout=10s --start-period=30s --retries=3 \
-    CMD curl -f http://127.0.0.1:7000/health
+USER 65532:65532
 
 EXPOSE 7000
 
