@@ -5,7 +5,7 @@
 ARG POSTGRES_VERSION=16
 ARG DEBIAN_FRONTEND=noninteractive
 
-FROM postgres:${POSTGRES_VERSION}-alpine
+FROM pgvector/pgvector:pg${POSTGRES_VERSION}
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
@@ -24,29 +24,8 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
       com.smartclass.monitoring="true" \
       com.smartclass.backup="true"
 
-# Install build dependencies for pgvector + security packages (consolidated layer)
-RUN apk add --no-cache --virtual .build-deps \
-    git \
-    build-base \
-    gcc \
-    musl-dev \
-    clang \
-    llvm \
-    postgresql-dev \
-    && apk add --no-cache \
-    curl \
-    bash \
-    tini \
-    ca-certificates
-
-# Install pgvector extension (CNCF recommended)
-RUN git clone --depth=1 https://github.com/pgvector/pgvector.git /tmp/pgvector && \
-    cd /tmp/pgvector && \
-    make && make install && \
-    rm -rf /tmp/pgvector
-
-# Clean up build dependencies in same layer (reduce attack surface)
-RUN apk del --no-cache .build-deps
+# Install tini
+RUN apt-get update && apt-get install -y --no-install-recommends tini ca-certificates && rm -rf /var/lib/apt/lists/*
 
 # Create application directories with proper permissions
 RUN mkdir -p /docker-entrypoint-initdb.d /var/log/postgresql && \
@@ -66,10 +45,7 @@ RUN chmod +x /docker-entrypoint-initdb.d/*.sh && \
 COPY docker/config/postgresql.conf /etc/postgresql/postgresql.conf
 
 # Environment variables — enforce secrets (no hardcoded defaults)
-ENV POSTGRES_DB=${POSTGRES_DB:?POSTGRES_DB must be set} \
-    POSTGRES_USER=${POSTGRES_USER:?POSTGRES_USER must be set} \
-    POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set} \
-    POSTGRES_INITDB_ARGS="-c max_connections=200 -c shared_buffers=256MB" \
+ENV POSTGRES_INITDB_ARGS="-c max_connections=200 -c shared_buffers=256MB" \
     PGDATA=/var/lib/postgresql/data \
     PYTHONUNBUFFERED=1 \
     TZ=UTC
@@ -103,7 +79,7 @@ RUN chown -R postgres:postgres /var/log/postgresql && \
 EXPOSE 5432
 
 # Use tini for proper signal handling (Netflix best practice)
-ENTRYPOINT ["/sbin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "--", "docker-entrypoint.sh"]
 CMD ["postgres"]
 
 # Security labels
