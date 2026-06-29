@@ -11,22 +11,24 @@ LABEL org.opencontainers.image.title="AlertManager"
 LABEL org.opencontainers.image.description="Alert routing and deduplication"
 LABEL org.opencontainers.image.version="${ALERTMANAGER_VERSION}"
 
+USER root
+
 # All setup as root before user switch
 RUN mkdir -p \
     /etc/alertmanager/config \
     /etc/alertmanager/templates \
     /alertmanager/data \
-    && chown -R alertmanager:alertmanager /alertmanager
+    && chown -R nobody:nobody /alertmanager
 
 # Copy configuration and templates
 COPY monitoring/alertmanager/alertmanager.yml /etc/alertmanager/config/alertmanager.yml
 COPY monitoring/alertmanager/templates/ /etc/alertmanager/templates/
 
 # Set proper permissions
-RUN chown -R alertmanager:alertmanager /etc/alertmanager
+RUN chown -R nobody:nobody /etc/alertmanager
 
-# Switch to unprivileged alertmanager user (pre-existing in base image)
-USER alertmanager
+# Switch to unprivileged nobody user (pre-existing in base image)
+USER nobody
 
 EXPOSE 9093
 
