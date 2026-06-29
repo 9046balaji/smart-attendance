@@ -38,7 +38,7 @@ RUN pip install --no-cache-dir --user \
 # ============================================================================
 # Stage 2: Runtime
 # ============================================================================
-FROM python:${PYTHON_VERSION}-slim
+FROM gcr.io/distroless/python3-debian12
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
@@ -52,21 +52,11 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
       com.smartclass.service="edge-bundle-server" \
       com.smartclass.monitoring="true"
 
-WORKDIR /app
-
-RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
-    libsm6 \
-    libxext6 \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-# Create non-root user first to establish home directory
-RUN useradd -m -u 1000 edge-user
-
 # Copy Python packages to unprivileged user's directory
-COPY --from=builder --chown=edge-user:edge-user /root/.local /home/edge-user/.local
+COPY --from=builder --chown=65532:65532 /root/.local /home/edge-user/.local
 
 ENV PATH=/home/edge-user/.local/bin:$PATH \
+    PYTHONPATH=/app:/home/edge-user/.local/lib/python3.11/site-packages \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
@@ -76,17 +66,14 @@ ENV PATH=/home/edge-user/.local/bin:$PATH \
     LOG_LEVEL=INFO \
     WORKERS=4
 
-COPY . /app/
+COPY --chown=65532:65532 . /app/
+WORKDIR /app
 
-# Setup directories and permissions while still root
-RUN mkdir -p /cache/bundles /app/logs && \
-    chown -R edge-user:edge-user /app /cache
+# Setup directories and permissions
+COPY --from=builder --chown=65532:65532 /tmp /cache/bundles
+COPY --from=builder --chown=65532:65532 /tmp /app/logs
 
-USER edge-user
-
-# Health check — clean fail-fast, no error masking
-HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -f http://127.0.0.1:8000/api/v1/status
+USER 65532:65532
 
 EXPOSE 8000
 
