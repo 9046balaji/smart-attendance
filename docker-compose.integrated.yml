@@ -291,7 +291,7 @@ services:
       dockerfile: Dockerfile.prod
       args:
         WORKER_MODE: "true"
-    image: smartclass/api:latest
+    image: smartclass/api-worker:latest
     container_name: sc_api_worker
     hostname: api_worker
     restart: unless-stopped
@@ -440,12 +440,12 @@ services:
       api:
         condition: service_healthy
     
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
+#    healthcheck:
+#      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"]
+#      interval: 15s
+#      timeout: 5s
+#      retries: 3
+#      start_period: 30s
     
     # HARDENED: Resource constraints
     deploy:
@@ -494,6 +494,8 @@ services:
     environment:
       REDIS_ADDR: redis://redis:6379
       REDIS_PASSWORD: ""
+      
+    command: ["/usr/local/bin/redis_exporter"]
     
     ports:
       # HARDENED: Bind to loopback only
@@ -539,6 +541,8 @@ services:
     
     environment:
       DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-sc_user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-smartclass}?sslmode=disable"
+      
+    command: ["/usr/local/bin/postgres_exporter"]
     
     ports:
       # HARDENED: Bind to loopback only
