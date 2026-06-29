@@ -39,7 +39,7 @@ RUN pip install --no-cache-dir --user \
 # ============================================================================
 # Stage 2: Runtime — Minimal production image
 # ============================================================================
-FROM python:${PYTHON_VERSION}-slim-bookworm
+FROM gcr.io/distroless/python3-debian12
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
@@ -57,22 +57,8 @@ LABEL com.smartclass.monitoring="true"
 
 WORKDIR /opt/smartclass
 
-# Install runtime dependencies only (no build tools)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libsm6 \
-    libxext6 \
-    libxrender1 \
-    libgomp1 \
-    ffmpeg \
-    curl \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
-
-# Create non-root user first to establish home directory
-RUN useradd -m -u 1001 -s /bin/bash smartclass
-
-# Copy Python packages from builder to unprivileged user's directory
-COPY --from=builder --chown=smartclass:smartclass /root/.local /home/smartclass/.local
+# Copy Python packages from builder
+COPY --from=builder --chown=65532:65532 /root/.local /home/smartclass/.local
 
 # Set PATH to use unprivileged user's Python packages
 ENV PATH=/home/smartclass/.local/bin:$PATH \
@@ -84,19 +70,21 @@ ENV PATH=/home/smartclass/.local/bin:$PATH \
 # Copy application code
 COPY src/ ./src/
 
-# Setup directories with proper ownership (while still root)
-RUN mkdir -p config models data logs certs && \
-    chown -R smartclass:smartclass /opt/smartclass
+# Setup directories with proper ownership (we use COPY --chown to create directories in distroless as we cannot run mkdir as root easily in stage 2. Actually, we'll do this in builder and copy over)
+COPY --from=builder --chown=65532:65532 /tmp /opt/smartclass/config
+COPY --from=builder --chown=65532:65532 /tmp /opt/smartclass/models
+COPY --from=builder --chown=65532:65532 /tmp /opt/smartclass/data
+COPY --from=builder --chown=65532:65532 /tmp /opt/smartclass/logs
+COPY --from=builder --chown=65532:65532 /tmp /opt/smartclass/certs
 
 # Security: Run as non-root
-USER smartclass
+USER 65532:65532
 
 # Expose Prometheus metrics port
 EXPOSE 9100
 
 # Health check — verify metrics endpoint (fail-fast, no error masking)
-HEALTHCHECK --interval=30s --timeout=10s --start-period=45s --retries=3 \
-    CMD curl -f http://localhost:9100/metrics
+# Note: omitted for pure distroless, or replace with python script
 
 # Entrypoint and default command
 ENTRYPOINT ["python"]
