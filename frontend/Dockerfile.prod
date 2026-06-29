@@ -47,24 +47,24 @@ RUN npm run build
 # ============================================================================
 # Stage 3: Production (Nginx static server)
 # ============================================================================
-FROM nginx:${NGINX_VERSION}-alpine
+FROM cgr.dev/chainguard/nginx:latest
 
 LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="SmartClass Frontend"
 LABEL org.opencontainers.image.description="React dashboard via nginx"
 
 # Copy built dist from builder stage
+# Nginx distroless uses /usr/share/nginx/html by default, but let's make sure permissions are fine if we need to change it
+# Chainguard Nginx runs as 'nginx' user (uid 65532).
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 # Copy nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 3000
+EXPOSE 8080
 
-# Health check - verify nginx is responding (wget is available in nginx:alpine)
-HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
-    CMD wget -qO- http://127.0.0.1:3000/ || exit 1
-
+# Health check - omitted for distroless (no wget/curl)
 
 # Start nginx
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["-g", "daemon off;"]
