@@ -23,16 +23,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Copy and install requirements
 COPY requirements.txt .
-RUN python -m venv /opt/venv && \
-    /opt/venv/bin/pip install --upgrade pip && \
-    /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+RUN pip install --upgrade pip && \
+    pip install --no-cache-dir --target=/app/deps -r requirements.txt
 
 # ============================================================================
 # Stage 2: Runtime
 # ============================================================================
-FROM python:${PYTHON_VERSION}-slim-bookworm
+FROM gcr.io/distroless/python3-debian12
 
-ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
 ARG VCS_REF
 ARG VERSION=1.0.0
@@ -50,17 +48,12 @@ LABEL com.smartclass.monitoring="true"
 
 WORKDIR /app
 
-# Install runtime dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+# Copy deps from builder
+COPY --from=builder --chown=65532:65532 /app/deps /app/deps
 
-# Copy venv from builder
-COPY --from=builder /opt/venv /opt/venv
-
-# Set PATH and environment
-ENV PATH="/opt/venv/bin:$PATH" \
+# Set environment
+ENV PATH="/app/deps/bin:$PATH" \
+    PYTHONPATH="/app/deps:/app" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
@@ -68,24 +61,19 @@ ENV PATH="/opt/venv/bin:$PATH" \
     ENABLE_PROFILING=${ENABLE_PROFILING}
 
 # Copy application code
-COPY app/ ./app/
-COPY alembic/ ./alembic/
-COPY alembic.ini ./
-COPY docker-entrypoint.sh ./
+COPY --chown=65532:65532 app/ ./app/
+COPY --chown=65532:65532 alembic/ ./alembic/
+COPY --chown=65532:65532 alembic.ini ./
+COPY --chown=65532:65532 docker-entrypoint.py ./
 
-# Create non-root user
-RUN useradd -m -u 1001 -s /bin/bash appuser && \
-    chown -R appuser:appuser /app && \
-    chmod +x /app/docker-entrypoint.sh
-
-USER appuser
+USER 65532:65532
 
 # Expose port
 EXPOSE 8000 8001
 
 # Health check
-HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
-    CMD sh -c "curl -sf http://127.0.0.1:8000/health || exit 1"
+# Note: Distroless has no shell/curl by default, so we might skip healthcheck or use a custom python healthcheck
+# HEALTHCHECK is omitted for pure distroless, or it can be a python script
 
-# Use entrypoint script for conditional logic
-ENTRYPOINT ["/app/docker-entrypoint.sh"]
+# Use entrypoint script
+ENTRYPOINT ["python", "/app/docker-entrypoint.py"]
