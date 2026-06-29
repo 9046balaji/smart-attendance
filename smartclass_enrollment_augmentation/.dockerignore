@@ -1,6 +1,7 @@
 faiss_bundle_local/
 variants_output_local/
-models/
+models/*
+!models/*.py
 .git/
 .venv/
 venv/
