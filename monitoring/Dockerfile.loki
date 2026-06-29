@@ -11,6 +11,8 @@ LABEL org.opencontainers.image.title="Loki"
 LABEL org.opencontainers.image.description="Log aggregation and querying"
 LABEL org.opencontainers.image.version="${LOKI_VERSION}"
 
+USER root
+
 # All setup as root before user switch
 RUN mkdir -p \
     /etc/loki \
