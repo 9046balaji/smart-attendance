@@ -82,7 +82,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
       REDIS_URL: redis://sc_redis:6379
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env}
-      CORS_ORIGINS: ${CORS_ORIGINS:-'["*"]'}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["*"]}
       DISABLE_BUILTIN_WORKER: "True"
     depends_on:
       redis:
