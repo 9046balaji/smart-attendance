@@ -32,7 +32,7 @@ RUN pip install --no-cache-dir --user \
 # ============================================================================
 # Stage 2: Runtime
 # ============================================================================
-FROM python:${PYTHON_VERSION}-slim
+FROM gcr.io/distroless/python3-debian12
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
@@ -46,19 +46,11 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
       com.smartclass.service="monitoring-dashboard" \
       com.smartclass.monitoring="true"
 
-WORKDIR /app
-
-RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-# Create non-root user first to establish home directory
-RUN useradd -m -u 1000 dashboard-user
-
 # Copy Python packages to unprivileged user's directory
-COPY --from=builder --chown=dashboard-user:dashboard-user /root/.local /home/dashboard-user/.local
+COPY --from=builder --chown=65532:65532 /root/.local /home/dashboard-user/.local
 
 ENV PATH=/home/dashboard-user/.local/bin:$PATH \
+    PYTHONPATH=/app:/home/dashboard-user/.local/lib/python3.11/site-packages \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
@@ -69,17 +61,14 @@ ENV PATH=/home/dashboard-user/.local/bin:$PATH \
     LOG_LEVEL=INFO \
     WORKERS=2
 
-COPY . /app/
+COPY --chown=65532:65532 . /app/
+WORKDIR /app
 
-# Setup directories and permissions while still root (before USER switch)
-RUN mkdir -p /data/metrics /app/logs && \
-    chown -R dashboard-user:dashboard-user /data /app
+# Setup directories and permissions
+COPY --from=builder --chown=65532:65532 /tmp /data/metrics
+COPY --from=builder --chown=65532:65532 /tmp /app/logs
 
-USER dashboard-user
-
-# Health check — clean fail-fast, no error masking
-HEALTHCHECK --interval=20s --timeout=5s --start-period=25s --retries=3 \
-    CMD curl -f http://127.0.0.1:8001/health
+USER 65532:65532
 
 EXPOSE 8001
 
