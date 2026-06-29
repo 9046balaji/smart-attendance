@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS departments (
 --   id, username, email, full_name, hashed_pwd, role, department, is_active, created_at
 
 CREATE TABLE IF NOT EXISTS users (
-    id          SERIAL PRIMARY KEY,
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     username    VARCHAR(100) NOT NULL UNIQUE,
     email       VARCHAR(255),
     full_name   VARCHAR(255),
@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS timetable_slots (
     subject_id    INTEGER REFERENCES subjects(id),
     subject_code  VARCHAR(30),
     subject_name  VARCHAR(200),
-    faculty_id    INTEGER REFERENCES users(id),
+    faculty_id    UUID REFERENCES users(id),
     faculty_name  VARCHAR(255),
     room_id       INTEGER REFERENCES rooms(id),
     room_number   VARCHAR(30),
@@ -125,8 +125,10 @@ CREATE TABLE IF NOT EXISTS timetable_slots (
     section       VARCHAR(10),
     session_type  VARCHAR(5) DEFAULT 'L',     -- L=Lecture, T=Tutorial, P=Practical
     is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+    effective_from DATE NOT NULL DEFAULT CURRENT_DATE,
+    effective_to   DATE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE(day_of_week, period_number, department, year, section)
+    UNIQUE(day_of_week, period_number, department, year, section, effective_from)
 );
 
 -- ─── Sessions ────────────────────────────────────────────────────────────────
@@ -137,7 +139,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     class_id          VARCHAR(100),
     subject           VARCHAR(200),
     subject_id        INTEGER REFERENCES subjects(id),
-    faculty_id        INTEGER REFERENCES users(id),
+    faculty_id        UUID REFERENCES users(id),
     timetable_slot_id INTEGER REFERENCES timetable_slots(id),
     department        VARCHAR(50),
     department_id     INTEGER REFERENCES departments(id),
@@ -178,7 +180,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
     student_id      TEXT NOT NULL REFERENCES students(id),
     status          VARCHAR(20) NOT NULL DEFAULT 'absent',  -- present|absent|late|od_present|excused
     marked_via      VARCHAR(20) DEFAULT 'auto',             -- auto|manual|edge
-    marked_by       INTEGER REFERENCES users(id),
+    marked_by       UUID REFERENCES users(id),
     marked_at       TIMESTAMPTZ DEFAULT NOW(),
     face_confidence REAL,
     is_overridden   BOOLEAN DEFAULT FALSE,
@@ -219,7 +221,7 @@ CREATE INDEX IF NOT EXISTS idx_eak_device ON edge_api_keys(device_id);
 
 CREATE TABLE IF NOT EXISTS audit_log (
     id          SERIAL PRIMARY KEY,
-    user_id     INTEGER REFERENCES users(id),
+    user_id     UUID REFERENCES users(id),
     action      VARCHAR(100) NOT NULL,
     resource    VARCHAR(100),
     resource_id VARCHAR(255),
@@ -254,8 +256,8 @@ CREATE TABLE IF NOT EXISTS od_requests (
     event_name          VARCHAR(255),
     event_type          VARCHAR(50),
     status              VARCHAR(30) NOT NULL DEFAULT 'pending',  -- pending|faculty_approved|hod_approved|rejected
-    faculty_approved_by INTEGER REFERENCES users(id),
-    hod_approved_by     INTEGER REFERENCES users(id),
+    faculty_approved_by UUID REFERENCES users(id),
+    hod_approved_by     UUID REFERENCES users(id),
     rejection_reason    TEXT,
     applied_on          TIMESTAMPTZ DEFAULT NOW(),
     resolved_at         TIMESTAMPTZ,
@@ -272,7 +274,7 @@ CREATE TABLE IF NOT EXISTS condonation_requests (
     sessions_condoned   INTEGER DEFAULT 0,
     reason              TEXT,
     supporting_doc_path TEXT,
-    hod_id              INTEGER REFERENCES users(id),
+    hod_id              UUID REFERENCES users(id),
     hod_decision        VARCHAR(20) DEFAULT 'pending',   -- pending|approved|rejected
     hod_remarks         TEXT,
     applied_on          TIMESTAMPTZ DEFAULT NOW(),
