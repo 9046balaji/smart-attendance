@@ -50,32 +50,19 @@ RUN curl -fL https://github.com/prometheus-community/postgres_exporter/releases/
 # ============================================================================
 # Runtime
 # ============================================================================
-FROM base
+FROM gcr.io/distroless/static-debian12:nonroot
 
 LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="Prometheus Exporters"
 LABEL org.opencontainers.image.description="Redis + PostgreSQL metric bridges"
 
-# Create unprivileged exporter user
-RUN groupadd -r exporter && useradd -r -g exporter exporter
+# Copy exporters from builders
+COPY --from=redis-builder --chown=nonroot:nonroot /build/redis_exporter /usr/local/bin/
+COPY --from=postgres-builder --chown=nonroot:nonroot /build/postgres_exporter /usr/local/bin/
 
-# Copy exporters from builders with ownership
-COPY --from=redis-builder --chown=exporter:exporter /build/redis_exporter /usr/local/bin/
-COPY --from=postgres-builder --chown=exporter:exporter /build/postgres_exporter /usr/local/bin/
-
-# Verify binaries are executable
-RUN chmod 755 /usr/local/bin/redis_exporter /usr/local/bin/postgres_exporter
-
-# Copy safe entrypoint script
-COPY monitoring/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh && chown exporter:exporter /entrypoint.sh
-
-USER exporter
+USER nonroot
 
 EXPOSE 9121 9187
 
-# Health check — clean fail-fast, no error masking
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=2 \
-    CMD curl -f http://localhost:9121/metrics || curl -f http://localhost:9187/metrics
-
-ENTRYPOINT ["/entrypoint.sh"]
+# Note: Distroless doesn't have curl or shell. Healthchecks must be done externally
+# or we skip HEALTHCHECK in Dockerfile and configure it in docker-compose if needed
