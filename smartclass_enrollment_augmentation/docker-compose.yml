@@ -22,7 +22,7 @@ services:
     # Kubernetes: NetworkPolicy
     networks:
       smartclass-network:
-        ipv4_address: 172.25.0.10
+
     
     # Resource limits (Netflix best practice)
     deploy:
@@ -91,7 +91,7 @@ services:
     # Network isolation (OWASP best practice)
     networks:
       smartclass-network:
-        ipv4_address: 172.25.0.20
+
     
     # Resource limits (cost optimization)
     deploy:
@@ -120,7 +120,7 @@ services:
       - model-cache:/models
     
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:7000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7000/health')"]
       interval: 20s
       timeout: 10s
       retries: 3
@@ -161,7 +161,7 @@ services:
     
     networks:
       smartclass-network:
-        ipv4_address: 172.25.0.30
+
     
     # Resource limits with reservations (Kubernetes best practice)
     deploy:
@@ -195,7 +195,7 @@ services:
       - faiss-bundles:/output/faiss_bundle:ro
     
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/status"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/status')"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -234,7 +234,7 @@ services:
     
     networks:
       smartclass-network:
-        ipv4_address: 172.25.0.40
+
     
     # Resource limits
     deploy:
@@ -264,7 +264,7 @@ services:
       - monitoring-logs:/app/logs
     
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
       interval: 20s
       timeout: 5s
       retries: 3
@@ -385,9 +385,6 @@ volumes:
 networks:
   smartclass-network:
     driver: bridge
-    ipam:
-      config:
-        - subnet: 172.25.0.0/16
     labels:
       com.smartclass.network: "internal"
       com.smartclass.security-level: "isolated"
