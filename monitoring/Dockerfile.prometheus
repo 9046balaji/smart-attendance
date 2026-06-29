@@ -18,14 +18,14 @@ RUN mkdir -p \
     /prometheus/config \
     /prometheus/rules \
     /prometheus/data \
-    && chown -R prometheus:prometheus /prometheus
+    && chown -R nobody:nobody /prometheus
 
 # Copy configuration files
 COPY monitoring/prometheus.yml /prometheus/config/prometheus.yml
 COPY monitoring/smartclass_alerts.yml /prometheus/config/smartclass_alerts.yml
 
-# Switch to unprivileged prometheus user (pre-existing in base image)
-USER prometheus
+# Switch to unprivileged user (pre-existing in base image)
+USER nobody
 
 EXPOSE 9090
 
