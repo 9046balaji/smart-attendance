@@ -52,7 +52,7 @@ RUN pip freeze > /sbom.txt && \
 # ============================================================================
 # Stage 3: Runtime — Minimal production image
 # ============================================================================
-FROM gcr.io/distroless/python3-debian12
+FROM python:${PYTHON_VERSION}-slim
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
@@ -74,6 +74,20 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
 
 WORKDIR /app
 
+# Install runtime dependencies for GPU, OpenCV, and FAISS
+RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+# Create unprivileged user (distroless has 'nonroot', slim needs manual creation)
+RUN groupadd -g 65532 eap-group && \
+    useradd -u 65532 -g eap-group -m -s /bin/bash eap-user
+
 # Copy Python packages from builder to unprivileged user's directory
 COPY --from=builder --chown=65532:65532 /root/.local /home/eap-user/.local
 
@@ -87,14 +101,16 @@ ENV PATH=/home/eap-user/.local/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility
 
 # Copy application code with explicit permissions
 COPY --chown=65532:65532 . /app/
 
-# Setup directories and permissions
-COPY --from=builder --chown=65532:65532 /tmp /app/logs
-COPY --from=builder --chown=65532:65532 /tmp /app/metrics
+# Setup directories and permissions (using slim, we can just create them)
+RUN mkdir -p /app/logs /app/metrics && \
+    chown -R 65532:65532 /app/logs /app/metrics
 
 # Switch to non-root user (OWASP, CIS benchmark)
 USER 65532:65532
