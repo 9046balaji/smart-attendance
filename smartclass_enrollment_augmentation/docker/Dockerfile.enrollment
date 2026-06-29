@@ -42,17 +42,17 @@ FROM builder as sbom-generator
 
 WORKDIR /build
 
-RUN pip install --no-cache-dir cyclonedx-python
+RUN pip install --no-cache-dir cyclonedx-bom
 
 # Generate SBOM in multiple formats
 RUN pip freeze > /sbom.txt && \
-    python -m cyclonedx --format xml -o /sbom.xml && \
-    python -m cyclonedx --format json -o /sbom.json
+    cyclonedx-py environment --of XML -o /sbom.xml && \
+    cyclonedx-py environment --of JSON -o /sbom.json
 
 # ============================================================================
 # Stage 3: Runtime — Minimal production image
 # ============================================================================
-FROM python:${PYTHON_VERSION}-slim
+FROM gcr.io/distroless/python3-debian12
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
@@ -74,27 +74,15 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
 
 WORKDIR /app
 
-# Install runtime dependencies only (no build tools)
-RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
-    libsm6 \
-    libxext6 \
-    libxrender1 \
-    libgomp1 \
-    curl \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
-
-# Create non-root user first to establish home directory
-RUN useradd -m -u 1000 -s /bin/bash eap-user
-
 # Copy Python packages from builder to unprivileged user's directory
-COPY --from=builder --chown=eap-user:eap-user /root/.local /home/eap-user/.local
+COPY --from=builder --chown=65532:65532 /root/.local /home/eap-user/.local
 
 # Copy SBOM from sbom-generator stage
 COPY --from=sbom-generator /sbom.* /app/
 
 # Set PATH to use unprivileged user's Python packages
 ENV PATH=/home/eap-user/.local/bin:$PATH \
+    PYTHONPATH=/app:/home/eap-user/.local/lib/python3.11/site-packages \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
@@ -102,57 +90,18 @@ ENV PATH=/home/eap-user/.local/bin:$PATH \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # Copy application code with explicit permissions
-COPY --chown=eap-user:eap-user . /app/
+COPY --chown=65532:65532 . /app/
 
-# Setup directories and permissions while still root (before USER switch)
-RUN chmod 755 /app && \
-    chmod 644 /app/sbom.* && \
-    mkdir -p /app/logs && \
-    chown -R eap-user:eap-user /app
-
-# Create graceful shutdown entrypoint script (Netflix best practice)
-RUN cat > /entrypoint.sh << 'EOF'
-#!/bin/bash
-set -e
-
-# Signal handlers for graceful shutdown
-trap 'echo "Received SIGTERM, shutting down gracefully..."; kill -TERM $PID 2>/dev/null || true; sleep 5; exit 0' SIGTERM
-trap 'echo "Received SIGINT, shutting down..."; kill -INT $PID 2>/dev/null || true; exit 0' SIGINT
-
-# Function to check if service is ready
-service_ready() {
-    curl -sf http://127.0.0.1:9000/health > /dev/null 2>&1 || return 1
-}
-
-# Export function for subprocess
-export -f service_ready
-
-# Run main application
-exec "$@" &
-PID=$!
-
-# Wait for process with timeout
-wait $PID
-STATUS=$?
-
-exit $STATUS
-EOF
-
-chmod +x /entrypoint.sh
-
-# Add metrics endpoint for cost monitoring
-RUN mkdir -p /app/metrics && chown eap-user:eap-user /app/metrics
-
-# Health check with startup period (Kubernetes best practice) — clean fail-fast
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD curl -f http://127.0.0.1:9000/health
+# Setup directories and permissions
+COPY --from=builder --chown=65532:65532 /tmp /app/logs
+COPY --from=builder --chown=65532:65532 /tmp /app/metrics
 
 # Switch to non-root user (OWASP, CIS benchmark)
-USER eap-user
+USER 65532:65532
 
-# Entrypoint with graceful shutdown
-ENTRYPOINT ["/entrypoint.sh"]
-CMD ["python", "enroll.py"]
+# Entrypoint
+ENTRYPOINT ["python"]
+CMD ["enroll.py"]
 
 # Security labels (for vulnerability scanning)
 LABEL security.scan="enabled" \
