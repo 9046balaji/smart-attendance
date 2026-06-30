@@ -39,6 +39,9 @@ from .routers.student_portal_routes import router as student_portal_router
 from .routers.system_ops import router as system_ops_router
 from .routers.timetable_routes import router as timetable_router
 from .routers.webhook_routes import router as webhook_router
+from .routers.agent_routes import router as agent_router
+from .routers.enrollment_agent_routes import router as enrollment_agent_router
+from .routers.diagnostics_agent_routes import router as diagnostics_agent_router
 from .routes_mooc import router as mooc_router
 from .routes_phase2 import router as phase2_router
 from .routes_v2 import router as phase1_router
@@ -139,6 +142,9 @@ app.include_router(student_portal_router)
 app.include_router(audit_router)
 app.include_router(webhook_router)
 app.include_router(sessions_router)
+app.include_router(agent_router)
+app.include_router(enrollment_agent_router)
+app.include_router(diagnostics_agent_router)
 
 # ── Section-scoped routes ────────────────────────────────────────────────────
 app.include_router(section_enrollment_router)

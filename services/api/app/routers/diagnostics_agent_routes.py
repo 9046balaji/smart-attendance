@@ -1,0 +1,236 @@
+"""
+Diagnostics Agent — REST API router.
+
+Exposes infrastructure health, GPU status, and deep troubleshooting endpoints.
+Long-running tasks are dispatched to a threadpool and tracked via the
+`agent_jobs` DB table (persistent across server restarts).
+All endpoints are restricted to superadmin only.
+"""
+
+import asyncio
+import logging
+import os
+import time
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..agent_audit import write_audit_log
+from ..agent_jobs import create_job, get_job, mark_completed, mark_failed, mark_running
+from ..auth import require_role
+from ..database import get_db
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(tags=["Diagnostics Agent"])
+
+
+# ── Pydantic Schemas ──────────────────────────────────────────────────────────
+
+class TroubleshootRequest(BaseModel):
+    query: str
+    service: str = "all"
+
+
+class DiagTaskStatusResponse(BaseModel):
+    task_id: str
+    status: str
+    result: str | None = None
+    error: str | None = None
+
+
+# ── Agent Factory ─────────────────────────────────────────────────────────────
+
+def _create_diagnostics_agent(api_key=None, model_provider="local"):
+    """Create the smolagents diagnostics operations agent."""
+    try:
+        from smolagents import InferenceClientModel, OpenAIServerModel, ToolCallingAgent
+    except ImportError:
+        logger.error("smolagents not installed.")
+        raise ValueError("Agent framework not installed")
+
+    from ..agent_tools.docker_compose import DockerComposeTool
+    from ..agent_tools.health_check import HealthCheckTool
+    from ..agent_tools.troubleshooting import TroubleshootingTool
+
+    tools = [HealthCheckTool(), DockerComposeTool(), TroubleshootingTool()]
+
+    if model_provider == "openai" and api_key:
+        model = OpenAIServerModel(model_id="gpt-4o", api_key=api_key)
+    else:
+        model = InferenceClientModel(
+            model_id="Qwen/Qwen2.5-72B-Instruct",
+            token=api_key or os.environ.get("HF_TOKEN"),
+        )
+
+    return ToolCallingAgent(
+        tools=tools,
+        model=model,
+        max_steps=10,
+        instructions=(
+            "You are the System Diagnostics and Infrastructure Agent for SmartClass. "
+            "Troubleshoot issues, read logs, check docker containers, and assess system health. "
+            "Always summarise your findings clearly to the system administrator."
+        ),
+    )
+
+
+# ── Background Worker ─────────────────────────────────────────────────────────
+
+def _run_diag_task(job_id: str, prompt: str, db_url: str) -> None:
+    """Synchronous function executed in a threadpool with its own async loop."""
+    import asyncio
+
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+    from sqlalchemy.orm import sessionmaker
+
+    engine = create_async_engine(db_url, echo=False)
+    async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+    async def _run():
+        async with async_session() as db:
+            await mark_running(db, job_id)
+            t0 = time.monotonic()
+            try:
+                api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("HF_TOKEN", "")
+                provider = "openai" if os.environ.get("OPENAI_API_KEY") else "huggingface"
+                agent = _create_diagnostics_agent(api_key=api_key, model_provider=provider)
+                result = agent.run(task=prompt)
+                duration_ms = int((time.monotonic() - t0) * 1000)
+
+                await mark_completed(db, job_id, str(result))
+                await write_audit_log(
+                    db,
+                    user_id=None,
+                    role="system",
+                    agent="diagnostics",
+                    prompt=prompt,
+                    duration_ms=duration_ms,
+                    result_status="SUCCESS",
+                    result_summary=str(result),
+                    job_id=job_id,
+                )
+            except Exception as exc:
+                duration_ms = int((time.monotonic() - t0) * 1000)
+                logger.error("Diagnostics agent task %s failed: %s", job_id, exc)
+                await mark_failed(db, job_id, str(exc))
+                await write_audit_log(
+                    db,
+                    user_id=None,
+                    role="system",
+                    agent="diagnostics",
+                    prompt=prompt,
+                    duration_ms=duration_ms,
+                    result_status="FAILED",
+                    result_summary=str(exc),
+                    job_id=job_id,
+                )
+        await engine.dispose()
+
+    asyncio.run(_run())
+
+
+# ── Endpoints ─────────────────────────────────────────────────────────────────
+
+@router.get("/api/v1/agent/diagnose/health")
+async def agent_diagnose_health(
+    target: str = "all",
+    current_user=Depends(require_role("superadmin")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Immediately run a health check across all system components."""
+    from ..agent_tools.health_check import HealthCheckTool
+
+    t0 = time.monotonic()
+    try:
+        tool = HealthCheckTool()
+        result = tool.forward(target=target)
+        duration_ms = int((time.monotonic() - t0) * 1000)
+        await write_audit_log(
+            db,
+            user_id=current_user["id"],
+            role=current_user["role"],
+            agent="diagnostics",
+            tool_called="HealthCheckTool",
+            args={"target": target},
+            duration_ms=duration_ms,
+            result_status="SUCCESS",
+            result_summary=result[:500],
+        )
+        return {"status": "success", "report": result}
+    except Exception as exc:
+        raise HTTPException(500, f"Health check failed: {exc}")
+
+
+@router.get("/api/v1/agent/diagnose/gpu")
+async def agent_diagnose_gpu(
+    current_user=Depends(require_role("superadmin")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Immediately check GPU/CUDA status via the agent."""
+    prompt = "Check the GPU status using the troubleshooting tool (run nvidia-smi)."
+    api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("HF_TOKEN", "")
+    provider = "openai" if os.environ.get("OPENAI_API_KEY") else "huggingface"
+
+    t0 = time.monotonic()
+    try:
+        agent = _create_diagnostics_agent(api_key=api_key, model_provider=provider)
+        loop = asyncio.get_running_loop()
+        result = await loop.run_in_executor(None, agent.run, prompt)
+        duration_ms = int((time.monotonic() - t0) * 1000)
+        await write_audit_log(
+            db,
+            user_id=current_user["id"],
+            role=current_user["role"],
+            agent="diagnostics",
+            tool_called="TroubleshootingTool",
+            prompt=prompt,
+            duration_ms=duration_ms,
+            result_status="SUCCESS",
+            result_summary=str(result),
+        )
+        return {"status": "success", "report": str(result)}
+    except Exception as exc:
+        raise HTTPException(500, f"GPU check failed: {exc}")
+
+
+@router.post("/api/v1/agent/diagnose/troubleshoot", response_model=DiagTaskStatusResponse)
+async def agent_troubleshoot(
+    req: TroubleshootRequest,
+    current_user=Depends(require_role("superadmin")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Start an async deep troubleshooting session via the Agent."""
+    from ..config import settings
+
+    prompt = f"Troubleshooting requested for service '{req.service}'. Query: {req.query}"
+    job_id = await create_job(
+        db,
+        agent="diagnostics",
+        prompt=prompt,
+        created_by=current_user["id"],
+    )
+
+    loop = asyncio.get_running_loop()
+    loop.run_in_executor(None, _run_diag_task, job_id, prompt, str(settings.DATABASE_URL))
+    return DiagTaskStatusResponse(task_id=job_id, status="QUEUED")
+
+
+@router.get("/api/v1/agent/diagnose/task/{task_id}", response_model=DiagTaskStatusResponse)
+async def get_diag_task_status(
+    task_id: str,
+    current_user=Depends(require_role("superadmin")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Poll the status of an async Diagnostic Agent task — reads from DB."""
+    job = await get_job(db, task_id)
+    if not job:
+        raise HTTPException(404, f"Job {task_id} not found")
+
+    return DiagTaskStatusResponse(
+        task_id=task_id,
+        status=job["status"],
+        result=job.get("result_summary"),
+        error=job.get("error_detail"),
+    )
