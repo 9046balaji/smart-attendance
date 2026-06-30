@@ -29,9 +29,15 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
 # Copy requirements
 COPY requirements.txt .
 
-# Install Python dependencies to user site-packages
+# Pre-install numpy + build tools first — insightface and basicsr both need numpy
+# at metadata/setup.py generation time before the full requirements install.
+# basicsr 1.4.2 uses legacy setup.py; --no-build-isolation avoids CUDA wheel conflicts.
+RUN pip install --no-cache-dir --user numpy==1.26.4 setuptools==69.5.1 wheel
+
+# Install all remaining Python dependencies
 RUN pip install --no-cache-dir --user \
     --no-warn-script-location \
+    --no-build-isolation \
     --index-url https://pypi.org/simple/ \
     -r requirements.txt
 
