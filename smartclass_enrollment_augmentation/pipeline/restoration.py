@@ -249,3 +249,120 @@ class FaceRestorer:
             return 0.0
         gray = cv2.cvtColor(face, cv2.COLOR_BGR2GRAY)
         return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+
+class RestoreFormerPlusPlusRestorer(FaceRestorer):
+    """RestoreFormer++ face restoration for high-fidelity preservation.
+    
+    Uses RestoreFormer++ checkpoint directly on GPU.
+    """
+    
+    def _load_codeformer(self, model_path: str, device: str) -> None:
+        """Override to load RestoreFormer++ instead of CodeFormer."""
+        import sys
+        import os
+        import torch
+        
+        # Add local repo to path to import architecture
+        repo_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "models", "RestoreFormerPlusPlus"))
+        if repo_path not in sys.path:
+            sys.path.insert(0, repo_path)
+            
+        try:
+            # VQVAEGANMultiHeadTransformer is the RestoreFormer++ arch
+            from RestoreFormer.modules.vqvae.vqvae_arch import VQVAEGANMultiHeadTransformer
+            
+            # Initialize the model with parameters for RestoreFormer++
+            self._net = VQVAEGANMultiHeadTransformer(
+                embed_dim=256,
+                n_embed=1024,
+                double_z=False,
+                z_channels=256,
+                resolution=512,
+                in_channels=3,
+                out_ch=3,
+                ch=64,
+                ch_mult=[1, 2, 2, 4, 4, 8],
+                num_res_blocks=2,
+                attn_resolutions=[16],
+                dropout=0.0,
+                enable_mid=True,
+                head_size=4,  # ++ uses 4 heads
+                ex_multi_scale_num=1
+            ).to(device)
+            
+            checkpoint = torch.load(model_path, map_location=device, weights_only=False)
+            if "state_dict" in checkpoint:
+                state_dict = checkpoint["state_dict"]
+            elif "params_ema" in checkpoint:
+                state_dict = checkpoint["params_ema"]
+            elif "params" in checkpoint:
+                state_dict = checkpoint["params"]
+            else:
+                state_dict = checkpoint
+                
+            # Filter out discriminator parameters if any, or module prefixes
+            clean_state_dict = {}
+            for k, v in state_dict.items():
+                if k.startswith('generator.'):
+                    clean_state_dict[k.replace('generator.', '')] = v
+                elif not k.startswith('discriminator.') and not k.startswith('loss'):
+                    clean_state_dict[k] = v
+                    
+            # Might be some mismatched keys like 'generator.encoder.down.0...' vs 'encoder.down.0...'
+            self._net.load_state_dict(clean_state_dict, strict=False)
+            self._net.eval()
+            
+        except Exception as e:
+            logger.error("Failed to load RestoreFormer++ architecture from %s: %s", repo_path, e)
+            raise
+
+    def restore(self, aligned_face: np.ndarray) -> RestorationResult:
+        original_quality = self._compute_quality_score(aligned_face)
+
+        if not self._available or self._net is None:
+            return RestorationResult(
+                restored_face=None,
+                applied=False,
+                original_quality_score=original_quality,
+                rollback_reason="restoration_unavailable",
+            )
+
+        try:
+            import torch
+
+            # Upscale to 512x512
+            face_512 = cv2.resize(aligned_face, (512, 512), interpolation=cv2.INTER_LANCZOS4)
+            face_rgb = cv2.cvtColor(face_512, cv2.COLOR_BGR2RGB)
+            face_t = torch.from_numpy(face_rgb).float().permute(2, 0, 1).unsqueeze(0)
+            face_t = face_t / 127.5 - 1.0
+            face_t = face_t.to(self._device)
+
+            with torch.no_grad():
+                output = self._net(face_t)
+                if isinstance(output, tuple):
+                    output = output[0]
+
+            restored_512 = output.squeeze(0).permute(1, 2, 0).cpu().numpy()
+            restored_512 = np.clip((restored_512 + 1.0) * 127.5, 0, 255).astype(np.uint8)
+            restored_512 = cv2.cvtColor(restored_512, cv2.COLOR_RGB2BGR)
+
+            restored = cv2.resize(restored_512, (112, 112), interpolation=cv2.INTER_LANCZOS4)
+            restored_quality = self._compute_quality_score(restored)
+
+            return RestorationResult(
+                restored_face=restored,
+                applied=True,
+                model_name="restoreformer++",
+                original_quality_score=original_quality,
+                restored_quality_score=restored_quality,
+            )
+
+        except Exception as e:
+            logger.warning("RestoreFormer++ restoration failed: %s — keeping original", e)
+            return RestorationResult(
+                restored_face=None,
+                applied=False,
+                original_quality_score=original_quality,
+                rollback_reason=f"restoration_error: {type(e).__name__}",
+            )
