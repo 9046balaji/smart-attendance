@@ -282,7 +282,7 @@ quality-weighted mean embedding aggregated into a FAISS flat inner product index
   \item Face alignment to 112\texttimes{}112 ArcFace canonical crop
   \item Tier-1 classical augmentation (10 variants per student, always active)
   \item Tier-2 pose and geometry synthesis via MediaPipe Face Mesh ($\sim$15 variants)
-  \item Tier-3 generative augmentation via NVIDIA FLUX API (8 optional variants)
+
   \item Background compositing using real classroom reference photographs
   \item Identity validation with MobileFaceNet ONNX
   \item CVLFace AdaFace ViT secondary validation (optional)
@@ -350,10 +350,7 @@ Tier-2 Augmentation & $\sim$15 pose/geometry variants via MediaPipe Face Mesh:
 \addlinespace
 Background Compositing & Composites aligned faces onto real classroom reference
   photographs using per-seat illumination matching and soft elliptical alpha-blending \\
-\addlinespace
-Tier-3 Generative & 8 NVIDIA FLUX img2img variants placing the student's face
-  in realistic classroom scenes (requires \code{NVIDIA\_API\_KEY}) \\
-\addlinespace
+
 Identity Validation & Every variant is validated: cosine similarity
   $\geq 0.35$ vs.\ original embedding is required for acceptance \\
 \addlinespace
@@ -423,7 +420,6 @@ serves as the authoritative record store, while lightweight FAISS bundles
 \node[box=AccentTeal]  (detect)  at (0,2.8)  {Face Detect};
 \node[box=AccentTeal]  (t1)      at (-2,1.3) {Tier 1};
 \node[box=AccentTeal]  (t2)      at (0,1.3)  {Tier 2};
-\node[box=AccentTeal]  (t3)      at (2,1.3)  {Tier 3};
 \node[box=AccentTeal]  (val)     at (0,0)    {Validate};
 \node[box=AccentTeal]  (agg)     at (0,-1.3) {Aggregate};
 
@@ -439,10 +435,8 @@ serves as the authoritative record store, while lightweight FAISS bundles
 \draw[arr] (eap)    -- (detect);
 \draw[arr] (detect) -- (t1);
 \draw[arr] (detect) -- (t2);
-\draw[arr] (detect) -- (t3);
 \draw[arr] (t1)     -- (val);
 \draw[arr] (t2)     -- (val);
-\draw[arr] (t3)     -- (val);
 \draw[arr] (val)    -- (agg);
 \draw[arr] (agg)    -- (faiss);
 \draw[arr] (agg)    -- (hub);
@@ -483,9 +477,6 @@ Tier-1 & \file{pipeline/tier1\_classical.py} & 10 classical CV variants
 \addlinespace
 Tier-2 & \file{pipeline/tier2\_pose.py} & 15 pose/geometry/occlusion
   variants using MediaPipe Face Mesh \\
-\addlinespace
-Tier-3 & \file{pipeline/tier3\_generative.py} & 8 NVIDIA FLUX img2img
-  generative variants (optional, API key required) \\
 \addlinespace
 Background Compositor & \file{pipeline/background\_compositor.py} & Composites
   faces onto real classroom reference photos \\
@@ -533,7 +524,7 @@ The enrollment pipeline processes one student at a time in the following sequenc
   \item \textbf{Quality Gate} --- \code{QualityAssessment} checks confidence ($\geq$0.75),
     face ratio ($\geq$10\%), blur score, and yaw. Status: PASS / FLAG / REJECT.
   \item \textbf{Augmentation} --- Tier-1 (10 variants), Tier-2 ($\sim$15 variants),
-    Background Compositor ($\leq$12 variants), optional Tier-3 (8 variants) each return
+    Background Compositor ($\leq$12 variants) each return
     \code{(name, 112\texttimes{}112 BGR)} tuples.
   \item \textbf{Identity Validation} --- Each variant is embedded by MobileFaceNet;
     cosine similarity $\geq 0.35$ with the original embedding is required.
@@ -574,7 +565,7 @@ The enrollment pipeline processes one student at a time in the following sequenc
   cosine similarity \\
 \addlinespace
 \tech{Pillow} & 10.3.0 & PNG/JPEG I/O, colour space conversion for
-  Tier-3 FLUX API \\
+
 \addlinespace
 \tech{onnxruntime} & 1.17.1 & ONNX inference runtime for SCRFD detector
   and MobileFaceNet recogniser (CPU); replace with
@@ -616,14 +607,7 @@ The enrollment pipeline processes one student at a time in the following sequenc
 \addlinespace
 \tech{psycopg[binary]} & v3 & Modern PostgreSQL adapter (psycopg3);
   async-compatible \\
-\addlinespace
-\tech{torch} & 2.2.0 & PyTorch for Tier-3 diffusion pipeline (optional) \\
-\addlinespace
-\tech{diffusers} & 0.27.0 & HuggingFace diffusers for FLUX model (optional) \\
-\addlinespace
-\tech{transformers} & 4.40.0 & HuggingFace transformers for FLUX tokeniser \\
-\addlinespace
-\tech{accelerate} & 0.29.0 & Optimised GPU inference for FLUX \\
+
 \end{longtable}
 
 \section{Models}
@@ -646,9 +630,7 @@ MediaPipe Face Mesh & Bundled in mediapipe & 468-point 3-D face landmarks
 \addlinespace
 CVLFace AdaFace ViT & \code{cvlface\_adaface\_} \code{vit\_base\_kprpe\_} \code{webface12m/} & Secondary validator;
   Vision Transformer; higher accuracy than MBF \\
-\addlinespace
-NVIDIA FLUX.2-klein & NVIDIA API & Tier-3 img2img 4-step distilled model;
-  512\texttimes{}512 output; \code{strength=0.60} \\
+
 \end{longtable}
 
 \section{Language and Toolchain}
@@ -676,7 +658,7 @@ NVIDIA FLUX.2-klein & NVIDIA API & Tier-3 img2img 4-step distilled model;
 \begin{itemize}[itemsep=3pt]
   \item \textbf{Operating System:} Windows 10+, Ubuntu 20.04+, macOS 12+
   \item \textbf{Python:} 3.11 or higher (3.12 recommended)
-  \item \textbf{RAM:} 4GB minimum; 8GB recommended for Tier-2; 16GB for Tier-3
+  \item \textbf{RAM:} 4GB minimum; 8GB recommended for Tier-2
   \item \textbf{Disk:} 2GB for models; plus $\sim$50MB per 1,000 students (variants)
   \item \textbf{GPU:} Optional (NVIDIA with CUDA 11.8+ for \code{onnxruntime-gpu})
   \item \textbf{Database:} PostgreSQL 14+ with pgvector extension (Hub mode only)
@@ -702,9 +684,6 @@ pip install onnxruntime-gpu==1.17.1 faiss-gpu==1.7.4
 # For Hub database (optional):
 pip install sqlalchemy==2.0.* pgvector "psycopg[binary]"
 
-# For Tier-3 generative (optional, GPU only):
-pip install torch==2.2.0 torchvision==0.17.0 \
-    diffusers==0.27.0 transformers==4.40.0 accelerate==0.29.0
 \end{lstlisting}
 
 \subsection{Step 3: Download ONNX Models}
@@ -720,7 +699,7 @@ python download_models.py
 
 \begin{lstlisting}[language=bash, caption={.env file (auto-loaded by enroll.py)}]
 # .env  (place in project root, never commit to git)
-NVIDIA_API_KEY=nvapi-xxxxxxxxxxxxxxxxxxxx   # For Tier-3
+
 KMP_DUPLICATE_LIB_OK=TRUE                   # Windows MKL fix
 
 EAP_OUTPUT_DIR=./faiss_bundle/
@@ -751,7 +730,6 @@ Key settings derived from the source:
 \begin{lstlisting}[language=bash, caption={eap\_config.yaml key settings}]
 pipeline:
   enable_tier2: true           # Tier-2 MediaPipe pose synthesis
-  enable_tier3: false          # NVIDIA FLUX (disabled by default)
   identity_check_threshold: 0.35  # Cosine similarity floor
   min_valid_variants: 10       # Alert if below this count
   random_seed: 42              # Reproducibility
@@ -766,12 +744,6 @@ compositor:
   enabled: true
   refs_dir: assets/classroom_refs/
   max_variants: 12             # Increase for more coverage
-
-tier3:
-  mode: img2img                # CRITICAL: always img2img
-  strength: 0.60               # Noise level (0.55-0.65)
-  num_variants: 8
-  steps: 4                     # FLUX.2-klein is 4-step distilled
 \end{lstlisting}
 
 \newpage
@@ -907,10 +879,6 @@ derived directly from the \code{argparse} configuration in \file{enroll.py}.
 \flag{--save-variants DIR} & None & Save augmented images grouped by student \\
 \addlinespace
 \flag{--no-tier2} & False & Disable Tier-2 pose synthesis \\
-\addlinespace
-\flag{--tier3} & False & Enable Tier-3 NVIDIA FLUX generation \\
-\addlinespace
-\flag{--no-tier3} & False & Force-disable Tier-3 (mutually exclusive with \flag{--tier3}) \\
 \addlinespace
 \flag{--resume} & False & Resume from last checkpoint \\
 \addlinespace
@@ -1097,23 +1065,10 @@ when SCRFD returns no bounding boxes.\\[4pt]
 \end{itemize}
 \end{tcolorbox}
 
-\begin{tcolorbox}[warnbox, title={\faExclamationTriangle\quad Tier-3 not running / API key error}]
-\textbf{Cause:} NVIDIA API key missing or invalid.\\[4pt]
-\textbf{Resolutions:}
-\begin{itemize}[itemsep=1pt]
-  \item Confirm \flag{--tier3} flag is present
-  \item Set \code{NVIDIA\_API\_KEY} in \code{.env} or as environment variable
-  \item Verify the key at \url{https://build.nvidia.com}
-  \item Check network connectivity to the NVIDIA API endpoint
-  \item Review \code{tier3.timeout\_s} (default 45s) and \code{tier3.retry\_count} (default 2)
-\end{itemize}
-\end{tcolorbox}
-
 \begin{tcolorbox}[warnbox, title={\faExclamationTriangle\quad Out of memory during augmentation}]
 \textbf{Cause:} MediaPipe or OpenCV buffers exceed available RAM.\\[4pt]
 \textbf{Resolutions:}
 \begin{itemize}[itemsep=1pt]
-  \item Disable Tier-3: remove \flag{--tier3} flag
   \item Disable Tier-2: add \flag{--no-tier2}
   \item Reduce \code{compositor.max\_variants} from 12 to 6 in config
   \item Process in smaller batches and use \flag{--resume}
@@ -1171,7 +1126,6 @@ for an Intel i7-10700K system with 32GB RAM and no GPU.
 \midrule
 Tier 1 Only & 100 & 3.5 min & $\approx$2 sec/student \\
 Tier 1 + 2 (Default) & 100 & 13 min & $\approx$8 sec/student \\
-Tier 1 + 2 + 3 & 100 & 52 min & $\approx$31 sec/student \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1184,7 +1138,6 @@ Tier 1 + 2 + 3 & 100 & 52 min & $\approx$31 sec/student \\
 \textbf{Mode} & \textbf{Students} & \textbf{Time} & \textbf{Speed} \\
 \midrule
 Tier 1 + 2 & 100 & 8 min & $\approx$5 sec/student \\
-Tier 1 + 2 + 3 & 100 & 35 min & $\approx$21 sec/student \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1275,10 +1228,9 @@ student.
 The pipeline achieves this through several key technical innovations:
 
 \begin{itemize}[itemsep=3pt]
-  \item A \textbf{three-tier augmentation strategy} that combines fast classical
-    transformations (Tier 1, $\sim$2s), geometry-aware pose synthesis (Tier 2, $\sim$8s),
-    and AI-powered generative augmentation (Tier 3, $\sim$31s), with each tier optional
-    and independently configurable.
+  \item A \textbf{two-tier augmentation strategy} that combines fast classical
+    transformations (Tier 1, $\sim$2s) and geometry-aware pose synthesis (Tier 2, $\sim$8s),
+    with each tier optional and independently configurable.
 
   \item An \textbf{identity-first validation gate} that ensures every generated variant
     is genuinely the same person as the original enrollment photo, preventing ghost
@@ -1358,7 +1310,6 @@ environments in India and beyond.
     2 = 6-month update, 3 = year+1 update.
   \item[Tier 1] Classical OpenCV augmentation: 10 variants always active.
   \item[Tier 2] MediaPipe-based pose synthesis: $\sim$15 variants; active by default.
-  \item[Tier 3] NVIDIA FLUX img2img generative: 8 variants; disabled by default.
 \end{description}
 
 \newpage

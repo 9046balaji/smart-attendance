@@ -57,7 +57,7 @@
 \definecolor{CodeBg}{RGB}{250,250,250}
 \definecolor{NodeTier1}{RGB}{100,200,100}
 \definecolor{NodeTier2}{RGB}{100,150,200}
-\definecolor{NodeTier3}{RGB}{200,100,150}
+
 \definecolor{NodeFAISS}{RGB}{200,150,50}
 
 %--- Hyperref Setup ----------------------------------------------------------
@@ -172,7 +172,6 @@
 \newcommand{\module}[1]{\textbf{\textcolor{AccentPurple}{#1}}}
 \newcommand{\tierone}[1]{\textbf{\textcolor{NodeTier1}{#1}}}
 \newcommand{\tiertwo}[1]{\textbf{\textcolor{NodeTier2}{#1}}}
-\newcommand{\tierthree}[1]{\textbf{\textcolor{NodeTier3}{#1}}}
 \newcommand{\cmd}[1]{\texttt{\textcolor{AccentOrange}{#1}}}
 
 \setlength{\parindent}{0pt}
@@ -223,7 +222,6 @@ The \textbf{Enrollment Augmentation Pipeline (EAP)} is a sophisticated Python-ba
   \item[\textbf{Input}] Single photograph per student (JPG/PNG) + CSV metadata
   \item[\textbf{Tier 1: Classical}] CPU-fast affine transforms (brightness, rotation, JPEG artifacts)
   \item[\textbf{Tier 2: Pose Synthesis}] MediaPipe mesh-based geometry (yaw, pitch, illumination)
-  \item[\textbf{Tier 3: Generative}] Optional GAN-based synthesis (realistic augmentation)
   \item[\textbf{Identity Validation}] MobileFaceNet embeddings + cosine similarity gating
   \item[\textbf{Aggregation}] Quality-weighted mean embeddings per student
   \item[\textbf{Output}] FAISS IndexFlatIP + student metadata JSON + audit trail
@@ -267,7 +265,6 @@ The EAP addresses this through \textbf{principled data augmentation}:
 \begin{enumerate}[leftmargin=*, label=\textcolor{AccentOrange}{\textbf{Tier \arabic*.}}]
   \item \textbf{Classical Augmentation} - Fast, CPU-only transformations that simulate classroom conditions (brightness, blur, JPEG artifacts, rotation).
   \item \textbf{Pose Synthesis} - Geometry-aware synthesis using MediaPipe face mesh to create realistic left/right/up/down head variations and illumination changes.
-  \item \textbf{Generative Augmentation} - Optional GAN-based synthesis for high-quality, photo-realistic variant generation under adversarial conditions.
 \end{enumerate}
 \end{tcolorbox}
 
@@ -307,8 +304,7 @@ The key insight is that these augmentations must preserve student identity: a fa
   \item[\textbf{Chapter 4}] Face preprocessing (detection, alignment, quality assessment)
   \item[\textbf{Chapter 5}] Tier 1 classical augmentation (detailed)
   \item[\textbf{Chapter 6}] Tier 2 pose synthesis (detailed)
-  \item[\textbf{Chapter 7}] Tier 3 generative augmentation (detailed)
-  \item[\textbf{Chapter 8}] Identity validation and embedding extraction
+  \item[\textbf{Chapter 7}] Identity validation and embedding extraction
   \item[\textbf{Chapter 9}] FAISS index construction and bundle packaging
   \item[\textbf{Chapter 10}] Hub database integration and temporal versioning
   \item[\textbf{Chapter 11}] Edge compiler and section-scoped deployments
@@ -355,10 +351,9 @@ Figure~\ref{fig:eap_pipeline} illustrates the complete enrollment pipeline from 
   % Augmentation
   \node[proc, below=0.8cm of d2] (tier1) {Tier 1: Classical};
   \node[proc, below=0.8cm of tier1] (tier2) {Tier 2: Pose};
-  \node[proc, below=0.8cm of tier2] (tier3) {Tier 3: Generative (opt.)};
   
   % Validation
-  \node[proc, below=0.8cm of tier3] (validate) {Identity Validation};
+  \node[proc, below=0.8cm of tier2] (validate) {Identity Validation};
   \node[decision, below=0.8cm of validate] (d3) {Identity OK?};
   \node[reject, right=2.2cm of d3] (reject3) {Discard variant};
   
@@ -384,8 +379,7 @@ Figure~\ref{fig:eap_pipeline} illustrates the complete enrollment pipeline from 
   \draw[arr] (d2) -- node[above]{No} (reject2);
   \draw[arr] (d2) -- node[right]{Yes} (tier1);
   \draw[arr] (tier1) -- (tier2);
-  \draw[arr] (tier2) -- (tier3);
-  \draw[arr] (tier3) -- (validate);
+  \draw[arr] (tier2) -- (validate);
   \draw[arr] (validate) -- (d3);
   \draw[arr] (d3) -- node[above]{Rejected} (reject3);
   \draw[arr] (d3) -- node[right]{Accepted} (extract);
@@ -417,8 +411,6 @@ The EAP consists of the following major components:
 \module{pipeline.tier1\_classical} & Brightness, rotation, noise, compression augmentation & Tier1Augmentor, Tier1Config \\
 \addlinespace
 \module{pipeline.tier2\_pose} & MediaPipe-based head pose and lighting synthesis & Tier2PoseSynthesizer, Tier2Config \\
-\addlinespace
-\module{pipeline.tier3\_generative} & NVIDIA FLUX img2img generative augmentation (optional) & Tier3Synthesizer, Tier3Config \\
 \addlinespace
 \module{pipeline.identity\allowbreak\_validator} & MobileFaceNet embedding extraction and validation & IdentityValidator, get\_embedding(), \newline validate\_identity() \\
 \addlinespace
@@ -590,8 +582,7 @@ The pipeline behavior is controlled via an \code{eap\_config.yaml} file:
 # eap_config.yaml - Enrollment Augmentation Pipeline Configuration
 
 pipeline:
-  enable_tier2: true                    # Tier-2 pose/geometry synthesis
-  enable_tier3: false                   # Keep false by default; needs NVIDIA API key
+  enable_tier2: true                    # MediaPipe pose synthesis
   min_valid_variants: 10                # Alert if fewer variants accepted
   identity_check_threshold: 0.35        # Cosine similarity floor
   random_seed: 42                       # Reproducible output
@@ -625,20 +616,7 @@ tier2:
   occlusion_side_ratio: 0.30
   distance_far_scale: 0.5
   distance_close_scale: 1.3
-  glasses_library: "assets/glasses_library/"
 
-tier3:
-  api_key: ""           # Leave blank; set NVIDIA_API_KEY env var
-  num_variants: 8       # Max 14
-  mode: "img2img"       # CRITICAL: always img2img (not t2i)
-  strength: 0.60        # 0.55-0.65 recommended
-  steps: 4              # FLUX.2-klein-4B is a 4-step distilled model
-  seed: 42
-  width: 512
-  height: 512
-  timeout_s: 45
-  retry_count: 2
-  retry_delay_s: 3.0
 
 output:
   bundle_dir: "./faiss_bundle/"
@@ -1129,96 +1107,6 @@ def generate_tier2_variants(image, mesh_3d, source_yaw, config):
     return variants
 \end{lstlisting}
 
-%=============================================================================
-%  CHAPTER 7 - TIER 3: GENERATIVE AUGMENTATION
-%=============================================================================
-\chapter{Tier 3: Generative Augmentation}
-
-\section{Overview}
-
-Tier 3 uses the \textbf{NVIDIA FLUX API} (\code{FLUX.2-klein-4B}, a 4-step distilled model) to generate photo-realistic student face variants placed inside genuine classroom scenes.
-
-\begin{tcolorbox}[warnbox, title={Tier 3 Status - Optional, Disabled by Default}]
-Tier 3 requires an \textbf{NVIDIA API key} (free tier available) and network access. Enable with the \cmd{--tier3} flag and set \code{NVIDIA\_API\_KEY}:
-\begin{lstlisting}[language=bash]
-export NVIDIA_API_KEY="nvapi-XXXXXXXXXXXXXXXXXXXX"
-python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
-\end{lstlisting}
-\end{tcolorbox}
-
-\section{NVIDIA FLUX img2img Mode}
-
-Tier 3 uses \textbf{img2img} (not text-to-image). The student's face is passed as the \code{init\_image}; the model injects classroom context while preserving identity:
-
-\begin{lstlisting}[language=python, breaklines=true, caption={Tier 3 FLUX img2img invocation}]
-import requests, base64
-
-def tier3_flux_synthesis(source_face_bgr, prompt, api_key, strength=0.60):
-    """
-    Submit student face to NVIDIA FLUX.2-klein-4B API (img2img).
-    strength: 0.55-0.65 (0.60 recommended - identity vs context tradeoff)
-    """
-    _, buf = cv2.imencode('.jpg', source_face_bgr)
-    b64_img = base64.b64encode(buf.tobytes()).decode()
-
-    payload = {
-        "model": "flux.2-klein-4b",
-        "mode": "img2img",
-        "init_image": b64_img,
-        "prompt": prompt,       # e.g. "student in classroom, natural light"
-        "strength": strength,   # 0.60 = conservative identity preservation
-        "steps": 4,             # distilled model - do NOT increase
-        "width": 512,
-        "height": 512,
-    }
-    resp = requests.post(
-        "https://api.nvcf.nvidia.com/v2/nvcf/pexec/functions/flux",
-        headers={"Authorization": f"Bearer {api_key}"},
-        json=payload,
-        timeout=45
-    )
-    result_b64 = resp.json()["artifacts"][0]["base64"]
-    img_bytes = base64.b64decode(result_b64)
-    return cv2.imdecode(np.frombuffer(img_bytes, np.uint8), cv2.IMREAD_COLOR)
-\end{lstlisting}
-
-\begin{tcolorbox}[warnbox, title={Critical: Always Use img2img Mode}]
-Using \code{mode: "t2i"} (text-to-image) generates random faces that \textbf{do not} preserve identity - all variants will fail the identity validation gate. Only \code{img2img} is supported.
-\end{tcolorbox}
-
-\section{Classroom Prompts}
-
-Tier 3 cycles through classroom-context prompts (up to 8 per student):
-
-\begin{lstlisting}[language=python, breaklines=true, caption={Example classroom prompts}]
-CLASSROOM_PROMPTS = [
-    "student sitting in university lecture hall, natural window light",
-    "student in classroom, overhead fluorescent lighting",
-    "student in large auditorium, dim ambient lighting, distant camera",
-    "student in computer lab, screen light, looking at camera",
-    "student in library study area, warm lamp light",
-    "student in tutorial room, bright overhead light, whiteboard visible",
-]
-\end{lstlisting}
-
-\section{Configuration}
-
-Enable Tier 3 in \code{eap\_config.yaml}:
-
-\begin{lstlisting}[language=python, breaklines=true, caption={Enable Tier 3 in config}]
-tier3:
-  api_key: ""          # Leave blank; set NVIDIA_API_KEY env var
-  num_variants: 8      # Number of generative variants (max 14)
-  mode: "img2img"      # CRITICAL: always img2img
-  strength: 0.60       # 0.55 = more face, 0.65 = more context
-  steps: 4             # Do NOT increase (distilled 4-step model)
-  seed: 42
-  width: 512
-  height: 512
-  timeout_s: 45
-  retry_count: 2
-  retry_delay_s: 3.0
-\end{lstlisting}
 
 %=============================================================================
 %  CHAPTER 8 - IDENTITY VALIDATION AND EMBEDDINGS
@@ -1843,10 +1731,7 @@ Deployment size & Large (slow sync) & Tiny (fast sync) \\
 \subsection{Prerequisites}
 
 \begin{itemize}[leftmargin=*]
-  \item Python 3.11 or later
-  \item 4 GB RAM minimum
-  \item Linux, macOS, or Windows
-  \item (Optional) NVIDIA GPU + CUDA toolkit for Tier-3 generative models
+  \item Python 3.10.x or 3.11.x (do \textbf{not} use 3.12+ due to ONNX runtime compatibility)
 \end{itemize}
 
 \subsection{Step-by-Step Installation}
@@ -1975,14 +1860,13 @@ variants_output/
 |-- ...
 \end{lstlisting}
 
-\subsection{Disable Tier 2 and Tier 3 (Fast Mode)}
+\subsection{Disable Tier 2 (Fast Mode)}
 
 \begin{lstlisting}[language=bash, breaklines=true, caption={Tier-1-only enrollment}]
 python enroll.py \
     --input students.csv \
     --output ./faiss_bundle/ \
-    --no-tier2 \
-    --no-tier3
+    --no-tier2
 \end{lstlisting}
 
 This runs only Tier 1 classical augmentation (fastest, ~1 second per student).
@@ -1995,7 +1879,6 @@ This runs only Tier 1 classical augmentation (fastest, ~1 second per student).
 pipeline:
   enable_tier1: true
   enable_tier2: false
-  enable_tier3: false
 
 tier1:
   num_variants: 6  # Minimal augmentation
@@ -2007,15 +1890,11 @@ tier1:
 pipeline:
   enable_tier1: true
   enable_tier2: true
-  enable_tier3: true
-  use_gpu: true  # Recommended for Tier 3
 
 tier1:
   num_variants: 10
 tier2:
   num_variants: 20
-tier3:
-  num_variants: 30
 \end{lstlisting}
 
 \section{Troubleshooting}
@@ -2061,7 +1940,7 @@ MemoryError: Unable to allocate 500 MiB for an array
 \textbf{Resolution:}
 \begin{enumerate}[leftmargin=*]
   \item Reduce batch size in config: \code{batch\_size: 8}
-  \item Disable Tier 2 and Tier 3: \code{--no-tier2 --no-tier3}
+  \item Disable Tier 2: \code{--no-tier2}
   \item Reduce number of variants: \code{tier1.num\_variants: 4}
   \item Process students in smaller groups
 \end{enumerate}
@@ -2080,14 +1959,13 @@ MemoryError: Unable to allocate 500 MiB for an array
 \caption{Enrollment timing (Intel i7-10700K, 32GB RAM, No GPU)}
 \begin{tabularx}{\textwidth}{L{3.5cm}C{2.5cm}C{2.5cm}C{2.5cm}}
 \toprule
-\textbf{Stage} & \textbf{Tier 1 Only} & \textbf{Tier 1+2} & \textbf{All Tiers} \\
+\textbf{Stage} & \textbf{Tier 1 Only} & \textbf{Tier 1+2} \\
 \midrule
-Load + detect + align & \multicolumn{3}{c}{included in total} \\
-Tier 1 augmentation & included & included & included \\
-Tier 2 augmentation & - & included & included \\
-Tier 3 (NVIDIA FLUX API) & - & - & included \\
+Load + detect + align & \multicolumn{2}{c}{included in total} \\
+Tier 1 augmentation & included & included \\
+Tier 2 augmentation & - & included \\
 \midrule
-\textbf{Total per student} & \textbf{$\sim$2s} & \textbf{$\sim$8s} & \textbf{$\sim$31s} \\
+\textbf{Total per student} & \textbf{$\sim$2s} & \textbf{$\sim$8s} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -2096,7 +1974,6 @@ For 100 students:
 \begin{itemize}[leftmargin=*]
   \item Tier 1 only: $\approx 3.5$ minutes
   \item Tier 1+2 (default): $\approx 13$ minutes
-  \item All tiers: $\approx 52$ minutes
 \end{itemize}
 
 For larger batches:

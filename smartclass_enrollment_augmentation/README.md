@@ -33,7 +33,7 @@ pip install -r requirements.txt
 - Python 3.11 or higher
 - Windows/Linux/macOS
 - 4GB RAM minimum
-- Optional: NVIDIA GPU for Tier-3 (not required for basic use)
+
 
 ### 2. Download Required Models
 
@@ -105,16 +105,6 @@ Advanced transformations using MediaPipe face mesh:
 **Speed:** ~8 seconds per student  
 **Variants:** 12-15 per student
 
-### **Tier 3: Generative Augmentation** (Optional, Disabled by Default)
-AI-powered classroom context generation using NVIDIA FLUX API:
-- Places student face in realistic classroom scenes
-- Preserves identity while adding environmental context
-- Requires NVIDIA API key (free tier available)
-
-**Speed:** ~30 seconds per student  
-**Variants:** 8 additional per student  
-**Enable with:** `--tier3` flag
-
 ### **Background Compositor** (Always Active ✓)
 Composites student faces onto real classroom photos from your institution:
 - Uses photos from `assets/classroom_refs/`
@@ -151,7 +141,6 @@ smartclass_enrollment_augmentation/
 │   ├── preprocessor.py         # Face detection & alignment
 │   ├── tier1_classical.py      # Classical augmentations
 │   ├── tier2_pose.py           # Pose synthesis
-│   ├── tier3_generative.py     # Generative augmentation
 │   ├── background_compositor.py # Classroom compositing
 │   ├── identity_validator.py   # Similarity validation
 │   ├── embedding_aggregator.py # FAISS index builder
@@ -179,7 +168,7 @@ smartclass_enrollment_augmentation/
 
 ### 1. Standard Full Enrollment (Recommended)
 
-Enroll all students with Tier 1 + Tier 2 (Tier 3 stays off):
+Enroll all students with Tier 1 + Tier 2:
 
 ```bash
 python enroll.py --input students.csv --output ./faiss_bundle/
@@ -190,16 +179,7 @@ python enroll.py --input students.csv --output ./faiss_bundle/
 For quick testing or when time is limited:
 
 ```bash
-python enroll.py --input students.csv --output ./faiss_bundle/ --no-tier2 --no-tier3
-```
-
-### 3. Maximum Quality (All Tiers)
-
-When you need the best possible recognition:
-
-```bash
-export NVIDIA_API_KEY="nvapi-your-key-here"
-python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
+python enroll.py --input students.csv --output ./faiss_bundle/ --no-tier2
 ```
 
 ### 4. Save Variant Images for Quality Check
@@ -299,7 +279,6 @@ Main config file: `config/eap_config.yaml`
 ```yaml
 pipeline:
   enable_tier2: true              # Tier-2 pose synthesis
-  enable_tier3: false             # Tier-3 generative (disabled by default)
   min_valid_variants: 10          # Alert if fewer variants accepted
   identity_check_threshold: 0.35  # Similarity threshold (lower = more strict)
   use_gpu: false                  # Enable GPU acceleration
@@ -317,11 +296,6 @@ tier2:
   pitch_deg: 15.0                 # Looking up/down
   glasses_library: "assets/glasses_library/"
 
-tier3:
-  api_key: ""                     # Leave blank to use NVIDIA_API_KEY env var
-  num_variants: 8                 # Number of generative variants
-  mode: "img2img"                 # CRITICAL: Always use img2img
-  strength: 0.60                  # Noise strength (0.55-0.65 recommended)
 
 # Optional face quality enhancement for low-quality source photos
 # Uses CodeFormer — do NOT use GFPGAN (hallucinates facial features)
@@ -349,8 +323,6 @@ CLI flags override config file settings:
 # Disable Tier-2
 python enroll.py --input students.csv --no-tier2
 
-# Enable Tier-3
-python enroll.py --input students.csv --tier3
 
 # Enable GPU
 python enroll.py --input students.csv --gpu
@@ -513,23 +485,12 @@ The report shows:
 - Use `--save-variants` to inspect rejected images
 - Verify face is clearly visible in source
 
-### Tier-3 Not Running
-
-**Problem:** Tier-3 variants not generated
-
-**Solutions:**
-- Ensure `--tier3` flag is present
-- Set `NVIDIA_API_KEY` environment variable
-- Check API key is valid
-- Verify network connectivity
-- Check logs for API errors
 
 ### Slow Performance
 
 **Problem:** Enrollment takes too long
 
 **Solutions:**
-- Disable Tier-3 (default behavior)
 - Use `--no-tier2` for fastest mode
 - Reduce `compositor.max_variants` in config
 - Enable GPU with `--gpu` (if available)
@@ -541,7 +502,6 @@ The report shows:
 
 **Solutions:**
 - Reduce batch size (process fewer students at once)
-- Disable Tier-3
 - Reduce `compositor.max_variants`
 - Close other applications
 - Use machine with more RAM

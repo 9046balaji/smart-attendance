@@ -359,9 +359,6 @@ The system is configured via environment variables. Copy \code{.env} and edit as
 # PostgreSQL connection string (psycopg v3 driver)
 DATABASE_URL=postgresql+psycopg://user:pass@localhost/smartclass
 
-# NVIDIA API key for Tier-3 generative augmentation (optional)
-NVIDIA_API_KEY=nvapi-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-
 # Output directories
 EAP_OUTPUT_DIR=./faiss_bundle/
 EAP_SAVE_VARIANTS_DIR=./variants_output/
@@ -534,14 +531,6 @@ python enroll.py \
   \item Use clear front-facing photos with good lighting
   \item Minimum 112$\times$112 pixels (1000+ px recommended)
   \item Lower detection threshold in \code{eap\_config.yaml} if borderline
-\end{enumerate}
-\end{tcolorbox}
-
-\begin{tcolorbox}[warnbox, title={Tier-3 Not Running}]
-\begin{enumerate}[leftmargin=*]
-  \item Ensure \cmd{--tier3} flag is passed
-  \item Set \code{NVIDIA\_API\_KEY} environment variable (NVIDIA FLUX API required)
-  \item Check API key validity and network connectivity
 \end{enumerate}
 \end{tcolorbox}
 
