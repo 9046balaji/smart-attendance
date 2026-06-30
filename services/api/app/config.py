@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     ENABLE_CODEFORMER: bool = False
     ENABLE_INSTANTID: bool = False
 
+    # ── Upstream Services ──────────────────────────────────────────────────────
+    COMPLIANCE_AGENT_URL: str = "http://localhost:8001"
+
     model_config = {"env_file": ".env", "extra": "ignore"}
 
     @field_validator("database_url", mode="before")

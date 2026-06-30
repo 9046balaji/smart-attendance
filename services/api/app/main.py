@@ -44,6 +44,7 @@ from .routers.enrollment_agent_routes import router as enrollment_agent_router
 from .routers.diagnostics_agent_routes import router as diagnostics_agent_router
 from .routers.faiss_agent_routes import router as faiss_agent_router
 from .routers.health_routes import router as health_router
+from .routers.compliance_routes import router as compliance_router
 from .routes_mooc import router as mooc_router
 from .routes_phase2 import router as phase2_router
 from .routes_v2 import router as phase1_router
@@ -149,6 +150,7 @@ app.include_router(enrollment_agent_router)
 app.include_router(diagnostics_agent_router)
 app.include_router(faiss_agent_router)
 app.include_router(health_router)
+app.include_router(compliance_router)
 
 # ── Section-scoped routes ────────────────────────────────────────────────────
 app.include_router(section_enrollment_router)
