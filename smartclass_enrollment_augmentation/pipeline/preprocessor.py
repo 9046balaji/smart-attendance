@@ -44,6 +44,16 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+class SpoofReviewRequired(ValueError):
+    """Raised when MiniFASNet detects a possible spoof but confidence is not
+    absolute.  Distinct from a hard ValueError so the orchestrator can route
+    these students to a manual-review queue instead of a failure bucket.
+
+    rec.md §10 — Anti-Spoofing recommendation: manual review instead of
+    outright rejection for ambiguous spoof signals (class 2 / screen-glare).
+    """
+    pass
+
 def _select_onnx_providers(use_gpu: bool) -> list[str]:
     """Return a provider chain that only includes CUDA when available."""
     providers = ["CPUExecutionProvider"]
@@ -115,7 +125,8 @@ class FacePreprocessor:
     """
 
     # Quality thresholds from doc 05 §2.2
-    CONFIDENCE_REJECT = 0.75
+    CONFIDENCE_REJECT = 0.75       # Primary detection threshold
+    CONFIDENCE_RETRY  = 0.65       # rec.md §9: retry at relaxed threshold
     CONFIDENCE_FLAG = 0.85
     FACE_RATIO_REJECT = 0.10
     FACE_RATIO_FLAG = 0.15
@@ -263,6 +274,29 @@ class FacePreprocessor:
                 "No face detected in the source image (even after CLAHE enhancement)"
             )
 
+        # --- rec.md §9: Retry logic for low-confidence detections ---
+        # If SCRFD returned a detection but with confidence between CONFIDENCE_RETRY
+        # and CONFIDENCE_REJECT, retry at the relaxed threshold (0.65) and FLAG
+        # the result. The dual validator (FaceNet + CVLFace) will act as the
+        # safety gate — only accepting if both agree on identity.
+        _retry_mode = False
+        if len(bboxes) > 0:
+            primary_conf = float(bboxes[0][4])
+            if self.CONFIDENCE_RETRY <= primary_conf < self.CONFIDENCE_REJECT:
+                # Re-run detect with score_thresh lowered
+                bboxes_retry, kpss_retry = self._detector.detect(
+                    img, max_num=1, thresh=self.CONFIDENCE_RETRY
+                )
+                if bboxes_retry is not None and len(bboxes_retry) > 0:
+                    bboxes, kpss = bboxes_retry, kpss_retry
+                    _retry_mode = True
+                    logger.debug(
+                        "Detection retry at %.2f threshold succeeded "
+                        "(original conf=%.2f) — result will be flagged for dual-validator check",
+                        self.CONFIDENCE_RETRY,
+                        primary_conf,
+                    )
+
         # Run MediaPipe guardrail AFTER successful detection (C-2 fix).
         # This allows SCRFD+CLAHE to recover poor-quality images that MediaPipe
         # would have rejected prematurely if run first.
@@ -276,6 +310,12 @@ class FacePreprocessor:
 
         # Run quality assessment
         quality = self._assess_quality(img, bbox, kps)
+
+        # In retry mode, force FLAG status so dual-validator acts as safety gate
+        if _retry_mode and quality.status == "PASS":
+            quality.status = "FLAG"
+            quality.reason = (quality.reason or "") + ",low_conf_retry"
+            logger.debug("Retry-mode result forced to FLAG status for dual-validator gate")
 
         if quality.status == "REJECT":
             raise ValueError(
@@ -380,9 +420,19 @@ class FacePreprocessor:
             pred = np.argmax(out[0])
             # For MiniFASNetV2, class 1 is usually 'Real Face', 0 is 'Printed/Paper', 2 is 'Screen'
             if pred != 1:
-                raise ValueError(
-                    f"Anti-Spoofing Guardrail: Face detected as spoof (class {pred})"
-                )
+                # rec.md §10 — manual review queue instead of hard rejection:
+                # Class 0 = printed/paper spoof → very likely real spoof, hard reject
+                # Class 2 = screen/glare        → ambiguous (bright light), route to review
+                if pred == 0:
+                    raise ValueError(
+                        f"Anti-Spoofing Guardrail: Face detected as printed/paper spoof (class {pred})"
+                    )
+                else:
+                    # Class 2 (screen) — raise SpoofReviewRequired so orchestrator
+                    # can write to the manual-review CSV instead of failing entirely.
+                    raise SpoofReviewRequired(
+                        f"Anti-Spoofing Guardrail: Possible screen/glare spoof (class {pred}) — queued for manual review"
+                    )
         except Exception as e:
             # Re-raise if it's our ValueError, otherwise log warning
             if isinstance(e, ValueError):
@@ -448,6 +498,9 @@ class FacePreprocessor:
         reason = None
 
         if confidence < self.CONFIDENCE_REJECT:
+            # Check if this is recoverable by retry (between CONFIDENCE_RETRY and CONFIDENCE_REJECT)
+            # The retry path is handled in preprocess() before _assess_quality is called.
+            # If we get here at REJECT level, it is a genuine hard failure.
             status = "REJECT"
             reason = "low_detection_confidence"
         elif face_ratio < self.FACE_RATIO_REJECT:
