@@ -51,18 +51,6 @@ def main() -> None:
     print("  (Pose warp variants require a real face for MediaPipe detection)\n")
     t2.close()
 
-    # ---- Tier-3 Generative (stub) ----
-    print("Tier-3 Generative Augmentor:")
-    from pipeline.tier3_generative import Tier3GenerativeAugmentor
-
-    t3 = Tier3GenerativeAugmentor()
-    try:
-        t3.augment(fake_face)
-        print("  ✗ Should have raised NotImplementedError!")
-    except NotImplementedError:
-        print("  ✓ Stub confirmed: raises NotImplementedError (as expected)")
-    print()
-
     # ---- Variant count summary ----
     total = 1 + len(variants) + len(t2_variants)  # +1 for source
     print("=" * 50)
@@ -70,7 +58,6 @@ def main() -> None:
     print("  Source:  1")
     print(f"  Tier-1:  {len(variants)}")
     print(f"  Tier-2:  {len(t2_variants)} (without MediaPipe pose)")
-    print("  Tier-3:  0 (stub)")
     print("=" * 50)
     print("\n✅ All tier smoke tests passed!")
 

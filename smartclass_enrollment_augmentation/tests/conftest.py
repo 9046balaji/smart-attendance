@@ -37,7 +37,7 @@ def synthetic_face_64() -> np.ndarray:
 def tmp_config(tmp_path_factory) -> dict:
     """Minimal valid configuration dict for testing without real model files.
 
-    Tier-2 and Tier-3 are disabled; Tier-1 defaults are preserved.
+    Tier-2 is disabled; Tier-1 defaults are preserved.
     Model paths point to non-existent files so components that load lazily
     (e.g. FaceSwapper) fail gracefully rather than raising at import time.
     """
@@ -47,7 +47,6 @@ def tmp_config(tmp_path_factory) -> dict:
     return {
         "pipeline": {
             "enable_tier2": False,
-            "enable_tier3": False,
             "use_gpu": False,
             "random_seed": 42,
             "checkpoint_every": 50,
@@ -64,7 +63,6 @@ def tmp_config(tmp_path_factory) -> dict:
             "num_variants": 10,
         },
         "tier2": {},
-        "tier3": {},
         "compositor": {"enabled": False},
         "database": {"url": ""},
         "logging": {

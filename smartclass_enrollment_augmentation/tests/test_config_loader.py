@@ -4,7 +4,6 @@ Tests for ConfigLoader — config/config_loader.py
 Covers:
     1. load_config applies sensible defaults for missing keys
     2. Validates identity_check_threshold range (0 < x < 1)
-    3. Invalid tier3.mode raises ValueError
 """
 
 import os
@@ -59,15 +58,6 @@ class TestLoadConfigDefaults:
 
         # Tier-2 is on by default unless explicitly disabled
         assert config["pipeline"].get("enable_tier2", True) is True
-
-    def test_enable_tier3_defaults_to_false(self, tmp_path):
-        """Omitting enable_tier3 should default to False (optional GPU tier)."""
-        from config.config_loader import load_config
-
-        cfg_path = _write_config(_MINIMAL_CONFIG, str(tmp_path))
-        config = load_config(cfg_path)
-
-        assert config["pipeline"].get("enable_tier3", False) is False
 
     def test_random_seed_propagated(self, tmp_path):
         """random_seed from config should be preserved as-is."""
