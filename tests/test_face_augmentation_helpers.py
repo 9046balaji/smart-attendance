@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from services.api.app.services.enrollment.face_augmentation import (
+from services.app.services.enrollment.face_augmentation import (
     compute_quality_weighted_embedding,
     generate_enrollment_fallback_variants,
 )

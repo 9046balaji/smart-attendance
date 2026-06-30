@@ -262,7 +262,7 @@ logs/
 # Monitoring runtime data
 # monitoring/
 .graphifyignore
-services/api/app/service_folder_map.md
+services/app/service_folder_map.md
 # Test output artefacts
 test_output/
 HACKATHON_PROJECT_REPORT.md
@@ -459,5 +459,5 @@ HOW_TO_RUN_PROJECT_AUDIT.md
 TEST_CREDENTIALS.md
 
 # Unignore backend models
-!services/api/app/models/
-!services/api/app/models/**
+!services/app/models/
+!services/app/models/**

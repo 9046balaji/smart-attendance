@@ -66,7 +66,7 @@ services:
 
   api:
     build:
-      context: ./services/api
+      context: ./services
       dockerfile: Dockerfile.prod
     image: smartclass/api:latest
     container_name: sc_api
@@ -76,7 +76,7 @@ services:
     volumes:
       - sc_data:/app/data
       - ./src:/app/src:ro
-      - ./services/api/app:/app/app:ro
+      - ./services/app:/app/app:ro
       - ./models:/app/models:ro
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
@@ -109,7 +109,7 @@ services:
 
   api_worker:
     build:
-      context: ./services/api
+      context: ./services
       dockerfile: Dockerfile.prod
     image: smartclass/api:latest
     container_name: sc_api_worker
@@ -117,7 +117,7 @@ services:
     command: python -m app.redis_consumer
     volumes:
       - sc_data:/app/data
-      - ./services/api/app:/app/app:ro
+      - ./services/app:/app/app:ro
       - ./models:/app/models:ro
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}

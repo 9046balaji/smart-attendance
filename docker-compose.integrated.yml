@@ -209,7 +209,7 @@ services:
   # ──────────────────────────────────────────────────────────────────────────
   api:
     build:
-      context: ./services/api
+      context: ./services
       dockerfile: Dockerfile.prod
     image: smartclass/api:latest
     container_name: sc_api
@@ -239,7 +239,7 @@ services:
     volumes:
       - sc_data:/app/data
       - ./src:/app/src:ro
-      - ./services/api/app:/app/app:ro
+      - ./services/app:/app/app:ro
       - ./models:/app/models:ro
     
     depends_on:
@@ -287,7 +287,7 @@ services:
   # ──────────────────────────────────────────────────────────────────────────
   api_worker:
     build:
-      context: ./services/api
+      context: ./services
       dockerfile: Dockerfile.prod
       args:
         WORKER_MODE: "true"
@@ -311,7 +311,7 @@ services:
     
     volumes:
       - sc_data:/app/data
-      - ./services/api/app:/app/app:ro
+      - ./services/app:/app/app:ro
       - ./models:/app/models:ro
     
     depends_on:

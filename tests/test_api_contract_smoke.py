@@ -18,7 +18,7 @@ os.environ.setdefault("JWT_SECRET_KEY", "x" * 64)
 
 pytest.importorskip("slowapi")
 
-from services.api.app.main import app
+from services.app.main import app
 
 SECURITY_HEADER_KEYS = {
     "x-content-type-options",

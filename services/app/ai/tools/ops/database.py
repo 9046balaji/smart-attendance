@@ -37,7 +37,7 @@ Use for applying schema changes, checking migration status, or rolling back."""
         "branches",
         "revision",
     }
-    ALEMBIC_DIR = os.environ.get("ALEMBIC_DIR", "/opt/smartclass/services/api")
+    ALEMBIC_DIR = os.environ.get("ALEMBIC_DIR", "/opt/smartclass/services")
 
     def forward(self, command: str, revision: str = "head", message: str = "") -> str:
         command = command.strip().lower()
