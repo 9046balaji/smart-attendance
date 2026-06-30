@@ -34,7 +34,6 @@ class PerStudentMetrics:
     preprocess_time: float = 0.0
     tier1_time: float = 0.0
     tier2_time: float = 0.0
-    tier3_time: float = 0.0
     validation_time: float = 0.0
     embedding_extraction_time: float = 0.0
     faiss_add_time: float = 0.0
@@ -57,7 +56,6 @@ class PerStudentMetrics:
     # Augmentation Breakdown
     tier1_variants_generated: int = 0
     tier2_variants_generated: int = 0
-    tier3_variants_generated: int = 0
     bg_compositor_variants: int = 0
 
     # Restoration (if enabled)
@@ -85,7 +83,7 @@ class PerStudentMetrics:
 class TierMetrics:
     """Aggregated metrics for each augmentation tier."""
 
-    tier_name: str  # "tier1", "tier2", "tier3", "compositor", "validation"
+    tier_name: str  # "tier1", "tier2", "compositor", "validation"
 
     # Execution
     total_invocations: int = 0
@@ -271,9 +269,6 @@ class MetricsCollector:
         elif tier_name == "tier2":
             self.current_student_metric.tier2_variants_generated = variants_generated
             self.current_student_metric.tier2_time = time_taken
-        elif tier_name == "tier3":
-            self.current_student_metric.tier3_variants_generated = variants_generated
-            self.current_student_metric.tier3_time = time_taken
         elif tier_name == "compositor":
             self.current_student_metric.bg_compositor_variants = variants_generated
 

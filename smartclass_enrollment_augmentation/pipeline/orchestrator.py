@@ -6,7 +6,7 @@ Coordinates all pipeline stages for student enrollment:
 2. Detect face, align to 112x112, assess quality
 3. Run Tier-1 classical augmentation (10 variants)
 4. Run Tier-2 pose/geometry synthesis (~15 variants)
-5. Run Tier-3 generative augmentation (optional, ~20 variants)
+
 6. Validate identity preservation on all variants
 7. Extract embeddings and compute quality-weighted mean
 8. Add to FAISS index
@@ -289,59 +289,7 @@ class EnrollmentOrchestrator:
             )
             self.compositor = None
 
-        # Initialize Tier-3 augmentor (optional, GPU required)
-        # P1-4: Supports both cloud FLUX and local InstantID based on tier3.mode
-        self.tier3 = None
-        if pipeline_cfg.get("enable_tier3", False):
-            tier3_raw = config.get("tier3", {})
-            tier3_mode = tier3_raw.get("mode", "img2img")
 
-            if tier3_mode == "local_instantid":
-                # P1-4: Local GPU-based InstantID (~5s/student, $0 cost)
-                try:
-                    from pipeline.tier3_local_instantid import (
-                        LocalInstantIDConfig,
-                        Tier3LocalInstantID,
-                    )
-
-                    local_cfg_dict = tier3_raw.get("local_instantid", {})
-                    local_cfg = LocalInstantIDConfig(
-                        **{
-                            k: v
-                            for k, v in local_cfg_dict.items()
-                            if k in LocalInstantIDConfig.__dataclass_fields__
-                        }
-                    )
-                    # Forward shared settings
-                    if "num_variants" in tier3_raw:
-                        local_cfg.num_variants = tier3_raw["num_variants"]
-                    if "seed" in tier3_raw:
-                        local_cfg.seed = tier3_raw["seed"]
-                    self.tier3 = Tier3LocalInstantID(config=local_cfg)
-                    logger.info("Tier-3 mode: local_instantid (GPU)")
-                except (ImportError, Exception) as e:
-                    logger.warning("Tier-3 local InstantID unavailable: %s", e)
-                    self.tier3 = None
-            else:
-                # Cloud FLUX API (original mode: 'img2img' or 't2i')
-                try:
-                    from pipeline.tier3_generative import (
-                        Tier3Config,
-                        Tier3GenerativeAugmentor,
-                    )
-
-                    tier3_cfg = Tier3Config(
-                        **{
-                            k: v
-                            for k, v in tier3_raw.items()
-                            if k in Tier3Config.__dataclass_fields__
-                        }
-                    )
-                    self.tier3 = Tier3GenerativeAugmentor(config=tier3_cfg)
-                    logger.info("Tier-3 mode: cloud FLUX (%s)", tier3_mode)
-                except (ImportError, NotImplementedError) as e:
-                    logger.warning("Tier-3 cloud FLUX unavailable: %s", e)
-                    self.tier3 = None
 
         # Initialize embedding aggregator
         # P0-2: Use SubCenterEmbeddingAggregator when sub_center.enabled is true
@@ -807,18 +755,7 @@ class EnrollmentOrchestrator:
                     e,
                 )
 
-        # Tier-3: ~20 generative variants (if enabled and available)
-        if self.tier3 is not None:
-            try:
-                all_candidates.extend(self.tier3.augment(aligned_face))
-            except NotImplementedError:
-                pass
-            except Exception as e:
-                logger.warning(
-                    "Tier-3 failed for %s: %s — continuing without generative variants",
-                    student_id,
-                    e,
-                )
+
 
         # --- Stage 3: Validate identity (primary MobileFaceNet) ---
         accepted, rejected = self.validator.batch_validate(
