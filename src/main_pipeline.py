@@ -14,23 +14,23 @@ import cv2
 import numpy as np
 import yaml
 
-from capture import Frame, MultiCameraCapture
-from detector import SCRFDDetector
-from edge_metrics import (
+from src.tracking.capture import Frame, MultiCameraCapture
+from src.vision.detector import SCRFDDetector
+from src.core.metrics import (
     start_metrics_server,
     update_health_state,
     update_pipeline_metrics,
 )
-from event_sender import AttendanceEvent, EventSender
-from face_align import align_face
-from face_enhance import enhance_face as _enhance_face
-from face_quality import FaceQualityScorer
-from faiss_search import FAISSIndex
-from identity_evidence_engine import IdentityEvidenceEngine
-from liveness import TemporalLivenessChecker
-from recognizer import MobileFaceNetRecognizer
-from review_queue import ReviewQueue
-from tracker import ByteTracker
+from src.core.event_sender import AttendanceEvent, EventSender
+from src.vision.alignment import align_face
+from src.vision.enhancement import enhance_face as _enhance_face
+from src.vision.quality import FaceQualityScorer
+from src.vision.faiss_search import FAISSIndex
+from src.decision.evidence import IdentityEvidenceEngine
+from src.vision.liveness import TemporalLivenessChecker
+from src.recognition.recognizer import MobileFaceNetRecognizer
+from src.decision.review_queue import ReviewQueue
+from src.tracking.tracker import ByteTracker
 
 logger = logging.getLogger(__name__)
 
@@ -654,7 +654,7 @@ class EdgePipeline:
         ensemble_cfg = self._cfg.get("ensemble", {})
         if bool(ensemble_cfg.get("enabled", False)):
             try:
-                from ensemble_recognizer import EnsembleFaceSystem
+                from src.recognition.ensemble import EnsembleFaceSystem
 
                 self._recognizer = EnsembleFaceSystem(
                     adaface_dir=ensemble_cfg.get("adaface_dir", ""),
@@ -675,7 +675,7 @@ class EdgePipeline:
         self._mobile_bridge = None
         mobile_cfg = self._cfg.get("mobile_bridge", {})
         if mobile_cfg.get("enabled", False):
-            from mobile_bridge import MobileBridge
+            from src.core.mobile_bridge import MobileBridge
 
             self._mobile_bridge = MobileBridge(
                 config=mobile_cfg,

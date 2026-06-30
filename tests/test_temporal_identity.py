@@ -10,7 +10,7 @@ SRC_ROOT = os.path.join(PROJECT_ROOT, "src")
 if SRC_ROOT not in sys.path:
     sys.path.insert(0, SRC_ROOT)
 
-from tracker import Track
+from src.tracking.tracker import Track
 
 
 def _make_track(track_id: int = 1) -> Track:

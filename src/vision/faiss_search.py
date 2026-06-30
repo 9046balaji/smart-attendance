@@ -21,7 +21,7 @@ from dataclasses import dataclass
 import faiss
 import numpy as np
 
-from crypto_utils import decrypt_to_memory
+from src.core.crypto import decrypt_to_memory
 
 logger = logging.getLogger(__name__)
 

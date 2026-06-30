@@ -461,3 +461,7 @@ TEST_CREDENTIALS.md
 # Unignore backend models
 !services/app/models/
 !services/app/models/**
+
+# Ignore backups
+src_backup/
+services_backup/

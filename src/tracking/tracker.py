@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from detector import DetectedFace
+from src.vision.detector import DetectedFace
 
 logger = logging.getLogger(__name__)
 

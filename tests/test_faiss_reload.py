@@ -3,7 +3,7 @@
 import pytest
 
 pytest.importorskip("faiss")
-from src.faiss_search import FAISSIndex
+from src.vision.faiss_search import FAISSIndex
 
 
 class _FakeIndex:

@@ -23,8 +23,8 @@ from typing import Any
 import cv2
 import numpy as np
 
-from event_sender import AttendanceEvent
-from face_align import align_face
+from src.core.event_sender import AttendanceEvent
+from src.vision.alignment import align_face
 
 logger = logging.getLogger(__name__)
 

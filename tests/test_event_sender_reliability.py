@@ -7,7 +7,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from src.event_sender import AttendanceEvent, EventSender
+from src.core.event_sender import AttendanceEvent, EventSender
 
 
 def _event() -> AttendanceEvent:

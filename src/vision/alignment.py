@@ -11,7 +11,7 @@ Ref: Repo keep file — uses SCRFD 5-keypoint output (left_eye, right_eye,
 import cv2
 import numpy as np
 
-from detector import DetectedFace
+from src.vision.detector import DetectedFace
 
 # ArcFace standard 112x112 reference keypoints
 # Ref: InsightFace norm_crop — used unchanged

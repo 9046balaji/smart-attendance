@@ -20,7 +20,7 @@ import cv2
 import numpy as np
 
 try:
-    from vlm_reviewer import VLMReviewer  # noqa: F401
+    from src.decision.vlm_reviewer import VLMReviewer  # noqa: F401
 
     _VLM_AVAILABLE = True
 except ImportError:

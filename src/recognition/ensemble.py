@@ -21,10 +21,10 @@ import torch
 from PIL import Image
 from torchvision.transforms import Compose, Normalize, ToTensor
 
-from face_enhance import enhance_face
-from faiss_search import BatchSearchResult, SearchCandidate
-from farl_recognizer import FaRLRecognizer
-from recognizer import MobileFaceNetRecognizer
+from src.vision.enhancement import enhance_face
+from src.vision.faiss_search import BatchSearchResult, SearchCandidate
+from src.recognition.farl import FaRLRecognizer
+from src.recognition.recognizer import MobileFaceNetRecognizer
 
 logger = logging.getLogger(__name__)
 

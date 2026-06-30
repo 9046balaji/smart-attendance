@@ -8,7 +8,7 @@ import argparse
 import logging
 import time
 
-from edge_metrics import start_metrics_server, update_pipeline_metrics
+from src.core.metrics import start_metrics_server, update_pipeline_metrics
 
 logging.basicConfig(
     level=logging.INFO,

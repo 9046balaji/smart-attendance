@@ -31,11 +31,11 @@ import pytest
 # Add src/ to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from src.detector import DetectedFace, SCRFDDetector
-from src.face_align import align_face
-from src.faiss_search import FAISSIndex, SearchResult
-from src.recognizer import MobileFaceNetRecognizer
-from src.tracker import ByteTracker, _iou
+from src.vision.detector import DetectedFace, SCRFDDetector
+from src.vision.alignment import align_face
+from src.vision.faiss_search import FAISSIndex, SearchResult
+from src.recognition.recognizer import MobileFaceNetRecognizer
+from src.tracking.tracker import ByteTracker, _iou
 
 PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..")
 LFW_DIR = os.path.join(PROJECT_ROOT, "data", "lfw-deepfunneled")
@@ -870,7 +870,7 @@ class TestEdgeMetrics:
 
     def test_import_metrics(self):
         """Metrics module should import without errors."""
-        from src.edge_metrics import (
+        from src.core.metrics import (
             update_pipeline_metrics,
             update_queue_depth,
         )
@@ -897,7 +897,7 @@ class TestEventSender:
 
     def test_sqlite_queue_creation(self):
         """Offline SQLite queue should be created on init."""
-        from src.event_sender import EventSender
+        from src.core.event_sender import EventSender
 
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = os.path.join(tmpdir, "test_queue.db")
@@ -918,7 +918,7 @@ class TestEventSender:
         """Events should be saved to SQLite when Redis and HTTP are unavailable."""
         import sqlite3
 
-        from src.event_sender import AttendanceEvent, EventSender
+        from src.core.event_sender import AttendanceEvent, EventSender
 
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = os.path.join(tmpdir, "test_queue.db")
