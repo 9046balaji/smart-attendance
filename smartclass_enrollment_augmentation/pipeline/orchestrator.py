@@ -35,8 +35,8 @@ from hub.cvlface_validator import CVLFaceValidator
 from pipeline.checkpoint_manager import CheckpointManager
 from pipeline.embedding_aggregator import EmbeddingAggregator
 from pipeline.identity_validator import IdentityValidator
-from pipeline.preprocessor import FacePreprocessor
-from pipeline.restoration import FaceRestorer
+from pipeline.preprocessor import FacePreprocessor, SpoofReviewRequired
+from pipeline.restoration import FaceRestorer, RestoreFormerPlusPlusRestorer
 from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
 from pipeline.tier2_pose import Tier2Config, Tier2PoseSynthesizer
 from utils.audit_logger import AuditLogger
@@ -67,6 +67,53 @@ class QualityRejectionError(ValueError):
     """
 
     pass
+
+
+class _ManualReviewQueue:
+    """Writes students flagged for manual review to a CSV file.
+
+    rec.md §10 — Instead of hard-rejecting ambiguous spoof detections
+    (e.g. class 2 / screen-glare), route them to a CSV so an operator
+    can approve or reject each student manually.
+    """
+
+    def __init__(self, output_dir: str) -> None:
+        import csv
+
+        self._path = os.path.join(output_dir, "manual_review_queue.csv")
+        self._file = open(self._path, "w", newline="", encoding="utf-8")
+        self._writer = csv.writer(self._file)
+        self._writer.writerow(
+            ["student_id", "name", "roll_number", "photo_path", "reason", "timestamp"]
+        )
+        self._count = 0
+
+    def add(self, student: dict, reason: str) -> None:
+        from datetime import datetime, timezone
+
+        self._writer.writerow(
+            [
+                student.get("student_id", ""),
+                student.get("name", ""),
+                student.get("roll_number", ""),
+                student.get("photo_path", ""),
+                reason,
+                datetime.now(timezone.utc).isoformat(),
+            ]
+        )
+        self._file.flush()
+        self._count += 1
+
+    def close(self) -> None:
+        self._file.close()
+
+    @property
+    def path(self) -> str:
+        return self._path
+
+    @property
+    def count(self) -> int:
+        return self._count
 
 
 def _safe_folder_name(roll: str, name: str, student_id: str) -> str:
@@ -352,11 +399,20 @@ class EnrollmentOrchestrator:
             model_path = restoration_cfg.get("model_path", "")
             if model_path and not os.path.isabs(model_path):
                 model_path = os.path.join(self._project_root, model_path)
-            self.restorer = FaceRestorer(
-                model_path=model_path,
-                fidelity_weight=restoration_cfg.get("fidelity_weight", 0.7),
-                device=restoration_cfg.get("device", "cpu"),
-            )
+            
+            if "RestoreFormer" in model_path:
+                self.restorer = RestoreFormerPlusPlusRestorer(
+                    model_path=model_path,
+                    fidelity_weight=restoration_cfg.get("fidelity_weight", 0.7),
+                    device=restoration_cfg.get("device", "cpu"),
+                )
+            else:
+                self.restorer = FaceRestorer(
+                    model_path=model_path,
+                    fidelity_weight=restoration_cfg.get("fidelity_weight", 0.7),
+                    device=restoration_cfg.get("device", "cpu"),
+                )
+            
             if self.restorer.is_available():
                 logger.info(
                     "Face restoration enabled (apply_on=%s)", self._restoration_apply_on
@@ -366,9 +422,14 @@ class EnrollmentOrchestrator:
                     "Face restoration enabled in config but model unavailable"
                 )
                 self.restorer = None
-                self._restoration_enabled = False
+            logger.warning(
+                "Face restoration enabled in config but model unavailable"
+            )
+            self.restorer = None
+            self._restoration_enabled = False
 
         # Initialize audit logger
+        from pipeline.exceptions import SpoofReviewRequired
         self.audit = AuditLogger(config["logging"]["audit_log_path"])
 
         # Pipeline statistics
@@ -377,6 +438,7 @@ class EnrollmentOrchestrator:
             "enrolled": 0,
             "failed_detection": 0,
             "failed_other": 0,
+            "spoof_review_queued": 0,
             "low_variant_count": 0,
             "total_variants_accepted": 0,
             "total_variants_rejected": 0,
@@ -491,6 +553,9 @@ class EnrollmentOrchestrator:
         # Process students with progress bar
         min_variants = self.cfg["pipeline"]["min_valid_variants"]
 
+        # rec.md §10 — Manual review queue for ambiguous spoof detections
+        review_queue = _ManualReviewQueue(output_dir)
+
         for idx in tqdm(
             range(start_idx, total),
             desc="Enrolling students",
@@ -513,6 +578,14 @@ class EnrollmentOrchestrator:
                 self.audit.log_enrollment_failed(student["student_id"], str(e))
                 logger.warning(
                     "Student %s quality-rejected: %s", student["student_id"], e
+                )
+            except SpoofReviewRequired as e:
+                # rec.md §10 — ambiguous spoof (screen/glare): queue for manual review
+                self.stats["spoof_review_queued"] += 1
+                review_queue.add(student, str(e))
+                self.audit.log_enrollment_failed(student["student_id"], f"manual_review: {e}")
+                logger.warning(
+                    "Student %s → manual review queue: %s", student["student_id"], e
                 )
             except ValueError as e:
                 self.stats["failed_detection"] += 1
@@ -542,6 +615,16 @@ class EnrollmentOrchestrator:
         # Finalize
         duration = time.time() - start_time
         self.stats["duration_seconds"] = duration
+
+        # Close and report manual review queue
+        review_queue.close()
+        if review_queue.count > 0:
+            logger.info(
+                "Manual review queue: %d student(s) written to %s",
+                review_queue.count,
+                review_queue.path,
+            )
+            print(f"[EAP] Manual review required : {review_queue.path}  ({review_queue.count} students)")
 
         # Save FAISS bundle
         bundle_path = self.aggregator.save_bundle(output_dir)
