@@ -23,7 +23,7 @@ def degrade_image(img, blur_ksize=None, brightness_factor=None, noise_sigma=None
 def test_robustness():
     # Initialize preprocessor (will load SCRFD and MiniFASNet)
     preprocessor = FacePreprocessor(
-        detector_model_path="models/scrfd_10g_bnkps.onnx",
+        detector_model_path="models/scrfd_2.5g_bnkps.onnx",
         use_gpu=False
     )
     
