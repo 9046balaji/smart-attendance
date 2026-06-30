@@ -19,6 +19,7 @@ from ..agent_audit import write_audit_log
 from ..agent_jobs import create_job, get_job, mark_completed, mark_failed, mark_running
 from ..auth import require_role
 from ..database import get_db
+from ..tool_registry import check_tool_permission
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +172,7 @@ async def agent_enroll(
     db: AsyncSession = Depends(get_db),
 ):
     """Start a bulk enrollment task via the Agent. Returns a task_id for polling."""
+    check_tool_permission("enroll_batch", current_user["role"])
     from ..config import settings
 
     prompt = (
@@ -217,6 +219,7 @@ async def agent_retry(
     db: AsyncSession = Depends(get_db),
 ):
     """Start a retry task for failed enrollments via the Agent."""
+    check_tool_permission("retry_enrollment", current_user["role"])
     from ..config import settings
 
     prompt = (
@@ -262,6 +265,7 @@ async def agent_get_enroll_status(
     db: AsyncSession = Depends(get_db),
 ):
     """Quickly ask the agent for the current enrollment statistics."""
+    check_tool_permission("enrollment_status", current_user["role"])
     prompt = f"Get the current enrollment status/statistics for section '{section}'."
     api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("HF_TOKEN", "")
     provider = "openai" if os.environ.get("OPENAI_API_KEY") else "huggingface"

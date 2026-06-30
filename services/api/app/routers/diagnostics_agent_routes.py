@@ -20,6 +20,7 @@ from ..agent_audit import write_audit_log
 from ..agent_jobs import create_job, get_job, mark_completed, mark_failed, mark_running
 from ..auth import require_role
 from ..database import get_db
+from ..tool_registry import check_tool_permission
 
 logger = logging.getLogger(__name__)
 
@@ -53,8 +54,14 @@ def _create_diagnostics_agent(api_key=None, model_provider="local"):
     from ..agent_tools.docker_compose import DockerComposeTool
     from ..agent_tools.health_check import HealthCheckTool
     from ..agent_tools.troubleshooting import TroubleshootingTool
+    from ..agent_tools.edge_metrics import EdgeNodeMetricsTool
 
-    tools = [HealthCheckTool(), DockerComposeTool(), TroubleshootingTool()]
+    tools = [
+        HealthCheckTool(),
+        DockerComposeTool(),
+        TroubleshootingTool(),
+        EdgeNodeMetricsTool()
+    ]
 
     if model_provider == "openai" and api_key:
         model = OpenAIServerModel(model_id="gpt-4o", api_key=api_key)
@@ -140,6 +147,7 @@ async def agent_diagnose_health(
     db: AsyncSession = Depends(get_db),
 ):
     """Immediately run a health check across all system components."""
+    check_tool_permission("diagnose_health", current_user["role"])
     from ..agent_tools.health_check import HealthCheckTool
 
     t0 = time.monotonic()
@@ -169,6 +177,7 @@ async def agent_diagnose_gpu(
     db: AsyncSession = Depends(get_db),
 ):
     """Immediately check GPU/CUDA status via the agent."""
+    check_tool_permission("diagnose_gpu", current_user["role"])
     prompt = "Check the GPU status using the troubleshooting tool (run nvidia-smi)."
     api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("HF_TOKEN", "")
     provider = "openai" if os.environ.get("OPENAI_API_KEY") else "huggingface"
@@ -202,6 +211,7 @@ async def agent_troubleshoot(
     db: AsyncSession = Depends(get_db),
 ):
     """Start an async deep troubleshooting session via the Agent."""
+    check_tool_permission("diagnose_troubleshoot", current_user["role"])
     from ..config import settings
 
     prompt = f"Troubleshooting requested for service '{req.service}'. Query: {req.query}"

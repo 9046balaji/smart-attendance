@@ -12,6 +12,7 @@ from ..agent_audit import write_audit_log
 from ..auth import require_role
 from ..config import settings
 from ..database import get_db
+from ..tool_registry import check_tool_permission
 from ..agent_tools.quality_tools import (
     BlurDetectionTool,
     BrightnessCheckTool,
@@ -90,6 +91,8 @@ async def analyze_photo_quality(
     Agent endpoint: Upload a photo and let the AI Agent run quality checks
     and generate natural language feedback.
     """
+    check_tool_permission("validate_photo", current_user["role"])
+
     if not file.content_type.startswith("image/"):
         raise HTTPException(400, "File must be an image")
 

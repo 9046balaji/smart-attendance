@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"
     DISABLE_BUILTIN_WORKER: bool = False
 
+    # ── Feature Flags ──────────────────────────────────────────────────────────
+    ENABLE_CODEFORMER: bool = False
+    ENABLE_INSTANTID: bool = False
+
     model_config = {"env_file": ".env", "extra": "ignore"}
 
     @field_validator("database_url", mode="before")
