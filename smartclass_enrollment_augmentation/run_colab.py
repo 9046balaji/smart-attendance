@@ -63,14 +63,13 @@ def main() -> None:
     parser.add_argument(
         "--save-variants", default=None, help="Optional variant output directory"
     )
-    parser.add_argument("--tier3", action="store_true", help="Enable Tier-3")
     parser.add_argument("--no-tier2", action="store_true", help="Disable Tier-2")
     parser.add_argument("--resume", action="store_true", help="Resume from checkpoint")
 
     parser.add_argument(
         "--fast",
         action="store_true",
-        help="Speed-first preset: disables Tier-2 and Tier-3 unless explicitly overridden",
+        help="Speed-first preset: disables Tier-2 unless explicitly overridden",
     )
     parser.add_argument(
         "--skip-setup",
@@ -138,17 +137,9 @@ def main() -> None:
     if args.fast:
         if not args.no_tier2:
             args.no_tier2 = True
-        if not args.tier3:
-            # Tier-3 stays disabled unless explicitly requested
-            pass
 
     if args.no_tier2:
         enroll_cmd.append("--no-tier2")
-
-    if args.tier3:
-        enroll_cmd.append("--tier3")
-    else:
-        enroll_cmd.append("--no-tier3")
 
     print("=" * 80)
     print("SmartClass EAP Colab Runner")

@@ -428,7 +428,6 @@ secrets:
 # ════════════════════════════════════════════════════════════════════════════
 features:
   tier2: true                 # Enable tier 2 recognition (standard)
-  tier3: false                # Disable tier 3 recognition (advanced) until proven stable
   restoration: false          # Disable offline restoration until tested
   blueGreen: true             # Enable blue-green deployments
   canaryDeployment: true      # Enable canary deployments (gradual rollout)

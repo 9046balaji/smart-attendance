@@ -17,7 +17,6 @@ logger = logging.getLogger(__name__)
 _DEFAULTS: dict[str, Any] = {
     "pipeline": {
         "enable_tier2": True,
-        "enable_tier3": False,
         "min_valid_variants": 10,
         "identity_check_threshold": 0.48,  # P0-1: FAR=10^-5 calibrated value (was 0.35)
         "random_seed": 42,
@@ -52,19 +51,6 @@ _DEFAULTS: dict[str, Any] = {
         "distance_far_scale": 0.5,
         "distance_close_scale": 1.3,
         "glasses_library": "assets/glasses_library/",
-    },
-    "tier3": {
-        "api_key": "",
-        "num_variants": 8,
-        "steps": 4,
-        "seed": 42,
-        "width": 512,
-        "height": 512,
-        "mode": "img2img",
-        "strength": 0.60,
-        "timeout_s": 45,
-        "retry_count": 2,
-        "retry_delay_s": 3.0,
     },
     "cvlface": {
         "enabled": False,
@@ -186,38 +172,6 @@ def _validate_config(config: dict) -> None:
         raise ValueError(
             f"jpeg_compress_quality must be in [1, 100], "
             f"got {tier1['jpeg_compress_quality']}"
-        )
-
-    tier3 = config["tier3"]
-    if tier3["mode"] not in ("img2img", "t2i"):
-        raise ValueError(f"tier3.mode must be 'img2img' or 't2i', got {tier3['mode']}")
-
-    if tier3["num_variants"] < 1:
-        raise ValueError(
-            f"tier3.num_variants must be >= 1, got {tier3['num_variants']}"
-        )
-
-    if not 0.0 <= tier3["strength"] <= 1.0:
-        raise ValueError(f"tier3.strength must be in [0, 1], got {tier3['strength']}")
-
-    if tier3["steps"] < 1:
-        raise ValueError(f"tier3.steps must be >= 1, got {tier3['steps']}")
-
-    if tier3["width"] < 64 or tier3["height"] < 64:
-        raise ValueError(
-            f"tier3.width and tier3.height must be >= 64, got "
-            f"({tier3['width']}, {tier3['height']})"
-        )
-
-    if tier3["timeout_s"] < 1:
-        raise ValueError(f"tier3.timeout_s must be >= 1, got {tier3['timeout_s']}")
-
-    if tier3["retry_count"] < 0:
-        raise ValueError(f"tier3.retry_count must be >= 0, got {tier3['retry_count']}")
-
-    if tier3["retry_delay_s"] < 0:
-        raise ValueError(
-            f"tier3.retry_delay_s must be >= 0, got {tier3['retry_delay_s']}"
         )
 
     # --- Restoration validation ---

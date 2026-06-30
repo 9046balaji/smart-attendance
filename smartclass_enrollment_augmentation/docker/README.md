@@ -91,8 +91,8 @@ You should see:
 │  │                          │  │                            │  │
 │  │ • Metrics Visualization  │  │ • Tier-1 Augmentation      │  │
 │  │ • Health Status          │  │ • Tier-2 Pose Synthesis    │  │
-│  │ • Enrollment Trends      │  │ • Tier-3 Generative        │  │
-│  │ • Per-Student Analytics  │  │ • Identity Validation      │  │
+│  │ • Enrollment Trends      │  │ • Identity Validation      │  │
+│  │ • Per-Student Analytics  │  │                            │  │
 │  └──────────────────────────┘  └────────────────────────────┘  │
 │                                                                   │
 └─────────────────────────────────────────────────────────────────┘
@@ -306,7 +306,6 @@ docker-compose run --rm enrollment \
     --config /config/eap_config.yaml \
     --input /input/students.csv \
     --output /output/faiss_bundle/ \
-    --tier3 \
     --gpu
 ```
 

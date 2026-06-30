@@ -25,7 +25,7 @@ Usage:
     python enroll.py --input students.csv --output ./faiss_bundle/ --resume
 
     # Disable Tier-2 pose synthesis (Tier-1 only, fastest)
-    python enroll.py --input students.csv --output ./faiss_bundle/ --no-tier2 --no-tier3
+    python enroll.py --input students.csv --output ./faiss_bundle/ --no-tier2
 """
 
 import argparse
@@ -107,10 +107,7 @@ Examples:
 
   # Fast smoke test: Tier-1 only, no GPU required
   python enroll.py --input students.csv --output ./faiss_bundle/ \\
-                   --no-tier2 --no-tier3 --save-variants ./variants_output/
-
-  # Enable Tier-3 only when needed
-  python enroll.py --input students.csv --output ./faiss_bundle/ --tier3
+                   --no-tier2 --save-variants ./variants_output/
         """,
     )
 
@@ -148,17 +145,6 @@ Examples:
         "--no-tier2",
         action="store_true",
         help="Disable Tier-2 pose/geometry augmentation",
-    )
-    tier3_group = parser.add_mutually_exclusive_group()
-    tier3_group.add_argument(
-        "--tier3",
-        action="store_true",
-        help="Enable Tier-3 generative augmentation (optional, API key required)",
-    )
-    tier3_group.add_argument(
-        "--no-tier3",
-        action="store_true",
-        help="Force-disable Tier-3 generative augmentation",
     )
     parser.add_argument(
         "--resume",
@@ -337,10 +323,6 @@ Examples:
     # Apply CLI overrides
     if args.no_tier2:
         config["pipeline"]["enable_tier2"] = False
-    if args.tier3:
-        config["pipeline"]["enable_tier3"] = True
-    if args.no_tier3:
-        config["pipeline"]["enable_tier3"] = False
     if args.gpu:
         config["pipeline"]["use_gpu"] = True
     if args.seed is not None:
@@ -377,9 +359,6 @@ Examples:
     print(f"[EAP] Output  : {args.output}")
     print(
         f"[EAP] Tier-2  : {'enabled' if config['pipeline'].get('enable_tier2', True) else 'disabled'}"
-    )
-    print(
-        f"[EAP] Tier-3  : {'enabled' if config['pipeline'].get('enable_tier3', False) else 'disabled'}"
     )
     print(
         f"[EAP] GPU     : {'enabled' if config['pipeline'].get('use_gpu', False) else 'disabled'}"
