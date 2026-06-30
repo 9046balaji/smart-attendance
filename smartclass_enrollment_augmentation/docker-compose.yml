@@ -315,10 +315,6 @@ services:
         reservations:
           cpus: '4'
           memory: 8G
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
     
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:?error}@hub-db:5432/${POSTGRES_DB:-eap_hub}
@@ -329,8 +325,9 @@ services:
     
     volumes:
       - ./input:/input:ro
-      - ./photos:/data/photos:ro
+      - ./photos:/app/photos:ro
       - ./config:/config:ro
+      - ./models:/app/models:ro
       - faiss-bundles:/output/faiss_bundle
       - enrollment-logs:/app/logs
     

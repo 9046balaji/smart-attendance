@@ -9,7 +9,6 @@ __pycache__/
 .pytest_cache/
 *.pyc
 data/
-photos/
 variants_output/
 test_output/
 edge_bundles/

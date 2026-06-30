@@ -1,0 +1,242 @@
+# Docker Compose orchestration for SmartClass EAP - Hybrid Local/Docker Mode
+# This file runs the lightweight services (Database, API, Monitoring).
+# Heavy GPU services (model-cache, enrollment) should be run natively on the Windows host.
+
+services:
+  # ============================================================================
+  # PostgreSQL Hub Database (Always-on, stateful)
+  # ============================================================================
+  hub-db:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.hub-db
+      args:
+        POSTGRES_VERSION: "16"
+        BUILD_DATE: ${BUILD_DATE:-2026-06-11}
+        VCS_REF: ${VCS_REF:-latest}
+        VERSION: ${VERSION:-1.0.0}
+    image: smartclass/eap-hub-db:${VERSION:-latest}
+    container_name: eap-hub-db
+    restart: unless-stopped
+    
+    networks:
+      smartclass-network:
+    
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+        reservations:
+          cpus: '2'
+          memory: 4G
+    
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-eap_hub}
+      POSTGRES_USER: ${POSTGRES_USER:-eap_admin}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?error: POSTGRES_PASSWORD not set}"
+      POSTGRES_INITDB_ARGS: "-c max_connections=200 -c shared_buffers=256MB"
+      TZ: UTC
+    
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    
+    volumes:
+      - hub-db-data:/var/lib/postgresql/data
+      - hub-db-logs:/var/log/postgresql
+      - ./docker/init-db:/docker-entrypoint-initdb.d:ro
+    
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER:-eap_admin}", "-d", "${POSTGRES_DB:-eap_hub}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "5"
+        labels: "service=hub-db,environment=${ENV:-development},version=${VERSION:-latest}"
+    
+    labels:
+      com.smartclass.service: "hub-db"
+      com.smartclass.monitoring: "true"
+      com.smartclass.backup: "true"
+      com.smartclass.cost-tag: "database"
+  
+  # ============================================================================
+  # Edge Bundle Server (Always-on, API-heavy)
+  # ============================================================================
+  edge-api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.edge-bundle-server
+      args:
+        PYTHON_VERSION: "3.11"
+        BUILD_DATE: ${BUILD_DATE:-2026-06-11}
+        VCS_REF: ${VCS_REF:-latest}
+        VERSION: ${VERSION:-1.0.0}
+    image: smartclass/eap-edge-server:${VERSION:-latest}
+    container_name: eap-edge-api
+    restart: unless-stopped
+    depends_on:
+      hub-db:
+        condition: service_healthy
+    
+    networks:
+      smartclass-network:
+    
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+    
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:?error}@hub-db:5432/${POSTGRES_DB:-eap_hub}
+      API_PORT: 8000
+      API_HOST: 0.0.0.0
+      BUNDLE_CACHE_DIR: /cache/bundles
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      WORKERS: 4
+      PYTHONUNBUFFERED: "1"
+      TZ: UTC
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_REQUESTS: "100"
+      RATE_LIMIT_PERIOD: "60"
+    
+    ports:
+      - "${EDGE_API_PORT:-8000}:8000"
+    
+    volumes:
+      - edge-bundle-cache:/cache/bundles
+      - faiss-bundles:/output/faiss_bundle:ro
+    
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/status')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "5"
+        labels: "service=edge-api,environment=${ENV:-development}"
+    
+    labels:
+      com.smartclass.service: "edge-api"
+      com.smartclass.monitoring: "true"
+      com.smartclass.cost-tag: "api"
+  
+  # ============================================================================
+  # Monitoring Dashboard (Always-on, analytics)
+  # ============================================================================
+  monitoring:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.monitoring-dashboard
+      args:
+        PYTHON_VERSION: "3.11"
+        BUILD_DATE: ${BUILD_DATE:-2026-06-11}
+        VCS_REF: ${VCS_REF:-latest}
+        VERSION: ${VERSION:-1.0.0}
+    image: smartclass/eap-monitoring:${VERSION:-latest}
+    container_name: eap-monitoring
+    restart: unless-stopped
+    depends_on:
+      edge-api:
+        condition: service_healthy
+    
+    networks:
+      smartclass-network:
+    
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    
+    environment:
+      DASHBOARD_PORT: 8001
+      DASHBOARD_HOST: 0.0.0.0
+      METRICS_DIR: /data/metrics
+      AUDIT_LOG_PATH: /data/metrics/audit_log.jsonl
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      WORKERS: 2
+      PYTHONUNBUFFERED: "1"
+      TZ: UTC
+    
+    ports:
+      - "${MONITORING_PORT:-8001}:8001"
+    
+    volumes:
+      - faiss-bundles:/data/metrics:ro
+      - monitoring-logs:/app/logs
+    
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "5"
+        labels: "service=monitoring,environment=${ENV:-development}"
+    
+    labels:
+      com.smartclass.service: "monitoring"
+      com.smartclass.monitoring: "true"
+      com.smartclass.cost-tag: "monitoring"
+
+# ============================================================================
+# Named Volumes (for persistent data) with backup labels
+# ============================================================================
+volumes:
+  hub-db-data:
+    driver: local
+    labels:
+      com.smartclass.backup: "true"
+      com.smartclass.retention-days: "30"
+  
+  hub-db-logs:
+    driver: local
+  
+  edge-bundle-cache:
+    driver: local
+    labels:
+      com.smartclass.backup: "false"
+      com.smartclass.cost-optimization: "true"
+  
+  faiss-bundles:
+    driver: local
+    labels:
+      com.smartclass.backup: "true"
+      com.smartclass.retention-days: "90"
+  
+  monitoring-logs:
+    driver: local
+
+# ============================================================================
+# Networks (with security isolation)
+# ============================================================================
+networks:
+  smartclass-network:
+    driver: bridge
+    labels:
+      com.smartclass.network: "internal"
+      com.smartclass.security-level: "isolated"
