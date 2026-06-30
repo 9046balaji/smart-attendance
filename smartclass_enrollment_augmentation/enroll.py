@@ -32,8 +32,20 @@ import argparse
 import csv
 import logging
 import os
+import site
 import sys
 import tempfile
+
+# [WORKAROUND] Fix ONNX Runtime GPU on Windows by loading CUDA DLLs from PyTorch
+if os.name == "nt":
+    try:
+        # PyTorch bundles CUDA 12 dlls (cublas, cudnn). Add them to Windows DLL search path.
+        for pkg_dir in site.getsitepackages():
+            torch_lib = os.path.join(pkg_dir, "torch", "lib")
+            if os.path.exists(torch_lib):
+                os.add_dll_directory(torch_lib)
+    except Exception:
+        pass
 
 # Add parent directory to path so eap package is importable
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
