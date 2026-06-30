@@ -65,10 +65,10 @@ cvlface:
 # --------------------------------------------------------------------------
 restoration:
   enabled: true                         # Set to true to enable restoration
-  model_path: "models/RestoreFormer++.ckpt"   # Path to RestoreFormer++ weights
+  model_path: "models/codeformer.pth"         # Path to CodeFormer weights
   apply_on_status: "FLAG"               # Only restore when quality status matches
   max_similarity_drop: 0.03             # Rollback if identity sim drops more than this
-  fidelity_weight: 0.7                  # Not used for RestoreFormer++
+  fidelity_weight: 0.7                  # CodeFormer fidelity (0.0 to 1.0)
   device: "cuda"                        # "cpu" or "cuda"
 
 # --------------------------------------------------------------------------
