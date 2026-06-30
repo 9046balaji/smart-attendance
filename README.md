@@ -31,8 +31,11 @@ The SmartClass architecture is split into four primary components:
 * **Section Scanner:** Instructors can bypass edge nodes and capture live photos directly via the web app using geofenced mobile capabilities.
 * **Microservices Ready:** Built with Docker, utilizing PostgreSQL for persistence and Redis for asynchronous event queues.
 
-### AI Automated Enrollment
-* **Automated FIQA:** Rejects low-quality student enrollment photos automatically.
+### AI Automated Enrollment Pipeline
+* **Pre-enrollment Photo Validation:** New `validate_photos.py` tool to catch poor quality or spoofed images *before* enrollment begins, outputting styled HTML reports.
+* **Smart Detection Retry & Manual Review:** Implements graceful retries for low-confidence detections and routes ambiguous spoof cases (e.g., screen glare) to a manual review queue instead of outright rejecting them.
+* **High-Fidelity Restoration:** Integrates **RestoreFormer++** on GPU to repair low-quality/blurry enrollment photos while strictly measuring identity preservation.
+* **Dual-Model Validation:** Uses both FaceNet and CVLFace backends to validate synthesized data augmentations.
 * **Generative Augmentation:** Synthesizes variations of lighting, contrast, and minor pose shifts from a single photo to create dense multi-variant FAISS vector entries.
 * **Atomic Deployments:** Compiles FAISS indices and securely pushes them as deployable bundles to Edge nodes.
 
@@ -87,14 +90,27 @@ The easiest way to spin up the entire platform (Database, Redis, API, Worker, Ed
 
 ## 🧠 AI Enrollment Pipeline Usage
 
-To enroll students into the FAISS index (generating vector bundles for the Edge Nodes):
+The enrollment pipeline transforms raw student photos into highly robust FAISS vector bundles for Edge Nodes.
+
+### 1. Hybrid Architecture (Recommended)
+To keep the Docker images lightweight while utilizing full GPU acceleration, we use a hybrid approach:
+* Run the heavy models (RestoreFormer++, CVLFace, SCRFD) on the **Windows Host GPU**.
+* Run the API and database in Docker.
+
+### 2. Pre-enrollment Photo Validation
+Before running the full enrollment, validate your student photos to catch blur, extreme angles, or spoofing:
 
 ```bash
 cd smartclass_enrollment_augmentation
-pip install -r requirements.txt
+python validate_photos.py --input data/students.csv --gpu
+```
+This generates a `photo_quality_report.html` and routes ambiguous photos to a `review_queue.csv`.
 
-# Run the enrollment agent/pipeline
-python pipeline/orchestrator.py --config config/pipeline_config.yaml
+### 3. Full Enrollment Execution
+Once photos are validated, run the orchestrator:
+
+```bash
+python enroll.py --input data/students.csv --output output_bundle/
 ```
 
 *For more details on the AI pipelines, view the [Enrollment Pipeline Architecture](docs/ENROLLMENT_PIPELINE_ARCHITECTURE.md).*
