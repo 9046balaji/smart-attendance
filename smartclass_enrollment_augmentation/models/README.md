@@ -11,7 +11,9 @@ During enrollment, each student photo is first cleaned and aligned, then convert
 - `inswapper_128.onnx`: helps place student faces into real classroom seat scenes for realistic variants.
 - `minifasnet_v2.onnx`: runs anti-spoofing guardrails to prevent photos of screens or paper from being enrolled.
 - `codeformer.pth`: used for AI face restoration to fix blurry/low-quality enrollment photos.
-
+- `scrfd_10g_bnkps.onnx`: (optional) heavier, more accurate face detector.
+- `adaface_ir_18.pt`: (optional) highly accurate PyTorch AdaFace recognizer model.
+- `1k3d68.onnx`: (optional) 3D face alignment model for full InsightFace alignment pipeline.
 You can download all of these using the `download_models.py` script located in the parent directory.
 
 ## In simple flow
