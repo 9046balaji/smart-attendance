@@ -41,7 +41,7 @@ pip install -r requirements.txt
 python download_models.py
 ```
 
-This downloads face detection and recognition models (~200MB total).
+This downloads face detection, recognition models, and optional upgraded models (AdaFace IR-18, SCRFD-10G, 1k3d68.onnx).
 
 ### 3. Prepare Your Student Data
 

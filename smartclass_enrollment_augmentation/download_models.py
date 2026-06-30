@@ -12,6 +12,10 @@ HF_MODELS = [
     {"repo_id": "deepghs/insightface", "filename": "buffalo_s/w600k_mbf.onnx", "dest": "w600k_mbf.onnx"},
     {"repo_id": "ezioruan/inswapper_128.onnx", "filename": "inswapper_128.onnx", "dest": "inswapper_128.onnx"},
     {"repo_id": "garciafido/minifasnet-v2-anti-spoofing-onnx", "filename": "minifasnet_v2.onnx", "dest": "minifasnet_v2.onnx"},
+    # Optional upgraded models
+    {"repo_id": "RuteNL/SCRFD-face-detection-ONNX", "filename": "10g_bnkps.onnx", "dest": "scrfd_10g_bnkps.onnx"},
+    {"repo_id": "LPDoctor/insightface", "filename": "1k3d68.onnx", "dest": "1k3d68.onnx"},
+    {"repo_id": "minchul/cvlface_adaface_ir18_webface4m", "filename": "pretrained_model/model.pt", "dest": "adaface_ir_18.pt"},
 ]
 
 # 2. Direct URL Models (No special packages required)
