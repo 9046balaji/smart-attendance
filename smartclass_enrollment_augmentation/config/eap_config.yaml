@@ -12,8 +12,8 @@ pipeline:
   use_gpu: true                         # Use GPU for ONNX inference if available
 
 models:
-  detector: "models/scrfd_10g_bnkps.onnx"
-  recognizer: "models/adaface_ir_18.onnx"
+  detector: "models/scrfd_2.5g_bnkps.onnx"
+  recognizer: "models/w600k_mbf.onnx"
 
 tier1:
   brightness_up_gamma: 1.4
