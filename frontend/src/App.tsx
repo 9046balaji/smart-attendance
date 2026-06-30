@@ -41,6 +41,7 @@ const Devices = lazy(() => import('@/pages/admin').then(m => ({ default: m.Devic
 const MOOC = lazy(() => import('@/pages/admin').then(m => ({ default: m.MOOC })));
 const Users = lazy(() => import('@/pages/admin').then(m => ({ default: m.Users })));
 const Audit = lazy(() => import('@/pages/admin').then(m => ({ default: m.Audit })));
+const AgentOps = lazy(() => import('@/pages/admin').then(m => ({ default: m.AgentOps })));
 const Unauthorized = lazy(() => import('@/pages/admin').then(m => ({ default: m.Unauthorized })));
 
 // ─── student portal (student role only) ──────────────────────────
@@ -281,6 +282,11 @@ function App() {
                 <Route path="/mooc" element={
                   <PrivateRoute pageId="mooc">
                     <MOOC />
+                  </PrivateRoute>
+                } />
+                <Route path="/agents" element={
+                  <PrivateRoute pageId="agents">
+                    <AgentOps />
                   </PrivateRoute>
                 } />
                 

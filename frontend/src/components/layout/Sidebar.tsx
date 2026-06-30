@@ -26,6 +26,7 @@ import {
   GraduationCap,
   BookOpen,
   Menu,
+  Bot,
 } from 'lucide-react'
 
 // Navigation item type
@@ -61,6 +62,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'mooc', label: 'MOOC Tracking', icon: BookOpen, path: '/mooc' },
   
   // Admin section
+  { id: 'agents', label: 'Agent Ops', icon: Bot, path: '/agents', section: 'admin' },
   { id: 'users', label: 'Users', icon: Settings, path: '/users', section: 'admin' },
   { id: 'audit', label: 'Audit', icon: ShieldAlert, path: '/audit', section: 'admin' },
 ]
