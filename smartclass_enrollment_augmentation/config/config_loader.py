@@ -254,7 +254,7 @@ def _validate_config(config: dict) -> None:
 
     # --- Embedding backend validation ---
     embedding = config.get("embedding", {})
-    valid_backends = ("mobilefacenet", "adaface", "magface")
+    valid_backends = ("mobilefacenet", "adaface", "magface", "facenet")
     backend = embedding.get("backend", "mobilefacenet")
     if backend not in valid_backends:
         raise ValueError(

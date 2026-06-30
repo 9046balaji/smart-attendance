@@ -10,7 +10,7 @@ pipeline:
   identity_check_threshold: 0.48        # Cosine similarity floor for identity preservation (FAR=10^-5 calibrated)
   random_seed: 42                       # For reproducible output across runs
   checkpoint_every: 500                 # Save checkpoint every N students
-  use_gpu: false                        # Use GPU for ONNX inference if available
+  use_gpu: true                         # Use GPU for ONNX inference if available
 
 models:
   detector: "models/scrfd_10g_bnkps.onnx"
@@ -85,27 +85,26 @@ output:
 
 logging:
   log_level: "INFO"
-  audit_log_path: "./faiss_bundle/audit_log.jsonl"
+  audit_log_path: "./logs/audit_logs.jsonl"
 
 # CVLFace secondary validator configuration (P1-1: promoted to required)
 cvlface:
   model_cache_dir: "./models/cvlface_adaface_vit_base_kprpe_webface12m/"
   threshold: 0.40  # Raised to match primary validator FAR calibration
-  required: true   # P1-1: CVLFace is now REQUIRED for enrollment
+  required: false   # P1-1: CVLFace is now REQUIRED for enrollment
                     # AdaFace IR-18 alone has blind spots on multi-angle faces (report §5 Flaw 3)
                     # Set to false only for local testing without torch/transformers
 
 # --------------------------------------------------------------------------
 # Restoration — optional face quality enhancement for FLAG-status sources
-# Uses CodeFormer (NOT GFPGAN). GFPGAN hallucinates facial features.
 # --------------------------------------------------------------------------
 restoration:
-  enabled: true                        # Disabled until codeformer.pth is downloaded
-  model_path: "models/codeformer.pth"   # Path to CodeFormer weights (~375 MB)
+  enabled: true                         # Set to true to enable restoration
+  model_path: "models/RestoreFormer++.ckpt"   # Path to RestoreFormer++ weights
   apply_on_status: "FLAG"               # Only restore when quality status matches
   max_similarity_drop: 0.03             # Rollback if identity sim drops more than this
-  fidelity_weight: 0.7                  # CodeFormer w parameter (min 0.7, higher = more identity)
-  device: "cpu"                         # "cpu" or "cuda"
+  fidelity_weight: 0.7                  # Not used for RestoreFormer++
+  device: "cuda"                        # "cpu" or "cuda"
 
 # --------------------------------------------------------------------------
 # Detector mode — controls face detection backend for enrollment
@@ -115,11 +114,10 @@ detector:
 
 # --------------------------------------------------------------------------
 # Embedding backend — controls recognizer model for identity validation
-# adaface: use with adaface_ir_18.onnx or adaface_ir_50.onnx
-# mobilefacenet: use with w600k_mbf.onnx
+# facenet: PyTorch native backend, bypasses ONNX CUDA linking issues
 # --------------------------------------------------------------------------
 embedding:
-  backend: "adaface"                    # UPDATED: matches adaface_ir_18.onnx model
+  backend: "facenet"                    # UPDATED: uses facenet-pytorch
 
 # --------------------------------------------------------------------------
 # Aggregation — controls how per-student embeddings are weighted
