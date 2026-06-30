@@ -153,6 +153,45 @@ class CVLFaceValidator:
             logger.debug("CVLFace get_embedding failed: %s", e)
             return None
 
+    def get_embeddings_batch(self, faces_bgr_112: list[np.ndarray]) -> np.ndarray | None:
+        """Extract CVLFace embeddings from a batch of 112x112 BGR face crops.
+
+        Args:
+            faces_bgr_112: List of aligned 112x112 BGR uint8 numpy arrays.
+
+        Returns:
+            Normalised (N, 512) float32 embeddings, or None if unavailable.
+        """
+        if not self._available or not faces_bgr_112:
+            return None
+
+        try:
+            import cv2 as _cv2  # noqa: F401
+            
+            tensors = []
+            for face_bgr in faces_bgr_112:
+                face_rgb = face_bgr[:, :, ::-1]
+                pil_img = _PIL_Image.fromarray(face_rgb)
+                tensors.append(self._transform(pil_img))
+                
+            batch_tensor = torch.stack(tensors).to(self._device)
+
+            with torch.no_grad():
+                emb = self._model(batch_tensor)
+                if hasattr(emb, "embeddings"):
+                    emb = emb.embeddings
+                # Flatten the feature dimension, keep batch dimension
+                emb_np = emb.cpu().numpy().astype(np.float32)
+                emb_np = emb_np.reshape(emb_np.shape[0], -1)
+
+            norms = np.linalg.norm(emb_np, axis=1, keepdims=True)
+            norms[norms < 1e-10] = 1.0
+            return emb_np / norms
+
+        except Exception as e:
+            logger.debug("CVLFace get_embeddings_batch failed: %s", e)
+            return None
+
     def batch_validate_secondary(
         self,
         source_emb_cvl: np.ndarray | None,
@@ -180,14 +219,20 @@ class CVLFaceValidator:
         still_accepted: list = []
         additionally_rejected: list = []
 
-        for name, img_var, primary_sim in candidates:
-            variant_emb = self.get_embedding(img_var)
-            if variant_emb is None:
-                # Can't check — conservatively accept
-                still_accepted.append((name, img_var, primary_sim))
-                continue
+        if not candidates:
+            return still_accepted, additionally_rejected
 
-            secondary_sim = float(np.dot(source_emb_cvl, variant_emb))
+        faces = [c[1] for c in candidates]
+        variant_embs = self.get_embeddings_batch(faces)
+
+        if variant_embs is None:
+            # Can't check — conservatively accept all
+            return list(candidates), []
+
+        similarities = np.dot(variant_embs, source_emb_cvl)
+
+        for i, (name, img_var, primary_sim) in enumerate(candidates):
+            secondary_sim = float(similarities[i])
             if secondary_sim >= self._threshold:
                 still_accepted.append((name, img_var, primary_sim))
             else:

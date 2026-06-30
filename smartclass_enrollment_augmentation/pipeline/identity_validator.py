@@ -40,6 +40,11 @@ class EmbeddingBackend(abc.ABC):
     """
 
     @abc.abstractmethod
+    def __init__(self, model_path: str, use_gpu: bool = False) -> None:
+        """Initialize the backend with model path and GPU flag."""
+        ...
+
+    @abc.abstractmethod
     def get_embedding(self, face: np.ndarray) -> np.ndarray:
         """Extract L2-normalized embedding from an aligned face.
 
@@ -48,6 +53,18 @@ class EmbeddingBackend(abc.ABC):
 
         Returns:
             L2-normalized float32 embedding of shape (512,).
+        """
+        ...
+
+    @abc.abstractmethod
+    def get_embeddings_batch(self, faces: list[np.ndarray]) -> np.ndarray:
+        """Extract L2-normalized embeddings from a batch of aligned faces.
+
+        Args:
+            faces: List of aligned 112x112 BGR uint8 numpy arrays.
+
+        Returns:
+            L2-normalized float32 embeddings of shape (N, 512).
         """
         ...
 
@@ -126,71 +143,47 @@ class MobileFaceNetBackend(EmbeddingBackend):
     def backend_name(self) -> str:
         return "mobilefacenet"
 
-    def get_embedding(self, face: np.ndarray) -> np.ndarray:
-        """Extract L2-normalized 512-dim embedding from an aligned 112x112 face.
-
-        Preprocessing pipeline (must match edge node exactly):
-        1. BGR → RGB color conversion
-        2. uint8 [0, 255] → float32 [0, 1] via /255
-        3. Normalize to [-1, 1] via (x - 0.5) / 0.5
-        4. HWC → CHW transpose
-        5. Add batch dimension
-
-        Args:
-            face: Aligned 112x112 BGR uint8 numpy array.
-
-        Returns:
-            L2-normalized float32 embedding of shape (512,).
-
-        Raises:
-            ValueError: If input shape or dtype is invalid.
-        """
-        # Validate input shape and dtype
+    def _preprocess_single(self, face: np.ndarray) -> np.ndarray:
         if face is None:
             raise ValueError("Input face is None")
-
         if face.shape != (112, 112, 3):
-            raise ValueError(
-                f"Expected aligned face of shape (112, 112, 3), got {face.shape}"
-            )
-
+            raise ValueError(f"Expected aligned face of shape (112, 112, 3), got {face.shape}")
         if face.dtype != np.uint8:
             raise ValueError(f"Expected uint8 dtype, got {face.dtype}")
 
-        # Preprocess: BGR→RGB, normalize to [-1, 1], HWC→CHW, add batch dim
         img = cv2.cvtColor(face, cv2.COLOR_BGR2RGB)
         img = img.astype(np.float32) / 255.0
-        img = (img - 0.5) / 0.5  # Normalize to [-1, 1]
-        img = img.transpose(2, 0, 1)  # (3, 112, 112)
-        img = np.expand_dims(img, axis=0)  # (1, 3, 112, 112)
+        img = (img - 0.5) / 0.5
+        img = img.transpose(2, 0, 1)
+        return img
 
-        # Validate tensor shape matches model expectation
-        expected = tuple(self._input_shape)
-        actual = img.shape
-        # Model may have dynamic batch dim (None or -1)
-        if len(expected) == 4:
-            for i in range(1, 4):
-                if (
-                    expected[i] is not None
-                    and expected[i] > 0
-                    and expected[i] != actual[i]
-                ):
-                    raise ValueError(
-                        f"Input tensor shape mismatch at dim {i}: "
-                        f"expected {expected}, got {actual}"
-                    )
+    def get_embedding(self, face: np.ndarray) -> np.ndarray:
+        img = self._preprocess_single(face)
+        img = np.expand_dims(img, axis=0)
 
-        # Run inference
         embedding = self.session.run(None, {self._input_name: img})[0][0]
 
-        # L2-normalize for cosine similarity via dot product
         norm = np.linalg.norm(embedding)
         if norm < 1e-10:
             logger.warning("Embedding has near-zero norm, possible model issue")
             return np.zeros(512, dtype=np.float32)
 
-        embedding = embedding / norm
-        return embedding.astype(np.float32)
+        return (embedding / norm).astype(np.float32)
+
+    def get_embeddings_batch(self, faces: list[np.ndarray]) -> np.ndarray:
+        if not faces:
+            return np.zeros((0, self.embedding_dim), dtype=np.float32)
+        
+        imgs = [self._preprocess_single(f) for f in faces]
+        batch = np.stack(imgs, axis=0)
+
+        embeddings = self.session.run(None, {self._input_name: batch})[0]
+
+        norms = np.linalg.norm(embeddings, axis=1, keepdims=True)
+        norms[norms < 1e-10] = 1.0
+        embeddings = embeddings / norms
+
+        return embeddings.astype(np.float32)
 
 
 # =============================================================================
@@ -219,18 +212,10 @@ class AdaFaceBackend(EmbeddingBackend):
         return "adaface"
 
     def get_embedding(self, face: np.ndarray) -> np.ndarray:
-        """Extract L2-normalized embedding using AdaFace ONNX model.
-
-        Preprocessing is identical to MobileFaceNet (ArcFace family standard):
-        BGR→RGB → /255 → (x-0.5)/0.5 → CHW → batch dim.
-
-        Args:
-            face: Aligned 112x112 BGR uint8 numpy array.
-
-        Returns:
-            L2-normalized float32 embedding of shape (512,).
-        """
         return self._inner.get_embedding(face)
+
+    def get_embeddings_batch(self, faces: list[np.ndarray]) -> np.ndarray:
+        return self._inner.get_embeddings_batch(faces)
 
 
 class MagFaceBackend(EmbeddingBackend):
@@ -254,6 +239,79 @@ class MagFaceBackend(EmbeddingBackend):
     def get_embedding(self, face: np.ndarray) -> np.ndarray:
         raise NotImplementedError("MagFace backend not implemented")
 
+    def get_embeddings_batch(self, faces: list[np.ndarray]) -> np.ndarray:
+        raise NotImplementedError("MagFace backend not implemented")
+
+
+class FaceNetBackend(EmbeddingBackend):
+    """FaceNet (InceptionResnetV1) PyTorch backend for GPU-accelerated validation.
+    
+    This backend natively uses PyTorch and runs perfectly on CUDA.
+    Input: float32 tensor of shape (batch, 3, 160, 160), normalized to [-1, 1]
+    Output: float32 tensor of shape (batch, 512)
+    """
+
+    def __init__(self, model_path: str = None, use_gpu: bool = False) -> None:
+        try:
+            import torch
+            from facenet_pytorch import InceptionResnetV1
+        except ImportError as e:
+            raise RuntimeError(
+                "facenet_pytorch and torch are required for FaceNetBackend. "
+                "Run `pip install facenet-pytorch torch`."
+            ) from e
+
+        self.device = torch.device('cuda' if use_gpu and torch.cuda.is_available() else 'cpu')
+        logger.info("FaceNetBackend using device: %s", self.device)
+        
+        # model_path is ignored because we download pretrained weights or they're cached
+        self.model = InceptionResnetV1(pretrained='vggface2').eval().to(self.device)
+
+    @property
+    def backend_name(self) -> str:
+        return "facenet"
+
+    def _preprocess(self, faces: list[np.ndarray]):
+        import torch
+        imgs = []
+        for face in faces:
+            # face is aligned 112x112 BGR uint8
+            # InceptionResnetV1 expects 160x160 RGB, normalized to [-1, 1]
+            img = cv2.resize(face, (160, 160), interpolation=cv2.INTER_LINEAR)
+            img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+            img = img.astype(np.float32) / 255.0
+            img = (img - 0.5) / 0.5
+            img = img.transpose(2, 0, 1)  # HWC to CHW
+            imgs.append(img)
+            
+        batch = np.stack(imgs, axis=0)
+        return torch.tensor(batch, dtype=torch.float32, device=self.device)
+
+    def get_embedding(self, face: np.ndarray) -> np.ndarray:
+        import torch
+        with torch.no_grad():
+            tensor = self._preprocess([face])
+            embedding = self.model(tensor).cpu().numpy()[0]
+            
+        norm = np.linalg.norm(embedding)
+        if norm < 1e-10:
+            return np.zeros(512, dtype=np.float32)
+        return (embedding / norm).astype(np.float32)
+
+    def get_embeddings_batch(self, faces: list[np.ndarray]) -> np.ndarray:
+        import torch
+        if not faces:
+            return np.zeros((0, self.embedding_dim), dtype=np.float32)
+            
+        with torch.no_grad():
+            tensor = self._preprocess(faces)
+            embeddings = self.model(tensor).cpu().numpy()
+            
+        norms = np.linalg.norm(embeddings, axis=1, keepdims=True)
+        norms[norms < 1e-10] = 1.0
+        embeddings = embeddings / norms
+        return embeddings.astype(np.float32)
+
 
 # =============================================================================
 # BACKEND FACTORY
@@ -263,6 +321,7 @@ _BACKEND_REGISTRY: dict[str, type[EmbeddingBackend]] = {
     "mobilefacenet": MobileFaceNetBackend,
     "adaface": AdaFaceBackend,
     "magface": MagFaceBackend,
+    "facenet": FaceNetBackend,
 }
 
 
@@ -354,17 +413,12 @@ class IdentityValidator:
         return self._backend.backend_name
 
     def get_embedding(self, face: np.ndarray) -> np.ndarray:
-        """Extract L2-normalized 512-dim embedding from an aligned 112x112 face.
-
-        Delegates to the active embedding backend.
-
-        Args:
-            face: Aligned 112x112 BGR uint8 numpy array.
-
-        Returns:
-            L2-normalized float32 embedding of shape (512,).
-        """
+        """Extract L2-normalized 512-dim embedding from an aligned 112x112 face."""
         return self._backend.get_embedding(face)
+
+    def get_embeddings_batch(self, faces: list[np.ndarray]) -> np.ndarray:
+        """Extract embeddings for a batch of faces."""
+        return self._backend.get_embeddings_batch(faces)
 
     def validate(
         self,
@@ -396,35 +450,43 @@ class IdentityValidator:
     ) -> tuple[
         list[tuple[str, np.ndarray, float]], list[tuple[str, np.ndarray, float]]
     ]:
-        """Validate a batch of candidate images against the source identity.
-
-        Args:
-            source_embedding: L2-normalized 512-dim source embedding.
-            candidates: List of (variant_name, augmented_image) tuples.
-
-        Returns:
-            Tuple of (accepted, rejected):
-                accepted: List of (name, image, similarity) for passing variants.
-                rejected: List of (name, image, similarity) for failing variants.
-        """
         accepted: list[tuple[str, np.ndarray, float]] = []
         rejected: list[tuple[str, np.ndarray, float]] = []
 
-        for name, img in candidates:
-            try:
-                is_valid, sim = self.validate(source_embedding, img)
-                if is_valid:
-                    accepted.append((name, img, sim))
+        if not candidates:
+            return accepted, rejected
+
+        names = [c[0] for c in candidates]
+        faces = [c[1] for c in candidates]
+        
+        try:
+            embeddings = self.get_embeddings_batch(faces)
+            similarities = np.dot(embeddings, source_embedding)
+
+            for i in range(len(candidates)):
+                sim = float(similarities[i])
+                if sim >= self.threshold:
+                    accepted.append((names[i], faces[i], sim))
                 else:
-                    rejected.append((name, img, sim))
+                    rejected.append((names[i], faces[i], sim))
                     logger.debug(
                         "Rejected variant '%s': similarity=%.3f < threshold=%.2f",
-                        name,
-                        sim,
-                        self.threshold,
+                        names[i], sim, self.threshold
                     )
-            except ValueError as e:
-                logger.warning("Skipping variant '%s': %s", name, e)
-                rejected.append((name, img, 0.0))
+        except Exception as e:
+            logger.warning("Batch validation failed: %s", e)
+            # Fallback to sequential
+            accepted.clear()
+            rejected.clear()
+            for name, img in candidates:
+                try:
+                    is_valid, sim = self.validate(source_embedding, img)
+                    if is_valid:
+                        accepted.append((name, img, sim))
+                    else:
+                        rejected.append((name, img, sim))
+                except Exception as ex:
+                    logger.warning("Skipping variant '%s': %s", name, ex)
+                    rejected.append((name, img, 0.0))
 
         return accepted, rejected
