@@ -72,12 +72,18 @@ class TestEmbeddingBackendABC:
 
         # Create a minimal concrete subclass for testing
         class TestBackend(EmbeddingBackend):
+            def __init__(self, model_path: str = "", use_gpu: bool = False) -> None:
+                pass
+                
             @property
             def backend_name(self) -> str:
                 return "test"
 
             def get_embedding(self, face):
                 return np.zeros(512, dtype=np.float32)
+
+            def get_embeddings_batch(self, faces):
+                return np.zeros((len(faces), 512), dtype=np.float32)
 
         backend = TestBackend()
         assert backend.embedding_dim == 512
