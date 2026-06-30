@@ -25,64 +25,64 @@ class TestPercentageCalculation:
     """Test the _pct helper and edge cases."""
 
     def test_pct_normal(self):
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         assert _pct(15, 20) == Decimal("75.00")
 
     def test_pct_zero_total(self):
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         assert _pct(0, 0) == Decimal("0.00")
 
     def test_pct_full(self):
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         assert _pct(20, 20) == Decimal("100.00")
 
     def test_pct_rounding(self):
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # 7/9 = 77.7777... should round to 77.78
         assert _pct(7, 9) == Decimal("77.78")
 
     def test_pct_one_of_three(self):
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # 1/3 = 33.3333... should round to 33.33
         assert _pct(1, 3) == Decimal("33.33")
 
     def test_pct_two_of_three(self):
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # 2/3 = 66.6666... should round to 66.67
         assert _pct(2, 3) == Decimal("66.67")
 
     def test_pct_boundary_75(self):
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # 3/4 = 75.00
         assert _pct(3, 4) == Decimal("75.00")
 
     def test_pct_boundary_65(self):
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # 13/20 = 65.00
         assert _pct(13, 20) == Decimal("65.00")
 
     def test_pct_boundary_85(self):
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # 17/20 = 85.00
         assert _pct(17, 20) == Decimal("85.00")
 
     def test_pct_large_numbers(self):
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         assert _pct(750, 1000) == Decimal("75.00")
 
     def test_pct_precision_no_float_drift(self):
         """Ensure Decimal avoids floating-point drift."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # 0.1 + 0.2 != 0.3 in floats, but Decimal handles it
         result = _pct(1, 10)
@@ -205,7 +205,7 @@ class TestEffectivePercentage:
 
     def test_od_present_counted_in_attended(self):
         """OD-approved sessions count as present (already in numerator via status)."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # 15 present + 3 OD_present out of 20
         total = 20
@@ -214,7 +214,7 @@ class TestEffectivePercentage:
 
     def test_condonation_adds_to_numerator(self):
         """Condonation adds to numerator only."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         total = 20
         attended = 13  # 65% raw
@@ -224,7 +224,7 @@ class TestEffectivePercentage:
 
     def test_condonation_cannot_exceed_total(self):
         """Even with many condoned sessions, denominator stays the same."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         total = 20
         attended = 18
@@ -237,7 +237,7 @@ class TestSessionTypeBreakdown:
     """Test the SessionTypeBreakdown Pydantic model."""
 
     def test_default_values(self):
-        from services.api.app.schemas_phase2 import SessionTypeBreakdown
+        from services.api.app.models.schemas_phase2 import SessionTypeBreakdown
 
         b = SessionTypeBreakdown()
         assert b.total == 0
@@ -245,7 +245,7 @@ class TestSessionTypeBreakdown:
         assert b.percentage == Decimal("0.00")
 
     def test_with_values(self):
-        from services.api.app.schemas_phase2 import SessionTypeBreakdown
+        from services.api.app.models.schemas_phase2 import SessionTypeBreakdown
 
         b = SessionTypeBreakdown(total=20, attended=15, percentage=Decimal("75.00"))
         assert b.total == 20
@@ -260,7 +260,7 @@ class TestPydanticSchemas:
     """Validate Phase 2 Pydantic models."""
 
     def test_attendance_mark_request(self):
-        from services.api.app.schemas_phase2 import (
+        from services.api.app.models.schemas_phase2 import (
             AttendanceMarkItem,
             AttendanceMarkRequest,
         )
@@ -281,13 +281,13 @@ class TestPydanticSchemas:
         assert req.attendances[1].face_confidence == 0.95
 
     def test_attendance_mark_request_empty_rejects(self):
-        from services.api.app.schemas_phase2 import AttendanceMarkRequest
+        from services.api.app.models.schemas_phase2 import AttendanceMarkRequest
 
         with pytest.raises(ValueError):
             AttendanceMarkRequest(session_id=uuid4(), attendances=[])
 
     def test_od_request_create_validation(self):
-        from services.api.app.schemas_phase2 import ODRequestCreate
+        from services.api.app.models.schemas_phase2 import ODRequestCreate
 
         od = ODRequestCreate(
             student_id="241FA18001",
@@ -299,13 +299,13 @@ class TestPydanticSchemas:
         assert len(od.session_ids) == 3
 
     def test_od_approval_rejection_requires_reason(self):
-        from services.api.app.schemas_phase2 import ODApprovalRequest
+        from services.api.app.models.schemas_phase2 import ODApprovalRequest
 
         with pytest.raises(ValueError):
             ODApprovalRequest(status="rejected")
 
     def test_condonation_create(self):
-        from services.api.app.schemas_phase2 import CondonationRequestCreate
+        from services.api.app.models.schemas_phase2 import CondonationRequestCreate
 
         cr = CondonationRequestCreate(
             student_id="241FA18001",
@@ -315,7 +315,7 @@ class TestPydanticSchemas:
         assert cr.student_id == "241FA18001"
 
     def test_mooc_enroll_request(self):
-        from services.api.app.schemas_phase2 import MOOCEnrollRequest
+        from services.api.app.models.schemas_phase2 import MOOCEnrollRequest
 
         req = MOOCEnrollRequest(
             student_id="241FA18001",
@@ -327,7 +327,7 @@ class TestPydanticSchemas:
         assert req.platform.value == "Coursera"
 
     def test_eligibility_result(self):
-        from services.api.app.schemas_phase2 import EligibilityResult
+        from services.api.app.models.schemas_phase2 import EligibilityResult
 
         er = EligibilityResult(
             student_id="241FA18001",
@@ -343,7 +343,7 @@ class TestPydanticSchemas:
         assert er.status.value == "eligible"
 
     def test_defaulter_record(self):
-        from services.api.app.schemas_phase2 import (
+        from services.api.app.models.schemas_phase2 import (
             DefaulterRecord,
             DefaulterSubjectInfo,
         )
@@ -371,7 +371,7 @@ class TestReportGeneration:
     """Test that report functions produce valid XLSX bytes."""
 
     def _make_section_rows(self):
-        from services.api.app.schemas_phase2 import (
+        from services.api.app.models.schemas_phase2 import (
             SessionTypeBreakdown,
             StudentSectionRow,
             SubjectAttendanceSummary,
@@ -435,7 +435,7 @@ class TestReportGeneration:
         ]
 
     def test_section_attendance_report(self):
-        from services.api.app.report_phase2 import generate_section_attendance_report
+        from services.api.app.services.reporting.report_phase2 import generate_section_attendance_report
 
         rows = self._make_section_rows()
         buf = generate_section_attendance_report(
@@ -455,7 +455,7 @@ class TestReportGeneration:
     def test_section_report_has_five_sheets(self):
         from openpyxl import load_workbook
 
-        from services.api.app.report_phase2 import generate_section_attendance_report
+        from services.api.app.services.reporting.report_phase2 import generate_section_attendance_report
 
         rows = self._make_section_rows()
         buf = generate_section_attendance_report(
@@ -474,8 +474,8 @@ class TestReportGeneration:
         assert "Defaulter List" in wb.sheetnames
 
     def test_defaulter_report(self):
-        from services.api.app.report_phase2 import generate_defaulter_report
-        from services.api.app.schemas_phase2 import (
+        from services.api.app.services.reporting.report_phase2 import generate_defaulter_report
+        from services.api.app.models.schemas_phase2 import (
             DefaulterRecord,
             DefaulterSubjectInfo,
         )
@@ -508,7 +508,7 @@ class TestReportGeneration:
         assert buf[:2] == b"PK"
 
     def test_defaulter_report_empty(self):
-        from services.api.app.report_phase2 import generate_defaulter_report
+        from services.api.app.services.reporting.report_phase2 import generate_defaulter_report
 
         buf = generate_defaulter_report(
             barred=[],
@@ -519,7 +519,7 @@ class TestReportGeneration:
         assert buf[:2] == b"PK"
 
     def test_faculty_load_report(self):
-        from services.api.app.report_phase2 import generate_faculty_load_report
+        from services.api.app.services.reporting.report_phase2 import generate_faculty_load_report
 
         data = [
             {
@@ -550,7 +550,7 @@ class TestReportGeneration:
         assert buf[:2] == b"PK"
 
     def test_semester_summary_report(self):
-        from services.api.app.report_phase2 import generate_semester_summary_report
+        from services.api.app.services.reporting.report_phase2 import generate_semester_summary_report
 
         rows = self._make_section_rows()
         sections_data = {"Year2-A": rows}
@@ -563,7 +563,7 @@ class TestReportGeneration:
         assert buf[:2] == b"PK"
 
     def test_semester_summary_empty(self):
-        from services.api.app.report_phase2 import generate_semester_summary_report
+        from services.api.app.services.reporting.report_phase2 import generate_semester_summary_report
 
         buf = generate_semester_summary_report(
             sections_data={},
@@ -573,8 +573,8 @@ class TestReportGeneration:
         assert isinstance(buf, bytes)
 
     def test_exam_eligibility_report(self):
-        from services.api.app.report_phase2 import generate_exam_eligibility_report
-        from services.api.app.schemas_phase2 import (
+        from services.api.app.services.reporting.report_phase2 import generate_exam_eligibility_report
+        from services.api.app.models.schemas_phase2 import (
             EligibilityResult,
             ExamEligibilityResponse,
             StudentEligibilityRow,
@@ -624,7 +624,7 @@ class TestR22Scenarios:
 
     def test_75_percent_minimum(self):
         """75% is the minimum for exam eligibility per R22."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # Attended 15 of 20 = 75% → eligible
         assert _pct(15, 20) == Decimal("75.00")
@@ -632,7 +632,7 @@ class TestR22Scenarios:
 
     def test_condonation_zone_65_to_75(self):
         """65-75% with approved condonation = conditionally eligible."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         raw = _pct(13, 20)  # 65%
         condoned = 2
@@ -643,14 +643,14 @@ class TestR22Scenarios:
 
     def test_barred_below_65(self):
         """Below 65% = barred regardless of condonation."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         assert _pct(12, 20) == Decimal("60.00")
         assert _pct(12, 20) < Decimal("65")
 
     def test_at_risk_threshold_85(self):
         """Below 85% triggers at-risk warning."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         pct = _pct(16, 20)  # 80%
         assert pct < Decimal("85")
@@ -659,7 +659,7 @@ class TestR22Scenarios:
 
     def test_ltp_separate_tracking(self):
         """L, T, P percentages must be tracked independently."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         l_pct = _pct(18, 20)  # 90% lecture
         t_pct = _pct(3, 5)  # 60% tutorial — at risk
@@ -671,7 +671,7 @@ class TestR22Scenarios:
 
     def test_od_present_counts_in_both(self):
         """OD-approved sessions count as attended in numerator AND denominator."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # 12 regular present + 3 OD present, 20 total sessions
         # numerator = 15, denominator = 20
@@ -679,7 +679,7 @@ class TestR22Scenarios:
 
     def test_condonation_numerator_only(self):
         """Condonation-approved sessions add to numerator ONLY."""
-        from services.api.app.attendance_calculator import _pct
+        from services.api.app.services.attendance.calculator import _pct
 
         # 13 attended, 20 total, 2 condoned
         raw = _pct(13, 20)  # 65%

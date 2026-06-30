@@ -1,0 +1,12 @@
+# Keep API image build context minimal.
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.venv/
+venv/
+env/
+smartclass.sqlite
+scripts/
+

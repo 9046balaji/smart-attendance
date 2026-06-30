@@ -15,7 +15,7 @@ import pytest
 # Ensure the app package is importable
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "services", "api"))
 
-from app.constants import (
+from app.core.constants import (
     BRANCH_CODE_ALIASES,
     BRANCH_CODES,
     PERIOD_TIMES,
@@ -141,7 +141,7 @@ class TestTimetableXlsxParser:
         return buf.getvalue()
 
     def test_basic_timetable_parse(self):
-        from app.timetable_v2 import parse_timetable_xlsx_v2
+        from app.services.timetable.timetable_v2 import parse_timetable_xlsx_v2
 
         grid = [
             # Header row: Period | Mon | Tue | Wed | Thu | Fri | Sat
@@ -195,7 +195,7 @@ class TestTimetableXlsxParser:
         assert mon_p1[0]["session_type"] == "L"
 
     def test_empty_cells_skipped(self):
-        from app.timetable_v2 import parse_timetable_xlsx_v2
+        from app.services.timetable.timetable_v2 import parse_timetable_xlsx_v2
 
         grid = [
             ["Period", "Monday", "Tuesday"],
@@ -207,7 +207,7 @@ class TestTimetableXlsxParser:
         assert len(slots) == 0
 
     def test_session_type_defaults_to_l(self):
-        from app.timetable_v2 import parse_timetable_xlsx_v2
+        from app.services.timetable.timetable_v2 import parse_timetable_xlsx_v2
 
         grid = [
             ["Period", "Monday"],
@@ -219,7 +219,7 @@ class TestTimetableXlsxParser:
         assert slots[0]["session_type"] == "L"
 
     def test_practical_session_type(self):
-        from app.timetable_v2 import parse_timetable_xlsx_v2
+        from app.services.timetable.timetable_v2 import parse_timetable_xlsx_v2
 
         grid = [
             ["Period", "Monday"],
@@ -250,7 +250,7 @@ class TestSessionGenerator:
     @pytest.mark.asyncio
     async def test_sundays_skipped(self):
         """Sessions should not be generated for Sundays."""
-        from app.timetable_v2 import generate_sessions_for_range
+        from app.services.timetable.timetable_v2 import generate_sessions_for_range
 
         # Mock database session
         db = AsyncMock()
@@ -279,7 +279,7 @@ class TestSessionGenerator:
     @pytest.mark.asyncio
     async def test_holidays_skipped(self):
         """Sessions should not be generated on holiday dates."""
-        from app.timetable_v2 import generate_sessions_for_range
+        from app.services.timetable.timetable_v2 import generate_sessions_for_range
 
         db = AsyncMock()
         db.commit = AsyncMock()
@@ -306,7 +306,7 @@ class TestSessionGenerator:
     @pytest.mark.asyncio
     async def test_weekdays_processed(self):
         """Regular weekdays with no holidays should be processed."""
-        from app.timetable_v2 import generate_sessions_for_range
+        from app.services.timetable.timetable_v2 import generate_sessions_for_range
 
         db = AsyncMock()
         db.commit = AsyncMock()
@@ -335,7 +335,7 @@ class TestSessionGenerator:
     @pytest.mark.asyncio
     async def test_full_week_sun_skipped(self):
         """Processing Mon-Sun: 6 days processed, Sunday skipped."""
-        from app.timetable_v2 import generate_sessions_for_range
+        from app.services.timetable.timetable_v2 import generate_sessions_for_range
 
         db = AsyncMock()
         db.commit = AsyncMock()
@@ -395,7 +395,7 @@ class TestStudentImportParser:
         return buf.getvalue()
 
     def test_valid_student_parse(self):
-        from app.students_v2 import parse_student_import_xlsx
+        from app.services.enrollment.students_v2 import parse_student_import_xlsx
 
         xlsx = self._make_student_xlsx(
             [
@@ -444,7 +444,7 @@ class TestStudentImportParser:
         assert rows[0]["guardian"]["preferred_language"] == "te"
 
     def test_invalid_student_id(self):
-        from app.students_v2 import parse_student_import_xlsx
+        from app.services.enrollment.students_v2 import parse_student_import_xlsx
 
         xlsx = self._make_student_xlsx(
             ["student_id", "name"],
@@ -457,7 +457,7 @@ class TestStudentImportParser:
         assert "INVALID" in errors[0]["student_id"]
 
     def test_missing_name_error(self):
-        from app.students_v2 import parse_student_import_xlsx
+        from app.services.enrollment.students_v2 import parse_student_import_xlsx
 
         xlsx = self._make_student_xlsx(
             ["student_id", "name"],
@@ -470,7 +470,7 @@ class TestStudentImportParser:
         assert "Missing name" in errors[0]["reason"]
 
     def test_multiple_students(self):
-        from app.students_v2 import parse_student_import_xlsx
+        from app.services.enrollment.students_v2 import parse_student_import_xlsx
 
         xlsx = self._make_student_xlsx(
             ["student_id", "name"],

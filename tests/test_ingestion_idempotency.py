@@ -8,9 +8,9 @@ os.environ.setdefault("JWT_SECRET_KEY", "x" * 64)
 
 pytest.importorskip("pwdlib")
 
-from services.api.app.auth import compute_event_signature, verify_event_signature
-from services.api.app.redis_consumer import _build_event_hash as redis_event_hash
-from services.api.app.routers.webhook_routes import (
+from services.api.app.core.security import compute_event_signature, verify_event_signature
+from services.api.app.workers.redis_consumer import _build_event_hash as redis_event_hash
+from services.api.app.api.routers.attendance.webhook_routes import (
     _build_event_hash as webhook_event_hash,
 )
 

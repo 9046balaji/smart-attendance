@@ -457,3 +457,7 @@ IMPLEMENTATION_MASTER_PLAN.md
 AUDIT_QUICK_REFERENCE.md
 HOW_TO_RUN_PROJECT_AUDIT.md
 TEST_CREDENTIALS.md
+
+# Unignore backend models
+!services/api/app/models/
+!services/api/app/models/**

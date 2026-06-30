@@ -18,41 +18,41 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .auth import (
+from app.core.security import (
     require_role,
 )
-from .config import settings
-from .database import engine, get_db
-from .rate_limiter import limiter
-from .redis_consumer import start_redis_consumer, stop_redis_consumer
-from .routers.audit_routes import router as audit_router
-from .routers.auth_routes import router as auth_router
-from .routers.dashboard_routes import router as dashboard_router
-from .routers.filters import router as filters_router
-from .routers.frontend_integration import router as frontend_integration_router
-from .routers.legacy_summary import router as legacy_summary_router
-from .routers.section_attendance_routes import router as section_attendance_router
-from .routers.section_enrollment_routes import router as section_enrollment_router
-from .routers.sessions_routes import router as sessions_router
-from .routers.student_enrollment_routes import router as student_enrollment_router
-from .routers.student_portal_routes import router as student_portal_router
-from .routers.system_ops import router as system_ops_router
-from .routers.timetable_routes import router as timetable_router
-from .routers.webhook_routes import router as webhook_router
-from .routers.agent_routes import router as agent_router
-from .routers.enrollment_agent_routes import router as enrollment_agent_router
-from .routers.diagnostics_agent_routes import router as diagnostics_agent_router
-from .routers.faiss_agent_routes import router as faiss_agent_router
-from .routers.health_routes import router as health_router
-from .routers.compliance_routes import router as compliance_router
-from .routes_mooc import router as mooc_router
-from .routes_phase2 import router as phase2_router
-from .routes_v2 import router as phase1_router
-from .runtime import close_redis
-from .schemas import (
+from app.core.config import settings
+from app.core.database import engine, get_db
+from app.core.rate_limiter import limiter
+from app.workers.redis_consumer import start_redis_consumer, stop_redis_consumer
+from app.api.routers.auth.audit_routes import router as audit_router
+from app.api.routers.auth.auth_routes import router as auth_router
+from app.api.routers.system.dashboard_routes import router as dashboard_router
+from app.api.routers.system.filters import router as filters_router
+from app.api.routers.system.frontend_integration import router as frontend_integration_router
+from app.api.routers.attendance.legacy_summary import router as legacy_summary_router
+from app.api.routers.attendance.section_attendance_routes import router as section_attendance_router
+from app.api.routers.enrollment.section_enrollment_routes import router as section_enrollment_router
+from app.api.routers.timetable.sessions_routes import router as sessions_router
+from app.api.routers.enrollment.student_enrollment_routes import router as student_enrollment_router
+from app.api.routers.student_portal.student_portal_routes import router as student_portal_router
+from app.api.routers.system.system_ops import router as system_ops_router
+from app.api.routers.timetable.timetable_routes import router as timetable_router
+from app.api.routers.attendance.webhook_routes import router as webhook_router
+from app.api.routers.agents.agent_routes import router as agent_router
+from app.api.routers.agents.enrollment_agent_routes import router as enrollment_agent_router
+from app.api.routers.agents.diagnostics_agent_routes import router as diagnostics_agent_router
+from app.api.routers.agents.faiss_agent_routes import router as faiss_agent_router
+from app.api.routers.system.health_routes import router as health_router
+from app.api.routers.auth.compliance_routes import router as compliance_router
+from app.api.routers.student_portal.mooc_routes import router as mooc_router
+from app.api.routers.attendance.phase2_routes import router as phase2_router
+from app.api.routers.attendance.v2_routes import router as phase1_router
+from app.core.runtime import close_redis
+from app.models.schemas import (
     DeviceOut,
 )
-from .timetable import session_scheduler
+from app.services.timetable.timetable import session_scheduler
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +80,7 @@ async def lifespan(app: FastAPI):
     # M-4 fix: preload enrollment ML models before serving requests to avoid
     # blocking the asyncio event loop (1-5 seconds) on the first enrollment request.
     try:
-        from .enrollment_sections.enrollment import preload_models
+        from app.services.enrollment.enrollment import preload_models
 
         await asyncio.to_thread(preload_models)
     except Exception as _preload_exc:
@@ -89,7 +89,7 @@ async def lifespan(app: FastAPI):
     # Q-1 fix: start section FAISS subscriber so section indices rebuild immediately
     # when enrollment.py publishes a new enrollment to the 'faiss_update' channel.
     try:
-        from .section_faiss import subscribe_to_faiss_updates
+        from app.services.faiss.section_faiss import subscribe_to_faiss_updates
 
         subscribe_to_faiss_updates(settings.redis_url)
     except Exception as _sub_exc:
