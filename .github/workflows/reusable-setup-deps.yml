@@ -49,7 +49,7 @@ jobs:
           .venv/bin/pip install pytest pytest-cov pytest-asyncio
           
           # Application requirements
-          if [ -f services/api/requirements.txt ]; then .venv/bin/pip install -r services/api/requirements.txt; fi
+          if [ -f services/requirements.txt ]; then .venv/bin/pip install -r services/requirements.txt; fi
           if [ -f requirements.docker.txt ]; then .venv/bin/pip install -r requirements.docker.txt; fi
           if [ -f requirements.txt ]; then .venv/bin/pip install -r requirements.txt; fi
 

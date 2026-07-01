@@ -22,7 +22,7 @@ jobs:
         include:
           - name: Python (Edge/API)
             language: python
-            path: "src services/api"
+            path: "src services edge smartclass_common edge_adapters"
             
           - name: JavaScript (Frontend)
             language: javascript

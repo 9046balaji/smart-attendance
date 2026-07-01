@@ -48,7 +48,7 @@ jobs:
           JWT_SECRET_KEY: test-ci-secret-key-012345678901234567890123456789
         run: |
           pytest ${{ matrix.test-path }} \
-            --cov=src --cov=services/api \
+            --cov=src --cov=services --cov=edge --cov=smartclass_common --cov=edge_adapters \
             --cov-report=xml --cov-report=term \
             -v --import-mode=importlib
 

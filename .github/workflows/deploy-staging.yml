@@ -10,6 +10,10 @@ on:
       - 'services/**'
       - 'frontend/**'
       - 'monitoring/**'
+      - 'edge/**'
+      - 'smartclass_common/**'
+      - 'edge_adapters/**'
+      - 'smartclass_enrollment_augmentation/**'
       - 'docker-compose.integrated.yml'
       - '.github/workflows/deploy-staging.yml'
   workflow_dispatch:
@@ -78,7 +82,7 @@ jobs:
 
       - name: Pull Docker Images
         run: |
-          docker compose -f docker-compose.integrated.yml pull
+          docker compose -f docker-compose.integrated.yml pull --ignore-pull-failures || true
 
       - name: Deploy via Docker Compose
         run: |

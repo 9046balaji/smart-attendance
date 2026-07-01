@@ -34,8 +34,8 @@ jobs:
           # API
           - name: api
             image: api
-            context: services/api
-            dockerfile: services/api/Dockerfile.prod
+            context: services
+            dockerfile: services/Dockerfile.prod
             platforms: linux/amd64,linux/arm64
             max_size_mb: 600
             
