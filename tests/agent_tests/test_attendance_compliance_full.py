@@ -14,8 +14,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 from datetime import date as dt_date
 from datetime import time as dt_time
 
-from app.main import app
-from app.models import (
+from compliance_app.main import app
+from compliance_app.models import (
     Base,
     HolidayType,
     SessionRecord,
@@ -323,8 +323,8 @@ def test_mark_attendance():
 
 def test_attendance_calculation():
     db = TestingSessionLocal()
-    from app.attendance_calculator import calculate_attendance_percentage
-    from app.timetable import generate_sessions_for_date, mark_attendance
+    from compliance_app.attendance_calculator import calculate_attendance_percentage
+    from compliance_app.timetable import generate_sessions_for_date, mark_attendance
 
     # Create slot
     db.add(
@@ -372,9 +372,9 @@ def test_attendance_calculation():
 
 def test_attendance_calculation_with_holiday():
     db = TestingSessionLocal()
-    from app.attendance_calculator import calculate_attendance_percentage
-    from app.holidays import add_holiday
-    from app.timetable import generate_sessions_for_date, mark_attendance
+    from compliance_app.attendance_calculator import calculate_attendance_percentage
+    from compliance_app.holidays import add_holiday
+    from compliance_app.timetable import generate_sessions_for_date, mark_attendance
 
     db.add(
         TimetableSlot(
@@ -429,9 +429,9 @@ def test_attendance_calculation_with_holiday():
 
 def test_od_workflow():
     db = TestingSessionLocal()
-    from app.attendance_calculator import calculate_attendance_percentage
-    from app.od_workflow import approve_od_faculty, approve_od_hod, create_od_request
-    from app.timetable import generate_sessions_for_date, mark_attendance
+    from compliance_app.attendance_calculator import calculate_attendance_percentage
+    from compliance_app.od_workflow import approve_od_faculty, approve_od_hod, create_od_request
+    from compliance_app.timetable import generate_sessions_for_date, mark_attendance
 
     db.add(
         TimetableSlot(
@@ -501,7 +501,7 @@ def test_od_api():
 
 def test_condonation_rules():
     db = TestingSessionLocal()
-    from app.condonation import (
+    from compliance_app.condonation import (
         approve_condonation,
         create_condonation_request,
         pay_condonation_fee,
@@ -564,7 +564,7 @@ def test_condonation_api():
 
 def test_daily_attendance_report():
     db = TestingSessionLocal()
-    from app.timetable import generate_sessions_for_date, mark_attendance
+    from compliance_app.timetable import generate_sessions_for_date, mark_attendance
 
     db.add(
         TimetableSlot(
@@ -609,7 +609,7 @@ def test_daily_attendance_report():
 
 def test_subject_wise_report_json():
     db = TestingSessionLocal()
-    from app.timetable import generate_sessions_for_date, mark_attendance
+    from compliance_app.timetable import generate_sessions_for_date, mark_attendance
 
     db.add(
         TimetableSlot(
@@ -653,7 +653,7 @@ def test_subject_wise_report_json():
 
 def test_defaulter_report():
     db = TestingSessionLocal()
-    from app.timetable import generate_sessions_for_date, mark_attendance
+    from compliance_app.timetable import generate_sessions_for_date, mark_attendance
 
     db.add(
         TimetableSlot(
@@ -702,7 +702,7 @@ def test_defaulter_report():
 
 def test_report_csv_export():
     db = TestingSessionLocal()
-    from app.timetable import generate_sessions_for_date, mark_attendance
+    from compliance_app.timetable import generate_sessions_for_date, mark_attendance
 
     db.add(
         TimetableSlot(
@@ -746,7 +746,7 @@ def test_report_csv_export():
 
 def test_report_xlsx_export():
     db = TestingSessionLocal()
-    from app.timetable import generate_sessions_for_date, mark_attendance
+    from compliance_app.timetable import generate_sessions_for_date, mark_attendance
 
     db.add(
         TimetableSlot(
@@ -793,7 +793,7 @@ def test_report_xlsx_export():
 
 def test_duplicate_attendance_update():
     db = TestingSessionLocal()
-    from app.timetable import generate_sessions_for_date, mark_attendance
+    from compliance_app.timetable import generate_sessions_for_date, mark_attendance
 
     db.add(
         TimetableSlot(
@@ -838,7 +838,7 @@ def test_invalid_od_reason():
 
 def test_no_sessions_zero_attendance():
     db = TestingSessionLocal()
-    from app.attendance_calculator import calculate_attendance_percentage
+    from compliance_app.attendance_calculator import calculate_attendance_percentage
 
     result = calculate_attendance_percentage(db, "2024CS001", "CS201")
     assert result.total_sessions == 0
