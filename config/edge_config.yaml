@@ -89,12 +89,12 @@ mobile_bridge:
   cosine_threshold: 0.65
   attendance_cooldown_sec: 30
 
-# ─── FaRL Face Recognition Backbone (Phase 2) ────────────────────────────────
-farl:
-  # ViT-B/16 FaRL backbone — 512-dim ONNX embeddings, same interface as MFN.
-  # Download: https://github.com/FaceXFormer/FaRL (farl_face_b16_ep64.onnx)
-  model_path: models/farl/farl_face_b16_ep64.onnx
-  enabled: true   # silently skipped if model file is absent
+# ─── ArcFace High-Capacity Backbone (Phase 2) ────────────────────────────────
+arcface:
+  # ResNet100 ArcFace backbone (Glint360K) — 512-dim ONNX embeddings, production-grade.
+  model_path: models/glintr100.onnx
+  enabled: true
+
 
 # ─── VLM Reviewer: InternVL2-2B face-pair verification (Phase 2) ─────────────
 vlm_reviewer:
@@ -182,4 +182,5 @@ ensemble:
   adaface_dir: "models/.cvlface_cache/minchul/cvlface_adaface_vit_base_kprpe_webface12m"
   variants_dir: "smartclass_enrollment_augmentation/output/variants_all_students"
   student_csv: "smartclass_enrollment_augmentation/data/all_students.csv"
+  arcface_model_path: "models/glintr100.onnx"
   attendance_cooldown_sec: 30

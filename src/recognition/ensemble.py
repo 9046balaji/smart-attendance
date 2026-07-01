@@ -23,10 +23,19 @@ from torchvision.transforms import Compose, Normalize, ToTensor
 
 from src.vision.enhancement import enhance_face
 from src.vision.faiss_search import BatchSearchResult, SearchCandidate
-from src.recognition.farl import FaRLRecognizer
-from src.recognition.recognizer import MobileFaceNetRecognizer
+from src.recognition.recognizer import MobileFaceNetRecognizer, ArcFaceRecognizer
 
 logger = logging.getLogger(__name__)
+
+def validate_embedding(tensor: np.ndarray) -> bool:
+    if tensor is None:
+        return False
+    if len(tensor.shape) == 1 and tensor.shape[0] in [128, 256, 512, 1024]:
+        return True
+    if len(tensor.shape) == 2 and tensor.shape[1] in [128, 256, 512, 1024]:
+        return True
+    return False
+
 
 # Standard 112x112 ArcFace reference keypoints
 REF_KPS = np.array(
@@ -65,12 +74,17 @@ class EnsembleFaceSystem:
         ort_session_opts: dict,
         variants_dir: str,
         student_csv: str = "",
-        farl_model_path: str = "",
+        arcface_model_path: str = "",
     ):
         self.adaface = self._load_adaface(adaface_dir)
         self.mfn = MobileFaceNetRecognizer(mfn_model_path, ort_session_opts)
-        # Phase 2: FaRL as 3rd backbone for 2-of-3 majority vote
-        self.farl = FaRLRecognizer(farl_model_path, ort_session_opts)
+        
+        # Phase 2: ArcFace (ResNet) as 3rd backbone for 2-of-3 majority vote
+        if os.path.exists(arcface_model_path):
+            self.arcface = ArcFaceRecognizer(arcface_model_path, ort_session_opts)
+        else:
+            self.arcface = None
+            
         self._ada_transform = Compose([ToTensor(), Normalize([0.5] * 3, [0.5] * 3)])
 
         self.student_meta = {}
@@ -194,7 +208,7 @@ class EnsembleFaceSystem:
 
     def _build_dual_faiss(self, variants_dir: str, max_variants=50):
         variants_root = Path(variants_dir)
-        ada_embs, mfn_embs, farl_embs, sids = [], [], [], []
+        ada_embs, mfn_embs, arcface_embs, sids = [], [], [], []
         self.variants_dir = variants_dir
 
         if not variants_root.exists():
@@ -220,11 +234,17 @@ class EnsembleFaceSystem:
                 if img.shape[:2] != (112, 112):
                     img = cv2.resize(img, (112, 112))
                 if self.adaface is not None:
-                    ada_embs.append(self._embed_ada(img))
+                    e = self._embed_ada(img)
+                    if validate_embedding(e):
+                        ada_embs.append(e)
                 if self.mfn is not None:
-                    mfn_embs.append(self.mfn.get_embedding(img.astype(np.float32)))
-                if self.farl.is_available:
-                    farl_embs.append(self.farl.get_embedding(img.astype(np.float32)))
+                    e = self.mfn.get_embedding(img.astype(np.float32))
+                    if validate_embedding(e):
+                        mfn_embs.append(e)
+                if self.arcface is not None:
+                    e = self.arcface.get_embedding(img.astype(np.float32))
+                    if validate_embedding(e):
+                        arcface_embs.append(e)
                 sids.append(sid)
 
         indices = {}
@@ -241,12 +261,12 @@ class EnsembleFaceSystem:
             idx = faiss.IndexFlatIP(512)
             idx.add(a)
             indices["mobilefacenet"] = idx
-        if farl_embs:
-            a = np.vstack(farl_embs).astype(np.float32)
+        if arcface_embs:
+            a = np.vstack(arcface_embs).astype(np.float32)
             faiss.normalize_L2(a)
             idx = faiss.IndexFlatIP(512)
             idx.add(a)
-            indices["farl"] = idx
+            indices["arcface"] = idx
 
         logger.info(
             f"Built Triple FAISS: {', '.join(f'{k}={v.ntotal}' for k, v in indices.items())}"
@@ -267,20 +287,23 @@ class EnsembleFaceSystem:
         if self.adaface is not None:
             e1 = self._embed_ada(crop, kps_arr)
             e2 = self._embed_ada(flipped, kps_flip)
-            avg = (e1 + e2) / 2.0
-            results["adaface"] = avg / max(np.linalg.norm(avg), 1e-6)
+            if validate_embedding(e1) and validate_embedding(e2):
+                avg = (e1 + e2) / 2.0
+                results["adaface"] = avg / max(np.linalg.norm(avg), 1e-6)
 
         if self.mfn is not None:
             e1 = self.mfn.get_embedding(crop.astype(np.float32))
             e2 = self.mfn.get_embedding(flipped.astype(np.float32))
-            avg = (e1 + e2) / 2.0
-            results["mobilefacenet"] = avg / max(np.linalg.norm(avg), 1e-6)
+            if validate_embedding(e1) and validate_embedding(e2):
+                avg = (e1 + e2) / 2.0
+                results["mobilefacenet"] = avg / max(np.linalg.norm(avg), 1e-6)
 
-        if self.farl is not None and self.farl.is_available:
-            e1 = self.farl.get_embedding(crop.astype(np.float32))
-            e2 = self.farl.get_embedding(flipped.astype(np.float32))
-            avg = (e1 + e2) / 2.0
-            results["farl"] = avg / max(np.linalg.norm(avg), 1e-6)
+        if self.arcface is not None:
+            e1 = self.arcface.get_embedding(crop.astype(np.float32))
+            e2 = self.arcface.get_embedding(flipped.astype(np.float32))
+            if validate_embedding(e1) and validate_embedding(e2):
+                avg = (e1 + e2) / 2.0
+                results["arcface"] = avg / max(np.linalg.norm(avg), 1e-6)
 
         return results
 
@@ -343,7 +366,7 @@ class EnsembleFaceSystem:
         # Collect per-model top-1 votes for 2-of-3 majority decision (Phase 2)
         _model_votes: dict = {}
 
-        for model_name in ["adaface", "mobilefacenet", "farl"]:
+        for model_name in ["adaface", "mobilefacenet", "arcface"]:
             if model_name not in self.indices:
                 continue
 

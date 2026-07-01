@@ -662,6 +662,7 @@ class EdgePipeline:
                     ort_session_opts=ort_cfg,
                     variants_dir=ensemble_cfg.get("variants_dir", ""),
                     student_csv=ensemble_cfg.get("student_csv", ""),
+                    arcface_model_path=ensemble_cfg.get("arcface_model_path", ""),
                 )
                 logger.info("Ensemble recognizer enabled for camera pipelines.")
             except Exception as exc:

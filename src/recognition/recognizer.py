@@ -19,10 +19,10 @@ import onnxruntime as ort
 logger = logging.getLogger(__name__)
 
 
-class MobileFaceNetRecognizer:
+class InsightFaceRecognizer:
     """
-    Extracts 512-dimensional L2-normalized face embeddings using
-    w600k_mbf.onnx (MobileFaceNet trained on WebFace600K with ArcFace loss).
+    Base class for InsightFace ONNX models (MobileFaceNet, ArcFace ResNet50/100).
+    Extracts 512-dimensional L2-normalized face embeddings.
 
     Input:  aligned 112x112 BGR float32 crop (from face_align.py)
     Output: 512-dim unit-norm float32 embedding vector
@@ -112,3 +112,18 @@ class MobileFaceNetRecognizer:
             level_str, ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         )
         return so
+
+
+class MobileFaceNetRecognizer(InsightFaceRecognizer):
+    """
+    Alias for InsightFaceRecognizer specifically meant for lightweight MobileFaceNet models.
+    """
+    pass
+
+
+class ArcFaceRecognizer(InsightFaceRecognizer):
+    """
+    Alias for InsightFaceRecognizer specifically meant for heavy ArcFace (ResNet) models.
+    """
+    pass
+
