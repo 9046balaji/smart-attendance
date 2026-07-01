@@ -8,7 +8,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 # ============================================================================
 # Stage 1: Builder
 # ============================================================================
-FROM python:${PYTHON_VERSION}-slim as builder
+FROM python:${PYTHON_VERSION}-slim AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
 
