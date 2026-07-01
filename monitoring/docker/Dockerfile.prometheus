@@ -33,6 +33,6 @@ VOLUME ["/prometheus/data"]
 
 # Health check — clean fail-fast, no error masking
 HEALTHCHECK --interval=15s --timeout=10s --start-period=30s --retries=3 \
-    CMD ["/bin/promtool", "check", "ready"]
+    CMD ["/bin/wget", "-qO-", "http://localhost:9090/-/healthy"]
 
 CMD ["--config.file=/prometheus/config/prometheus.yml", "--storage.tsdb.path=/prometheus/data", "--storage.tsdb.retention.time=30d", "--storage.tsdb.retention.size=50GB", "--web.enable-lifecycle", "--web.enable-admin-api"]
