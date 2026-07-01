@@ -483,7 +483,7 @@ services:
   redis_exporter:
     build:
       context: .
-      dockerfile: monitoring/Dockerfile.exporters
+      dockerfile: monitoring/docker/Dockerfile.exporters
       args:
         EXPORTER_TYPE: redis
     image: smartclass/exporters:latest
@@ -531,7 +531,7 @@ services:
   postgres_exporter:
     build:
       context: .
-      dockerfile: monitoring/Dockerfile.exporters
+      dockerfile: monitoring/docker/Dockerfile.exporters
       args:
         EXPORTER_TYPE: postgres
     image: smartclass/exporters:latest
@@ -578,7 +578,7 @@ services:
   prometheus:
     build:
       context: .
-      dockerfile: monitoring/Dockerfile.prometheus
+      dockerfile: monitoring/docker/Dockerfile.prometheus
     image: smartclass/prometheus:latest
     container_name: sc_prometheus
     hostname: prometheus
@@ -590,9 +590,9 @@ services:
     
     volumes:
       - prometheus_data:/prometheus/data
-      - ./monitoring/prometheus.yml:/prometheus/config/prometheus.yml:ro
-      - ./monitoring/smartclass_alerts.yml:/prometheus/config/smartclass_alerts.yml:ro
-      - ./monitoring/prometheus_federation.yml:/prometheus/config/prometheus_federation.yml:ro
+      - ./monitoring/prometheus/prometheus.yml:/prometheus/config/prometheus.yml:ro
+      - ./monitoring/prometheus/smartclass_alerts.yml:/prometheus/config/smartclass_alerts.yml:ro
+      - ./monitoring/prometheus/prometheus_federation.yml:/prometheus/config/prometheus_federation.yml:ro
     
     environment:
       PROMETHEUS_RETENTION: "30d"
@@ -636,7 +636,7 @@ services:
   grafana:
     build:
       context: .
-      dockerfile: monitoring/Dockerfile.grafana
+      dockerfile: monitoring/docker/Dockerfile.grafana
     image: smartclass/grafana:latest
     container_name: sc_grafana
     hostname: grafana
@@ -658,7 +658,7 @@ services:
     
     volumes:
       - grafana_storage:/var/lib/grafana
-      - ./monitoring/grafana_dashboard.json:/var/lib/grafana/dashboards/smartclass.json:ro
+      - ./monitoring/grafana/grafana_dashboard.json:/var/lib/grafana/dashboards/smartclass.json:ro
     
     depends_on:
       prometheus:
@@ -696,7 +696,7 @@ services:
   alertmanager:
     build:
       context: .
-      dockerfile: monitoring/Dockerfile.alertmanager
+      dockerfile: monitoring/docker/Dockerfile.alertmanager
     image: smartclass/alertmanager:latest
     container_name: sc_alertmanager
     hostname: alertmanager
@@ -747,7 +747,7 @@ services:
   loki:
     build:
       context: .
-      dockerfile: monitoring/Dockerfile.loki
+      dockerfile: monitoring/docker/Dockerfile.loki
     image: smartclass/loki:latest
     container_name: sc_loki
     hostname: loki

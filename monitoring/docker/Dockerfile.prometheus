@@ -21,8 +21,8 @@ RUN mkdir -p \
     && chown -R nobody:nobody /prometheus
 
 # Copy configuration files
-COPY monitoring/prometheus.yml /prometheus/config/prometheus.yml
-COPY monitoring/smartclass_alerts.yml /prometheus/config/smartclass_alerts.yml
+COPY monitoring/prometheus/prometheus.yml /prometheus/config/prometheus.yml
+COPY monitoring/prometheus/smartclass_alerts.yml /prometheus/config/smartclass_alerts.yml
 
 # Switch to unprivileged user (pre-existing in base image)
 USER nobody
