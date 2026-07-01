@@ -483,10 +483,8 @@ services:
   redis_exporter:
     build:
       context: .
-      dockerfile: monitoring/docker/Dockerfile.exporters
-      args:
-        EXPORTER_TYPE: redis
-    image: smartclass/exporters:latest
+      dockerfile: monitoring/docker/Dockerfile.redis-exporter
+    image: smartclass/redis-exporter:latest
     container_name: sc_redis_exporter
     hostname: redis_exporter
     restart: unless-stopped
@@ -531,10 +529,8 @@ services:
   postgres_exporter:
     build:
       context: .
-      dockerfile: monitoring/docker/Dockerfile.exporters
-      args:
-        EXPORTER_TYPE: postgres
-    image: smartclass/exporters:latest
+      dockerfile: monitoring/docker/Dockerfile.postgres-exporter
+    image: smartclass/postgres-exporter:latest
     container_name: sc_postgres_exporter
     hostname: postgres_exporter
     restart: unless-stopped
