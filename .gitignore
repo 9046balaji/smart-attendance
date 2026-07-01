@@ -465,3 +465,6 @@ TEST_CREDENTIALS.md
 # Ignore backups
 src_backup/
 services_backup/
+
+# Ignore local backups
+monitoring_backup/
