@@ -42,11 +42,11 @@ except ImportError:
 SRC_DIR = os.path.join(os.path.dirname(__file__), "src")
 sys.path.insert(0, SRC_DIR)
 
-from detector import SCRFDDetector
-from face_align import align_face
-from face_enhance import enhance_face
-from faiss_search import FAISSIndex
-from recognizer import MobileFaceNetRecognizer
+from src.vision.detector import SCRFDDetector
+from src.vision.alignment import align_face
+from src.vision.enhancement import enhance_face
+from src.vision.faiss_search import FAISSIndex
+from smartclass_enrollment_augmentation.pipeline.identity_validator import FaceNetBackend
 
 logging.basicConfig(
     level=logging.INFO,
@@ -60,8 +60,8 @@ BASE_DIR = Path(__file__).parent
 CONFIG = {
     "detector_model": str(BASE_DIR / "models" / "det_500m.onnx"),
     "recognizer_model": str(BASE_DIR / "models" / "w600k_mbf.onnx"),
-    "faiss_index": str(BASE_DIR / "data" / "faiss_index.bin"),
-    "student_map": str(BASE_DIR / "data" / "student_map.json"),
+    "faiss_index": str(BASE_DIR / "smartclass_enrollment_augmentation" / "faiss_bundle_local" / "faiss_index.bin"),
+    "student_map": str(BASE_DIR / "smartclass_enrollment_augmentation" / "faiss_bundle_local" / "student_map.json"),
     "photos_dir": str(BASE_DIR / "photos testing"),
     "output_dir": str(BASE_DIR / "test_output"),
     "conf_threshold": 0.45,
@@ -81,9 +81,9 @@ CONFIG = {
     # in the attendance roster and API marking calls, even if faces from
     # other sections appear in the same photo.  This mirrors the behaviour
     # of the frontend attendance scanner when opened for a specific section.
-    "section_filter": {"branch": "AIML", "section": "D"},
+    "section_filter": {},
     # section_id used when calling the backend REST API
-    "api_section_id": "AIML-3-D",
+    "api_section_id": "CSE-3-A",
 }
 
 # ── Colors for annotation ────────────────────────────────────────────────────
@@ -201,7 +201,8 @@ def mark_attendance_via_api(
 
 def load_pipeline():
     """Initialize all pipeline components."""
-    logger.info("Loading SCRFD detector...")
+    # Initialize models
+    logger.info("Initializing models...")
     sess_opts = {
         "intra_op_num_threads": 4,
         "inter_op_num_threads": 1,
@@ -210,13 +211,13 @@ def load_pipeline():
         "enable_cpu_mem_arena": True,
         "providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
     }
+    detector = SCRFDDetector(
+        model_path=CONFIG["detector_model"],
+        session_options=sess_opts,
+    )
 
-    detector = SCRFDDetector(CONFIG["detector_model"], sess_opts)
-    logger.info("✓ Detector loaded")
-
-    logger.info("Loading MobileFaceNet recognizer...")
-    recognizer = MobileFaceNetRecognizer(CONFIG["recognizer_model"], sess_opts)
-    logger.info("✓ Recognizer loaded")
+    logger.info("Using FaceNetBackend to match enrollment pipeline...")
+    recognizer = FaceNetBackend(use_gpu=True)
 
     logger.info("Loading FAISS index...")
     faiss_index = FAISSIndex(
@@ -335,29 +336,15 @@ def process_photo(
                 except Exception as sr_e:
                     logger.debug("   FSRCNN skipped for crop: %s", sr_e)
 
-            # 2. RC-2 fix: conditional enhancement — only for dark or blurry crops
-            _enh_gray = cv2.cvtColor(aligned.astype(np.uint8), cv2.COLOR_BGR2GRAY)
-            _mean_bright = float(_enh_gray.mean())
-            _blur_var = float(cv2.Laplacian(_enh_gray, cv2.CV_64F).var())
-            if _mean_bright < 60 or _blur_var < 15:
-                enhanced = enhance_face(aligned.copy())
-            else:
-                enhanced = (
-                    aligned  # well-lit face: skip enhancement to avoid embedding shift
-                )
+            # 2. Face Enhancement
+            # SKIP enhancement because enrollment pipeline did not use it.
+            enhanced = aligned
 
             # 3. Test-Time Augmentation (Original + Flipped)
-            flipped = enhanced[:, ::-1, :].copy()
-
-            emb1 = recognizer.get_embedding(enhanced)
-            emb2 = recognizer.get_embedding(flipped)
-
-            # Average and re-normalize
-            emb_avg = (emb1 + emb2) / 2.0
-            emb_norm = np.linalg.norm(emb_avg)
-            emb_final = emb_avg / max(float(emb_norm), 1e-6)
-
-            embeddings_list.append(emb_final.astype(np.float32))
+            # SKIP TTA because enrollment did not use it and MobileFaceNet is sensitive to flip.
+            emb = recognizer.get_embedding(enhanced)
+            
+            embeddings_list.append(emb.astype(np.float32))
             valid_face_indices.append(i)
         except Exception as e:
             logger.warning("  Alignment/Embedding failed for face %d: %s", i, e)
@@ -384,18 +371,32 @@ def process_photo(
     other_section_count = 0
     annotated = image.copy()
 
-    total_enrolled = faiss_index.total_enrolled
+    total_enrolled = faiss_index.total_enrolled  # 984 (= 328 students × 3 sub-centers)
     if total_enrolled > 0:
-        # Extract entire FAISS universe
+        # Extract entire FAISS sub-center universe (984 × 512)
         enrolled_embeddings = np.zeros((total_enrolled, 512), dtype=np.float32)
         for i in range(total_enrolled):
             enrolled_embeddings[i] = faiss_index.index.reconstruct(i)
 
-        # Compute Cosine Similarity Matrix (N_faces x N_enrolled)
-        sim_matrix = embeddings @ enrolled_embeddings.T
+        # Compute raw similarity matrix (N_faces × 984)
+        raw_sim = embeddings @ enrolled_embeddings.T  # (F × 984)
 
-        # Scipy Hungarian Algorithm optimizes minimum cost (Cost = 1.0 - Similarity)
-        cost_matrix = 1.0 - sim_matrix
+        # --- V2 Sub-Center Collapse ---
+        # Build unique student list from the slot→student map
+        slot_to_sid = faiss_index.student_ids  # length 984, 3 slots per student
+        unique_sids = list(dict.fromkeys(slot_to_sid))  # preserve order, deduplicate
+        n_students = len(unique_sids)
+        sid_to_col = {sid: col for col, sid in enumerate(unique_sids)}
+
+        # Collapse: for each face, take max similarity across all sub-centers of each student
+        collapsed_sim = np.full((len(embeddings), n_students), -1.0, dtype=np.float32)
+        for slot_idx, slot_sid in enumerate(slot_to_sid):
+            col = sid_to_col[slot_sid]
+            # max-pool: keep highest sub-center similarity per student
+            collapsed_sim[:, col] = np.maximum(collapsed_sim[:, col], raw_sim[:, slot_idx])
+
+        # Scipy Hungarian Algorithm on the collapsed (N_faces × N_students) matrix
+        cost_matrix = 1.0 - collapsed_sim
         face_inds, student_inds = scipy.optimize.linear_sum_assignment(cost_matrix)
 
         # Determine dynamically unmapped faces
@@ -405,26 +406,23 @@ def process_photo(
         for r in range(len(face_inds)):
             face_idx = face_inds[r]
             stud_idx = student_inds[r]
-            sim = float(sim_matrix[face_idx, stud_idx])
+            sim = float(collapsed_sim[face_idx, stud_idx])
 
             orig_idx = valid_face_indices[face_idx]
             bbox = faces[orig_idx].bbox.astype(int)
 
-            sid = (
-                faiss_index.student_ids[stud_idx]
-                if stud_idx < len(faiss_index.student_ids)
-                else "UNKNOWN"
-            )
+            sid = unique_sids[stud_idx] if stud_idx < n_students else "UNKNOWN"
             name = faiss_index.get_student_name(sid) or sid
 
-            # RC-3 fix: margin guard — top-1 must beat top-2 by at least _MARGIN_MIN
-            _MARGIN_MIN = 0.05
-            if sim_matrix.shape[1] >= 2:
-                _row = sim_matrix[face_idx]
+            # Margin guard against collapsed matrix (now correctly measures
+            # the gap between top-1 student and top-2 different student)
+            _MARGIN_MIN = 0.02
+            if collapsed_sim.shape[1] >= 2:
+                _row = collapsed_sim[face_idx]
                 _top2 = np.partition(_row, -2)[-2:]
                 _margin = float(_top2[1]) - float(_top2[0])
             else:
-                _margin = 1.0  # only one enrolled, no ambiguity
+                _margin = 1.0
 
             if sim >= CONFIG["cosine_threshold"] and _margin >= _MARGIN_MIN:
                 in_section = is_in_section(sid, section_whitelist)
