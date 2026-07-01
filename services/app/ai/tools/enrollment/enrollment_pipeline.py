@@ -8,32 +8,21 @@ to FAISS index update. Provides both single and batch processing modes.
 import json
 import logging
 import os
-
-# Import face quality tools from the face-quality-agent
-import sys
 from dataclasses import dataclass
 from datetime import datetime
-
 from PIL import Image
 
-sys.path.append(
-    os.path.join(os.path.dirname(__file__), "..", "smart-attendance-face-quality-agent")
+# Import face quality tools
+from app.ai.tools.reporting.quality_tools import (
+    BlurDetectionTool,
+    BrightnessCheckTool,
+    FaceDetectionTool,
+    ImageResolutionTool,
+    OcclusionCheckTool,
+    PoseEstimationTool,
 )
 
-try:
-    from app.ai.tools import (
-        BlurDetectionTool,
-        BrightnessCheckTool,
-        FaceDetectionTool,
-        ImageResolutionTool,
-        OcclusionCheckTool,
-        PoseEstimationTool,
-    )
-
-    FACE_QUALITY_AVAILABLE = True
-except ImportError:
-    FACE_QUALITY_AVAILABLE = False
-    logging.warning("Face quality tools not available. Quality checks will be limited.")
+FACE_QUALITY_AVAILABLE = True
 
 
 @dataclass
