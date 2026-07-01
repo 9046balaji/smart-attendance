@@ -33,10 +33,12 @@ COPY requirements.txt .
 # Pre-install numpy + build tools first — insightface and basicsr both need numpy
 # at metadata/setup.py generation time before the full requirements install.
 # basicsr 1.4.2 uses legacy setup.py; --no-build-isolation avoids CUDA wheel conflicts.
-RUN pip install --no-cache-dir --user numpy==1.26.4 setuptools==69.5.1 wheel Cython
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --user numpy==1.26.4 setuptools==69.5.1 wheel Cython
 
 # Install all remaining Python dependencies
-RUN pip install --no-cache-dir --user \
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --user \
     --no-warn-script-location \
     --no-build-isolation \
     --index-url https://pypi.org/simple/ \
@@ -84,11 +86,7 @@ WORKDIR /app
 
 # Install runtime dependencies for GPU, OpenCV, and FAISS
 RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
-    libgl1 \
     libglib2.0-0 \
-    libsm6 \
-    libxext6 \
-    libxrender-dev \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
