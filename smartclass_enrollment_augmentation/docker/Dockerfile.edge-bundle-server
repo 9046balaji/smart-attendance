@@ -18,22 +18,21 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     build-essential \
     git \
     pkg-config \
-    libopencv-dev \
-    libsm6 \
-    libxext6 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-
-# Install with FastAPI/Uvicorn for edge server
+# Install specific dependencies for edge bundle server (skipping heavy ML libs)
 RUN pip install --no-cache-dir --user \
-    -r requirements.txt \
     fastapi==0.104.1 \
     uvicorn[standard]==0.24.0 \
     python-multipart==0.0.6 \
     pydantic==2.5.0 \
     pydantic-settings==2.1.0 \
-    aiofiles==23.2.1
+    aiofiles==23.2.1 \
+    faiss-cpu==1.7.4 \
+    numpy==1.26.4 \
+    SQLAlchemy==2.0.30 \
+    psycopg2-binary==2.9.9 \
+    pgvector==0.3.2
 
 # ============================================================================
 # Stage 2: Runtime
@@ -78,4 +77,4 @@ USER 65532:65532
 EXPOSE 8000
 
 ENTRYPOINT ["python", "-m", "uvicorn"]
-CMD ["edge.api_server:app", "--host", "127.0.0.1", "--port", "8000", "--workers", "4", "--log-level", "info"]
+CMD ["edge.api_server:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--log-level", "info"]

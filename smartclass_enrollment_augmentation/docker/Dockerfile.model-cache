@@ -17,15 +17,10 @@ WORKDIR /build
 RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     build-essential \
     git \
-    libopencv-dev \
-    libsm6 \
-    libxext6 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-
+# Install specific dependencies for model cache
 RUN pip install --no-cache-dir --user \
-    -r requirements.txt \
     fastapi==0.104.1 \
     uvicorn[standard]==0.24.0 \
     aiofiles==23.2.1
@@ -96,4 +91,4 @@ USER 65532:65532
 EXPOSE 7000
 
 ENTRYPOINT ["python", "-m", "uvicorn"]
-CMD ["models.cache_server:app", "--host", "127.0.0.1", "--port", "7000", "--workers", "2", "--log-level", "info"]
+CMD ["models.cache_server:app", "--host", "0.0.0.0", "--port", "7000", "--workers", "2", "--log-level", "info"]
