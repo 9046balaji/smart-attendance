@@ -42,7 +42,7 @@ services:
       TZ: UTC
     
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     
     # Persistent volumes with backup labels (AWS best practice)
     volumes:
@@ -114,7 +114,7 @@ services:
       TZ: UTC
     
     ports:
-      - "${MODEL_CACHE_PORT:-7000}:7000"
+      - "127.0.0.1:${MODEL_CACHE_PORT:-7000}:7000"
     
     volumes:
       - model-cache:/models
@@ -188,7 +188,7 @@ services:
       RATE_LIMIT_PERIOD: "60"
     
     ports:
-      - "${EDGE_API_PORT:-8000}:8000"
+      - "127.0.0.1:${EDGE_API_PORT:-8000}:8000"
     
     volumes:
       - edge-bundle-cache:/cache/bundles
@@ -257,7 +257,7 @@ services:
       TZ: UTC
     
     ports:
-      - "${MONITORING_PORT:-8001}:8001"
+      - "127.0.0.1:${MONITORING_PORT:-8001}:8001"
     
     volumes:
       - faiss-bundles:/data/metrics:ro

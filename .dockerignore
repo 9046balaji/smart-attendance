@@ -62,3 +62,11 @@ logs/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Heavy data and models
+models/
+photos/
+photos testing/
+data/
+test_output/
+tests/
