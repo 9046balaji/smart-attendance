@@ -20,7 +20,7 @@ cameras:
 # ─── Models (Performance Upgrade Plan — Config B: SCRFD-2.5GF + MobileFaceNet) ─
 models:
   detection:
-    path: models/buffalo_sc/det_500m.onnx       # SCRFD-500M (FP32 for local testing)
+    path: models/det_500m.onnx       # SCRFD-500M (FP32 for local testing)
     input_size: [640, 640]
     conf_threshold: 0.45
     nms_threshold: 0.4
@@ -31,7 +31,7 @@ models:
     tile_size: 640
     tile_overlap: 0.20
   recognition:
-    path: models/buffalo_sc/w600k_mbf.onnx      # MobileFaceNet (FP32 for local testing)
+    path: models/w600k_mbf.onnx      # MobileFaceNet (FP32 for local testing)
     input_size: [112, 112]
     embedding_dim: 512
     cosine_threshold: 0.65   # Verification Report §4: recommended threshold

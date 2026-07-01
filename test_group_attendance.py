@@ -58,8 +58,8 @@ logger = logging.getLogger("test_group_attendance")
 # ── Configuration ─────────────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).parent
 CONFIG = {
-    "detector_model": str(BASE_DIR / "models" / "buffalo_sc" / "det_500m.onnx"),
-    "recognizer_model": str(BASE_DIR / "models" / "buffalo_sc" / "w600k_mbf.onnx"),
+    "detector_model": str(BASE_DIR / "models" / "det_500m.onnx"),
+    "recognizer_model": str(BASE_DIR / "models" / "w600k_mbf.onnx"),
     "faiss_index": str(BASE_DIR / "data" / "faiss_index.bin"),
     "student_map": str(BASE_DIR / "data" / "student_map.json"),
     "photos_dir": str(BASE_DIR / "photos testing"),

@@ -39,7 +39,7 @@ from src.tracking.tracker import ByteTracker, _iou
 
 PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..")
 LFW_DIR = os.path.join(PROJECT_ROOT, "data", "lfw-deepfunneled")
-MODELS_DIR = os.path.join(PROJECT_ROOT, "models", "buffalo_sc")
+MODELS_DIR = os.path.join(PROJECT_ROOT, "models")
 DATA_DIR = os.path.join(PROJECT_ROOT, "data")
 
 ORT_CFG = {

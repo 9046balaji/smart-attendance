@@ -54,6 +54,3 @@ pytest-cov==5.0.0
 #   # pip install -e git+https://github.com/cleardusk/3DDFA_V2.git
 
 
-facenet-pytorch
-basicsr
-timm

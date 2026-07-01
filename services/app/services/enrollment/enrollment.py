@@ -65,7 +65,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 PHOTOS_DIR = DATA_DIR / "photos"
 FAISS_INDEX_PATH = DATA_DIR / "faiss_index.bin"
 STUDENT_MAP_PATH = DATA_DIR / "student_map.json"
-MODELS_DIR = PROJECT_ROOT / "models" / "buffalo_sc"
+MODELS_DIR = PROJECT_ROOT / "models"
 
 # Lazy-loaded ML model singletons
 _detector = None

@@ -507,7 +507,7 @@ class FaceProcessor:
     def __init__(
         self,
         model_path: str = "models/adaface_ir_18.onnx",  # Updated to use AdaFace
-        detector_path: str = "models/buffalo_sc/det_500m.onnx",  # SCRFD model path
+        detector_path: str = "models/det_500m.onnx",  # SCRFD model path
         output_size: int = 112,
         embedding_dim: int = 512,
     ):
