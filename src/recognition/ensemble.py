@@ -189,7 +189,7 @@ class EnsembleFaceSystem:
             except ValueError:
                 pass  # Already removed or not present
 
-    def _embed_ada(self, crop_bgr: np.ndarray, kps=None) -> np.ndarray:
+    def _embed_ada(self, crop_bgr: np.ndarray, kps=None, normalize: bool = True) -> np.ndarray:
         if self.adaface is None:
             return None
         if kps is None:
@@ -204,6 +204,8 @@ class EnsembleFaceSystem:
         with torch.no_grad():
             out = self.adaface(t, kp_t)
         e = out.cpu().numpy().flatten().astype(np.float32)
+        if not normalize:
+            return e
         return e / max(np.linalg.norm(e), 1e-6)
 
     def _build_dual_faiss(self, variants_dir: str, max_variants=50):
@@ -285,22 +287,22 @@ class EnsembleFaceSystem:
 
         results = {}
         if self.adaface is not None:
-            e1 = self._embed_ada(crop, kps_arr)
-            e2 = self._embed_ada(flipped, kps_flip)
+            e1 = self._embed_ada(crop, kps_arr, normalize=False)
+            e2 = self._embed_ada(flipped, kps_flip, normalize=False)
             if validate_embedding(e1) and validate_embedding(e2):
                 avg = (e1 + e2) / 2.0
                 results["adaface"] = avg / max(np.linalg.norm(avg), 1e-6)
 
         if self.mfn is not None:
-            e1 = self.mfn.get_embedding(crop.astype(np.float32))
-            e2 = self.mfn.get_embedding(flipped.astype(np.float32))
+            e1 = self.mfn.get_embedding(crop.astype(np.float32), normalize=False)
+            e2 = self.mfn.get_embedding(flipped.astype(np.float32), normalize=False)
             if validate_embedding(e1) and validate_embedding(e2):
                 avg = (e1 + e2) / 2.0
                 results["mobilefacenet"] = avg / max(np.linalg.norm(avg), 1e-6)
 
         if self.arcface is not None:
-            e1 = self.arcface.get_embedding(crop.astype(np.float32))
-            e2 = self.arcface.get_embedding(flipped.astype(np.float32))
+            e1 = self.arcface.get_embedding(crop.astype(np.float32), normalize=False)
+            e2 = self.arcface.get_embedding(flipped.astype(np.float32), normalize=False)
             if validate_embedding(e1) and validate_embedding(e2):
                 avg = (e1 + e2) / 2.0
                 results["arcface"] = avg / max(np.linalg.norm(avg), 1e-6)

@@ -42,19 +42,22 @@ class InsightFaceRecognizer:
 
         logger.info("Recognizer ready. Input: %s", self._session.get_inputs()[0].shape)
 
-    def get_embedding(self, aligned_face: np.ndarray) -> np.ndarray:
+    def get_embedding(self, aligned_face: np.ndarray, normalize: bool = True) -> np.ndarray:
         """
         Compute L2-normalized 512-dim embedding from an aligned 112x112 face crop.
 
         Args:
             aligned_face: float32 BGR (H=112, W=112, C=3) from face_align.align_face()
+            normalize: if True, applies L2 normalization (default)
 
         Returns:
-            embedding: float32 numpy array, shape (512,), unit norm
+            embedding: float32 numpy array, shape (512,)
         """
         blob = self._preprocess(aligned_face)
         raw = self._session.run([self._output_name], {self._input_name: blob})[0]
         emb = raw.flatten().astype(np.float32)
+        if not normalize:
+            return emb
         # L2 normalize with epsilon floor to avoid NaN on degenerate vectors.
         norm = float(np.linalg.norm(emb))
         if norm < 1e-4:
