@@ -81,8 +81,8 @@ def _estimate_norm(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
 
     # Issue #9: Check condition number to avoid singular/unstable solves
     cond = np.linalg.cond(A)
-    if cond > 1e4:
-        raise ValueError("Keypoints are nearly colinear, unstable affine solve")
+    if cond > 1e12:
+        raise ValueError(f"Keypoints are nearly colinear, unstable affine solve (cond={cond:.2e})")
 
     result, _, _, _ = np.linalg.lstsq(A, b_vec, rcond=None)
     a, b, c, d = result
