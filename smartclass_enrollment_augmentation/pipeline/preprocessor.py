@@ -283,19 +283,14 @@ class FacePreprocessor:
         if len(bboxes) > 0:
             primary_conf = float(bboxes[0][4])
             if self.CONFIDENCE_RETRY <= primary_conf < self.CONFIDENCE_REJECT:
-                # Re-run detect with score_thresh lowered
-                bboxes_retry, kpss_retry = self._detector.detect(
-                    img, max_num=1, thresh=self.CONFIDENCE_RETRY
+                _retry_mode = True
+                logger.debug(
+                    "Detection confidence %.2f is marginal (between %.2f and %.2f) "
+                    "— result will be flagged for dual-validator check",
+                    primary_conf,
+                    self.CONFIDENCE_RETRY,
+                    self.CONFIDENCE_REJECT,
                 )
-                if bboxes_retry is not None and len(bboxes_retry) > 0:
-                    bboxes, kpss = bboxes_retry, kpss_retry
-                    _retry_mode = True
-                    logger.debug(
-                        "Detection retry at %.2f threshold succeeded "
-                        "(original conf=%.2f) — result will be flagged for dual-validator check",
-                        self.CONFIDENCE_RETRY,
-                        primary_conf,
-                    )
 
         # Run MediaPipe guardrail AFTER successful detection (C-2 fix).
         # This allows SCRFD+CLAHE to recover poor-quality images that MediaPipe

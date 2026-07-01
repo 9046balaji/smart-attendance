@@ -10,6 +10,7 @@ pipeline:
   random_seed: 42                       # For reproducible output across runs
   checkpoint_every: 500                 # Save checkpoint every N students
   use_gpu: true                         # Use GPU for ONNX inference if available
+  batch_chunk_size: 4                   # Process N students per GPU batch pass
 
 models:
   detector: "models/scrfd_2.5g_bnkps.onnx"

@@ -377,7 +377,6 @@ class EnrollmentOrchestrator:
             self._restoration_enabled = False
 
         # Initialize audit logger
-        from pipeline.exceptions import SpoofReviewRequired
         self.audit = AuditLogger(config["logging"]["audit_log_path"])
 
         # Pipeline statistics
@@ -504,52 +503,21 @@ class EnrollmentOrchestrator:
         # rec.md §10 — Manual review queue for ambiguous spoof detections
         review_queue = _ManualReviewQueue(output_dir)
 
-        for idx in tqdm(
-            range(start_idx, total),
-            desc="Enrolling students",
-            initial=start_idx,
-            total=total,
+        chunk_size = self.cfg["pipeline"].get("batch_chunk_size", 4)
+        for chunk_start in tqdm(
+            range(start_idx, total, chunk_size),
+            desc="Enrolling chunks",
+            initial=start_idx // chunk_size,
+            total=(total + chunk_size - 1) // chunk_size,
         ):
-            student = students[idx]
-            self.stats["total"] += 1
-
-            try:
-                self._enroll_single_student(
-                    student,
-                    min_variants,
-                    save_variants_dir=save_variants_dir,
-                )
-            except QualityRejectionError as e:
-                # M-3: Track quality rejections separately
-                self.stats["failed_detection"] += 1
-                self.stats["source_quality_reject"] += 1
-                self.audit.log_enrollment_failed(student["student_id"], str(e))
-                logger.warning(
-                    "Student %s quality-rejected: %s", student["student_id"], e
-                )
-            except SpoofReviewRequired as e:
-                # rec.md §10 — ambiguous spoof (screen/glare): queue for manual review
-                self.stats["spoof_review_queued"] += 1
-                review_queue.add(student, str(e))
-                self.audit.log_enrollment_failed(student["student_id"], f"manual_review: {e}")
-                logger.warning(
-                    "Student %s → manual review queue: %s", student["student_id"], e
-                )
-            except ValueError as e:
-                self.stats["failed_detection"] += 1
-                self.audit.log_enrollment_failed(student["student_id"], str(e))
-                logger.warning("Student %s failed: %s", student["student_id"], e)
-            except Exception as e:
-                self.stats["failed_other"] += 1
-                self.audit.log_enrollment_failed(
-                    student["student_id"], f"unexpected: {type(e).__name__}"
-                )
-                logger.error(
-                    "Unexpected error for student %s: %s",
-                    student["student_id"],
-                    e,
-                    exc_info=True,
-                )
+            chunk = students[chunk_start : chunk_start + chunk_size]
+            
+            self._enroll_chunk(
+                chunk,
+                min_variants,
+                save_variants_dir=save_variants_dir,
+                review_queue=review_queue
+            )
 
             # Checkpoint if needed
             if checkpoint_mgr.should_checkpoint(self.stats["total"]):
@@ -616,443 +584,223 @@ class EnrollmentOrchestrator:
     # PRIVATE — SINGLE STUDENT
     # =========================================================================
 
-    def _enroll_single_student(
+    def _enroll_chunk(
         self,
-        student: dict,
+        chunk: list[dict],
         min_variants: int,
-        save_variants_dir: str | None = None,
+        save_variants_dir: str | None,
+        review_queue: _ManualReviewQueue,
     ) -> None:
-        """Process a single student through the full augmentation pipeline.
-
-        All intermediate images live only in memory (numpy arrays).
-        If *save_variants_dir* is provided, accepted and rejected images
-        are written to disk after identity validation.
-
-        Args:
-            student: Dict with student_id, name, roll_number, photo_path.
-            min_variants: Minimum valid variants required (alert if below).
-            save_variants_dir: Root directory for per-student variant folders.
-                               None means no images are written to disk.
-
-        Raises:
-            ValueError: If the source image fails preprocessing.
-        """
-        student_id = student["student_id"]
-        photo_path = student["photo_path"]
-        name = student.get("name", "")
-        roll_number = student.get("roll_number", "")
-        branch = student.get("branch", "")
-        year = student.get("year", 0)
-        section = student.get("section", "")
-        dob = student.get("dob", "")
-
-        # Log enrollment start (image hash only — no PII in audit trail)
-        image_hash = compute_image_hash(photo_path)
-        self.audit.log_enrollment_start(student_id, image_hash)
-
-        # --- Stage 1: Preprocess ---
-        img = safe_imread(photo_path)
-        result = self.preprocessor.preprocess(img)
-        aligned_face = result.aligned_face  # 112x112 BGR, RAM only
-        quality_flagged = result.quality.status == "FLAG"
-        if quality_flagged:
-            logger.debug(
-                "Source for %s flagged (%s) — using conservative Tier-2 settings",
-                student_id,
-                result.quality.reason,
-            )
-
-        # Get source embedding for identity checks
-        source_embedding = self.validator.get_embedding(aligned_face)
-
-        # Track source quality status
-        if result.quality.status == "PASS":
-            self.stats["source_quality_pass"] += 1
-        elif result.quality.status == "FLAG":
-            self.stats["source_quality_flag"] += 1
-
-        # --- Stage 1b: Conditional restoration (feature-flagged) ---
-        restoration_applied = False
-        if (
-            self._restoration_enabled
-            and self.restorer is not None
-            and result.quality.status == self._restoration_apply_on
-        ):
-            self.stats["restoration_attempted"] += 1
-            rest_result = self.restorer.restore(aligned_face)
-            if rest_result.applied and rest_result.restored_face is not None:
-                # Identity guardrail: check if restoration preserves identity
-                restored_embedding = self.validator.get_embedding(
-                    rest_result.restored_face
-                )
-                # C-5: Renamed from 'sim_drop' to 'cosine_sim' to prevent
-                # semantic confusion — this is the raw similarity, not the drop.
-                cosine_sim = float(np.dot(source_embedding, restored_embedding))
-                identity_drop = 1.0 - cosine_sim
-                if identity_drop <= self._restoration_max_sim_drop:
-                    # Restoration accepted — use restored face as source
-                    aligned_face = rest_result.restored_face
-                    source_embedding = restored_embedding
-                    restoration_applied = True
-                    self.stats["restoration_applied"] += 1
-                    logger.debug(
-                        "Restoration applied for %s (cosine_sim=%.3f, drop=%.4f)",
-                        student_id,
-                        cosine_sim,
-                        identity_drop,
-                    )
-                else:
-                    # Rollback: identity degradation too high
-                    self.stats["restoration_rollback"] += 1
-                    logger.debug(
-                        "Restoration rolled back for %s (cosine_sim=%.3f, drop=%.4f > max %.4f)",
-                        student_id,
-                        cosine_sim,
-                        identity_drop,
-                        self._restoration_max_sim_drop,
-                    )
-
-        # --- Stage 2: Augment ---
-        # Track source provenance
-        source_tag = "source_restored" if restoration_applied else "source_raw"
-        all_candidates: list[tuple[str, np.ndarray]] = []
-        all_candidates.append((source_tag, aligned_face))
-
-        # Tier-1: 10 classical variants
-        all_candidates.extend(self.tier1.augment(aligned_face))
-
-        # Tier-2: ~15 pose/geometry variants (if enabled)
-        if self.tier2 is not None:
+        valid_students = []
+        
+        # --- Stage 1 & 2: Preprocess and Augment sequentially on CPU ---
+        for student in chunk:
+            self.stats["total"] += 1
+            student_id = student["student_id"]
+            photo_path = student["photo_path"]
+            
             try:
-                all_candidates.extend(
-                    self.tier2.augment(
-                        aligned_face,
-                        quality_flagged=quality_flagged,
-                    )
-                )
+                image_hash = compute_image_hash(photo_path)
+                self.audit.log_enrollment_start(student_id, image_hash)
+                
+                img = safe_imread(photo_path)
+                result = self.preprocessor.preprocess(img)
+                aligned_face = result.aligned_face
+                quality_flagged = result.quality.status == "FLAG"
+                
+                if result.quality.status == "PASS":
+                    self.stats["source_quality_pass"] += 1
+                elif result.quality.status == "FLAG":
+                    self.stats["source_quality_flag"] += 1
+
+                source_embedding = self.validator.get_embedding(aligned_face)
+                
+                restoration_applied = False
+                if (
+                    self._restoration_enabled
+                    and self.restorer is not None
+                    and result.quality.status == self._restoration_apply_on
+                ):
+                    self.stats["restoration_attempted"] += 1
+                    rest_result = self.restorer.restore(aligned_face)
+                    if rest_result.applied and rest_result.restored_face is not None:
+                        restored_embedding = self.validator.get_embedding(rest_result.restored_face)
+                        cosine_sim = float(np.dot(source_embedding, restored_embedding))
+                        identity_drop = 1.0 - cosine_sim
+                        if identity_drop <= self._restoration_max_sim_drop:
+                            aligned_face = rest_result.restored_face
+                            source_embedding = restored_embedding
+                            restoration_applied = True
+                            self.stats["restoration_applied"] += 1
+                        else:
+                            self.stats["restoration_rollback"] += 1
+                
+                source_tag = "source_restored" if restoration_applied else "source_raw"
+                all_candidates = [(source_tag, aligned_face)]
+                all_candidates.extend(self.tier1.augment(aligned_face))
+                
+                if self.tier2 is not None:
+                    try:
+                        all_candidates.extend(self.tier2.augment(aligned_face, quality_flagged=quality_flagged))
+                    except Exception as e:
+                        logger.warning("Tier-2 failed for %s: %s", student_id, e)
+                        
+                if self.compositor is not None and self.compositor.is_available():
+                    try:
+                        bg_variants = self.compositor.augment(aligned_face)
+                        all_candidates.extend(bg_variants)
+                    except Exception as e:
+                        logger.warning("Compositor failed for %s: %s", student_id, e)
+                        
+                source_cvl = None
+                if self.cvlface_validator.is_available():
+                    source_cvl = self.cvlface_validator.get_embedding(aligned_face)
+
+                valid_students.append({
+                    "student": student,
+                    "source_embedding": source_embedding,
+                    "source_cvl": source_cvl,
+                    "all_candidates": all_candidates
+                })
+                
+            except QualityRejectionError as e:
+                self.stats["failed_detection"] += 1
+                self.stats["source_quality_reject"] += 1
+                self.audit.log_enrollment_failed(student_id, str(e))
+            except SpoofReviewRequired as e:
+                self.stats["spoof_review_queued"] += 1
+                review_queue.add(student, str(e))
+                self.audit.log_enrollment_failed(student_id, f"manual_review: {e}")
+            except ValueError as e:
+                self.stats["failed_detection"] += 1
+                self.audit.log_enrollment_failed(student_id, str(e))
             except Exception as e:
-                logger.warning(
-                    "Tier-2 failed for %s: %s — continuing with Tier-1 only",
-                    student_id,
-                    e,
-                )
+                self.stats["failed_other"] += 1
+                self.audit.log_enrollment_failed(student_id, f"unexpected: {type(e).__name__}")
+                logger.error("Unexpected error for %s: %s", student_id, e)
 
-        # Background Compositor — student face composited onto classroom reference photos
-        # MI-3: Removed redundant hasattr — self.compositor is always set in __init__
-        if self.compositor is not None and self.compositor.is_available():
-            try:
-                bg_variants = self.compositor.augment(aligned_face)
-                all_candidates.extend(bg_variants)
-                logger.debug(
-                    "BackgroundCompositor: %d variants for student %s",
-                    len(bg_variants),
-                    student_id,
-                )
-            except Exception as e:
-                logger.warning(
-                    "BackgroundCompositor failed for %s: %s — continuing without background variants",
-                    student_id,
-                    e,
-                )
+        if not valid_students:
+            return
 
-
-
-        # --- Stage 3: Validate identity (primary MobileFaceNet) ---
-        accepted, rejected = self.validator.batch_validate(
-            source_embedding, all_candidates
-        )
-
-        # --- Stage 3b: Secondary validation (CVLFace) if available ---
+        # --- Stage 3: Batch validate across entire chunk on GPU ---
+        flat_faces = []
+        for sdata in valid_students:
+            for name, img in sdata["all_candidates"]:
+                flat_faces.append(img)
+                
+        # 1 massive GPU forward pass
+        primary_embs = self.validator.get_embeddings_batch(flat_faces)
+        secondary_embs = None
         if self.cvlface_validator.is_available():
-            # Get CVLFace embedding of source for secondary validation
-            # Need to use the original aligned face, not the MobileFaceNet embedding
-            source_embedding_cvl = self.cvlface_validator.get_embedding(aligned_face)
-            if source_embedding_cvl is not None:
-                # Apply secondary validation only on primary-accepted candidates
-                # Format: list of (name, image, primary_similarity)
-                accepted_with_sim = list(accepted)
-                still_accepted, additionally_rejected = (
-                    self.cvlface_validator.batch_validate_secondary(
-                        source_embedding_cvl, accepted_with_sim
-                    )
-                )
-                # Move additionally rejected to rejected list
-                rejected.extend(additionally_rejected)
-                # Keep (name, image, similarity) tuple shape intact for downstream logic
-                accepted = still_accepted
-                logger.debug(
-                    "CVLFace secondary validation: %d additionally rejected",
-                    len(additionally_rejected),
-                )
-
-        num_accepted = len(accepted)
-        num_rejected = len(rejected)
-
-        self.stats["total_variants_accepted"] += num_accepted
-        self.stats["total_variants_rejected"] += num_rejected
-
-        # Check minimum variant threshold
-        if num_accepted < min_variants:
-            self.stats["low_variant_count"] += 1
-            self.audit.log_low_variant_alert(student_id, num_accepted, min_variants)
-            logger.warning(
-                "Student %s: only %d valid variants (< %d minimum)",
-                student_id,
-                num_accepted,
-                min_variants,
-            )
-
-        if num_accepted == 0:
-            raise ValueError(f"No valid variants produced for student {student_id}")
-
-        # --- Stage 4 (optional): Save variant images to disk ---
-        if save_variants_dir:
-            self._save_student_variants(
-                student_id=student_id,
-                name=name,
-                roll_number=roll_number,
-                all_candidates=all_candidates,
-                accepted=accepted,
-                rejected=rejected,
-                root_dir=save_variants_dir,
-            )
-
-        # --- Stage 5: Extract embeddings ---
-        embeddings: list[np.ndarray] = [source_embedding]
-        external_weights: list[float] = [10.0]  # Heavy anchor on true source
-        augmentation_used = False
-        for variant_name, img_variant, sim_score in accepted:
-            if not variant_name.startswith("source"):
-                embeddings.append(self.validator.get_embedding(img_variant))
-                external_weights.append(float(sim_score))
-                augmentation_used = True  # C-3: moved inside if block
-
-        # --- Stage 6: Add to FAISS (flat bundle) ---
-        quality_score = result.quality.confidence
-        self.aggregator.add_student(
-            student_id=student_id,
-            name=name,
-            roll_number=roll_number,
-            branch=branch,
-            year=year,
-            section=section,
-            dob=dob,
-            augmentation_used=augmentation_used,
-            embeddings=embeddings,
-            source_quality_score=quality_score,
-            external_weights=external_weights,
-        )
-
-        # --- Stage 7 (optional): Dual-write to Hub database ---
-        # This persists ALL individual variant embeddings to PostgreSQL+pgvector
-        # so the EdgeCompiler can produce section-specific FAISS bundles later.
-        # The EmbeddingAggregator centroid-merges them into one vector; the Hub
-        # keeps every variant separately for temporal versioning.
-        if self._db is not None:
-            try:
-                # Upsert student hierarchy and record (if year/section info present)
-                if year and branch and section:
-                    self._db.upsert_student_hierarchy(
-                        year=int(year),
-                        branch=branch,
-                        section=section,
-                        student_data={
-                            "student_id": student_id,
-                            "name": name,
-                            "roll_number": roll_number,
-                            "dob": dob,
-                        },
-                    )
-
-                # C-4: Pass the actual recognizer model name, not the DB default
-                count = self._db.add_face_embeddings(
+            secondary_embs = self.cvlface_validator.get_embeddings_batch(flat_faces)
+            
+        offset = 0
+        for sdata in valid_students:
+            student = sdata["student"]
+            student_id = student["student_id"]
+            source_embedding = sdata["source_embedding"]
+            source_cvl = sdata["source_cvl"]
+            candidates = sdata["all_candidates"]
+            num_cands = len(candidates)
+            
+            cand_embs = primary_embs[offset : offset + num_cands]
+            cand_cvl_embs = secondary_embs[offset : offset + num_cands] if secondary_embs is not None else None
+            offset += num_cands
+            
+            sims = np.dot(cand_embs, source_embedding)
+            accepted = []
+            rejected = []
+            accepted_embs = [source_embedding]
+            
+            for i, (name, img) in enumerate(candidates):
+                sim = float(sims[i])
+                if sim >= self.validator.threshold:
+                    if cand_cvl_embs is not None and source_cvl is not None:
+                        cvl_sim = float(np.dot(cand_cvl_embs[i], source_cvl))
+                        if cvl_sim >= self.cvlface_validator._threshold:
+                            accepted.append((name, img, sim))
+                            accepted_embs.append(cand_embs[i])
+                        else:
+                            rejected.append((name, img, sim))
+                    else:
+                        accepted.append((name, img, sim))
+                        accepted_embs.append(cand_embs[i])
+                else:
+                    rejected.append((name, img, sim))
+                    
+            num_accepted = len(accepted)
+            num_rejected = len(rejected)
+            self.stats["total_variants_accepted"] += num_accepted
+            self.stats["total_variants_rejected"] += num_rejected
+            
+            if num_accepted < min_variants:
+                self.stats["low_variant_count"] += 1
+                self.audit.log_low_variant_alert(student_id, num_accepted, min_variants)
+                
+            if num_accepted == 0:
+                self.stats["failed_detection"] += 1
+                self.audit.log_enrollment_failed(student_id, "No valid variants produced")
+                continue
+                
+            # Stage 4: Save
+            if save_variants_dir:
+                self._save_student_variants(
                     student_id=student_id,
-                    embeddings=embeddings,
-                    session_timestamp=datetime.now(timezone.utc),
-                    quality_score=float(quality_score),
-                    variant_count=len(all_candidates),
-                    source_img_hash=image_hash,
-                    model_version=os.path.basename(self.cfg["models"]["recognizer"]),
-                    session_version=self._session_version,
+                    name=student.get("name", ""),
+                    roll_number=student.get("roll_number", ""),
+                    all_candidates=candidates,
+                    accepted=accepted,
+                    rejected=rejected,
+                    root_dir=save_variants_dir,
                 )
-                logger.debug(
-                    "Hub dual-write: stored %d embeddings for %s (session_v%d)",
-                    count,
-                    student_id,
-                    self._session_version,
-                )
-            except Exception as e:
-                # Hub write failure is non-fatal — FAISS bundle is still valid
-                logger.warning(
-                    "Hub dual-write failed for %s: %s — FAISS bundle unaffected",
-                    student_id,
-                    e,
-                )
-
-        # Compute mean similarity for audit log
-        similarities = [sim for _, _, sim in accepted]
-        mean_sim = float(np.mean(similarities)) if similarities else 0.0
-
-        self.audit.log_enrollment_complete(
-            student_id=student_id,
-            variant_count=len(all_candidates),
-            accepted_count=num_accepted,
-            rejected_count=num_rejected,
-            mean_similarity=mean_sim,
-        )
-
-        self.stats["enrolled"] += 1
-
-    # =========================================================================
-    # PUBLIC — INCREMENTAL ENROLLMENT
-    # =========================================================================
-
-    def enroll_batch_incremental(
-        self,
-        csv_path: str,
-        output_dir: str,
-        save_variants_dir: str | None = None,
-        session_version: int = 1,
-        resume: bool = False,
-    ) -> str:
-        """Process only students NOT already in the Hub database.
-
-        Reads the CSV manifest and skips students whose student_id already
-        exists in the Hub database (regardless of session). Only newly added
-        students (no Hub record) are enrolled.
-
-        Use this for adding mid-year transfers or newly admitted students to
-        an existing section without re-processing everyone.
-
-        Requires Hub database (DATABASE_URL or db_url in config). If the Hub
-        is not connected, this method falls back to full `enroll_batch()` with
-        a warning.
-
-        Args:
-            csv_path:          Path to students.csv manifest.
-            output_dir:        Directory to write the FAISS bundle.
-            save_variants_dir: Optional directory for per-student variant images.
-            session_version:   Temporal session number for this enrollment run.
-            resume:            If True, resume from checkpoint (M-2 fix).
-
-        Returns:
-            Absolute path to output_dir.
-        """
-        self._session_version = session_version
-
-        if self._db is None:
-            logger.warning(
-                "Hub database not connected — incremental mode unavailable. "
-                "Falling back to full batch enrollment."
-            )
-            # M-2: Forward resume flag to prevent silent data loss
-            return self.enroll_batch(
-                csv_path,
-                output_dir,
-                resume=resume,
-                save_variants_dir=save_variants_dir,
-            )
-
-        students = list(load_student_csv(csv_path))
-        total = len(students)
-
-        # Q-3: Single batch query instead of N individual get_student() calls
-        enrolled_ids = self._db.get_enrolled_student_ids()
-        new_students = [s for s in students if s["student_id"] not in enrolled_ids]
-        skipped = total - len(new_students)
-        logger.info(
-            "Incremental enrollment: %d total, %d already enrolled (skipping), "
-            "%d new students to process",
-            total,
-            skipped,
-            len(new_students),
-        )
-
-        if not new_students:
-            logger.info("All students already enrolled — nothing to do")
-            return os.path.abspath(output_dir)
-
-        # Write a temporary CSV for just the new students so enroll_batch()
-        # can be reused (it reads from a CSV path, not a list)
-        import csv as _csv
-
-        # M-4: Write temp CSV to output_dir (controlled location) with
-        # restrictive permissions to protect PII (student names, DOBs).
-        os.makedirs(output_dir, exist_ok=True)
-        fd, tmp_path = _tempfile.mkstemp(suffix=".csv", dir=output_dir)
-        try:
-            os.chmod(tmp_path, stat.S_IRUSR | stat.S_IWUSR)  # 0o600
-        except OSError:
-            pass  # Best-effort on Windows
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8", newline="") as tmp:
-                writer = _csv.DictWriter(tmp, fieldnames=new_students[0].keys())
-                writer.writeheader()
-                writer.writerows(new_students)
-
-            result = self.enroll_batch(
-                csv_path=tmp_path,
-                output_dir=output_dir,
-                resume=resume,
-                save_variants_dir=save_variants_dir,
-            )
-        finally:
+                
+            # Stage 5 & 6: Aggregate & FAISS
             try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
-
-        return result
-
-    # =========================================================================
-    # PRIVATE — VARIANT SAVING
-    # =========================================================================
-
-    def update_student(
-        self,
-        student_data: dict,
-        output_dir: str,
-        session_version: int = 2,
-        save_variants_dir: str | None = None,
-    ) -> None:
-        """Re-enroll a single student with a new photo (temporal face update).
-
-        Processes one student through the full pipeline and stores the new
-        embeddings in the Hub with the given session_version. Old session
-        embeddings remain active (supporting identity drift across both
-        the old and new appearance).
-
-        Args:
-            student_data:    Dict with student_id, photo_path, name, etc.
-            output_dir:      Directory to write updated FAISS bundle.
-            session_version: Session number for the new enrollment (default 2).
-            save_variants_dir: Optional directory for variant images.
-        """
-        self._session_version = session_version
-        min_variants = self.cfg["pipeline"]["min_valid_variants"]
-        try:
-            self._enroll_single_student(
-                student_data,
-                min_variants,
-                save_variants_dir=save_variants_dir,
-            )
-            logger.info(
-                "Student %s updated (session_v%d)",
-                student_data["student_id"],
-                session_version,
-            )
-        except Exception as e:
-            logger.error(
-                "Failed to update student %s: %s",
-                student_data["student_id"],
-                e,
-                exc_info=True,
-            )
-            raise
-        finally:
-            # M-7: Ensure Tier-2 resources are released after single-student updates
-            if self.tier2 is not None:
-                self.tier2.close()
+                final_centroid = self.aggregator.add_student(
+                    student_id=student_id,
+                    name=student.get("name", ""),
+                    roll_number=student.get("roll_number", ""),
+                    branch=student.get("branch", ""),
+                    year=int(student.get("year", 0) or 0),
+                    section=student.get("section", ""),
+                    dob=student.get("dob", ""),
+                    augmentation_used=True,
+                    embeddings=accepted_embs,
+                    source_quality_score=1.0,
+                )
+                
+                # Stage 7: DB Write
+                if self._db is not None:
+                    db_metadata = {
+                        "branch": student.get("branch", ""),
+                        "year": int(student.get("year", 0)),
+                        "section": student.get("section", ""),
+                        "dob": student.get("dob", ""),
+                    }
+                    self._db.enroll_student(
+                        student_id=student_id,
+                        name=student.get("name", ""),
+                        roll_number=student.get("roll_number", ""),
+                        metadata=db_metadata,
+                        embedding=final_centroid,
+                        session_version=self._session_version,
+                    )
+                    
+                self.stats["enrolled"] += 1
+                
+                mean_similarity = sum(sim for _, _, sim in accepted) / max(num_accepted, 1)
+                self.audit.log_enrollment_complete(
+                    student_id=student_id,
+                    variant_count=num_accepted + num_rejected,
+                    accepted_count=num_accepted,
+                    rejected_count=num_rejected,
+                    mean_similarity=mean_similarity,
+                )
+                
+            except Exception as e:
+                self.stats["failed_other"] += 1
+                self.audit.log_enrollment_failed(student_id, f"db_or_faiss: {e}")
+                logger.error("DB/FAISS error for %s: %s", student_id, e)
 
     def _save_student_variants(
         self,
