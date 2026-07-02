@@ -570,6 +570,26 @@ class FAISSIndex:
                 f"Model mismatch: expected contains '{self._expected_model}', got '{model_name}'"
             )
 
+        # Unroll V2 schema if necessary
+        if schema_version >= 2 and students and "embedding_indices" in students[0]:
+            max_idx = -1
+            for s in students:
+                for idx in s.get("embedding_indices", []):
+                    max_idx = max(max_idx, idx)
+            
+            if max_idx >= 0:
+                unrolled = [None] * (max_idx + 1)
+                for s in students:
+                    for idx in s.get("embedding_indices", []):
+                        unrolled[idx] = s
+                
+                # Check for gaps and fill with dummy data to avoid None exceptions
+                for i in range(len(unrolled)):
+                    if unrolled[i] is None:
+                        unrolled[i] = {"id": f"UNKNOWN_GAP_{i}", "name": "Unknown Gap"}
+                        
+                students = unrolled
+
         return students
 
     def _read_index_and_map(
