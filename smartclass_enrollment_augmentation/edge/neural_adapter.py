@@ -110,6 +110,8 @@ class AdapterConfig:
     max_buffer_size: int = 1000
     checkpoint_dir: str = "./edge_adapters/"
     device: str = "cpu"
+    reg_weight: float = 0.25  # Manifold anchor regularization weight — keeps adapted embeddings
+                               # close to backbone distribution; prevents local overfitting
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -119,15 +121,24 @@ class AdapterConfig:
 if _TORCH_AVAILABLE:
 
     class AdapterMLP(nn.Module):
-        """Lightweight MLP adapter for embedding space adjustment.
+        """Lightweight MLP adapter with channel-wise gating and manifold anchoring.
 
         Architecture:
             Linear(512, hidden) → LayerNorm → GELU → Dropout
             [x num_layers - 1]
-            Linear(hidden, 512) → L2Norm
+            Linear(hidden, 512) → channel_gate residual → L2Norm
 
-        Skip connection: output = normalize(input + adapter_output x a)
-        where a starts at 0.1 and is learnable.
+        The old scalar ``self.alpha`` applied the same residual weight to all
+        512 embedding dimensions — it could not independently suppress
+        per-dimension drift.  The new ``self.channel_gate`` (shape 512) learns
+        a separate scale per dimension, letting the gate preserve stable
+        dimensions and attenuate drifting ones independently.
+
+        The training objective adds a manifold anchor loss:
+            L_total = L_triplet + reg_weight * ||adapted - original||²
+        This prevents the adapter from drifting far from the global backbone
+        feature distribution when the local pseudo-label queue is small or
+        not diverse enough (local overfitting, not "catastrophic forgetting").
         """
 
         def __init__(self, config: AdapterConfig) -> None:
@@ -152,11 +163,15 @@ if _TORCH_AVAILABLE:
 
             self.mlp = nn.Sequential(*layers)
 
-            # Learnable residual scaling factor (starts small for safety)
-            self.alpha = nn.Parameter(torch.tensor(0.1))
+            # REFACTOR: Per-channel gate vector replaces scalar self.alpha.
+            # Initialized near-zero (0.05) so the adapter starts as an identity
+            # and gradually opens per-dimension gates during training.
+            self.channel_gate = nn.Parameter(
+                torch.ones(config.embedding_dim) * 0.05
+            )
 
         def forward(self, x: torch.Tensor) -> torch.Tensor:
-            """Forward pass with residual connection.
+            """Forward pass with per-channel gated residual connection.
 
             Args:
                 x: Input embeddings, shape (B, 512).
@@ -165,9 +180,8 @@ if _TORCH_AVAILABLE:
                 Adjusted embeddings, shape (B, 512), L2-normalized.
             """
             residual = self.mlp(x)
-            output = x + self.alpha * residual
-
-            # L2 normalize
+            # Element-wise gate: each of the 512 dimensions has its own scale
+            output = x + (self.channel_gate * residual)
             output = torch.nn.functional.normalize(output, p=2, dim=-1)
             return output
 
@@ -446,11 +460,18 @@ class NeuralAdapter:
             dtype=torch.float32,
         ).to(self._device)
 
-        # Forward pass through adapter
+        # Forward pass through channel-gated adapter
         adapted_anchors = self._model(anchor_t)
 
-        # Triplet loss
-        loss = self._triplet_loss(adapted_anchors, positive_t, negative_t)
+        # Combined objective: triplet loss + manifold anchor regularization.
+        # The anchor loss penalizes adapted embeddings that drift too far from
+        # the original backbone output, preventing local overfitting on small
+        # per-camera pseudo-label queues.
+        loss_triplet = self._triplet_loss(adapted_anchors, positive_t, negative_t)
+        loss_anchor = torch.mean(
+            torch.sum((adapted_anchors - anchor_t) ** 2, dim=-1)
+        )
+        loss = loss_triplet + (self._config.reg_weight * loss_anchor)
 
         # Backward + update
         self._optimizer.zero_grad()
@@ -465,21 +486,29 @@ class NeuralAdapter:
         if self._total_updates % 10 == 0:
             self._save_checkpoint()
 
+        # Report mean channel gate magnitude as a proxy for "how active" the adapter is
+        gate_magnitude = float(self._model.channel_gate.abs().mean().item())
+
         result = {
             "training": "completed",
             "loss": float(loss.item()),
+            "loss_triplet": float(loss_triplet.item()),
+            "loss_anchor": float(loss_anchor.item()),
             "total_updates": self._total_updates,
             "batch_size": batch_size,
             "elapsed_ms": elapsed,
-            "alpha": float(self._model.alpha.item()),
+            "channel_gate_mean": gate_magnitude,
         }
 
         logger.info(
-            "Camera '%s' adapter update #%d: loss=%.4f, alpha=%.3f (%.1fms)",
+            "Camera '%s' adapter update #%d: loss=%.4f "
+            "(triplet=%.4f anchor=%.4f) gate_mean=%.4f (%.1fms)",
             self._camera_id,
             self._total_updates,
             loss.item(),
-            self._model.alpha.item(),
+            loss_triplet.item(),
+            loss_anchor.item(),
+            gate_magnitude,
             elapsed,
         )
 

@@ -335,10 +335,22 @@ class LRUSubCenterPool:
         """Promote a stable candidate into a dynamic slot.
 
         If slots are available, inserts directly.
-        If full, evicts the least-recently-matched slot.
-        """
-        from sklearn.cluster import KMeans
+        If full, evicts the least-recently-matched slot — but only if the
+        candidate vector increases the angular diversity of the pool, verified
+        via a Determinantal Point Process (DPP) volume check.
 
+        WHY DPP instead of K-Means inertia (old implementation):
+        sklearn inertia_ = sum-of-squared-Euclidean-distances-to-centroid.
+        A genuinely new appearance (beard, weight change) is by definition an
+        outlier relative to the existing cluster, so it *increases* inertia.
+        The old ``inertia_new > inertia_old → reject`` logic therefore
+        blocked every valid novel-appearance update.
+
+        DPP: det(L) for a Gram matrix of unit vectors is maximized when
+        vectors are mutually orthogonal (maximum angular volume) and shrinks
+        toward 0 as they become collinear.  ``vol_new > vol_old`` correctly
+        rewards genuine diversity.
+        """
         if len(current_dynamic) < self._config.max_dynamic_slots:
             # Slot available — direct insert
             slot_index = len(current_dynamic) + 1  # 1-based (0 is anchor)
@@ -377,41 +389,64 @@ class LRUSubCenterPool:
         slot_scores.sort(key=lambda x: x[1])
         victim_index, victim_count, _victim_slot = slot_scores[0]
 
-        # Verify the new candidate improves pool coverage
+        # ── DPP Volumetric Coverage Check ─────────────────────────────────────
+        # Build existing vector matrix (M × 512, already L2-normalized)
         existing_vectors = np.array(
             [s["vector"] for s in current_dynamic],
             dtype=np.float32,
         )
-        new_vectors = np.vstack(
-            [
-                (
-                    np.delete(existing_vectors, slot_scores[0][0] - 1, axis=0)
-                    if victim_index > 0 and victim_index <= len(existing_vectors)
-                    else existing_vectors
-                ),
-                entry.vector.reshape(1, -1),
-            ]
+        M = existing_vectors.shape[0]
+
+        # Gram matrix for current slot set
+        L_old = np.dot(existing_vectors, existing_vectors.T)
+        # Small diagonal regularization prevents numerical singularity when
+        # vectors are near-collinear (pool max_dynamic_slots is small, so
+        # det is numerically tractable with 1e-4 regularization)
+        vol_old = float(np.linalg.det(L_old + np.eye(M) * 1e-4))
+
+        # Propose replacement: swap in candidate at victim's slot position
+        victim_array_idx = victim_index - 1  # 1-based slot → 0-based array index
+        new_vectors = existing_vectors.copy()
+        if 0 <= victim_array_idx < M:
+            candidate_norm = np.linalg.norm(entry.vector)
+            new_vectors[victim_array_idx] = (
+                entry.vector / candidate_norm if candidate_norm > 1e-10 else entry.vector
+            )
+        else:
+            logger.warning(
+                "DPP check: victim_array_idx %d out of range for %d slots; "
+                "skipping DPP gate and allowing insert",
+                victim_array_idx, M,
+            )
+            # Out-of-range index: allow insert without DPP gate
+            self._evict_slot(student_id, victim_index)
+            self._insert_slot(student_id, entry.vector, victim_index)
+            self._write_audit(student_id, "evict_insert", victim_index, victim_count)
+            return {
+                "action": "replaced",
+                "evicted_slot": victim_index,
+                "evicted_match_count": victim_count,
+                "consecutive_days": entry.consecutive_days,
+            }
+
+        L_new = np.dot(new_vectors, new_vectors.T)
+        vol_new = float(np.linalg.det(L_new + np.eye(M) * 1e-4))
+
+        logger.debug(
+            "DPP volume check for student %s: vol_old=%.6f vol_new=%.6f "
+            "required_gain=%.2f%%",
+            student_id, vol_old, vol_new, self._config.min_improvement * 100,
         )
 
-        # Recluster to verify coverage improves
-        k = min(self._config.k_reclustering, len(new_vectors))
-        if k >= 2:
-            kmeans = KMeans(n_clusters=k, random_state=42, n_init=5)
-            kmeans.fit(new_vectors)
-            inertia_new = kmeans.inertia_
-
-            kmeans_old = KMeans(n_clusters=k, random_state=42, n_init=5)
-            kmeans_old.fit(existing_vectors)
-            inertia_old = kmeans_old.inertia_
-
-            # Lower inertia = tighter clusters = better coverage
-            if inertia_new > inertia_old * (1 + self._config.min_improvement):
-                return {
-                    "action": "rejected",
-                    "reason": "no_coverage_improvement",
-                    "inertia_old": float(inertia_old),
-                    "inertia_new": float(inertia_new),
-                }
+        # Reject if the proposed swap does not improve angular diversity
+        if vol_new <= vol_old * (1.0 + self._config.min_improvement):
+            return {
+                "action": "rejected",
+                "reason": "no_volumetric_coverage_improvement",
+                "vol_old": vol_old,
+                "vol_new": vol_new,
+                "min_improvement": self._config.min_improvement,
+            }
 
         # Perform eviction + insertion
         self._evict_slot(student_id, victim_index)
