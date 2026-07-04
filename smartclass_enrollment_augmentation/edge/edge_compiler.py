@@ -371,10 +371,53 @@ def _l2_normalize(arr: np.ndarray) -> np.ndarray:
 
 
 def _compute_session_centroid(embeddings: list[np.ndarray]) -> np.ndarray:
-    """Compute one normalized centroid vector from many embeddings."""
+    """Compute one normalized centroid vector from many embeddings.
+
+    Uses arithmetic mean followed by L2-normalization (fast path).  When the
+    pre-normalization norm drops below 0.5, the session has high angular spread
+    (e.g. mixes frontal + extreme profile shots) and a warning is emitted so
+    operators can decide whether to split the session by pose cluster instead.
+
+    For the full geodesic fix (SVD-based dominant direction), use
+    _compute_geodesic_session_centroid() — ship that once the warning fires
+    regularly in production logs.
+    """
     matrix = np.vstack([np.asarray(e, dtype=np.float32) for e in embeddings])
     centroid = matrix.mean(axis=0).astype(np.float32)
-    return _l2_normalize(centroid)
+    pre_norm = float(np.linalg.norm(centroid))
+    if pre_norm < 0.5:
+        import logging as _logging
+        _logging.getLogger(__name__).warning(
+            "_compute_session_centroid: pre-normalization norm=%.4f for a %d-embedding "
+            "session — high angular spread detected. The arithmetic mean is distorting "
+            "the centroid direction. Consider splitting sessions by pose cluster or "
+            "switching to _compute_geodesic_session_centroid().",
+            pre_norm,
+            len(embeddings),
+        )
+    return centroid / pre_norm if pre_norm > 1e-10 else centroid
+
+
+def _compute_geodesic_session_centroid(embeddings: list[np.ndarray]) -> np.ndarray:
+    """Geodesic SVD-based centroid: more accurate for high-variance sessions.
+
+    Extracts the dominant singular vector of the embedding matrix via SVD.
+    This is the direction that best aligns with all session embeddings on the
+    unit hypersphere, avoiding the magnitude-shrinkage problem of arithmetic
+    mean.  Use when _compute_session_centroid() emits the angular-spread warning
+    regularly.
+
+    Math: For matrix M (n_embeddings × 512), SVD gives M = U Σ Vᵀ.
+    The first row of Vᵀ (vh[0]) is the principal direction in embedding space.
+    Sign-flip ensures it points toward the same hemisphere as embeddings[0].
+    """
+    matrix = np.vstack([np.asarray(e, dtype=np.float32) for e in embeddings])
+    _, _, vh = np.linalg.svd(matrix, full_matrices=False)
+    principal = vh[0].astype(np.float32)
+    # Ensure consistent hemisphere (flip if pointing away from first embedding)
+    if float(np.dot(principal, matrix[0])) < 0:
+        principal = -principal
+    return principal
 
 
 # ──────────────────────────────────────────────────────────────────────────────

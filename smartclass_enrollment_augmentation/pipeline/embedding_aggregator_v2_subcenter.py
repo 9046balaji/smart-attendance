@@ -39,7 +39,7 @@ except (ImportError, RuntimeError):
     _FAISS_AVAILABLE = False
 
 try:
-    from sklearn.cluster import KMeans
+    from sklearn.cluster import KMeans  # noqa: F401 — kept for backwards compat; no longer used in _apply_spherical_kmeans (pure-numpy spherical implementation)
 
     _SKLEARN_AVAILABLE = True
 except ImportError:
@@ -164,10 +164,16 @@ class SubCenterEmbeddingAggregator:
     def _apply_spherical_kmeans(
         self, embeddings: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
-        """
-        Apply Spherical K-Means clustering to embeddings.
+        """Apply **True** Spherical K-Means clustering to embeddings.
 
-        Uses geodesic distance on the unit sphere: dist = arccos(u·v).
+        Assigns clusters by maximum cosine similarity (dot product on unit
+        vectors) and updates centroids as normalized means — both steps stay
+        on the unit hypersphere throughout iteration.  This matches what
+        ``eap_config.yaml`` (``kmeans_algorithm: "spherical"``) promises.
+
+        The old implementation used sklearn's Euclidean Lloyd K-Means and only
+        normalized centroids *after* convergence, which distorts angular
+        relationships for embeddings with high pose variance.
 
         Args:
             embeddings: Shape (N, 512) array of L2-normalized embeddings.
@@ -191,35 +197,63 @@ class SubCenterEmbeddingAggregator:
                 n_samples,
                 self.k,
             )
-            # Pad to K with repeated centroid
             centroid = embeddings.mean(axis=0)
-            centroid = centroid / np.linalg.norm(centroid)
+            norm = np.linalg.norm(centroid)
+            centroid = centroid / norm if norm > 1e-10 else centroid
             sub_centers = np.vstack(
                 [embeddings, np.tile(centroid, (self.k - n_samples, 1))]
             )
             cluster_labels = np.arange(n_samples)
             return sub_centers, cluster_labels
 
-        # Standard K-Means on normalized embeddings
-        kmeans = KMeans(
-            n_clusters=self.k,
-            max_iter=self.kmeans_max_iter,
-            random_state=self.kmeans_random_state,
-            n_init=10,
-            algorithm="lloyd",  # Full K-Means, not mini-batch
-        )
-        cluster_labels = kmeans.fit_predict(embeddings)
-        sub_centers = kmeans.cluster_centers_
+        # ── True Spherical K-Means ──────────────────────────────────────────
+        # Initialize centroids from random sample (reproducible via random_state)
+        rng = np.random.RandomState(self.kmeans_random_state)
+        init_indices = rng.choice(n_samples, self.k, replace=False)
+        centroids = embeddings[init_indices].copy()  # (K, D), already normalized
 
-        # L2-normalize each sub-center
-        for i in range(self.k):
-            norm = np.linalg.norm(sub_centers[i])
-            if norm > 1e-10:
-                sub_centers[i] = sub_centers[i] / norm
-            else:
-                logger.warning("Sub-center %d has near-zero norm after K-Means", i)
+        labels = np.zeros(n_samples, dtype=np.int32)
 
-        return sub_centers, cluster_labels
+        for iteration in range(self.kmeans_max_iter):
+            # Assignment step: assign each embedding to the nearest centroid
+            # by maximum cosine similarity (dot product on unit sphere)
+            similarities = np.dot(embeddings, centroids.T)  # (N, K)
+            new_labels = np.argmax(similarities, axis=1).astype(np.int32)
+
+            # Check for convergence
+            if iteration > 0 and np.array_equal(labels, new_labels):
+                logger.debug(
+                    "Spherical K-Means converged at iteration %d", iteration
+                )
+                break
+            labels = new_labels
+
+            # Update step: compute mean of assigned embeddings, normalize back
+            # onto the unit sphere
+            for cluster_idx in range(self.k):
+                mask = labels == cluster_idx
+                if np.any(mask):
+                    cluster_mean = embeddings[mask].mean(axis=0)
+                    norm = np.linalg.norm(cluster_mean)
+                    if norm > 1e-10:
+                        centroids[cluster_idx] = cluster_mean / norm
+                    else:
+                        # Empty or near-zero mean: reinitialize from random point
+                        centroids[cluster_idx] = embeddings[rng.choice(n_samples)]
+                        logger.warning(
+                            "Spherical K-Means: cluster %d collapsed "
+                            "(near-zero mean); reinitializing centroid", cluster_idx
+                        )
+                else:
+                    # Empty cluster: reinitialize from random point
+                    centroids[cluster_idx] = embeddings[rng.choice(n_samples)]
+                    logger.warning(
+                        "Spherical K-Means: cluster %d is empty; "
+                        "reinitializing centroid", cluster_idx
+                    )
+
+        sub_centers = centroids  # Already L2-normalized after each update step
+        return sub_centers, labels
 
     def add_student(
         self,
