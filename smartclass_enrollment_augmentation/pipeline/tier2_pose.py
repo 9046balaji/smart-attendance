@@ -184,7 +184,14 @@ class Tier2PoseSynthesizer:
 
         Returns:
             List of (variant_name, augmented_image) tuples.
-            Typically 13-15 variants depending on MediaPipe availability.
+            Typically 16-18 variants depending on MediaPipe availability:
+            - Pose (4):       yaw_left_soft, yaw_right_soft, yaw_left_hard, yaw_right_hard
+            - Roll (2):       roll_left, roll_right
+            - Distance (2):   distance_far, distance_close
+            - Illumination (3): illum_side_left, illum_side_right, illum_top
+            - SQI lighting (3): sqi_mild, sqi_medium, sqi_strong  [new]
+            - Occlusion (3):  occlude_top, occlude_left, occlude_bottom
+            - Glasses (1+):   glasses_overlay
 
         Raises:
             ValueError: If input shape is invalid.
@@ -212,8 +219,11 @@ class Tier2PoseSynthesizer:
         # --- Distance simulation variants ---
         variants.extend(self._distance_variants(face))
 
-        # --- Illumination gradient variants ---
+        # --- Illumination gradient variants (2D directional masks) ---
         variants.extend(self._illumination_variants(face))
+
+        # --- SQI lighting-invariant variants (divide out ambient light field) ---
+        variants.extend(self._sqi_variants(face))
 
         # --- Occlusion mask variants ---
         variants.extend(self._occlusion_variants(face))
@@ -499,6 +509,71 @@ class Tier2PoseSynthesizer:
         """
         result = img.astype(np.float32) * mask[:, :, np.newaxis]
         return np.clip(result, 0, 255).astype(np.uint8)
+
+    def _sqi_variants(self, face: np.ndarray) -> list[tuple[str, np.ndarray]]:
+        """Generate Self-Quotient Image (SQI) lighting-normalized variants.
+
+        SQI removes slowly-varying ambient illumination by dividing the image
+        by a smoothed (low-pass filtered) version of itself:
+
+            Q(x, y) = I(x, y) / (GaussianBlur(I(x, y)) + ε)
+
+        Because both numerator and denominator are scaled equally by regional
+        ambient light, the division cancels out uneven illumination while
+        preserving the sharp structural facial features the embedding model
+        relies on.  This is a cheap, zero-dependency complement to the
+        2D gradient masks that already exist in _illumination_variants.
+
+        Three variants are generated with increasing kernel sizes:
+        - sqi_mild   (σ=5):  subtle normalization for moderate lighting
+        - sqi_medium (σ=15): moderate normalization for classroom shadows
+        - sqi_strong (σ=31): aggressive normalization for harsh glare/backlight
+
+        The result is renormalized to [0, 255] uint8 and clipped to stay within
+        the same dynamic range as the original ArcFace-normalized crops.
+
+        Args:
+            face: Aligned 112x112 BGR face (uint8).
+
+        Returns:
+            Up to 3 SQI-normalized variants.
+        """
+        variants = []
+        face_gray = cv2.cvtColor(face, cv2.COLOR_BGR2GRAY).astype(np.float32)
+
+        sqi_configs = [
+            ("sqi_mild", 5),
+            ("sqi_medium", 15),
+            ("sqi_strong", 31),
+        ]
+
+        for name, kernel_size in sqi_configs:
+            # Smooth the image to estimate the low-frequency illumination field
+            # Must use odd kernel sizes; cv2.GaussianBlur handles this automatically
+            illumination_estimate = cv2.GaussianBlur(
+                face_gray,
+                (kernel_size, kernel_size),
+                sigmaX=0,  # Computed from kernel size
+            ).astype(np.float32)
+
+            # Quotient image: divide out the illumination envelope
+            # Small ε prevents division by zero in very dark regions
+            quotient = face_gray / (illumination_estimate + 1e-5)
+
+            # Renormalize to [0, 255] float range (quotient values are ~[0, 2])
+            q_min, q_max = quotient.min(), quotient.max()
+            if q_max - q_min > 1e-6:
+                quotient_norm = (quotient - q_min) / (q_max - q_min) * 255.0
+            else:
+                quotient_norm = np.zeros_like(quotient)
+
+            quotient_uint8 = np.clip(quotient_norm, 0, 255).astype(np.uint8)
+
+            # Convert back to BGR (3-channel) to match pipeline's expected format
+            sqi_bgr = cv2.cvtColor(quotient_uint8, cv2.COLOR_GRAY2BGR)
+            variants.append((name, sqi_bgr))
+
+        return variants
 
     # =========================================================================
     # OCCLUSION MASKS
