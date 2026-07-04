@@ -36,6 +36,23 @@ import site
 import sys
 import tempfile
 
+# ---------------------------------------------------------------------------
+# [THREAD ISOLATION] P0-fix: restrict ONNX Runtime, OpenCV, and NumPy/BLAS to
+# single-threaded mode BEFORE any heavy library is imported.  On multi-core
+# edge hosts these runtimes each spawn their own OpenMP thread pools and
+# compete for cores under concurrent chunk processing, causing erratic perf.
+# Using setdefault so callers can still override from the shell environment.
+# Must remain above ALL cv2 / onnxruntime / numpy-heavy imports.
+# ---------------------------------------------------------------------------
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+
+import cv2  # noqa: E402 — imported here so setNumThreads runs before any cv2 work
+cv2.setNumThreads(1)  # Restrict OpenCV to a single thread; chunk-level parallelism is handled above
+
 # [WORKAROUND] Fix ONNX Runtime GPU on Windows by loading CUDA DLLs from PyTorch
 if os.name == "nt":
     try:
@@ -662,6 +679,15 @@ Examples:
                         failures.append(msg)
                         if not args.continue_on_error:
                             raise
+
+            # [DEADLOCK PREVENTION] Sort both lists by student_id before processing.
+            # Enforces a consistent lock-acquisition order for all DB operations.
+            # If the pipeline is ever parallelized (threads/processes), all workers
+            # will request row locks in the same global order, eliminating the
+            # circular-wait condition that causes deadlocks.
+            # Cost: O(N log N) sort — negligible vs. I/O and model inference time.
+            enroll_rows.sort(key=lambda r: r.get("student_id", ""))
+            update_rows.sort(key=lambda t: t[0].get("student_id", ""))
 
             if enroll_rows:
                 temp_fields = [

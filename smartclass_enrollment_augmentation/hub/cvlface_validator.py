@@ -87,7 +87,7 @@ class CVLFaceValidator:
     def __init__(
         self,
         model_cache_dir: str = "./models/cvlface/",
-        threshold: float = 0.25,
+        threshold: float = 0.25,  # Class default — DEPLOYED value is 0.40 (set via cvlface.threshold in eap_config.yaml)
         device: str = "auto",
     ) -> None:
         self._threshold = threshold

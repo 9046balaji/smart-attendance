@@ -56,10 +56,11 @@ logging:
 # CVLFace secondary validator configuration (P1-1: promoted to required)
 cvlface:
   model_cache_dir: "./models/cvlface_adaface_vit_base_kprpe_webface12m/"
-  threshold: 0.40  # Raised to match primary validator FAR calibration
-  required: false   # P1-1: CVLFace is now REQUIRED for enrollment
+  threshold: 0.40  # Deployed threshold (class default 0.25 is NOT the active value — see eap_config.yaml)
+  required: true    # P1-1: CVLFace REQUIRED — dual-model gate is now enforced
                     # AdaFace IR-18 alone has blind spots on multi-angle faces (report §5 Flaw 3)
-                    # Set to false only for local testing without torch/transformers
+                    # The soft-recovery path (_retry_mode=True in preprocessor) relies on this gate
+                    # To disable for local testing: set to false AND ensure torch+transformers are installed
 
 # --------------------------------------------------------------------------
 # Restoration — optional face quality enhancement for FLAG-status sources

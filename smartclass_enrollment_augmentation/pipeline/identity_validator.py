@@ -379,7 +379,12 @@ class IdentityValidator:
         Args:
             recognizer_model_path: Path to recognizer .onnx file.
             threshold: Minimum cosine similarity for identity preservation.
-                       Default 0.35 per empirical calibration.
+                       Class default is 0.35 (empirical calibration baseline).
+                       NOTE: The DEPLOYED value is overridden by
+                       ``pipeline.identity_check_threshold`` in eap_config.yaml
+                       (currently 0.48 — FAR=10^-5 calibrated).
+                       Do NOT cite 0.35 as "the threshold" — always check the
+                       active config value.
             use_gpu: Whether to use CUDA execution provider.
             backend_name: Embedding backend to use. Default "mobilefacenet".
                           Future: "adaface", "magface".
