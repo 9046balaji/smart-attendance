@@ -120,8 +120,7 @@ def _encrypt_faiss_artifacts_if_configured() -> None:
     """
     Encrypt FAISS artifacts when FAISS_MASTER_KEY is configured.
 
-    Keeps plaintext artifacts for backward compatibility; edge can migrate to .enc paths
-    and RAM-only decryption without breaking older nodes.
+    Deletes plaintext artifacts after encryption to prevent data leaks.
     """
     key = _get_faiss_master_key_bytes()
     if key is None:
@@ -131,12 +130,14 @@ def _encrypt_faiss_artifacts_if_configured() -> None:
         encrypt_file(
             str(FAISS_INDEX_PATH), str(FAISS_INDEX_PATH.with_suffix(".enc")), key
         )
+        FAISS_INDEX_PATH.unlink(missing_ok=True)
     if STUDENT_MAP_PATH.exists():
         encrypt_file(
             str(STUDENT_MAP_PATH), str(STUDENT_MAP_PATH.with_suffix(".enc")), key
         )
+        STUDENT_MAP_PATH.unlink(missing_ok=True)
 
-    logger.info("Encrypted FAISS artifacts generated (.enc).")
+    logger.info("Encrypted FAISS artifacts generated (.enc) and plaintext deleted.")
 
 
 # ═════════════════════════════════════════════════════════════════════════════
