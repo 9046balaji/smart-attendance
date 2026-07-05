@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,8 +11,12 @@ from app.core.security import (
     decode_token,
     is_token_blacklisted,
     oauth2_scheme,
+    verify_password,
+    hash_password,
 )
 from app.core.database import get_db
+from app.core.rate_limiter import limiter
+from app.core.config import settings
 
 router = APIRouter(tags=["Student Portal"])
 
@@ -34,12 +38,12 @@ async def extension_stub_auth_token():
 
 class StudentLoginIn(BaseModel):
     student_id: str
-    dob: str  # YYYY-MM-DD
+    password: str
 
 
 class StudentPasswordChangeIn(BaseModel):
-    current_password: str  # Student DOB in YYYY-MM-DD
-    new_password: str  # New DOB in YYYY-MM-DD
+    current_password: str
+    new_password: str
 
 
 def _normalize_date(value: str) -> date:
@@ -76,7 +80,7 @@ async def get_current_student(
     result = await db.execute(
         text(
             """
-            SELECT id, name, department, year, section, dob, is_active
+            SELECT id, name, department, year, section, dob, is_active, password_hash
             FROM students
             WHERE id = :sid
             """
@@ -91,13 +95,12 @@ async def get_current_student(
 
 
 @router.post("/api/v1/student/login")
-async def student_login(body: StudentLoginIn, db: AsyncSession = Depends(get_db)):
-    dob_iso = _normalize_date(body.dob)
-
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
+async def student_login(request: Request, body: StudentLoginIn, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         text(
             """
-            SELECT id, name, department, is_active, dob
+            SELECT id, name, department, is_active, password_hash
             FROM students
             WHERE id = :sid
               AND is_active = TRUE
@@ -108,11 +111,10 @@ async def student_login(body: StudentLoginIn, db: AsyncSession = Depends(get_db)
     student = result.mappings().first()
 
     if not student:
-        raise HTTPException(status_code=401, detail="Invalid student ID or DOB")
+        raise HTTPException(status_code=401, detail="Invalid student ID or password")
 
-    student_dob = student["dob"]
-    if not student_dob or student_dob.isoformat() != dob_iso.isoformat():
-        raise HTTPException(status_code=401, detail="Invalid student ID or DOB")
+    if not student["password_hash"] or not verify_password(body.password, student["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid student ID or password")
 
     token_data = {
         "sub": f"student:{student['id']}",
@@ -258,16 +260,14 @@ async def student_change_password(
     current_student=Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
 ):
-    current_dob = _normalize_date(body.current_password)
-    new_dob = _normalize_date(body.new_password)
-
-    stored_dob = current_student["dob"]
-    if not stored_dob or stored_dob.isoformat() != current_dob.isoformat():
+    if not current_student["password_hash"] or not verify_password(body.current_password, current_student["password_hash"]):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
 
+    new_hash = hash_password(body.new_password)
+
     await db.execute(
-        text("UPDATE students SET dob = :new_dob WHERE id = :sid"),
-        {"new_dob": new_dob, "sid": current_student["id"]},
+        text("UPDATE students SET password_hash = :new_hash WHERE id = :sid"),
+        {"new_hash": new_hash, "sid": current_student["id"]},
     )
     await db.commit()
 
