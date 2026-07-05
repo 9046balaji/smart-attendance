@@ -210,7 +210,8 @@ class EnsembleFaceSystem:
 
     def _build_dual_faiss(self, variants_dir: str, max_variants=50):
         variants_root = Path(variants_dir)
-        ada_embs, mfn_embs, arcface_embs, sids = [], [], [], []
+        ada_embs, mfn_embs, arcface_embs = [], [], []
+        ada_sids, mfn_sids, arcface_sids = [], [], []
         self.variants_dir = variants_dir
 
         if not variants_root.exists():
@@ -239,41 +240,47 @@ class EnsembleFaceSystem:
                     e = self._embed_ada(img)
                     if validate_embedding(e):
                         ada_embs.append(e)
+                        ada_sids.append(sid)
                 if self.mfn is not None:
                     e = self.mfn.get_embedding(img.astype(np.float32))
                     if validate_embedding(e):
                         mfn_embs.append(e)
+                        mfn_sids.append(sid)
                 if self.arcface is not None:
                     e = self.arcface.get_embedding(img.astype(np.float32))
                     if validate_embedding(e):
                         arcface_embs.append(e)
-                sids.append(sid)
+                        arcface_sids.append(sid)
 
         indices = {}
-        self.total_enrolled = len(sids)
+        student_ids_dict = {}
+        self.total_enrolled = max(len(ada_sids), len(mfn_sids), len(arcface_sids))
         if ada_embs:
             a = np.vstack(ada_embs).astype(np.float32)
             faiss.normalize_L2(a)
             idx = faiss.IndexFlatIP(512)
             idx.add(a)
             indices["adaface"] = idx
+            student_ids_dict["adaface"] = ada_sids
         if mfn_embs:
             a = np.vstack(mfn_embs).astype(np.float32)
             faiss.normalize_L2(a)
             idx = faiss.IndexFlatIP(512)
             idx.add(a)
             indices["mobilefacenet"] = idx
+            student_ids_dict["mobilefacenet"] = mfn_sids
         if arcface_embs:
             a = np.vstack(arcface_embs).astype(np.float32)
             faiss.normalize_L2(a)
             idx = faiss.IndexFlatIP(512)
             idx.add(a)
             indices["arcface"] = idx
+            student_ids_dict["arcface"] = arcface_sids
 
         logger.info(
             f"Built Triple FAISS: {', '.join(f'{k}={v.ntotal}' for k, v in indices.items())}"
         )
-        return indices, sids
+        return indices, student_ids_dict
 
     def _embed_tta(self, crop: np.ndarray, has_kps=False, kps_arr=None):
         """TTA: original + horizontal flip."""
@@ -309,7 +316,7 @@ class EnsembleFaceSystem:
 
         return results
 
-    def _search_index(self, index, emb, top_k=3):
+    def _search_index(self, index, emb, sids_list, top_k=3):
         q = emb.reshape(1, -1).astype(np.float32)
         faiss.normalize_L2(q)
         k = min(100, index.ntotal)
@@ -321,9 +328,9 @@ class EnsembleFaceSystem:
         for r in range(k):
             i = int(I[0][r])
             s = float(D[0][r])
-            if i < 0 or i >= len(self.student_ids):
+            if i < 0 or i >= len(sids_list):
                 continue
-            sid = self.student_ids[i]
+            sid = sids_list[i]
             if sid not in seen:
                 seen[sid] = s
             if len(seen) >= top_k:
@@ -379,7 +386,7 @@ class EnsembleFaceSystem:
                 if model_name not in embs:
                     continue
                 matches = self._search_index(
-                    self.indices[model_name], embs[model_name], top_k=top_k * 2
+                    self.indices[model_name], embs[model_name], self.student_ids[model_name], top_k=top_k * 2
                 )
                 for sid, sim in matches.items():
                     if sid not in all_matches or sim > all_matches[sid]:
