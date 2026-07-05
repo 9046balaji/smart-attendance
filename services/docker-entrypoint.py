@@ -8,7 +8,7 @@ def main():
     if worker_mode:
         print("Starting in WORKER mode (redis_consumer)...", flush=True)
         # Note: assuming python is in PATH or we use the current executable
-        os.execv(sys.executable, [sys.executable, "-m", "app.redis_consumer"])
+        os.execv(sys.executable, [sys.executable, "-m", "app.workers.redis_consumer"])
     else:
         print("Starting in API mode (FastAPI)...", flush=True)
         print("Running database migrations...", flush=True)
