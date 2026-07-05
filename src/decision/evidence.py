@@ -13,7 +13,9 @@ class IdentityEvidenceEngine:
     preventing frame-first decision failures on blurry or distant faces.
     """
 
-    def __init__(self, max_evidence_age=5.0, cleanup_interval=10.0):
+    def __init__(self, base_threshold: float = 0.65, max_evidence_age=5.0, cleanup_interval=10.0):
+        self.base_threshold = base_threshold
+        self.floor = base_threshold - 0.13
         self.max_evidence_age = max_evidence_age
         self.cleanup_interval = cleanup_interval
         # Mapping: student_id -> list of evidence dicts
@@ -96,18 +98,25 @@ class IdentityEvidenceEngine:
             avg_score = sum(scores) / count
             track_ids = {int(e["track_id"]) for e in valid_evidence if "track_id" in e}
 
+            # SA_03 Item 1 Fix: Minimum distinct high-similarity frames
+            high_sim_frames = sum(1 for s in scores if s > 0.4)
+
             # Adaptive Threshold Matrix
             # Floor is 0.52 — never go below the primary recognizer threshold.
             # Rewards multi-frame confirmation without creating a bypass
             # for faces that consistently score below the single-frame accept_threshold (0.65).
             if count == 1:
-                threshold = 0.65  # same as single-frame accept_threshold
+                threshold = self.base_threshold
             elif count <= 3:
-                threshold = 0.58
+                threshold = self.base_threshold - 0.07
             elif count <= 6:
-                threshold = 0.54
+                threshold = self.base_threshold - 0.11
             else:
-                threshold = 0.52  # maximum relaxation for high-evidence scenarios
+                # Require at least 3 high-similarity frames before allowing maximum relaxation
+                if high_sim_frames >= 3:
+                    threshold = self.floor
+                else:
+                    threshold = self.base_threshold - 0.11
 
             if avg_score >= threshold:
                 accepted.append((student_id, avg_score, count, track_ids))

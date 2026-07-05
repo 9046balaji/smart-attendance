@@ -198,7 +198,7 @@ class CameraPipeline:
 
         self._tracker = ByteTracker()
         self._identity_engine = IdentityEvidenceEngine(
-            max_evidence_age=5.0, cleanup_interval=5.0
+            base_threshold=self._accept_threshold, max_evidence_age=5.0, cleanup_interval=5.0
         )
         self._frame_num = 0
         self._last_sent = attendance_last_sent
