@@ -17,6 +17,7 @@ from app.core.security import (
     require_role,
     verify_password,
     write_audit_log,
+    is_token_blacklisted,
 )
 from app.core.config import settings
 from app.core.database import get_db
@@ -52,16 +53,16 @@ async def login(
         {"u": form.username},
     )
     user = result.mappings().first()
-    if (
-        not user
-        or not user["is_active"]
-        or not verify_password(form.password, user["hashed_pwd"])
-    ):
-        if user:
-            await write_audit_log(
-                db, user["id"], "login_failed", "auth", request=request
-            )
-            await db.commit()
+    if not user:
+        # Dummy verification to prevent timing side-channel attacks
+        hash_password(form.password)
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+        
+    if not user["is_active"] or not verify_password(form.password, user["hashed_pwd"]):
+        await write_audit_log(
+            db, user["id"], "login_failed", "auth", request=request
+        )
+        await db.commit()
         raise HTTPException(status_code=401, detail="Invalid username or password")
 
     token_data = {
@@ -84,6 +85,9 @@ async def refresh_token(body: TokenRefresh, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
     old_refresh_jti = payload.get("jti")
+    if old_refresh_jti and await is_token_blacklisted(old_refresh_jti):
+        raise HTTPException(status_code=401, detail="Refresh token revoked")
+        
     if old_refresh_jti:
         await blacklist_token(old_refresh_jti, get_jti_remaining_ttl(payload))
 
