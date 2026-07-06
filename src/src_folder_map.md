@@ -44,15 +44,15 @@
   * `_estimate_norm(src: np.ndarray, dst: np.ndarray) -> np.ndarray`: Least-squares similarity transform estimator with condition number checks to prevent singular matrix solves.
 
 ### 📍 `src/vision/detector.py`
-* **Functionality:** High-performance SCRFD (Sample-Driven Face Detector) face detector implemented in pure ONNX Runtime. Pre-computes multi-stride feature map anchor centers (strides 8, 16, 32), decodes bounding box distance offsets and 5 facial keypoints, and applies Non-Maximum Suppression (NMS).
+* **Functionality:** High-performance SCRFD (Sample-Driven Face Detector) face detector implemented in pure ONNX Runtime. Pre-computes multi-stride feature map anchor centers (strides 8, 16, 32), decodes bounding box distance offsets and 5 facial keypoints, and applies Non-Maximum Suppression (NMS). Includes startup dummy inference warm-up pass and vectorized keypoint decoding.
 * **Key Dependencies:** `onnxruntime`, `cv2`, `numpy`, `dataclasses`, `logging`
 * **Classes / Functions:**
   * `DetectedFace`: Dataclass storing bounding box (`[x1, y1, x2, y2]`), confidence score, and 5 facial keypoints.
-  * `SCRFDDetector`: ONNX Runtime session wrapper supporting INT8 quantized SCRFD models (e.g. SCRFD-2.5GF / SCRFD-500M) for RPi5/edge execution.
-  * `detect(image, conf_threshold=0.45, nms_threshold=0.4) -> list[DetectedFace]`: Resizes input image, runs inference, decodes anchor offsets, and filters overlapping detections via NMS.
+  * `SCRFDDetector`: ONNX Runtime session wrapper supporting INT8 quantized SCRFD models (e.g. SCRFD-2.5GF / SCRFD-500M) with automatic startup session warm-up.
+  * `detect(image, conf_threshold=0.45, nms_threshold=0.4) -> list[DetectedFace]`: Resizes input image, runs inference, decodes anchor offsets via vectorized computations, and filters overlapping detections via NMS.
 
 ### 📍 `src/vision/enhancement.py`
-* **Functionality:** Surveillance-grade facial illumination normalization pipeline. Implements Retinex algorithms (Single-Scale Retinex, Multi-Scale Retinex, MSRCR with Color Restoration), Gray World White Balance, Adaptive CLAHE in LAB color space, and Unsharp Masking (USM) to recover facial features under dark, backlit, or severe shadow conditions.
+* **Functionality:** Surveillance-grade facial illumination normalization pipeline. Implements Retinex algorithms (Single-Scale Retinex, Multi-Scale Retinex, MSRCR with Color Restoration), Gray World White Balance, and Unsharp Masking (USM) to recover facial features under dark, backlit, or severe shadow conditions. Cleaned up to avoid duplicate CLAHE operations.
 * **Key Dependencies:** `cv2`, `numpy`
 * **Functions:**
   * `single_scale_retinex(img, sigma) -> np.ndarray`: Computes SSR in logarithmic domain.
@@ -61,7 +61,7 @@
   * `simplest_color_balance(img, low_clip, high_clip) -> np.ndarray`: Normalizes Retinex pixel intensities to valid 0–255 range.
   * `gray_world_white_balance(img) -> np.ndarray`: Normalizes color temperature.
   * `unsharp_mask(img, sigma, strength) -> np.ndarray`: Identity-preserving sharpening filter.
-  * `enhance_face(crop: np.ndarray) -> np.ndarray`: Complete 5-stage sequential restoration chain (White Balance → Retinex → CLAHE → Denoise → USM).
+  * `enhance_face(crop: np.ndarray) -> np.ndarray`: Complete 4-stage sequential restoration chain (White Balance → Retinex → Denoise → USM).
 
 ### 📍 `src/vision/faiss_search.py`
 * **Functionality:** Thread-safe FAISS vector similarity search engine over 512-dimensional L2-normalized face embeddings. Loads encrypted index artifacts (`faiss_index.bin` + `student_map.json`) in memory via AES-256-GCM decryption keys. Supports single-candidate queries and Top-K batch candidate searches with threshold-based confidence calculation.
@@ -72,11 +72,11 @@
   * `FAISSIndex`: Main thread-safe index wrapper with `search()`, `search_top_k()`, `update()`, and in-memory key decryption helpers.
 
 ### 📍 `src/vision/liveness.py`
-* **Functionality:** Temporal motion-based anti-spoofing module. Evaluates bounding box center variance and area scaling across consecutive track frames to detect micro-movements (breathing, natural head motion) and reject 2D print photos or static screen replay attacks without heavy CNN inference.
+* **Functionality:** Temporal motion-based anti-spoofing module. Evaluates bounding box center variance and area scaling variance (`var_area` < `max_rigid_variance`) across consecutive track frames to detect micro-movements (breathing, natural head motion) and reject static spoofing (tripod iPads/prints) or rigid hand-held paper/screen replay attacks.
 * **Key Dependencies:** `numpy`, `dataclasses`, `logging`
 * **Classes / Functions:**
   * `LivenessResult`: Dataclass returning `is_live` boolean, confidence score, and diagnostic status string.
-  * `TemporalLivenessChecker`: Evaluates track history bounding box variance over `min_frames` (default 5); rejects zero-variance static spoofs.
+  * `TemporalLivenessChecker`: Evaluates track history bounding box variance over `min_frames` (default 5); rejects zero-variance static spoofs and rigid motion spoofs.
 
 ### 📍 `src/vision/quality.py`
 * **Functionality:** Composite face quality assessment scorer. Computes a normalized quality score `[0, 1]` based on Laplacian blur variance, face pixel resolution, pose symmetry (eye level + nose position), and HSV lighting exposure. Used to reject unsuitable face crops before embedding extraction.
@@ -95,10 +95,10 @@
 * **Functions:** None
 
 ### 📍 `src/recognition/recognizer.py`
-* **Functionality:** MobileFaceNet and InsightFace face recognition backbone wrapper built on ONNX Runtime. Converts aligned 112×112 BGR face crops into 512-dimensional L2-normalized feature embeddings. Supports batch inference for enrollment augmentation pipelines.
+* **Functionality:** MobileFaceNet and InsightFace face recognition backbone wrapper built on ONNX Runtime. Converts aligned 112×112 BGR face crops into 512-dimensional L2-normalized feature embeddings. Supports batch inference with automatic startup session warm-up.
 * **Key Dependencies:** `onnxruntime`, `numpy`, `logging`
 * **Classes / Functions:**
-  * `InsightFaceRecognizer`: Base class loading ONNX models (e.g. `w600k_mbf.onnx`), configuring session execution providers, and extracting embeddings.
+  * `InsightFaceRecognizer`: Base class loading ONNX models (e.g. `w600k_mbf.onnx`), configuring session execution providers, performing session warm-up, and extracting embeddings.
   * `get_embedding(aligned_face, normalize=True) -> np.ndarray`: Preprocesses crop and executes ONNX session to return unit-normalized 512-D float32 vector.
   * `get_embeddings_batch(aligned_faces) -> np.ndarray`: Batch embedding inference.
 
@@ -134,8 +134,8 @@
   * `MultiCameraCapture`: Orchestrator starting and stopping multiple camera threads.
 
 ### 📍 `src/tracking/tracker.py`
-* **Functionality:** ByteTrack multi-object tracking implementation using Kalman filtering and Hungarian linear assignment algorithm. Tracks face bounding boxes across consecutive frames, maintaining identity persistence, track age, candidate recognition votes, quality history, and frame skipping ("track coasting").
+* **Functionality:** ByteTrack multi-object tracking implementation using Kalman filtering and Hungarian linear assignment algorithm. Tracks face bounding boxes across consecutive frames, maintaining identity persistence, track age, candidate recognition votes, quality history, and frame skipping ("track coasting"). Includes robust NaN/negative area drift protection during Kalman predict steps.
 * **Key Dependencies:** `numpy`, `scipy.optimize.linear_sum_assignment`, `src.vision.detector.DetectedFace`, `dataclasses`
 * **Classes / Functions:**
-  * `Track`: Dataclass storing track state (`tentative`, `confirmed`, `lost`), bounding box, keypoints, associated student identity, recognition status, and temporal vote history.
+  * `Track`: Dataclass storing track state (`tentative`, `confirmed`, `lost`), bounding box, keypoints, associated student identity, recognition status, and temporal vote history. Includes Kalman state and covariance matrices with negative-value guards.
   * `ByteTracker`: Multi-object tracker maintaining active tracks, predicting Kalman states, matching high-confidence and low-confidence detections via IoU matrices, and updating track identities.

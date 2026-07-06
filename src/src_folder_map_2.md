@@ -59,10 +59,10 @@
 * **Functions:** None
 
 ### 📍 `src/decision/evidence.py`
-* **Functionality:** Global identity evidence fusion engine (`IdentityEvidenceEngine`). Aggregates Top-K FAISS similarity scores and candidate votes across multiple tracks and video frames over time, preventing single-frame decision failures on blurry, distant, or backlit faces. Uses face size quality weighting.
+* **Functionality:** Global identity evidence fusion engine (`IdentityEvidenceEngine`). Aggregates Top-K FAISS similarity scores and candidate votes across multiple tracks and video frames over time, preventing single-frame decision failures on blurry, distant, or backlit faces. Uses face size quality weighting and a memory-bounded pool cap (500 student IDs) with LRU eviction.
 * **Key Dependencies:** `time`, `collections.defaultdict`, `logging`
 * **Classes / Functions:**
-  * `IdentityEvidenceEngine`: Maintains a rolling identity evidence pool; applies face-size weightings (`>=100px`: 1.0, `>=60px`: 0.8, `<60px`: 0.5); computes aggregated similarity scores; prunes stale evidence.
+  * `IdentityEvidenceEngine`: Maintains a rolling identity evidence pool; applies face-size weightings (`>=100px`: 1.0, `>=60px`: 0.8, `<60px`: 0.5); computes aggregated similarity scores; prunes stale evidence; evicts oldest entries if pool size exceeds `MAX_POOL_SIZE`.
 
 ### 📍 `services/app/src/decision/review_queue.py` -> `src/decision/review_queue.py`
 * **Functionality:** Borderline recognition candidate review queue (`ReviewQueue`). When a face recognition confidence score falls in the uncertain band (e.g. 0.40–0.55), appends candidate details to a persistent JSONL log (`data/review_queue.jsonl`) and saves JPEG face crops to disk for manual operator review or VLM verification.
