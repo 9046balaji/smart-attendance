@@ -48,6 +48,9 @@ class FAISSIndex:
         self._encryption_key = encryption_key
         self._index = None
         self._student_map = {}
+        # _student_id_list: positional list mapping FAISS vector index → student_id string.
+        # Required because FAISS search returns integer positions, not IDs.
+        self._student_id_list: list[str] = []
         self._removed_student_ids = set()
         self._lock = threading.Lock()
         self._erasure_log_path = self._get_erasure_log_path()
@@ -94,6 +97,10 @@ class FAISSIndex:
                     self._migrate_schema()
                 else:
                     self._student_map = {}
+
+                # Rebuild positional list from student_map after load/migration.
+                # Supports both flat dict (legacy) and v1 envelope formats.
+                self._rebuild_student_id_list()
 
                 if os.path.exists(self._erasure_log_path):
                     with open(self._erasure_log_path) as f:
@@ -154,17 +161,21 @@ class FAISSIndex:
         distances, indices = self._index.search(query_embedding.astype("float32"), k)
 
         results = []
-        for dist, idx in zip(distances[0], indices[0], strict=False):
-            if idx == -1:
+        for dist, pos in zip(distances[0], indices[0], strict=False):
+            if pos == -1:
                 continue
 
-            # FAISS returns squared L2 distance usually, or cosine similarity if normalized
-            # For Inner Product on normalized vectors, it's cosine similarity
+            # For IndexFlatIP on L2-normalised vectors, dist == cosine similarity.
             score = float(dist)
             if score < threshold:
                 continue
 
-            student_id = str(idx)  # Using index as ID or look up in map
+            # Resolve FAISS integer position → student_id string via positional list.
+            if pos < len(self._student_id_list):
+                student_id = self._student_id_list[pos]
+            else:
+                student_id = str(pos)  # Fallback for indices added before list existed
+
             if student_id in self._removed_student_ids:
                 continue
 
@@ -173,7 +184,7 @@ class FAISSIndex:
             results.append(
                 {
                     "student_id": student_id,
-                    "name": student_info["name"],
+                    "name": student_info.get("name", "Unknown"),
                     "score": score,
                     "matched": score >= threshold,
                 }
@@ -190,11 +201,14 @@ class FAISSIndex:
             if len(embedding.shape) == 1:
                 embedding = embedding.reshape(1, -1)
 
+            emb_f32 = embedding.astype("float32")
             # Normalize for cosine similarity
-            faiss.normalize_L2(embedding.astype("float32"))
+            faiss.normalize_L2(emb_f32)
 
-            self._index.add(embedding.astype("float32"))
+            self._index.add(emb_f32)
             self._student_map[student_id] = {"name": name}
+            # Append to positional list so search() can resolve FAISS index → student_id.
+            self._student_id_list.append(student_id)
             if student_id in self._removed_student_ids:
                 self._removed_student_ids.remove(student_id)
 
@@ -215,6 +229,24 @@ class FAISSIndex:
             "erased_count": len(self._removed_student_ids),
             "schema_version": SCHEMA_VERSION,
         }
+
+    def _rebuild_student_id_list(self):
+        """Reconstruct _student_id_list from _student_map after a load.
+
+        Supports two map formats:
+        - v1 envelope: {'schema_version': 1, 'students': [{'id': ...}, ...]}
+        - flat dict (legacy v0): {student_id: name, ...}
+        """
+        if isinstance(self._student_map, dict) and "students" in self._student_map:
+            # v1 envelope: students list is already ordered by FAISS position.
+            self._student_id_list = [
+                str(s.get("id", "")) for s in self._student_map["students"]
+            ]
+        elif isinstance(self._student_map, dict):
+            # v0 flat: key order corresponds to add order (Python 3.7+ dicts are ordered).
+            self._student_id_list = list(self._student_map.keys())
+        else:
+            self._student_id_list = []
 
     def _migrate_schema(self):
         """Migrate student map schema to current version."""
