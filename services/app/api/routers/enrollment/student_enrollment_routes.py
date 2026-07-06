@@ -48,10 +48,12 @@ async def import_students(
 
     fname = (file.filename or "").lower()
 
+    from fastapi.concurrency import run_in_threadpool
+
     if format == "xlsx" or fname.endswith(".xlsx"):
-        students, warnings = parse_student_xlsx(contents)
+        students, warnings = await run_in_threadpool(parse_student_xlsx, contents)
     elif format == "csv" or fname.endswith(".csv"):
-        students, warnings = parse_student_csv(contents)
+        students, warnings = await run_in_threadpool(parse_student_csv, contents)
     else:
         raise HTTPException(422, f"Unsupported format '{format}'. Use 'xlsx' or 'csv'.")
 

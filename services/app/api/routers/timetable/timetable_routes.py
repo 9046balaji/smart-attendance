@@ -52,7 +52,9 @@ async def import_timetable(
     if not file_bytes:
         raise HTTPException(422, "Uploaded file is empty")
 
-    slots, warnings = parse_timetable_xlsx(file_bytes, effective_from)
+    from fastapi.concurrency import run_in_threadpool
+
+    slots, warnings = await run_in_threadpool(parse_timetable_xlsx, file_bytes, effective_from)
 
     if not slots:
         raise HTTPException(

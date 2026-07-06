@@ -16,17 +16,13 @@ async def dashboard_stats(
     current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
     db: AsyncSession = Depends(get_db),
 ):
-    today_start = datetime.combine(date.today(), time.min)
-    tomorrow = datetime.combine(date.today() + timedelta(days=1), time.min)
-
     r1 = await db.execute(
         text(
             """
             SELECT COUNT(DISTINCT student_id) FROM attendance_events
-            WHERE created_at >= :t0 AND created_at < :t1
+            WHERE created_at >= CURRENT_DATE AND created_at < CURRENT_DATE + INTERVAL '1 day'
             """
-        ),
-        {"t0": today_start, "t1": tomorrow},
+        )
     )
     present_today = r1.scalar() or 0
 
@@ -34,10 +30,9 @@ async def dashboard_stats(
         text(
             """
             SELECT COUNT(*) FROM attendance_events
-            WHERE created_at >= :t0 AND created_at < :t1
+            WHERE created_at >= CURRENT_DATE AND created_at < CURRENT_DATE + INTERVAL '1 day'
             """
-        ),
-        {"t0": today_start, "t1": tomorrow},
+        )
     )
     events_today = r2.scalar() or 0
 
@@ -45,11 +40,10 @@ async def dashboard_stats(
         text(
             """
             SELECT COUNT(*) FROM sessions
-            WHERE started_at >= :t0 AND started_at < :t1
+            WHERE started_at >= CURRENT_DATE AND started_at < CURRENT_DATE + INTERVAL '1 day'
             AND ended_at IS NULL
             """
-        ),
-        {"t0": today_start, "t1": tomorrow},
+        )
     )
     active_sessions = r3.scalar() or 0
 

@@ -167,8 +167,7 @@ class EventSender:
 
     def _sign_payload(self, payload_dict: dict) -> str:
         """HMAC signature over canonical JSON with API-key hash as shared key material."""
-        # Issue #12: Use API key bytes directly for HMAC
-        key_material = self._api_key.encode("utf-8")
+        key_material = hashlib.sha256(self._api_key.encode("utf-8")).hexdigest().encode("utf-8")
         canonical = json.dumps(
             {
                 k: v

@@ -215,9 +215,23 @@ class EraseStudentTool(Tool):
             fi = FAISSIndex(index_path=index_path, auto_load=True)
             fi.remove_student(student_id)
             fi.save()  # Preserve original encryption state
+
+            # DPDP Act cascading purge — remove raw enrollment photos from disk
+            import glob
+            photos_purged = 0
+            for pattern in [f"data/enrollment_photos/{student_id}*", f"data/enrollment_photos/*/{student_id}*"]:
+                for file_p in glob.glob(pattern):
+                    try:
+                        if os.path.isfile(file_p):
+                            os.remove(file_p)
+                            photos_purged += 1
+                    except Exception:
+                        pass
+
             return (
                 f"DPDP ERASURE COMPLETED\nStudent: {student_id}\n"
-                f"Status: Blocked from searches\nNote: Full rebuild recommended for physical removal"
+                f"Status: Blocked from searches\nPhotos purged: {photos_purged}\n"
+                f"Note: Full rebuild recommended for physical vector removal"
             )
         except Exception as e:
             return f"ERROR: {type(e).__name__}: {e!s}"
