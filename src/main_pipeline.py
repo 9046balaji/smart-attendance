@@ -550,8 +550,12 @@ class CameraPipeline:
         Catches RTC battery failures that reset the clock to 1970 or 2000.
         """
         # Issue #11: dynamic year window instead of hardcoded 2025-2028
+        try:
+            ref_year = datetime.fromtimestamp(os.path.getmtime(__file__)).year
+        except Exception:
+            ref_year = 2026
         year = datetime.utcnow().year
-        return (year - 1) <= year <= (year + 3)
+        return (ref_year - 1) <= year <= (ref_year + 3)
 
     @staticmethod
     def _candidate_similarity(candidate) -> float:
