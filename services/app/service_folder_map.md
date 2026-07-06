@@ -110,11 +110,11 @@
 * **Functions:** None
 
 ### 📍 `services/app/workers/redis_consumer.py`
-* **Functionality:** Background worker running a Redis Stream consumer loop. Listens for edge attendance recognition events (`XREADGROUP`), verifies HMAC signatures and event hashes, deduplicates, and persists records into PostgreSQL.
-* **Key Dependencies:** `redis.asyncio`, `asyncio`, `hashlib`, `json`, `logging`, `sqlalchemy`
+* **Functionality:** Background worker running a Redis Stream consumer loop. Listens for edge attendance recognition events (`XREADGROUP`), verifies HMAC signatures and event hashes, deduplicates, resolves custom session IDs to UUIDs, inserts present attendance records, and persists events in PostgreSQL.
+* **Key Dependencies:** `redis.asyncio`, `asyncio`, `hashlib`, `json`, `logging`, `sqlalchemy`, `app.api.routers.attendance.webhook_routes`
 * **Functions:**
   * `_build_event_hash(evt: dict) -> str`: Computes deterministic SHA-256 hash for event deduplication.
-  * `_consume(pool: aioredis.Redis) -> None`: Streams events from Redis and commits them to PostgreSQL.
+  * `_consume(pool: aioredis.Redis) -> None`: Streams events from Redis, maps session IDs to UUIDs, registers edge keys, and commits present/event records to PostgreSQL.
   * `start_redis_consumer() -> None`: Starts the background streaming loop.
   * `stop_redis_consumer() -> None`: Signals the background worker to terminate.
 
@@ -123,21 +123,21 @@
 ## 📂 Core Business Services
 
 ### 📍 `services/app/services/attendance/calculator.py`
-* **Functionality:** R22 academic attendance calculation engine. Computes student session percentages adjusted for lateral-entry start dates, approved On-Duty (OD) sessions, and condonation records. Determines exam eligibility (Eligible, Conditional, Barred).
+* **Functionality:** R22 academic attendance calculation engine. Computes student session percentages adjusted for lateral-entry start dates, approved On-Duty (OD) sessions (evaluated via database `'od_present'` records), and condonation records. Determines exam eligibility (Eligible, Conditional, Barred).
 * **Key Dependencies:** `sqlalchemy`, `decimal`, `datetime`, `logging`
 * **Functions:**
   * `_pct(attended: int, total: int) -> Decimal`: Calculates percentage rounded to 2 decimal places using `ROUND_HALF_UP`.
-  * `get_student_subject_summary(...)`: Computes lecture/tutorial/practical attendance breakdown for a single student and subject.
+  * `get_student_subject_summary(...)`: Computes lecture/tutorial/practical attendance breakdown for a single student and subject (utilizes DB records directly for OD).
   * `get_student_full_summary(...)`: Aggregates semester-wide subject attendance for a student.
   * `get_section_summary(...)`: Summarizes section-level student attendance metrics.
   * `get_defaulter_list(...)`: Filters students falling below specific percentage thresholds (e.g. 75%).
   * `calculate_exam_eligibility(...)`: Determines exam eligibility status and session shortfall count.
 
 ### 📍 `services/app/services/attendance/summary.py`
-* **Functionality:** Provides functions for calculating section attendance summaries, computing automatic absent insertions on session conclusion, generating low-attendance alerts, and caching summary results in Redis.
+* **Functionality:** Provides functions for calculating section attendance summaries (supporting lateral-entry student filtering), computing automatic absent insertions on session conclusion, generating low-attendance alerts, and caching summary results in Redis.
 * **Key Dependencies:** `sqlalchemy`, `redis.asyncio`, `dataclasses`, `datetime`
 * **Functions:**
-  * `compute_attendance_summary(...)`: Queries DB to aggregate subject attendance per student.
+  * `compute_attendance_summary(...)`: Queries DB to aggregate subject attendance per student, respecting lateral entry dates.
   * `get_cached_summary(...)` / `set_cached_summary(...)`: Manages Redis caching for section summaries.
   * `invalidate_summary_cache(...)`: Flushes Redis cache entries for a given department, year, and section.
   * `compute_absent_insertions(...)`: Backfills absent records for enrolled students missing recognition events when a session ends.

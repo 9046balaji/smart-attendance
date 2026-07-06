@@ -78,7 +78,7 @@
   * `GET /api/v1/attendance/defaulters` → `get_defaulters(...)`: Returns defaulters list below percentage threshold.
   * `GET /api/v1/attendance/exam-eligibility` → `get_exam_eligibility(...)`: Computes exam eligibility status.
   * `POST /api/v1/attendance/od-request` → `create_od_request(...)`: Submits student On-Duty request.
-  * `POST /api/v1/attendance/od-request/{request_id}/approve` → `approve_od_request(...)`: Approves/rejects OD request.
+  * `POST /api/v1/attendance/od-request/{request_id}/approve` → `approve_od_request(...)`: Approves/rejects OD request (HOD approval performs upsert to attendance_records).
   * `POST /api/v1/attendance/condonation-request` → `create_condonation_request(...)`: Submits condonation request.
   * `POST /api/v1/attendance/condonation-request/{request_id}/decide` → `decide_condonation(...)`: Decides condonation request.
   * `GET /api/v1/attendance/reports/section` → `report_section_attendance(...)`: Downloads multi-sheet section XLSX report.
@@ -109,10 +109,11 @@
   * `POST/GET/DELETE /api/v2/holidays` → Holiday management endpoints.
 
 ### 📍 `services/app/api/routers/attendance/webhook_routes.py`
-* **Functionality:** Webhook ingestion router for edge device recognition events. Verifies HMAC signatures, deduplicates via SHA-256 event hashes, records heartbeats, lists raw events, exports event logs to XLSX, and handles manual attendance overrides.
+* **Functionality:** Webhook ingestion router for edge device recognition events. Verifies HMAC signatures, deduplicates via SHA-256 event hashes, records heartbeats, lists raw events, exports event logs to XLSX, resolves custom session IDs to UUIDs, writes present records directly, and handles manual attendance overrides.
 * **Key Dependencies:** `fastapi`, `sqlalchemy`, `hashlib`, `app.core.security`, `app.core.rate_limiter`, `app.services.reporting.report`, `app.services.attendance.summary`
 * **Routes / Functions:**
-  * `POST /api/v1/attendance/event` → `receive_event(...)`: Rate-limited webhook receiving edge attendance events.
+  * `resolve_session_uuid(...)`: Helper resolving edge session ID strings to database session UUIDs (dynamic session auto-creation).
+  * `POST /api/v1/attendance/event` → `receive_event(...)`: Rate-limited webhook receiving edge attendance events, mapping session IDs, and writing present records.
   * `GET /api/v1/attendance/events` → `list_events(...)`: Paginated and filtered query over attendance events.
   * `GET /api/v1/attendance/report` → `download_report(...)`: Streams event log XLSX spreadsheet.
   * `POST /api/v1/attendance/override` → `override_attendance(...)`: Admin override updating attendance record and clearing Redis summary cache.
