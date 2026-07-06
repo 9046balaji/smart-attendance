@@ -1,7 +1,7 @@
 import os
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 from sqlalchemy import text
 from services.app.api.routers.attendance.webhook_routes import resolve_session_uuid
@@ -131,3 +131,70 @@ def test_summary_sql_contains_lateral_entry_condition() -> None:
     sql_text = _SUMMARY_SQL.text
     assert "is_lateral_entry" in sql_text
     assert "enrollment_date" in sql_text
+
+
+@pytest.mark.asyncio
+async def test_create_sessions_from_timetable_structure() -> None:
+    from services.app.services.timetable.timetable import create_sessions_from_timetable
+    
+    db = AsyncMock()
+    
+    # 1. Mock select query returning 1 slot
+    select_res = MagicMock()
+    select_res.mappings.return_value.all.return_value = [
+        {
+            "id": 999,
+            "department": "CSE",
+            "year": 3,
+            "section": "A",
+            "subject_name": "Operating Systems",
+            "start_time": time(9, 0),
+            "room_id": "A101",
+            "department_id": 10,
+            "subject_id": 20,
+            "faculty_id": "d3b07384-d113-4e4c-a131-274518a683a1",
+            "room_id_fk": 5,
+            "session_type": "L",
+            "campus_id": 2,
+        }
+    ]
+    
+    # 2. Mock insert query returning new session ID
+    insert_res = MagicMock()
+    insert_res.scalar.return_value = "d3b07384-d113-4e4c-a131-274518a683a2"
+    
+    # 3. Mock total slots query returning count
+    total_res = MagicMock()
+    total_res.scalar.return_value = 1
+    
+    db.execute = AsyncMock(side_effect=[select_res, insert_res, total_res])
+    
+    res = await create_sessions_from_timetable(
+        db,
+        target_date=date(2026, 7, 6),
+        department="CSE",
+        year=3,
+        section="A"
+    )
+    
+    assert res.sessions_created == 1
+    assert res.sessions_skipped == 0
+    assert len(res.details) == 1
+    
+    # Verify that the INSERT query was executed with all the new Phase 2 keys
+    insert_call_args = db.execute.call_args_list[1]
+    sql_text = insert_call_args[0][0].text.lower()
+    
+    assert "department_id" in sql_text
+    assert "session_date" in sql_text
+    assert "subject_id" in sql_text
+    assert "faculty_id" in sql_text
+    assert "session_type" in sql_text
+    
+    # Verify the values passed in params
+    params = insert_call_args[0][1]
+    assert params["dept_id"] == 10
+    assert params["yr"] == 3
+    assert params["sec"] == "A"
+    assert params["sd"] == date(2026, 7, 6)
+    assert params["stype"] == "L"
