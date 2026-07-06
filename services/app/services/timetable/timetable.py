@@ -484,7 +484,7 @@ async def create_sessions_from_timetable(
             FROM timetable_slots ts
             LEFT JOIN sessions s
                 ON s.timetable_slot_id = ts.id
-               AND s.started_at::date = :today
+               AND cast(timezone('Asia/Kolkata', s.started_at) as date) = :today
             WHERE {where_clause}
               AND s.id IS NULL
         """
@@ -505,9 +505,13 @@ async def create_sessions_from_timetable(
             text(
                 """
                 INSERT INTO sessions
-                    (room_id, class_id, subject, started_at, ended_at, timetable_slot_id)
+                    (room_id, class_id, subject, started_at, ended_at, timetable_slot_id,
+                     department_id, year, section, session_date, subject_id, faculty_id,
+                     room_id_fk, session_type, campus_id, status)
                 VALUES
-                    (:room_id, :class_id, :subject, :started_at, :ended_at, :ts_id)
+                    (:room_id, :class_id, :subject, :started_at, :ended_at, :ts_id,
+                     :dept_id, :yr, :sec, :sd, :subj_id, :fac_id,
+                     :room_fk, :stype, :camp_id, 'ongoing')
                 RETURNING id
             """
             ),
@@ -518,6 +522,15 @@ async def create_sessions_from_timetable(
                 "started_at": start_dt,
                 "ended_at": None,
                 "ts_id": slot["id"],
+                "dept_id": slot.get("department_id"),
+                "yr": slot.get("year"),
+                "sec": slot.get("section"),
+                "sd": target_date,
+                "subj_id": slot.get("subject_id"),
+                "fac_id": slot.get("faculty_id"),
+                "room_fk": slot.get("room_id_fk"),
+                "stype": slot.get("session_type") or "L",
+                "camp_id": slot.get("campus_id"),
             },
         )
         session_id = row.scalar()
@@ -585,7 +598,7 @@ async def session_scheduler() -> None:
                         SELECT ts.* FROM timetable_slots ts
                         LEFT JOIN sessions s
                             ON s.timetable_slot_id = ts.id
-                           AND s.started_at::date = :today
+                           AND cast(timezone('Asia/Kolkata', s.started_at) as date) = :today
                         WHERE ts.day_of_week = :dow
                           AND ts.effective_from <= :today
                           AND ts.effective_to IS NULL
@@ -609,11 +622,13 @@ async def session_scheduler() -> None:
                         text(
                             """
                             INSERT INTO sessions
-                                (room_id, class_id, subject, started_at, ended_at,
-                                 timetable_slot_id)
+                                (room_id, class_id, subject, started_at, ended_at, timetable_slot_id,
+                                 department_id, year, section, session_date, subject_id, faculty_id,
+                                 room_id_fk, session_type, campus_id, status)
                             VALUES
-                                (:room_id, :class_id, :subject, :started_at, :ended_at,
-                                 :ts_id)
+                                (:room_id, :class_id, :subject, :started_at, :ended_at, :ts_id,
+                                 :dept_id, :yr, :sec, :sd, :subj_id, :fac_id,
+                                 :room_fk, :stype, :camp_id, 'ongoing')
                         """
                         ),
                         {
@@ -623,6 +638,15 @@ async def session_scheduler() -> None:
                             "started_at": start_dt,
                             "ended_at": None,
                             "ts_id": slot["id"],
+                            "dept_id": slot.get("department_id"),
+                            "yr": slot.get("year"),
+                            "sec": slot.get("section"),
+                            "sd": today,
+                            "subj_id": slot.get("subject_id"),
+                            "fac_id": slot.get("faculty_id"),
+                            "room_fk": slot.get("room_id_fk"),
+                            "stype": slot.get("session_type") or "L",
+                            "camp_id": slot.get("campus_id"),
                         },
                     )
                     logger.info(
@@ -637,9 +661,9 @@ async def session_scheduler() -> None:
                 closed = await db.execute(
                     text(
                         """
-                        UPDATE sessions SET ended_at = NOW()
+                        UPDATE sessions SET ended_at = NOW(), status = 'completed'
                         WHERE ended_at IS NULL
-                          AND started_at::date = :today
+                          AND cast(timezone('Asia/Kolkata', started_at) as date) = :today
                           AND timetable_slot_id IS NOT NULL
                           AND timetable_slot_id IN (
                               SELECT id FROM timetable_slots
