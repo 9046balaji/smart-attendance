@@ -1019,14 +1019,22 @@ async def approve_od_request(
             {**update_fields, "uid": current_user["id"]},
         )
 
-        # When HOD approves, update attendance records to od_present
+        # When HOD approves, upsert attendance records to od_present
         for sid in rec_row["session_ids"]:
             await db.execute(
                 text(
                     """
-                    UPDATE attendance_records
-                    SET status = 'od_present', updated_at = NOW()
-                    WHERE session_id = :sess_id AND student_id = :stu_id
+                    INSERT INTO attendance_records (
+                        session_id, student_id, status,
+                        marked_via, marked_at, updated_at
+                    )
+                    VALUES (
+                        CAST(:sess_id AS uuid), :stu_id, 'od_present',
+                        'manual', NOW(), NOW()
+                    )
+                    ON CONFLICT (session_id, student_id) DO UPDATE SET
+                        status = 'od_present',
+                        updated_at = NOW()
                 """
                 ),
                 {"sess_id": sid, "stu_id": rec_row["student_id"]},

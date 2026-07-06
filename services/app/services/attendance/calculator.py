@@ -227,21 +227,6 @@ class AttendanceCalculator:
             student_ids=[student_id],
         )
 
-        # OD adjustments: approved OD sessions for this subject count as attended
-        od_adjusted = 0
-        if include_od:
-            od_sql = text(
-                """
-                SELECT COALESCE(SUM(cardinality(odr.session_ids)), 0) AS od_count
-                FROM od_requests odr
-                WHERE odr.student_id = :student_id
-                  AND odr.status = 'hod_approved'
-            """
-            )
-            od_result = await self.db.execute(od_sql, {"student_id": student_id})
-            for odr in od_result.mappings().all():
-                od_adjusted += int(odr["od_count"])
-
         # Condonation adjustments
         condoned_sessions = 0
         if include_condonation:
@@ -268,20 +253,6 @@ class AttendanceCalculator:
             rows=rows,
             condoned_sessions=condoned_sessions,
         )
-        if include_od and od_adjusted > 0 and summary.total_sessions > 0:
-            # Keep historical behavior: OD adjustments only influence effective percentage.
-            adjusted = _pct(
-                summary.total_attended + condoned_sessions + od_adjusted,
-                summary.total_sessions,
-            )
-            summary.effective_percentage = adjusted
-            if adjusted >= Decimal("75"):
-                summary.eligibility_status = EligibilityStatus.eligible
-            elif adjusted >= Decimal("65") and condoned_sessions > 0:
-                summary.eligibility_status = EligibilityStatus.conditional
-            else:
-                summary.eligibility_status = EligibilityStatus.barred
-            summary.at_risk = adjusted < Decimal("85")
         return summary
 
     # ──────────────────────────────────────────────────────────────────────
