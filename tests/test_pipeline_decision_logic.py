@@ -81,3 +81,25 @@ def test_track_attempt_throttle_blocks_immediate_retry() -> None:
     track = SimpleNamespace(last_attempt_ts=10.0)
     assert not pipe._can_attempt_recognition(track, now_ts=10.2)
     assert pipe._can_attempt_recognition(track, now_ts=10.9)
+
+
+def test_is_clock_valid() -> None:
+    from unittest.mock import patch
+
+    # 1. Test valid year (e.g. 2026)
+    with patch("main_pipeline.datetime") as mock_datetime:
+        mock_datetime.fromtimestamp.return_value.year = 2026
+        mock_datetime.utcnow.return_value.year = 2026
+        assert CameraPipeline._is_clock_valid()
+
+    # 2. Test reset year (1970)
+    with patch("main_pipeline.datetime") as mock_datetime:
+        mock_datetime.fromtimestamp.return_value.year = 2026
+        mock_datetime.utcnow.return_value.year = 1970
+        assert not CameraPipeline._is_clock_valid()
+
+    # 3. Test future year (2050)
+    with patch("main_pipeline.datetime") as mock_datetime:
+        mock_datetime.fromtimestamp.return_value.year = 2026
+        mock_datetime.utcnow.return_value.year = 2050
+        assert not CameraPipeline._is_clock_valid()
