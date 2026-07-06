@@ -121,6 +121,11 @@ _SUMMARY_SQL = text(
         ON fa.session_id = sess_sub.id AND fa.student_id = s.id
     LEFT JOIN sessions sess
         ON sess.id = sess_sub.id
+       AND (
+            COALESCE(s.is_lateral_entry, FALSE) = FALSE
+            OR s.enrollment_date IS NULL
+            OR COALESCE(sess.session_date, sess.started_at::date) >= s.enrollment_date
+       )
     WHERE s.department = :dept
       AND s.year       = :year
       AND s.section    = :section
@@ -441,11 +446,6 @@ async def get_attendance_alerts(
         )
         for student in summary.students:
             if student.total_percentage < threshold:
-                subjects_below = [
-                    {"code": code, "name": sa.attended, "percentage": sa.percentage}
-                    for code, sa in student.subjects.items()
-                    if sa.percentage < threshold
-                ]
                 # Fix: name field should be the subject name from the subject map
                 subj_name_map = {s.code: s.name for s in summary.subjects}
                 subjects_below = [
