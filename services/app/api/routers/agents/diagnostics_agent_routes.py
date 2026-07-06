@@ -223,7 +223,7 @@ async def agent_troubleshoot(
     )
 
     loop = asyncio.get_running_loop()
-    loop.run_in_executor(None, _run_diag_task, job_id, prompt, str(settings.DATABASE_URL))
+    loop.run_in_executor(None, _run_diag_task, job_id, prompt, str(settings.database_url))
     return DiagTaskStatusResponse(task_id=job_id, status="QUEUED")
 
 

@@ -305,7 +305,7 @@ async def faiss_backup(
     loop.run_in_executor(
         None, _run_faiss_job, job_id, "backup",
         {"index_path": req.index_path, "backup_path": req.backup_path},
-        str(settings.DATABASE_URL),
+        str(settings.database_url),
     )
     return FAISSJobResponse(task_id=job_id, status="QUEUED")
 
@@ -328,7 +328,7 @@ async def faiss_restore(
     loop.run_in_executor(
         None, _run_faiss_job, job_id, "restore",
         {"backup_path": req.backup_path, "index_path": req.index_path},
-        str(settings.DATABASE_URL),
+        str(settings.database_url),
     )
     return FAISSJobResponse(task_id=job_id, status="QUEUED")
 
@@ -352,7 +352,7 @@ async def faiss_rebuild(
     loop.run_in_executor(
         None, _run_faiss_job, job_id, "rebuild",
         {"index_path": req.index_path},
-        str(settings.DATABASE_URL),
+        str(settings.database_url),
     )
     return FAISSJobResponse(task_id=job_id, status="QUEUED")
 
@@ -375,7 +375,7 @@ async def faiss_compact(
     loop.run_in_executor(
         None, _run_faiss_job, job_id, "compact",
         {"index_path": index_path},
-        str(settings.DATABASE_URL),
+        str(settings.database_url),
     )
     return FAISSJobResponse(task_id=job_id, status="QUEUED")
 

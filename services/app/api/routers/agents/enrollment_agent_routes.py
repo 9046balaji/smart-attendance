@@ -207,7 +207,7 @@ async def agent_enroll(
         _run_enrollment_task,
         job_id,
         prompt,
-        str(settings.DATABASE_URL),
+        str(settings.database_url),
     )
     return TaskStatusResponse(task_id=job_id, status="QUEUED")
 
@@ -235,7 +235,7 @@ async def agent_retry(
     )
 
     loop = asyncio.get_running_loop()
-    loop.run_in_executor(None, _run_enrollment_task, job_id, prompt, str(settings.DATABASE_URL))
+    loop.run_in_executor(None, _run_enrollment_task, job_id, prompt, str(settings.database_url))
     return TaskStatusResponse(task_id=job_id, status="QUEUED")
 
 
