@@ -69,6 +69,11 @@ class SCRFDDetector:
         # Pre-compute anchor centres for each stride
         self._anchor_centres = self._build_anchor_centres()
 
+        # ORT warm-up: first inference pays ~200-500ms for memory allocation.
+        # Run a dummy pass at startup to absorb this cost.
+        _dummy = np.zeros((1, 3, self._input_h, self._input_w), dtype=np.float32)
+        self._session.run(self._output_names, {self._input_name: _dummy})
+
         logger.info(
             "Detector ready: input=%dx%d, outputs=%s",
             self._input_w,
@@ -191,9 +196,8 @@ class SCRFDDetector:
 
             # Decode keypoints: anchor centre + offset * stride
             decoded_kps = np.zeros_like(kps_raw)
-            for k in range(5):
-                decoded_kps[:, k * 2] = cx + kps_raw[:, k * 2] * stride
-                decoded_kps[:, k * 2 + 1] = cy + kps_raw[:, k * 2 + 1] * stride
+            decoded_kps[:, 0::2] = cx[:, np.newaxis] + kps_raw[:, 0::2] * stride
+            decoded_kps[:, 1::2] = cy[:, np.newaxis] + kps_raw[:, 1::2] * stride
 
             scores_list.append(scores_raw)
             bboxes_list.append(decoded_bboxes)

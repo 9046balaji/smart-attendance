@@ -40,6 +40,13 @@ class InsightFaceRecognizer:
         self._input_name = self._session.get_inputs()[0].name
         self._output_name = self._session.get_outputs()[0].name
 
+        # ORT warm-up: absorb first-inference memory allocation cost.
+        _input_shape = self._session.get_inputs()[0].shape
+        _h = _input_shape[2] if isinstance(_input_shape[2], int) else 112
+        _w = _input_shape[3] if isinstance(_input_shape[3], int) else 112
+        _dummy = np.zeros((1, 3, _h, _w), dtype=np.float32)
+        self._session.run([self._output_name], {self._input_name: _dummy})
+
         logger.info("Recognizer ready. Input: %s", self._session.get_inputs()[0].shape)
 
     def get_embedding(self, aligned_face: np.ndarray, normalize: bool = True) -> np.ndarray:
