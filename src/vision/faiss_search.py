@@ -246,27 +246,36 @@ class FAISSIndex:
         query: np.ndarray,
         top_k: int,
     ) -> SearchResult:
-        distances, indices = index.search(query, top_k)
-        dist = float(distances[0][0])
-        idx = int(indices[0][0])
-        confidence = self._similarity_to_confidence(dist)
-
-        if idx < 0 or idx >= len(student_ids):
-            return SearchResult("", "", "", "", "", dist, confidence, False)
-
-        if student_ids[idx] in self._removed_student_ids:
+        internal_k = min(max(top_k * 5, 10), index.ntotal)
+        if internal_k <= 0:
             return SearchResult("", "", "", "", "", 0.0, 0.0, False)
 
-        return SearchResult(
-            student_id=student_ids[idx],
-            student_name=student_names[idx],
-            roll_number=student_roll_numbers[idx],
-            branch=student_branches[idx],
-            section=student_sections[idx],
-            cosine_similarity=dist,
-            confidence=confidence,
-            matched=dist >= self._threshold,
-        )
+        distances, indices = index.search(query, internal_k)
+
+        for rank in range(internal_k):
+            dist = float(distances[0][rank])
+            idx = int(indices[0][rank])
+
+            if idx < 0 or idx >= len(student_ids):
+                continue
+
+            sid = student_ids[idx]
+            if sid in self._removed_student_ids:
+                continue
+
+            confidence = self._similarity_to_confidence(dist)
+            return SearchResult(
+                student_id=sid,
+                student_name=student_names[idx],
+                roll_number=student_roll_numbers[idx],
+                branch=student_branches[idx],
+                section=student_sections[idx],
+                cosine_similarity=dist,
+                confidence=confidence,
+                matched=dist >= self._threshold,
+            )
+
+        return SearchResult("", "", "", "", "", 0.0, 0.0, False)
 
     def search_batch(
         self, embeddings: np.ndarray, top_k: int = 2
