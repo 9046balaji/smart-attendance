@@ -188,15 +188,7 @@ def enhance_face(crop: np.ndarray) -> np.ndarray:
     alpha = max(0.15, min(0.7, (130 - brightness) / 100.0))
     res = cv2.addWeighted(msr_img, alpha, res, 1.0 - alpha, 0)
 
-    # 3. Local Detail Contrast (Adaptive CLAHE in LAB)
-    lab = cv2.cvtColor(res, cv2.COLOR_BGR2LAB)
-    l, a, b = cv2.split(lab)
-    # Balanced CLAHE: 1.2 limit to prevent grain explosion
-    clahe = cv2.createCLAHE(clipLimit=1.2, tileGridSize=(4, 4))
-    l = clahe.apply(l)
-    res = cv2.cvtColor(cv2.merge([l, a, b]), cv2.COLOR_LAB2BGR)
-
-    # 4. Smart Denoising (Only for extremely low-res crops)
+    # 3. Smart Denoising (Only for extremely low-res crops)
     h, w = res.shape[:2]
     if max(h, w) < 40:  # Only very small faces
         # Very subtle denoising
