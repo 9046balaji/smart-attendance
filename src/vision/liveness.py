@@ -10,6 +10,8 @@ over time to establish 3D liveness without requiring heavy CNNs.
 import logging
 from dataclasses import dataclass
 
+import numpy as np
+
 logger = logging.getLogger(__name__)
 
 
@@ -72,21 +74,21 @@ class TemporalLivenessChecker:
             return LivenessResult(False, 0.0, "missing_bboxes")
 
         # Calculate variance
-        import numpy as np
-
         var_x = np.var(centers_x)
         var_y = np.var(centers_y)
-        np.var(areas)
+        var_area = np.var(areas)
 
         motion_score = max(var_x, var_y)
-
-        # Printouts held by hands usually shake rigidly, meaning the area fluctuates identically.
-        # Genuine faces naturally tilt and shift more organically without area drastically pulsing.
-        # But for basic college spoofing, just rejecting 0 variance stops tripod iPads/prints.
 
         if motion_score < self.min_motion_variance:
             # Completely static over 5 frames = Fake (Photo/Screen on stand)
             return LivenessResult(False, motion_score, "static_spoof")
+
+        # Rigid-motion detection: printouts held by hands shake (high center variance)
+        # but maintain near-constant area because the flat surface doesn't change scale
+        # the way a 3D face naturally tilts and shifts in depth.
+        if var_area < self.max_rigid_variance:
+            return LivenessResult(False, motion_score, "rigid_spoof")
 
         # Cap confidence computation
         conf = float(np.clip(motion_score / 10.0, 0.5, 1.0))
