@@ -165,12 +165,15 @@ class Track:
 
         # Update bbox estimate from Kalman state
         cx, cy, s, r = self._kf_state[:4]
-        if s > 0 and r > 0:
-            w = np.sqrt(s * r)
-            h = s / w
-            self.bbox = np.array(
-                [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], dtype=np.float32
-            )
+        if s <= 0 or r <= 0:
+            # Kalman drift produced invalid geometry — mark track as lost
+            self.state = "lost"
+            return
+        w = np.sqrt(s * r)
+        h = s / max(w, 1e-6)
+        self.bbox = np.array(
+            [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], dtype=np.float32
+        )
 
     def update(self, face: DetectedFace) -> None:
         """Kalman update step with a new matched detection."""
