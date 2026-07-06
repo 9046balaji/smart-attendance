@@ -27,8 +27,9 @@ def test_robustness():
         use_gpu=False
     )
     
-    # Get a real photo from the section
-    photo_dir = "photos/sec-a"
+    # Get a real photo from the section relative to this test file
+    test_dir = os.path.dirname(os.path.abspath(__file__))
+    photo_dir = os.path.join(test_dir, "..", "photos", "sec-a")
     files = [f for f in os.listdir(photo_dir) if f.endswith('.png')]
     if not files:
         print("No photos found for robustness testing.")
