@@ -262,7 +262,6 @@ logs/
 # Monitoring runtime data
 # monitoring/
 .graphifyignore
-services/app/service_folder_map.md
 # Test output artefacts
 test_output/
 HACKATHON_PROJECT_REPORT.md
