@@ -13,6 +13,8 @@ class IdentityEvidenceEngine:
     preventing frame-first decision failures on blurry or distant faces.
     """
 
+    MAX_POOL_SIZE = 500  # Maximum number of tracked student IDs to prevent memory leak
+
     def __init__(self, base_threshold: float = 0.65, max_evidence_age=5.0, cleanup_interval=10.0):
         self.base_threshold = base_threshold
         self.floor = base_threshold - 0.13
@@ -72,6 +74,17 @@ class IdentityEvidenceEngine:
                     "quality": weight,
                 }
             )
+
+        # Evict oldest student IDs if pool exceeds cap
+        if len(self.pool) > self.MAX_POOL_SIZE:
+            # Find the student IDs with the oldest most-recent evidence
+            oldest = sorted(
+                self.pool.keys(),
+                key=lambda sid: max((e["ts"] for e in self.pool[sid]), default=0.0),
+            )
+            # Remove the oldest entries until we're back under the cap
+            while len(self.pool) > self.MAX_POOL_SIZE and oldest:
+                del self.pool[oldest.pop(0)]
 
     def evaluate(self):
         """
