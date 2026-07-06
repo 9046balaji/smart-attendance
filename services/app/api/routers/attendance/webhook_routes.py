@@ -41,6 +41,115 @@ def _build_event_hash(event: AttendanceEventIn) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
+async def resolve_session_uuid(
+    db: AsyncSession, edge_session_id: str, room_id: str, device_id: str
+) -> str | None:
+    """Resolve an edge session ID string to a database session UUID.
+    
+    If no session exists, dynamically creates a completed/active session.
+    """
+    if not edge_session_id:
+        return None
+
+    # 1. If it's already a valid UUID
+    try:
+        from uuid import UUID
+        UUID(edge_session_id)
+        return edge_session_id
+    except ValueError:
+        pass
+
+    # 2. Format 2: free_run_YYYY-MM-DD
+    if edge_session_id.startswith("free_run_"):
+        date_str = edge_session_id.split("_")[-1]
+        try:
+            session_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+        except ValueError:
+            session_date = datetime.now().date()
+
+        result = await db.execute(
+            text(
+                """
+                SELECT id FROM sessions
+                WHERE class_id = 'FREE_RUN'
+                  AND session_date = :sd
+                  AND room_id = :rid
+                LIMIT 1
+                """
+            ),
+            {"sd": session_date, "rid": room_id},
+        )
+        row = result.first()
+        if row:
+            return str(row[0])
+
+        insert_result = await db.execute(
+            text(
+                """
+                INSERT INTO sessions (room_id, class_id, subject, started_at, session_date, status)
+                VALUES (:rid, 'FREE_RUN', 'FREE_RUN', NOW(), :sd, 'completed')
+                RETURNING id
+                """
+            ),
+            {"rid": room_id, "sd": session_date},
+        )
+        await db.commit()
+        return str(insert_result.scalar())
+
+    # Format 1: class_id_subject_YYYY-MM-DDThh:mm
+    parts = edge_session_id.rsplit("_", 1)
+    if len(parts) != 2:
+        return None
+    class_and_subject, date_and_time = parts
+    
+    class_parts = class_and_subject.split("_", 1)
+    if len(class_parts) != 2:
+        return None
+    class_id, subject = class_parts
+
+    if "T" not in date_and_time:
+        return None
+    date_str, time_str = date_and_time.split("T")
+    try:
+        session_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+    cleaned_class_id = class_id.replace("-", "").upper()
+
+    result = await db.execute(
+        text(
+            """
+            SELECT id FROM sessions
+            WHERE (
+                UPPER(class_id) = :class_id
+                OR UPPER(REPLACE(class_id, '-', '')) = :cleaned_class_id
+            )
+            AND session_date = :sd
+            LIMIT 1
+            """
+        ),
+        {"class_id": class_id.upper(), "cleaned_class_id": cleaned_class_id, "sd": session_date},
+    )
+    row = result.first()
+    if row:
+        return str(row[0])
+
+    # No session exists: dynamically create a session
+    insert_result = await db.execute(
+        text(
+            """
+            INSERT INTO sessions (room_id, class_id, subject, started_at, session_date, status)
+            VALUES (:rid, :class_id, :subject, NOW(), :sd, 'completed')
+            RETURNING id
+            """
+        ),
+        {"rid": room_id, "class_id": class_id, "subject": subject, "sd": session_date},
+    )
+    await db.commit()
+    return str(insert_result.scalar())
+
+
 @router.post("/api/v1/attendance/event", status_code=201)
 @limiter.limit(settings.RATE_LIMIT_EVENTS)
 async def receive_event(
@@ -66,6 +175,11 @@ async def receive_event(
     event_hash = event.event_hash or _build_event_hash(event)
     fallback_name = event.student_name or event.student_id
 
+    # Resolve UUID for the session
+    session_uuid = await resolve_session_uuid(
+        db, event.session_id, event.room_id, event.device_id
+    )
+
     await db.execute(
         text(
             """
@@ -77,6 +191,7 @@ async def receive_event(
         {"id": event.student_id, "name": fallback_name},
     )
 
+    # Use resolved UUID in attendance_events
     await db.execute(
         text(
             """
@@ -97,13 +212,43 @@ async def receive_event(
             "device_id": event.device_id,
             "room_id": event.room_id,
             "student_id": event.student_id,
-            "session_id": event.session_id,
+            "session_id": session_uuid or event.session_id,
             "confidence": event.confidence,
             "camera_id": event.camera_id,
             "ts": event.timestamp,
             "event_hash": event_hash,
         },
     )
+
+    # Also upsert into consolidated attendance_records
+    if session_uuid:
+        await db.execute(
+            text(
+                """
+                INSERT INTO attendance_records (
+                    student_id, session_id, status,
+                    marked_via, face_confidence, marked_at, updated_at
+                )
+                VALUES (
+                    :student_id, CAST(:session_id AS uuid), 'present',
+                    'face_recognition', :confidence, NOW(), NOW()
+                )
+                ON CONFLICT (student_id, session_id) DO UPDATE SET
+                    status = 'present',
+                    marked_via = 'face_recognition',
+                    face_confidence = GREATEST(
+                        COALESCE(attendance_records.face_confidence, 0),
+                        COALESCE(EXCLUDED.face_confidence, 0)
+                    ),
+                    updated_at = NOW()
+                """
+            ),
+            {
+                "student_id": event.student_id,
+                "session_id": session_uuid,
+                "confidence": event.confidence,
+            },
+        )
 
     await db.execute(
         text(

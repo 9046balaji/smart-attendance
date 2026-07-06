@@ -132,6 +132,13 @@ async def _consume(pool) -> None:
                             fallback_name = str(
                                 evt.get("student_name") or evt["student_id"]
                             )
+
+                            # Resolve UUID for the session
+                            from app.api.routers.attendance.webhook_routes import resolve_session_uuid
+                            session_uuid = await resolve_session_uuid(
+                                db, evt["session_id"], evt["room_id"], evt["device_id"]
+                            )
+
                             await db.execute(
                                 text(
                                     """
@@ -162,13 +169,44 @@ async def _consume(pool) -> None:
                                     "device_id": evt["device_id"],
                                     "room_id": evt["room_id"],
                                     "student_id": evt["student_id"],
-                                    "session_id": evt["session_id"],
+                                    "session_id": session_uuid or evt["session_id"],
                                     "confidence": evt.get("confidence"),
                                     "camera_id": evt.get("camera_id"),
                                     "ts": evt["timestamp"],
                                     "event_hash": event_hash,
                                 },
                             )
+
+                            # Also upsert into consolidated attendance_records
+                            if session_uuid:
+                                await db.execute(
+                                    text(
+                                        """
+                                        INSERT INTO attendance_records (
+                                            student_id, session_id, status,
+                                            marked_via, face_confidence, marked_at, updated_at
+                                        )
+                                        VALUES (
+                                            :student_id, CAST(:session_id AS uuid), 'present',
+                                            'face_recognition', :confidence, NOW(), NOW()
+                                        )
+                                        ON CONFLICT (student_id, session_id) DO UPDATE SET
+                                            status = 'present',
+                                            marked_via = 'face_recognition',
+                                            face_confidence = GREATEST(
+                                                COALESCE(attendance_records.face_confidence, 0),
+                                                COALESCE(EXCLUDED.face_confidence, 0)
+                                            ),
+                                            updated_at = NOW()
+                                        """
+                                    ),
+                                    {
+                                        "student_id": evt["student_id"],
+                                        "session_id": session_uuid,
+                                        "confidence": evt.get("confidence"),
+                                    },
+                                )
+
                             await db.execute(
                                 text(
                                     """
