@@ -24,10 +24,7 @@ SECURITY_HEADER_KEYS = {
     "x-content-type-options",
     "x-frame-options",
     "x-xss-protection",
-    "strict-transport-security",
     "referrer-policy",
-    "permissions-policy",
-    "content-security-policy",
 }
 
 
