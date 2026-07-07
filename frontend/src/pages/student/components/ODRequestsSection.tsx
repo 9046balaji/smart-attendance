@@ -8,7 +8,7 @@ import DataTable from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/Button';
 import type { StudentODRequest } from '@/api/adapters';
 import toast from 'react-hot-toast';
-
+import { useCreateStudentODRequest } from '@/hooks/useLeaveOD';
 interface ODRequestsSectionProps {
   odRequests: StudentODRequest[];
   isLoading: boolean;
@@ -37,20 +37,32 @@ export function ODRequestsSection({
     total: odRequests.length,
   };
 
+  const createODMutation = useCreateStudentODRequest();
+
   const handleSubmitRequest = () => {
     if (!newRequest.eventName || !newRequest.eventDate || !newRequest.reason) {
       toast.error('Please fill in all required fields.');
       return;
     }
-    try {
-      // TODO: Replace with actual API call when endpoint is available
-      console.log('Submitting OD request:', newRequest);
-      toast.success('OD request submitted successfully');
-      setShowNewRequestForm(false);
-      setNewRequest({ eventName: '', eventDate: '', reason: '', duration: '1' });
-    } catch {
-      toast.error('Failed to submit OD request. Please try again.');
-    }
+    
+    createODMutation.mutate(
+      {
+        eventName: newRequest.eventName,
+        eventDate: newRequest.eventDate,
+        duration: newRequest.duration,
+        reason: newRequest.reason,
+      },
+      {
+        onSuccess: () => {
+          toast.success('OD request submitted successfully');
+          setShowNewRequestForm(false);
+          setNewRequest({ eventName: '', eventDate: '', reason: '', duration: '1' });
+        },
+        onError: () => {
+          toast.error('Failed to submit OD request. Please try again.');
+        },
+      }
+    );
   };
 
   const getStatusIcon = (status: string) => {
@@ -205,7 +217,8 @@ export function ODRequestsSection({
                   onClick={handleSubmitRequest}
                   variant="primary"
                   size="sm"
-                  disabled={!newRequest.eventName || !newRequest.eventDate || !newRequest.reason}
+                  isLoading={createODMutation.isPending}
+                  disabled={!newRequest.eventName || !newRequest.eventDate || !newRequest.reason || createODMutation.isPending}
                 >
                   Submit Request
                 </Button>
