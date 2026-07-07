@@ -56,10 +56,10 @@ def _gauge(name, doc):
         return REGISTRY._names_to_collectors.get(name)
 
 
-def _counter(name, doc):
+def _counter(name, doc, labelnames=()):
     """Create or reuse a Counter, safe for re-import."""
     try:
-        metric = Counter(name, doc)
+        metric = Counter(name, doc, labelnames=labelnames)
         return metric
     except ValueError:
         return REGISTRY._names_to_collectors.get(name)
@@ -97,6 +97,16 @@ if _PROM_AVAILABLE:
     pipeline_frames_counter = _counter(
         "smartclass_pipeline_frames_total", "Total frames processed by the pipeline"
     )
+    mobile_requests_counter = _counter(
+        "smartclass_mobile_requests_total", "Total requests to Mobile Bridge"
+    )
+    mobile_success_counter = _counter(
+        "smartclass_mobile_success_total", "Total successful mobile recognitions"
+    )
+    mobile_failures_counter = _counter(
+        "smartclass_mobile_failures_total", "Total failed mobile recognitions",
+        labelnames=("reason",)
+    )
 else:
     # No-op stubs so the rest of the code doesn't need guards
     class _Noop:
@@ -109,6 +119,9 @@ else:
         def observe(self, *a, **kw):
             pass
 
+        def labels(self, *a, **kw):
+            return self
+
     fps_gauge = _Noop()
     faces_detected_counter = _Noop()
     faces_recognized_counter = _Noop()
@@ -120,6 +133,9 @@ else:
     offline_queue_gauge = _Noop()
     active_tracks_gauge = _Noop()
     pipeline_frames_counter = _Noop()
+    mobile_requests_counter = _Noop()
+    mobile_success_counter = _Noop()
+    mobile_failures_counter = _Noop()
 
 
 # ── Shared Health State ──────────────────────────────────────────────────────
