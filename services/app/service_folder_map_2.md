@@ -77,10 +77,12 @@
   * `GET /api/v1/attendance/section-summary` → `get_section_summary(...)`: Full section attendance matrix.
   * `GET /api/v1/attendance/defaulters` → `get_defaulters(...)`: Returns defaulters list below percentage threshold.
   * `GET /api/v1/attendance/exam-eligibility` → `get_exam_eligibility(...)`: Computes exam eligibility status.
-  * `POST /api/v1/attendance/od-request` → `create_od_request(...)`: Submits student On-Duty request.
-  * `POST /api/v1/attendance/od-request/{request_id}/approve` → `approve_od_request(...)`: Approves/rejects OD request (HOD approval performs upsert to attendance_records).
-  * `POST /api/v1/attendance/condonation-request` → `create_condonation_request(...)`: Submits condonation request.
-  * `POST /api/v1/attendance/condonation-request/{request_id}/decide` → `decide_condonation(...)`: Decides condonation request.
+  * `POST /api/v1/od-requests` → `create_od_request(...)`: Submits student On-Duty request.
+  * `PATCH /api/v1/od-requests/{od_id}/approve` → `approve_od_request(...)`: Approves/rejects OD request (HOD approval performs upsert to attendance_records).
+  * `POST /api/v1/od-requests/{od_id}/review` → `review_od_request(...)`: Alias endpoint for client frontend reviewing OD requests.
+  * `POST /api/v1/condonation-requests` → `create_condonation_request(...)`: Submits condonation request.
+  * `PATCH /api/v1/condonation-requests/{cond_id}/decide` → `decide_condonation(...)`: Decides condonation request.
+  * `POST /api/v1/condonation-requests/{cond_id}/review` → `review_condonation(...)`: Alias endpoint for client frontend deciding condonations.
   * `GET /api/v1/attendance/reports/section` → `report_section_attendance(...)`: Downloads multi-sheet section XLSX report.
   * `GET /api/v1/attendance/reports/defaulters` → `report_defaulter_list(...)`: Downloads defaulters XLSX report.
   * `GET /api/v1/attendance/reports/faculty-load` → `report_faculty_load(...)`: Downloads faculty workload XLSX report.
