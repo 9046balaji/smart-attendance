@@ -35,6 +35,7 @@ from app.api.routers.attendance.section_attendance_routes import router as secti
 from app.api.routers.enrollment.section_enrollment_routes import router as section_enrollment_router
 from app.api.routers.timetable.sessions_routes import router as sessions_router
 from app.api.routers.enrollment.student_enrollment_routes import router as student_enrollment_router
+from app.api.routers.enrollment.enrollment_requests_routes import router as enrollment_requests_router
 from app.api.routers.student_portal.student_portal_routes import router as student_portal_router
 from app.api.routers.system.system_ops import router as system_ops_router
 from app.api.routers.timetable.timetable_routes import router as timetable_router
@@ -44,6 +45,7 @@ from app.api.routers.agents.enrollment_agent_routes import router as enrollment_
 from app.api.routers.agents.diagnostics_agent_routes import router as diagnostics_agent_router
 from app.api.routers.agents.faiss_agent_routes import router as faiss_agent_router
 from app.api.routers.system.health_routes import router as health_router
+from app.api.routers.system.notifications import router as notifications_router
 from app.api.routers.auth.compliance_routes import router as compliance_router
 from app.api.routers.student_portal.mooc_routes import router as mooc_router
 from app.api.routers.attendance.phase2_routes import router as phase2_router
@@ -151,9 +153,12 @@ app.include_router(diagnostics_agent_router)
 app.include_router(faiss_agent_router)
 app.include_router(health_router)
 app.include_router(compliance_router)
+app.include_router(notifications_router)
 
 # ── Section-scoped routes ────────────────────────────────────────────────────
 app.include_router(section_enrollment_router)
+app.include_router(student_enrollment_router)
+app.include_router(enrollment_requests_router)
 app.include_router(section_attendance_router)
 
 # ── Rate limiter (slowapi) ───────────────────────────────────────────────────
