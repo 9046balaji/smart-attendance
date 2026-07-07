@@ -19,6 +19,6 @@ opencv-python-headless>=4.9.0
 faiss-cpu>=1.7.4
 numpy>=1.26.0
 pandas>=2.2.0
-Pillow>=10.0.0
+Pillow>=12.1.1
 onnxruntime>=1.17.0
 async-timeout>=4.0.3
