@@ -162,6 +162,22 @@
   * `POST /api/v1/sections/{section_id}/attendance/validate` → `validate_section_attendance(...)`: Validates section membership without data mutation.
   * `POST /api/v1/sections/{section_id}/sync-index` → `sync_section_index(...)`: Syncs section FAISS index from master index.
 
+### 📍 `services/app/api/routers/enrollment/enrollment_requests_routes.py`
+* **Functionality:** Handles enrollment requests lifecycle from the mobile bridge including submissions, reviews, approval/rejection, and notifications. Also provides mobile student reactivation and global dashboard stats.
+* **Key Dependencies:** `fastapi`, `sqlalchemy`, `app.core.security`, `app.core.database`, `app.models.schemas_phase2`
+* **Routes / Functions:**
+  * `GET /api/v1/enrollment-requests` → `get_enrollment_requests(...)`: Paginated list of student enrollment requests.
+  * `POST /api/v1/enrollment-requests` → `submit_enrollment_request(...)`: Submits new enrollment request (pending).
+  * `GET /api/v1/enrollment-requests/{id}` → `get_enrollment_request(...)`: View single request with notifications.
+  * `PUT /api/v1/enrollment-requests/{id}` → `update_enrollment_request(...)`: Updates request details.
+  * `PUT /api/v1/enrollment-requests/{id}/approve` → `approve_enrollment_request(...)`: Approves request and sends notification.
+  * `PUT /api/v1/enrollment-requests/{id}/reject` → `reject_enrollment_request(...)`: Rejects request and sends notification.
+  * `PUT /api/v1/enrollment-requests/{id}/request-revision` → `request_revision_enrollment_request(...)`: Requests revisions for enrollment.
+  * `GET /api/v1/enrollment-requests/{id}/notifications` → `get_enrollment_notifications(...)`: Lists notifications for a specific request.
+  * `POST /api/v1/enrollment-requests/{id}/notifications/read` → `mark_notifications_read(...)`: Marks notifications as read.
+  * `GET /api/v1/students/stats` → `get_student_enrollment_stats(...)`: Dashboard statistics for the mobile app.
+  * `POST /api/v1/students/reactivate/{id}` → `reactivate_student(...)`: Mobile app stub to reactivate inactive students.
+
 ### 📍 `services/app/api/routers/enrollment/student_enrollment_routes.py`
 * **Functionality:** Student enrollment management router. Provides bulk student imports from XLSX/CSV files, single and multi-photo face enrollment, paginated student directory queries, single student profile retrieval, and enrollment statistics.
 * **Key Dependencies:** `fastapi`, `sqlalchemy`, `app.services.enrollment.enrollment`, `app.core.security`, `app.core.database`
@@ -181,10 +197,10 @@
 * **Functionality:** Student portal MOOC router. Provides endpoints for MOOC/Swayam course enrollments, completion certificate uploads, student MOOC status queries, summary reports, and XLSX export generation.
 * **Key Dependencies:** `fastapi`, `sqlalchemy`, `openpyxl`, `app.core.security`, `app.core.database`, `app.core.rate_limiter`
 * **Routes / Functions:**
-  * `POST /api/v1/student/mooc/enroll` → `mooc_enroll(...)`: Enrolls student in MOOC course.
-  * `POST /api/v1/student/mooc/complete` → `mooc_complete(...)`: Submits completion certificate.
-  * `GET /api/v1/student/mooc` → `get_student_mooc(...)`: Retrieves student MOOC history.
-  * `GET /api/v1/student/mooc/summary` → `mooc_summary_report(...)`: Generates MOOC completion summary report.
+  * `POST /api/v1/admin/mooc/enroll` → `mooc_enroll(...)`: Enrolls student in MOOC course (admin).
+  * `POST /api/v1/admin/mooc/{enrollment_id}/complete` → `mooc_complete(...)`: Submits completion certificate (admin).
+  * `GET /api/v1/mooc/student/{student_id}` → `get_student_mooc(...)`: Retrieves student MOOC history.
+  * `GET /api/v1/reports/mooc-summary` → `mooc_summary_report(...)`: Generates MOOC completion summary report.
 
 ### 📍 `services/app/api/routers/student_portal/student_portal_routes.py`
 * **Functionality:** Student self-service portal router. Manages student authentication (`student:` prefixed JWT subjects), student profile retrieval, personal attendance event history, subject-wise attendance percentage summaries, password changes, and browser extension stub endpoints.
@@ -198,6 +214,8 @@
   * `GET /api/v1/student/attendance` → `student_attendance(...)`: Returns personal attendance events.
   * `GET /api/v1/student/attendance/summary` → `student_attendance_summary(...)`: Returns subject attendance summary.
   * `POST /api/v1/student/change-password` → `student_change_password(...)`: Changes student portal password.
+  * `GET /api/v1/student/mooc` → `student_mooc_history(...)`: Retrieves student MOOC enrollments.
+  * `POST /api/v1/student/mooc/enroll` → `student_mooc_enroll(...)`: Self-enrolls student in a MOOC.
 
 ---
 
@@ -229,6 +247,14 @@
   * `GET /api/v1/analytics/period-analysis` → Attendance metrics by timetable period.
   * `GET /api/v1/analytics/faculty-load` → Faculty teaching load and attendance rates.
   * CRUD routes for `/api/v1/departments`, `/api/v1/students/management`, `/api/v1/faculty`, `/api/v1/rooms`, and `/api/v1/edge-nodes`.
+
+### 📍 `services/app/api/routers/system/notifications.py`
+* **Functionality:** Notification log querying and dispatch API. Provides endpoints for the frontend Notifications UI to list historical alerts, queue SMS/Email alerts for parents of defaulting students, and query remaining mock SMS credits.
+* **Key Dependencies:** `fastapi`, `sqlalchemy`, `app.core.security`, `app.core.database`, `app.models.schemas_phase2`
+* **Routes / Functions:**
+  * `GET /api/v1/notifications` → Lists filtered, paginated `notification_log` entries.
+  * `POST /api/v1/notifications/send` → Inserts notifications into the database with `pending` status for downstream dispatch.
+  * `GET /api/v1/notifications/sms-credits` → Returns static SMS credit allowance.
 
 ### 📍 `services/app/api/routers/system/health_routes.py`
 * **Functionality:** Detailed system health inspection endpoint. Evaluates PostgreSQL connectivity, Redis ping latency, FAISS index file existence and size, active model registry entries, and edge node status.
