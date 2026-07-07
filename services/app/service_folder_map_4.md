@@ -101,6 +101,9 @@
 ### 📍 `services/alembic/versions/0013_add_password_hash_to_students.py`
 * **Functionality:** Migration adding `hashed_password` column to `students` table to support student self-service portal authentication.
 
+### 📍 `services/alembic/versions/0014_mobile_bridge_enrollment_requests.py`
+* **Functionality:** Migration adding `enrollment_requests` and `enrollment_notifications` tables to support the Mobile Bridge enrollment workflows.
+
 ---
 
 ## 📂 PostgreSQL Schema & Seeding Scripts
