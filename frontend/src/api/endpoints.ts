@@ -61,10 +61,10 @@ export const ENDPOINTS = {
   LEAVE_OD: {
     OD_LIST: '/api/v1/od-requests',
     OD_CREATE: '/api/v1/od-requests',
-    OD_REVIEW: (id: number) => `/api/v1/od-requests/${id}/review`,
+    OD_REVIEW: (id: number) => `/api/v1/od-requests/${id}/approve`,
     CONDONATION_LIST: '/api/v1/condonation-requests',
     CONDONATION_CREATE: '/api/v1/condonation-requests',
-    CONDONATION_REVIEW: (id: number) => `/api/v1/condonation-requests/${id}/review`,
+    CONDONATION_REVIEW: (id: number) => `/api/v1/condonation-requests/${id}/decide`,
     HOLIDAYS: '/api/v1/holidays',
   },
   STUDENT_PORTAL: {
