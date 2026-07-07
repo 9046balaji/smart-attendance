@@ -89,9 +89,10 @@
   * `validate_password_strength(cls, v: str) -> str`: Enforces password complexity rules.
 
 ### 📍 `services/app/models/schemas_phase2.py`
-* **Functionality:** Pydantic models and Enums for Phase 2 feature extensions: On-Duty (OD) approvals, condonation requests, MOOC credit tracking, and exam eligibility reports.
+* **Functionality:** Pydantic models and Enums for Phase 2 feature extensions: On-Duty (OD) approvals, condonation requests, MOOC credit tracking, exam eligibility reports, and student portal request payloads.
 * **Key Dependencies:** `pydantic`, `datetime`, `decimal`, `enum`, `typing`
-* **Functions:**
+* **Functions / Schemas:**
+  * `StudentODRequestIn`: Input schema for student portal OD request submission.
   * `require_reason_on_reject(self)`: Validates rejection reason presence on OD requests.
 
 ### 📍 `services/app/models/schemas_v2.py`
