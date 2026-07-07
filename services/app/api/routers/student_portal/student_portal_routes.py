@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, Field
 
-from app.models.schemas_phase2 import MOOCEnrollmentOut, MOOCPlatform, BleCheckInRequest
+from app.models.schemas_phase2 import MOOCEnrollmentOut, MOOCPlatform, BleCheckInRequest, StudentODRequestIn
 from app.api.routers.student_portal.mooc_routes import get_student_mooc
 
 from app.core.security import (
@@ -227,6 +227,64 @@ async def student_od_requests(
         }
         for r in result.mappings().all()
     ]
+
+
+@router.post("/api/v1/student/od-requests", status_code=201)
+async def create_student_od_request(
+    body: StudentODRequestIn,
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db)
+):
+    # Determine the end date
+    end_date = body.event_date + timedelta(days=body.duration_days - 1)
+    
+    # Query sessions for the student's section within this date range
+    sess_result = await db.execute(
+        text(
+            """
+            SELECT id FROM sessions
+            WHERE section_id = :section_id
+            AND DATE(start_time) >= :start_date
+            AND DATE(start_time) <= :end_date
+            """
+        ),
+        {
+            "section_id": current_student["section_id"],
+            "start_date": body.event_date,
+            "end_date": end_date
+        }
+    )
+    session_ids = [r["id"] for r in sess_result.mappings().all()]
+    
+    # If no sessions are found currently, we just insert an empty array
+    # The staff might need to manually assign them or just approve day-level.
+    
+    # Insert OD request
+    result = await db.execute(
+        text(
+            """
+            INSERT INTO od_requests (student_id, session_ids, reason, event_name, event_type, status, applied_on)
+            VALUES (:student_id, :session_ids, :reason, :event_name, 'other', 'pending', NOW())
+            RETURNING id, event_name, status, applied_on AS requested_at
+            """
+        ),
+        {
+            "student_id": current_student["id"],
+            "session_ids": session_ids,
+            "reason": body.reason,
+            "event_name": body.event_name,
+        }
+    )
+    await db.commit()
+    row = result.mappings().first()
+    
+    return {
+        "id": str(row["id"]),
+        "event_name": row["event_name"],
+        "status": row["status"],
+        "requested_at": row["requested_at"].isoformat() if row["requested_at"] else "",
+    }
+
 
 
 @router.get("/api/v1/student/eligibility")
