@@ -25,8 +25,8 @@ export function useCreateODRequest() {
 
 export function useReviewODRequest() {
   const queryClient = useQueryClient();
-  return useMutation<ODRequest, Error, { id: number; status: 'approved' | 'rejected'; review_note?: string }>({
-    mutationFn: async ({ id, ...data }) => (await api.post<ODRequest>(ENDPOINTS.LEAVE_OD.OD_REVIEW(id), data)).data,
+  return useMutation<ODRequest, Error, { id: number; status: 'faculty_approved' | 'hod_approved' | 'rejected'; rejection_reason?: string }>({
+    mutationFn: async ({ id, ...data }) => (await api.patch<ODRequest>(ENDPOINTS.LEAVE_OD.OD_REVIEW(id), data)).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['od'] });
     },
@@ -45,9 +45,9 @@ export function useCondonationRequests(params: Record<string, unknown>) {
 
 export function useReviewCondonation() {
   const queryClient = useQueryClient();
-  return useMutation<CondonationRequest, Error, { id: number; status: 'approved' | 'rejected'; hod_note?: string }>({
+  return useMutation<CondonationRequest, Error, { id: number; hod_decision: 'approved' | 'rejected'; rejection_reason?: string }>({
     mutationFn: async ({ id, ...data }) =>
-      (await api.post<CondonationRequest>(ENDPOINTS.LEAVE_OD.CONDONATION_REVIEW(id), data)).data,
+      (await api.patch<CondonationRequest>(ENDPOINTS.LEAVE_OD.CONDONATION_REVIEW(id), data)).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['condonation'] });
     },
