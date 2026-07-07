@@ -159,9 +159,11 @@ services:
       REDIS_URL: redis://sc_redis:6379
       REDIS_PASSWORD: ""
       EDGE_CONFIG_PATH: /opt/smartclass/config/edge_config.yaml
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env}
     # HARDENED: Bind metrics to loopback only during compose up; document production override
     ports:
       - "127.0.0.1:9100:9100"
+      - "127.0.0.1:8090:8080"
     depends_on:
       redis:
         condition: service_healthy
