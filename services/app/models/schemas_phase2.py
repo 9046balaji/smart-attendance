@@ -8,10 +8,12 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Any
+from typing import Any, Generic, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
+
+T = TypeVar("T")
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Enums
@@ -394,6 +396,31 @@ class NotificationLogOut(BaseModel):
     error_message: str | None = None
 
 
+class NotificationPaginatedResponse(BaseModel, Generic[T]):
+    data: list[T]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+class NotificationSendRequest(BaseModel):
+    student_ids: list[str] | None = None
+    department: str | None = None
+    year: int | None = None
+    section: str | None = None
+    channel: str
+    message_type: str
+    subject: str | None = None
+    message: str
+    week: int | None = None
+
+
+class SMSCreditsOut(BaseModel):
+    credits: int
+
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 #  MOOC / Swayam
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -462,3 +489,88 @@ class ReportParams(BaseModel):
     semester: int
     from_date: date | None = None
     to_date: date | None = None
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Mobile Bridge Features (Enrollment & Check-in)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class BleCheckInRequest(BaseModel):
+    encrypted_token: str
+
+class EnrollmentRequestPayload(BaseModel):
+    rollNumber: str = Field(..., alias="roll_number")
+    name: str
+    branch: str
+    year: str
+    section: str
+    mobileNumber: str | None = Field(None, alias="mobile_number")
+    dateOfBirth: str | None = Field(None, alias="date_of_birth")
+
+    model_config = {"populate_by_name": True}
+
+class EnrollmentNotificationOut(BaseModel):
+    id: str
+    message: str
+    timestamp: datetime
+    isRead: bool = Field(..., alias="is_read")
+
+    model_config = {"populate_by_name": True, "from_attributes": True}
+
+class EnrollmentRequestOut(BaseModel):
+    id: str
+    rollNumber: str = Field(..., alias="roll_number")
+    name: str
+    branch: str
+    year: str
+    section: str
+    mobileNumber: str | None = Field(None, alias="mobile_number")
+    dateOfBirth: str | None = Field(None, alias="date_of_birth")
+    status: str
+    submittedAt: datetime | None = Field(None, alias="submitted_at")
+    reviewedAt: datetime | None = Field(None, alias="reviewed_at")
+    reviewComments: str | None = Field(None, alias="review_comments")
+    createdAt: datetime = Field(..., alias="created_at")
+    updatedAt: datetime = Field(..., alias="updated_at")
+    notifications: list[EnrollmentNotificationOut] = Field(default_factory=list)
+
+    model_config = {"populate_by_name": True, "from_attributes": True}
+
+class BranchStat(BaseModel):
+    branch: str
+    count: int
+
+class YearStat(BaseModel):
+    year: str
+    count: int
+
+class StudentListItem(BaseModel):
+    id: str
+    name: str
+    rollNumber: str = Field(..., alias="roll_number")
+    branch: str
+    year: str
+    section: str
+    status: str
+    submittedAt: datetime | str | None = Field(None, alias="submitted_at")
+
+    model_config = {"populate_by_name": True, "from_attributes": True}
+
+class DashboardStatsOut(BaseModel):
+    totalStudents: int = 0
+    activeStudents: int = 0
+    inactiveStudents: int = 0
+    branches: list[BranchStat] = Field(default_factory=list)
+    years: list[YearStat] = Field(default_factory=list)
+    recentEnrollments: list[StudentListItem] = Field(default_factory=list)
+
+    model_config = {"populate_by_name": True}
+
+class PaginatedStudentListItemResponse(BaseModel):
+    items: list[StudentListItem]
+    total: int
+    page: int
+    pageSize: int = Field(..., alias="page_size")
+    totalPages: int = Field(..., alias="total_pages")
+
+    model_config = {"populate_by_name": True}
