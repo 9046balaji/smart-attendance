@@ -4,6 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from pydantic import BaseModel, Field
+
+from app.models.schemas_phase2 import MOOCEnrollmentOut, MOOCPlatform, BleCheckInRequest
+from app.api.routers.student_portal.mooc_routes import get_student_mooc
 
 from app.core.security import (
     create_access_token,
@@ -272,3 +276,116 @@ async def student_change_password(
     await db.commit()
 
     return {"status": "password_changed"}
+
+
+class StudentMOOCEnrollIn(BaseModel):
+    course_name: str = Field(..., min_length=3)
+    platform: MOOCPlatform
+    course_code: str | None = None
+    credits: int | None = Field(None, ge=1)
+    enrollment_date: date | None = None
+    semester: int | None = Field(None, ge=1, le=8)
+    academic_year: str | None = None
+
+
+@router.get("/api/v1/student/mooc", response_model=list[MOOCEnrollmentOut])
+async def student_mooc_history(
+    current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)
+):
+    """Fetch MOOC enrollments for the authenticated student."""
+    # Re-use the existing logic from mooc_routes without requiring an admin user
+    return await get_student_mooc(
+        student_id=current_student["id"], current_user=None, db=db
+    )
+
+
+@router.post(
+    "/api/v1/student/mooc/enroll", response_model=MOOCEnrollmentOut, status_code=201
+)
+async def student_mooc_enroll(
+    body: StudentMOOCEnrollIn,
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    """Self-enrollment endpoint for students logging an elective MOOC course."""
+    result = await db.execute(
+        text(
+            """
+            INSERT INTO mooc_enrollments
+                (student_id, course_name, platform, course_code, credits,
+                 enrollment_date, semester, academic_year)
+            VALUES
+                (:student_id, :course_name, :platform, :course_code, :credits,
+                 :enrollment_date, :semester, :academic_year)
+            RETURNING *
+            """
+        ),
+        {
+            "student_id": current_student["id"],
+            "course_name": body.course_name,
+            "platform": body.platform.value,
+            "course_code": body.course_code,
+            "credits": body.credits,
+            "enrollment_date": body.enrollment_date,
+            "semester": body.semester,
+            "academic_year": body.academic_year,
+        },
+    )
+    await db.commit()
+    return MOOCEnrollmentOut(**dict(result.mappings().first()))
+
+
+@router.post("/api/v1/student/attendance/check-in")
+async def student_ble_check_in(
+    body: BleCheckInRequest,
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    """BLE Check-In endpoint for students via mobile bridge."""
+    student_id = current_student["id"]
+    
+    # Check if we have an active session for this student's section
+    query = text("""
+        SELECT s.id 
+        FROM sessions s
+        JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
+        WHERE s.status = 'active'
+        AND ts.year = :year
+        AND ts.department = :dept
+        AND ts.section = :sec
+    """)
+    
+    # Convert year safely
+    try:
+        year_val = int(current_student["year"]) if current_student["year"] else 0
+    except (ValueError, TypeError):
+        year_val = 0
+        
+    result = await db.execute(query, {
+        "year": year_val,
+        "dept": current_student["department"],
+        "sec": current_student["section"]
+    })
+    
+    session = result.mappings().first()
+    if not session:
+        raise HTTPException(404, "No active session found for your section")
+        
+    session_id = session["id"]
+    
+    # Insert attendance record
+    insert_query = text("""
+        INSERT INTO attendance_records (session_id, student_id, status, marked_by, marked_via)
+        VALUES (:session_id, :student_id, 'present', :student_id, 'manual')
+        ON CONFLICT (session_id, student_id) DO UPDATE 
+        SET status = 'present', marked_via = 'manual', marked_at = now()
+        RETURNING id
+    """)
+    await db.execute(insert_query, {
+        "session_id": session_id,
+        "student_id": student_id,
+    })
+    
+    await db.commit()
+    
+    return {"message": "Check-in successful", "session_id": str(session_id)}
