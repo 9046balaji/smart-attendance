@@ -16,6 +16,11 @@ import json
 import logging
 import threading
 import time
+import os
+import hmac
+import hashlib
+import math
+import socketserver
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
@@ -25,8 +30,93 @@ import numpy as np
 
 from src.core.event_sender import AttendanceEvent
 from src.vision.alignment import align_face
+from src.vision.quality import FaceQualityScorer
+from src.core.metrics import (
+    mobile_requests_counter,
+    mobile_success_counter,
+    mobile_failures_counter,
+)
 
 logger = logging.getLogger(__name__)
+
+# Campus Geofencing Anchors (WGS-84 coordinate pairs from central portal configuration)
+CAMPUS_LOCATIONS: list[tuple[float, float]] = [
+    (16.232381113047342, 80.54866841967524),
+    (16.23326820421903, 80.54832393530162),
+    (16.230727479197988, 80.55052741129848),
+    (16.233406130074854, 80.55091310886696),
+    (16.2326263795635, 80.55036652219601),
+]
+
+def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in metres between two WGS-84 coordinates."""
+    EARTH_RADIUS = 6371000.0
+    d_lat = math.radians(lat2 - lat1)
+    d_lon = math.radians(lon2 - lon1)
+    a = (
+        math.sin(d_lat / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(d_lon / 2) ** 2
+    )
+    return EARTH_RADIUS * 2 * math.asin(math.sqrt(a))
+
+def _is_within_campus(lat: float, lon: float, radius: float = 150.0) -> bool:
+    """Return True when coordinates are within radius of any campus anchor."""
+    return any(
+        _haversine_meters(lat, lon, a_lat, a_lon) <= radius
+        for a_lat, a_lon in CAMPUS_LOCATIONS
+    )
+
+def _decode_and_verify_jwt(token: str, secret: str) -> dict:
+    """Decode and verify an HS256 JWT using stdlib only."""
+    if not secret:
+        raise ValueError("JWT secret is not configured")
+    
+    parts = token.split('.')
+    if len(parts) != 3:
+        raise ValueError("Invalid token structure (must have 3 parts)")
+        
+    header_b64, payload_b64, signature_b64 = parts
+    
+    # Re-calculate signature
+    sig_input = f"{header_b64}.{payload_b64}".encode('utf-8')
+    expected_sig = hmac.new(secret.encode('utf-8'), sig_input, hashlib.sha256).digest()
+    
+    # Pad and decode signature
+    rem = len(signature_b64) % 4
+    if rem > 0:
+        signature_b64 += '=' * (4 - rem)
+    try:
+        decoded_sig = base64.urlsafe_b64decode(signature_b64)
+    except Exception as exc:
+        raise ValueError("Signature decoding failed") from exc
+        
+    if not hmac.compare_digest(decoded_sig, expected_sig):
+        raise ValueError("Signature verification failed")
+        
+    # Pad and decode payload
+    rem = len(payload_b64) % 4
+    if rem > 0:
+        payload_b64 += '=' * (4 - rem)
+    try:
+        payload_json = base64.urlsafe_b64decode(payload_b64).decode('utf-8')
+        payload = json.loads(payload_json)
+    except Exception as exc:
+        raise ValueError("Payload decoding failed") from exc
+        
+    # Check expiration
+    exp = payload.get("exp")
+    if exp is not None:
+        if time.time() > float(exp):
+            raise ValueError("Token has expired")
+            
+    return payload
+
+
+class ThreadingHTTPServer(socketserver.ThreadingMixIn, HTTPServer):
+    """Multi-threaded HTTP Server for handling concurrent requests."""
+    daemon_threads = True
 
 
 class MobileBridge:
@@ -61,10 +151,24 @@ class MobileBridge:
             )
         )
 
+        # Production configurations
+        self.auth_required = self.config.get("auth_required", True)
+        self.geofence_enabled = self.config.get("geofence_enabled", True)
+        self.geofence_radius_meters = float(self.config.get("geofence_radius_meters", 150.0))
+        self.jwt_secret = self.config.get("jwt_secret") or os.environ.get("JWT_SECRET_KEY")
+
+        # Face Quality check
+        self.quality_min_reject = float(self.config.get("quality_min_reject", 0.25))
+        self.quality_scorer = FaceQualityScorer(
+            min_reject=self.quality_min_reject,
+            min_preferred=float(self.config.get("quality_min_preferred", 0.50)),
+            min_face_px=int(self.config.get("min_face_px", 24))
+        )
+
         self._session_marks: dict[str, dict[str, float]] = {}
         self._cooldown_lock = threading.Lock()
 
-        self._server: HTTPServer | None = None
+        self._server: ThreadingHTTPServer | None = None
         self._server_thread: threading.Thread | None = None
 
     def start(self, port: int = 8080) -> None:
@@ -74,7 +178,7 @@ class MobileBridge:
             return
 
         handler_cls = self._build_handler_class()
-        self._server = HTTPServer(("0.0.0.0", int(port)), handler_cls)
+        self._server = ThreadingHTTPServer(("0.0.0.0", int(port)), handler_cls)
 
         self._server_thread = threading.Thread(
             target=self._server.serve_forever,
@@ -88,7 +192,7 @@ class MobileBridge:
         bridge = self
 
         class MobileBridgeHandler(BaseHTTPRequestHandler):
-            server_version = "MobileBridgeHTTP/1.0"
+            server_version = "MobileBridgeHTTP/1.1"
 
             def do_GET(self):
                 if self.path != "/mobile_health":
@@ -114,7 +218,7 @@ class MobileBridge:
 
                 try:
                     payload = self._read_json_body()
-                    result_body = bridge._handle_mobile_attendance(payload)
+                    result_body = bridge._handle_mobile_attendance(payload, self.headers)
                     self._json_ok(result_body)
                 except _BridgeHTTPError as err:
                     self._json_error(err.status, err.error, err.detail)
@@ -149,7 +253,6 @@ class MobileBridge:
                         HTTPStatus.BAD_REQUEST, "invalid_request", "Empty request body"
                     )
 
-                # Base64 expands bytes by ~4/3. Keep a safe body cap to reject obvious oversized requests early.
                 body_cap = int(bridge.max_image_size_bytes * 1.6) + 65536
                 if length > body_cap:
                     raise _BridgeHTTPError(
@@ -192,15 +295,17 @@ class MobileBridge:
                 self._write_json(status, {"error": error_code, "detail": detail})
 
             def log_message(self, fmt: str, *args):
-                # Route BaseHTTPRequestHandler access logs into project logging.
                 logger.info("mobile_http: " + fmt, *args)
 
         return MobileBridgeHandler
 
-    def _handle_mobile_attendance(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def _handle_mobile_attendance(self, payload: dict[str, Any], headers: Any) -> dict[str, Any]:
+        mobile_requests_counter.inc()
+
         required_fields = ["room_id", "session_id", "camera_id", "image_b64"]
         for field in required_fields:
             if field not in payload:
+                mobile_failures_counter.labels(reason="invalid_request").inc()
                 raise _BridgeHTTPError(
                     HTTPStatus.BAD_REQUEST, "missing_field", f"Missing field: {field}"
                 )
@@ -211,8 +316,66 @@ class MobileBridge:
         camera_id = _ensure_str(payload.get("camera_id"), "camera_id")
         image_b64 = _ensure_str(payload.get("image_b64"), "image_b64")
 
+        # 1. Authorization check
+        jwt_student_id = None
+        if self.auth_required:
+            auth_header = headers.get("Authorization")
+            if not auth_header or not auth_header.startswith("Bearer "):
+                mobile_failures_counter.labels(reason="auth_failed").inc()
+                raise _BridgeHTTPError(
+                    HTTPStatus.UNAUTHORIZED,
+                    "auth_required",
+                    "Missing or invalid Authorization header"
+                )
+            token = auth_header[len("Bearer "):].strip()
+            try:
+                jwt_payload = _decode_and_verify_jwt(token, self.jwt_secret)
+                jwt_student_id = jwt_payload.get("sub") or jwt_payload.get("student_id")
+                if not jwt_student_id:
+                    raise ValueError("Token missing student subject ID")
+            except Exception as exc:
+                mobile_failures_counter.labels(reason="auth_failed").inc()
+                raise _BridgeHTTPError(
+                    HTTPStatus.UNAUTHORIZED,
+                    "invalid_token",
+                    f"Authentication failed: {exc}"
+                ) from exc
+
+        # 2. Geofence location check
+        if self.geofence_enabled:
+            latitude = payload.get("latitude")
+            longitude = payload.get("longitude")
+            if latitude is None or longitude is None:
+                mobile_failures_counter.labels(reason="out_of_geofence").inc()
+                raise _BridgeHTTPError(
+                    HTTPStatus.BAD_REQUEST,
+                    "missing_location",
+                    "GPS coordinates (latitude and longitude) are required"
+                )
+            try:
+                lat = float(latitude)
+                lon = float(longitude)
+            except ValueError as exc:
+                mobile_failures_counter.labels(reason="out_of_geofence").inc()
+                raise _BridgeHTTPError(
+                    HTTPStatus.BAD_REQUEST,
+                    "invalid_location",
+                    "GPS coordinates must be valid numbers"
+                ) from exc
+
+            if not _is_within_campus(lat, lon, self.geofence_radius_meters):
+                dist = min(_haversine_meters(lat, lon, a_lat, a_lon) for a_lat, a_lon in CAMPUS_LOCATIONS)
+                mobile_failures_counter.labels(reason="out_of_geofence").inc()
+                raise _BridgeHTTPError(
+                    HTTPStatus.FORBIDDEN,
+                    "out_of_geofence",
+                    f"Location verification failed. You are {dist:.1f} meters from campus (must be within {self.geofence_radius_meters}m)"
+                )
+
+        # 3. Decode base64 image
         image = self._decode_image_from_b64(image_b64)
 
+        # 4. Face detection
         faces = self.detector.detect(image)
         if not faces:
             logger.info(
@@ -221,6 +384,7 @@ class MobileBridge:
                 room_id,
                 student_hint,
             )
+            mobile_failures_counter.labels(reason="no_face").inc()
             raise _BridgeHTTPError(
                 HTTPStatus.BAD_REQUEST, "no_face", "No face detected in image"
             )
@@ -233,13 +397,46 @@ class MobileBridge:
                 room_id,
                 student_hint,
             )
+            mobile_failures_counter.labels(reason="multiple_faces").inc()
             raise _BridgeHTTPError(
                 HTTPStatus.BAD_REQUEST,
                 "multiple_faces",
                 "Multiple faces detected; submit a single-person selfie",
             )
 
+        # 5. Face alignment & Quality Check
         aligned = align_face(image, faces[0])
+        bbox = None
+        kps = None
+        face_obj = faces[0]
+        if hasattr(face_obj, "bbox"):
+            bbox = face_obj.bbox
+        elif isinstance(face_obj, dict):
+            bbox = face_obj.get("bbox") or face_obj.get("box")
+
+        if hasattr(face_obj, "kps"):
+            kps = face_obj.kps
+        elif isinstance(face_obj, dict):
+            kps = face_obj.get("kps") or face_obj.get("landmarks")
+
+        quality = self.quality_scorer.score(aligned, bbox, kps)
+        if quality.rejected:
+            logger.info(
+                "mobile_recognition_fail error=bad_quality reason=%s score=%.4f session=%s room=%s hint=%s",
+                quality.reject_reason,
+                quality.quality_score,
+                session_id,
+                room_id,
+                student_hint,
+            )
+            mobile_failures_counter.labels(reason="bad_quality").inc()
+            raise _BridgeHTTPError(
+                HTTPStatus.BAD_REQUEST,
+                "bad_quality",
+                f"Image quality check failed: {quality.reject_reason}"
+            )
+
+        # 6. Face Embedding & Recognition
         embedding = self.recognizer.get_embedding(aligned)
         result = self.faiss_index.search(embedding)
 
@@ -256,12 +453,31 @@ class MobileBridge:
                 room_id,
                 student_hint,
             )
+            mobile_failures_counter.labels(reason="not_recognized").inc()
             raise _BridgeHTTPError(
                 HTTPStatus.UNAUTHORIZED,
                 "not_recognized",
                 "Face not recognized with sufficient confidence",
             )
 
+        # 7. Match recognized student against JWT authenticated subject
+        if self.auth_required and jwt_student_id:
+            if jwt_student_id.strip().upper() != recognized_student_id.strip().upper():
+                logger.warning(
+                    "mobile_recognition_mismatch token_id=%s recognized_id=%s session=%s room=%s",
+                    jwt_student_id,
+                    recognized_student_id,
+                    session_id,
+                    room_id,
+                )
+                mobile_failures_counter.labels(reason="auth_failed").inc()
+                raise _BridgeHTTPError(
+                    HTTPStatus.FORBIDDEN,
+                    "student_id_mismatch",
+                    f"Uploaded face does not match the authenticated student (Token ID: {jwt_student_id})"
+                )
+
+        # 8. Check cooldown / duplicates
         duplicate = self._is_duplicate_and_mark(session_id, recognized_student_id)
         if duplicate:
             logger.info(
@@ -273,6 +489,7 @@ class MobileBridge:
                 room_id,
                 student_hint,
             )
+            mobile_success_counter.inc()
             return {
                 "status": "duplicate",
                 "student_id": recognized_student_id,
@@ -281,6 +498,7 @@ class MobileBridge:
                 "session_id": session_id,
             }
 
+        # 9. Send attendance event
         event = AttendanceEvent(
             device_id=self.device_id,
             room_id=room_id,
@@ -292,6 +510,7 @@ class MobileBridge:
             camera_id=camera_id,
         )
         self.event_sender.send(event)
+        mobile_success_counter.inc()
 
         logger.info(
             "mobile_recognition_success student_id=%s name=%s score=%.4f session=%s room=%s hint=%s",
@@ -314,11 +533,13 @@ class MobileBridge:
         try:
             image_bytes = base64.b64decode(image_b64, validate=True)
         except Exception as exc:
+            mobile_failures_counter.labels(reason="invalid_request").inc()
             raise _BridgeHTTPError(
                 HTTPStatus.BAD_REQUEST, "invalid_image", "Invalid base64 image data"
             ) from exc
 
         if len(image_bytes) > self.max_image_size_bytes:
+            mobile_failures_counter.labels(reason="invalid_request").inc()
             raise _BridgeHTTPError(
                 HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                 "image_too_large",
@@ -328,6 +549,7 @@ class MobileBridge:
         arr = np.frombuffer(image_bytes, dtype=np.uint8)
         image = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if image is None:
+            mobile_failures_counter.labels(reason="invalid_request").inc()
             raise _BridgeHTTPError(
                 HTTPStatus.BAD_REQUEST, "invalid_image", "Unable to decode image"
             )
