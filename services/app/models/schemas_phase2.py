@@ -255,6 +255,14 @@ ExamEligibilityResponse.model_rebuild()
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
+class StudentODRequestIn(BaseModel):
+    event_name: str = Field(..., alias="eventName")
+    event_date: date = Field(..., alias="eventDate")
+    duration_days: int = Field(default=1, alias="duration", ge=1)
+    reason: str
+
+    model_config = {"populate_by_name": True}
+
 class ODRequestCreate(BaseModel):
     student_id: str
     session_ids: list[UUID] = Field(..., min_length=1)
