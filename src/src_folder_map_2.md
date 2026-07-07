@@ -29,18 +29,22 @@
   * `EventSender`: Core three-tier sender managing Redis streams, HTTP POST requests with HMAC-SHA256 signature verification, local SQLite buffering, and background retry loops.
 
 ### 📍 `src/core/metrics.py`
-* **Functionality:** Prometheus metrics exporter for edge node hardware and pipeline monitoring. Exposes an HTTP metrics server on port 9100 for Prometheus scraping. Tracks pipeline FPS, face detection latency, recognition latency, active track count, CPU temperature, memory usage, and offline event queue size.
+* **Functionality:** Prometheus metrics exporter for edge node hardware and pipeline monitoring. Exposes an HTTP metrics server on port 9100 for Prometheus scraping. Tracks pipeline FPS, face detection latency, recognition latency, active track count, CPU temperature, memory usage, offline event queue size, and mobile bridge requests (success, failure count by reason, total).
 * **Key Dependencies:** `prometheus_client`, `psutil`, `redis`, `http.server`
 * **Functions:**
   * `start_metrics_server(port=9100)`: Starts Prometheus HTTP server thread on specified port.
   * `update_pipeline_metrics(fps, num_faces, num_recognized, detect_ms, recog_ms, active_tracks)`: Updates live pipeline Prometheus gauges.
   * `update_health_state(cpu_temp, memory_pct, offline_queue_size)`: Updates edge hardware health gauges.
+  * `_counter(name, doc, labelnames)`: Generates custom counters supporting labels (e.g. for mobile failures breakdown).
 
 ### 📍 `src/core/mobile_bridge.py`
-* **Functionality:** Lightweight HTTP bridge server for mobile selfie attendance submissions (`MobileBridge`). Listens on port 8090; receives base64 selfie images from mobile clients (`POST /mobile_attendance`), runs face detection, 5-point alignment, MobileFaceNet recognition, and FAISS candidate matching, and dispatches verified attendance events.
-* **Key Dependencies:** `cv2`, `numpy`, `base64`, `json`, `http.server`, `src.core.event_sender.AttendanceEvent`, `src.vision.alignment.align_face`
+* **Functionality:** Lightweight HTTP bridge server for mobile selfie attendance submissions (`MobileBridge`). Runs a multi-threaded `ThreadingHTTPServer` on port 8080 (exposed on port 8090). Performs secure client JWT verification, WGS-84 campus geofence validation, face quality check filtering (`FaceQualityScorer`), and FAISS search, reporting events to `EventSender` and telemetry to Prometheus.
+* **Key Dependencies:** `cv2`, `numpy`, `base64`, `json`, `math`, `socketserver`, `src.core.event_sender.AttendanceEvent`, `src.vision.alignment.align_face`, `src.vision.quality.FaceQualityScorer`, `src.core.metrics`
 * **Classes / Functions:**
-  * `MobileBridge`: Embedded HTTP server handling `/mobile_attendance` and `/mobile_health` requests with cooldown verification.
+  * `MobileBridge`: Multi-threaded HTTP bridge server enforcing auth, geofencing, and selfie quality thresholds.
+  * `ThreadingHTTPServer`: Multi-threaded socket-based HTTP server wrapper.
+  * `_decode_and_verify_jwt(token, secret)`: Decodes and verifies HS256 JWTs using standard library only.
+  * `_is_within_campus(lat, lon, radius)`: WGS-84 haversine coordinate check against authorized campus anchors.
 
 ### 📍 `src/core/sync.py`
 * **Functionality:** Background edge node synchronization client (`SyncClient`). Periodically polls central server API for timetable schedule updates and FAISS index/key updates over mTLS. Listens on Redis pub/sub (`faiss_update`) for real-time enrollment updates and performs thread-safe in-memory hot-swapping of FAISS index references (`FaissIndexRef`).
