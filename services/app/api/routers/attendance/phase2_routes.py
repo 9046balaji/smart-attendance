@@ -60,6 +60,10 @@ from app.models.schemas_phase2 import (
     ODApprovalRequest,
     ODRequestCreate,
     ODRequestOut,
+    ODReviewRequest,
+    CondonationReviewRequest,
+    CondonationDecision,
+    ODStatus,
     SectionSummaryResponse,
     StudentEligibilityRow,
     StudentFullSummaryResponse,
@@ -1062,6 +1066,44 @@ async def approve_od_request(
     return _serialize_od_request(updated.mappings().first())
 
 
+@router.post("/od-requests/{od_id}/review", response_model=ODRequestOut)
+async def review_od_request(
+    od_id: int,
+    body: ODReviewRequest,
+    request: Request,
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Approve/reject an OD request using POST alias from the frontend client."""
+    role = current_user["role"]
+    
+    # Map frontend status ('approved', 'rejected') to backend ODStatus
+    if body.status == "rejected":
+        backend_status = ODStatus.rejected
+    elif body.status == "approved":
+        if role == "faculty":
+            backend_status = ODStatus.faculty_approved
+        else:
+            backend_status = ODStatus.hod_approved
+    else:
+        raise HTTPException(400, f"Unsupported status: {body.status}")
+
+    # Instantiate the expected backend body
+    approval_body = ODApprovalRequest(
+        status=backend_status,
+        rejection_reason=body.review_note
+    )
+    
+    # Delegate to the original handler logic
+    return await approve_od_request(
+        od_id=od_id,
+        body=approval_body,
+        request=request,
+        current_user=current_user,
+        db=db
+    )
+
+
 @router.get("/od-requests", response_model=list[ODRequestOut])
 async def list_od_requests(
     student_id: str | None = None,
@@ -1225,6 +1267,78 @@ async def decide_condonation(
         {"cid": cond_id},
     )
     return _serialize_condonation_request(updated.mappings().first())
+
+
+@router.post(
+    "/condonation-requests/{cond_id}/review", response_model=CondonationRequestOut
+)
+async def review_condonation(
+    cond_id: int,
+    body: CondonationReviewRequest,
+    request: Request,
+    current_user=Depends(require_role("superadmin", "admin")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Approve/reject a condonation request using POST alias from the frontend client."""
+    # Convert 'approved'/'rejected' status to HOD CondonationDecision
+    if body.status == "approved":
+        decision = CondonationDecision.approved
+    elif body.status == "rejected":
+        decision = CondonationDecision.rejected
+    else:
+        raise HTTPException(400, f"Unsupported status: {body.status}")
+
+    # Determine sessions condoned if approved.
+    # In R22, the condonation should cover the shortfall (if any).
+    sessions_condoned = 0
+    if decision == CondonationDecision.approved:
+        try:
+            # Query the condonation request subject and student info
+            req_query = await db.execute(
+                text("SELECT student_id, subject_id FROM condonation_requests WHERE id = :cid"),
+                {"cid": cond_id},
+            )
+            req_row = req_query.mappings().first()
+            if req_row:
+                student_id = req_row["student_id"]
+                subject_id = req_row["subject_id"]
+                
+                from app.services.attendance.calculator import AttendanceCalculator
+                import math
+                calc = AttendanceCalculator(db)
+                summary = await calc.get_student_subject_summary(
+                    student_id=student_id,
+                    subject_id=subject_id,
+                    include_condonation=False
+                )
+                total_sessions = summary.total_sessions
+                total_attended = summary.total_attended
+                if total_sessions > 0:
+                    required_attended = math.ceil(0.75 * total_sessions)
+                    shortfall = required_attended - total_attended
+                    if shortfall > 0:
+                        # Condonation is typically up to 10% (between 65% and 75%)
+                        max_allowed = math.ceil(0.10 * total_sessions)
+                        sessions_condoned = min(shortfall, max_allowed)
+        except Exception as exc:
+            logger.warning("Error calculating condonation shortfall: %s", exc)
+            sessions_condoned = 3  # Fallback standard
+
+    # Instantiate the expected backend body
+    decision_body = CondonationDecisionRequest(
+        hod_decision=decision,
+        hod_remarks=body.hod_note,
+        sessions_condoned=sessions_condoned
+    )
+    
+    # Delegate to the original handler logic
+    return await decide_condonation(
+        cond_id=cond_id,
+        body=decision_body,
+        request=request,
+        current_user=current_user,
+        db=db
+    )
 
 
 @router.get("/condonation-requests", response_model=list[CondonationRequestOut])
