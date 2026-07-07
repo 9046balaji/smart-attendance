@@ -73,6 +73,7 @@ export const ENDPOINTS = {
     ATTENDANCE: '/api/v1/student/attendance',
     REPORT: '/api/v1/student/attendance/report',
     OD_REQUESTS: '/api/v1/student/od-requests',
+    OD_CREATE: '/api/v1/student/od-requests',
     ELIGIBILITY: '/api/v1/student/eligibility',
     REFRESH: '/api/v1/student/refresh',   // IMP-03: student token refresh endpoint
   },
