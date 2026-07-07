@@ -207,7 +207,7 @@ export default function LeaveOD() {
                         variant="secondary"
                         isLoading={reviewOD.isPending}
                         disabled={odRow.status !== 'pending'}
-                        onClick={() => reviewOD.mutate({ id: Number(odRow.id), status: 'approved' })}
+                        onClick={() => reviewOD.mutate({ id: Number(odRow.id), status: 'faculty_approved' })}
                       >
                         Approve
                       </Button>
@@ -282,7 +282,7 @@ export default function LeaveOD() {
                         variant="secondary"
                         isLoading={reviewCondonation.isPending}
                         disabled={(condRow.hod_decision ?? condRow.status) !== 'pending'}
-                        onClick={() => reviewCondonation.mutate({ id: Number(condRow.id), status: 'approved' })}
+                        onClick={() => reviewCondonation.mutate({ id: Number(condRow.id), hod_decision: 'approved' })}
                       >
                         Approve
                       </Button>
@@ -291,7 +291,7 @@ export default function LeaveOD() {
                         variant="danger"
                         isLoading={reviewCondonation.isPending}
                         disabled={(condRow.hod_decision ?? condRow.status) !== 'pending'}
-                        onClick={() => reviewCondonation.mutate({ id: Number(condRow.id), status: 'rejected' })}
+                        onClick={() => reviewCondonation.mutate({ id: Number(condRow.id), hod_decision: 'rejected' })}
                       >
                         Reject
                       </Button>
