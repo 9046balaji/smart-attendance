@@ -299,6 +299,19 @@ class ODApprovalRequest(BaseModel):
         return self
 
 
+class ODReviewRequest(BaseModel):
+    status: str  # 'approved' or 'rejected'
+    review_note: str | None = None
+
+    @model_validator(mode="after")
+    def validate_and_require_reason(self) -> ODReviewRequest:
+        if self.status not in ("approved", "rejected"):
+            raise ValueError("status must be either 'approved' or 'rejected'")
+        if self.status == "rejected" and not self.review_note:
+            raise ValueError("review_note required when rejecting")
+        return self
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Condonation Requests
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -332,6 +345,19 @@ class CondonationDecisionRequest(BaseModel):
     hod_decision: CondonationDecision
     hod_remarks: str | None = None
     sessions_condoned: int = Field(0, ge=0)
+
+
+class CondonationReviewRequest(BaseModel):
+    status: str  # 'approved' or 'rejected'
+    hod_note: str | None = None
+
+    @model_validator(mode="after")
+    def validate_and_require_reason(self) -> CondonationReviewRequest:
+        if self.status not in ("approved", "rejected"):
+            raise ValueError("status must be either 'approved' or 'rejected'")
+        if self.status == "rejected" and not self.hod_note:
+            raise ValueError("hod_note required when rejecting")
+        return self
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
