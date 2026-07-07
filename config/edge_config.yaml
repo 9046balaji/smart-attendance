@@ -88,6 +88,10 @@ mobile_bridge:
   port: 8080
   cosine_threshold: 0.65
   attendance_cooldown_sec: 30
+  auth_required: true
+  geofence_enabled: true
+  geofence_radius_meters: 150
+  quality_min_reject: 0.25
 
 # ─── ArcFace High-Capacity Backbone (Phase 2) ────────────────────────────────
 arcface:
