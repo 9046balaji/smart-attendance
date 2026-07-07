@@ -23,6 +23,16 @@ export function useCreateODRequest() {
   });
 }
 
+export function useCreateStudentODRequest() {
+  const queryClient = useQueryClient();
+  return useMutation<ODRequest, Error, { eventName: string; eventDate: string; duration: string; reason: string }>({
+    mutationFn: async (data) => (await api.post<ODRequest>(ENDPOINTS.STUDENT_PORTAL.OD_CREATE, data)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['student_od'] });
+    },
+  });
+}
+
 export function useReviewODRequest() {
   const queryClient = useQueryClient();
   return useMutation<ODRequest, Error, { id: number; status: 'faculty_approved' | 'hod_approved' | 'rejected'; rejection_reason?: string }>({
