@@ -213,6 +213,8 @@
   * `GET /api/v1/student/me` → `student_me(...)`: Returns student profile.
   * `GET /api/v1/student/attendance` → `student_attendance(...)`: Returns personal attendance events.
   * `GET /api/v1/student/attendance/summary` → `student_attendance_summary(...)`: Returns subject attendance summary.
+  * `GET /api/v1/student/od-requests` → `student_od_requests(...)`: Lists submitted OD requests for the student.
+  * `POST /api/v1/student/od-requests` → `create_student_od_request(...)`: Submits new student OD request.
   * `POST /api/v1/student/change-password` → `student_change_password(...)`: Changes student portal password.
   * `GET /api/v1/student/mooc` → `student_mooc_history(...)`: Retrieves student MOOC enrollments.
   * `POST /api/v1/student/mooc/enroll` → `student_mooc_enroll(...)`: Self-enrolls student in a MOOC.
