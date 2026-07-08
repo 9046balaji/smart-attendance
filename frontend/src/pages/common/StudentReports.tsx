@@ -5,10 +5,11 @@ import GlassCard from '@/components/ui/GlassCard';
 import MetricCard from '@/components/ui/MetricCard';
 import FilterBar from '@/components/ui/FilterBar';
 import { useStudents } from '@/hooks/useStudents';
+import { useAttendanceSummary } from '@/hooks/useAttendance';
 import { 
   Users, FileText, Download, Printer, BarChart3, 
   GraduationCap, UserCheck, AlertTriangle, Award,
-  ChevronRight, FileSpreadsheet, Eye
+  ChevronRight, FileSpreadsheet, Eye, Loader2
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -91,6 +92,16 @@ export default function StudentReports() {
   const { data: studentsData } = useStudents(filters);
   const students = useMemo(() => studentsData?.items ?? [], [studentsData]);
 
+  const { data: attendanceData, isLoading: attendanceLoading } = useAttendanceSummary(
+    selectedReport === 'attendance'
+      ? {
+          department: filters.department || undefined,
+          year: filters.year || undefined,
+          section: filters.section || undefined,
+        }
+      : {}
+  );
+
   // Calculate report data
   const reportData = useMemo(() => {
     const totalStudents = students.length;
@@ -144,17 +155,38 @@ export default function StudentReports() {
 
   // Generate and download CSV
   const handleExportCSV = () => {
-    const headers = ['Student ID', 'Name', 'Roll Number', 'Branch', 'Year', 'Section', 'DOB', 'Face Enrolled'];
-    const rows = students.map(s => [
-      s.student_id,
-      s.name,
-      s.roll_number,
-      s.department,
-      s.year,
-      s.section,
-      s.dob ? format(new Date(s.dob), 'yyyy-MM-dd') : '',
-      s.face_enrolled ? 'Yes' : 'No',
-    ]);
+    let headers: string[] = [];
+    let rows: string[][] = [];
+
+    if (selectedReport === 'attendance') {
+      headers = ['Student ID', 'Name', 'Roll Number', 'Overall Attendance %', 'Eligibility'];
+      rows = (attendanceData ?? []).map(row => {
+        // Find worst eligibility to show overall
+        const hasBarred = row.subjects.some(s => s.eligibility === 'barred');
+        const hasConditional = row.subjects.some(s => s.eligibility === 'conditional');
+        const overallEligibility = hasBarred ? 'Barred' : hasConditional ? 'Conditional' : 'Eligible';
+        
+        return [
+          row.student_id,
+          row.student_name,
+          row.roll_number || '',
+          row.overall_percentage.toFixed(2),
+          overallEligibility
+        ];
+      });
+    } else {
+      headers = ['Student ID', 'Name', 'Roll Number', 'Branch', 'Year', 'Section', 'DOB', 'Face Enrolled'];
+      rows = students.map(s => [
+        s.student_id || '',
+        s.name,
+        s.roll_number || '',
+        s.department,
+        String(s.year),
+        s.section,
+        s.dob ? format(new Date(s.dob), 'yyyy-MM-dd') : '',
+        s.face_enrolled ? 'Yes' : 'No',
+      ]);
+    }
 
     const csvContent = [
       headers.join(','),
@@ -589,15 +621,83 @@ export default function StudentReports() {
 
                     {/* Attendance Report */}
                     {selectedReport === 'attendance' && (
-                      <div className="text-center py-12">
-                        <AlertTriangle className="w-16 h-16 text-orange-500 mx-auto mb-4" />
-                        <h3 className="text-xl font-bold text-black mb-2">Attendance Report</h3>
-                        <p className="text-slate-600 mb-4">
-                          This report requires attendance data from the backend API.
-                        </p>
-                        <p className="text-sm text-slate-500">
-                          Connect to the backend to view attendance analytics.
-                        </p>
+                      <div className="space-y-6">
+                        {attendanceLoading ? (
+                          <div className="flex flex-col items-center justify-center py-12">
+                            <Loader2 className="w-8 h-8 text-blue-500 animate-spin mb-4" />
+                            <p className="text-slate-600">Loading attendance data...</p>
+                          </div>
+                        ) : !attendanceData || attendanceData.length === 0 ? (
+                          <div className="text-center py-12">
+                            <AlertTriangle className="w-16 h-16 text-orange-500 mx-auto mb-4" />
+                            <h3 className="text-xl font-bold text-black mb-2">No Data Available</h3>
+                            <p className="text-slate-600">No attendance records found for the current filters.</p>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                              <div className="bg-blue-50 rounded-lg p-4 text-center">
+                                <p className="text-3xl font-bold text-blue-600">{attendanceData.length}</p>
+                                <p className="text-sm text-slate-600">Total Records</p>
+                              </div>
+                              <div className="bg-green-50 rounded-lg p-4 text-center">
+                                <p className="text-3xl font-bold text-green-600">
+                                  {attendanceData.filter(d => !d.subjects.some(s => s.eligibility === 'barred')).length}
+                                </p>
+                                <p className="text-sm text-slate-600">Eligible Students</p>
+                              </div>
+                              <div className="bg-red-50 rounded-lg p-4 text-center">
+                                <p className="text-3xl font-bold text-red-600">
+                                  {attendanceData.filter(d => d.subjects.some(s => s.eligibility === 'barred')).length}
+                                </p>
+                                <p className="text-sm text-slate-600">Barred Students</p>
+                              </div>
+                            </div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-sm">
+                                <thead className="bg-slate-100">
+                                  <tr>
+                                    <th className="px-4 py-2 text-left">Student ID</th>
+                                    <th className="px-4 py-2 text-left">Name</th>
+                                    <th className="px-4 py-2 text-left">Roll No</th>
+                                    <th className="px-4 py-2 text-right">Overall %</th>
+                                    <th className="px-4 py-2 text-center">Status</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {attendanceData.slice(0, 50).map((row, i) => {
+                                    const hasBarred = row.subjects.some(s => s.eligibility === 'barred');
+                                    const hasConditional = row.subjects.some(s => s.eligibility === 'conditional');
+                                    return (
+                                      <tr key={row.student_id} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                                        <td className="px-4 py-2">{row.student_id}</td>
+                                        <td className="px-4 py-2">{row.student_name}</td>
+                                        <td className="px-4 py-2">{row.roll_number || '-'}</td>
+                                        <td className="px-4 py-2 text-right font-medium">
+                                          {row.overall_percentage.toFixed(1)}%
+                                        </td>
+                                        <td className="px-4 py-2 text-center">
+                                          <span className={`px-2 py-1 rounded text-xs ${
+                                            hasBarred ? 'bg-red-100 text-red-700' :
+                                            hasConditional ? 'bg-orange-100 text-orange-700' :
+                                            'bg-green-100 text-green-700'
+                                          }`}>
+                                            {hasBarred ? 'Barred' : hasConditional ? 'Conditional' : 'Eligible'}
+                                          </span>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                            {attendanceData.length > 50 && (
+                              <p className="text-center text-sm text-slate-500">
+                                Showing 50 of {attendanceData.length} records. Export CSV for complete data.
+                              </p>
+                            )}
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
