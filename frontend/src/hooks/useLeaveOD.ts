@@ -26,7 +26,15 @@ export function useCreateODRequest() {
 export function useCreateStudentODRequest() {
   const queryClient = useQueryClient();
   return useMutation<ODRequest, Error, { eventName: string; eventDate: string; duration: string; reason: string }>({
-    mutationFn: async (data) => (await api.post<ODRequest>(ENDPOINTS.STUDENT_PORTAL.OD_CREATE, data)).data,
+    mutationFn: async (data) => {
+      const payload = {
+        event_name: data.eventName,
+        event_date: data.eventDate,
+        duration_days: parseInt(data.duration, 10),
+        reason: data.reason
+      };
+      return (await api.post<ODRequest>(ENDPOINTS.STUDENT_PORTAL.OD_CREATE, payload)).data;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['student_od'] });
     },
