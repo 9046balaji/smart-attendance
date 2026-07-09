@@ -57,132 +57,9 @@ class RebuildRequest(BaseModel):
     section: str | None = None
 
 
-# ── Threadpool Worker ─────────────────────────────────────────────────────────
+# ── Threadpool Worker (centralized in executor) ───────────────────────────────
 
-def _run_faiss_job(job_id: str, operation: str, kwargs: dict, db_url: str) -> None:
-    """Generic threadpool worker for long-running FAISS operations."""
-    import asyncio
-
-    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-    from sqlalchemy.orm import sessionmaker
-
-    engine = create_async_engine(db_url, echo=False)
-    async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-
-    async def _run():
-        async with async_session() as db:
-            await mark_running(db, job_id)
-            t0 = time.monotonic()
-            try:
-                result = _execute_faiss_operation(operation, kwargs)
-                duration_ms = int((time.monotonic() - t0) * 1000)
-                await mark_completed(db, job_id, result)
-                await write_audit_log(
-                    db, user_id=None, role="system", agent="faiss",
-                    tool_called=operation, args=kwargs,
-                    duration_ms=duration_ms, result_status="SUCCESS",
-                    result_summary=result[:500], job_id=job_id,
-                )
-            except Exception as exc:
-                duration_ms = int((time.monotonic() - t0) * 1000)
-                logger.error("FAISS job %s (%s) failed: %s", job_id, operation, exc)
-                await mark_failed(db, job_id, str(exc))
-                await write_audit_log(
-                    db, user_id=None, role="system", agent="faiss",
-                    tool_called=operation, args=kwargs,
-                    duration_ms=duration_ms, result_status="FAILED",
-                    result_summary=str(exc)[:500], job_id=job_id,
-                )
-        await engine.dispose()
-
-    # Use a fresh dedicated event loop for this thread
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        loop.run_until_complete(_run())
-    finally:
-        loop.close()
-        asyncio.set_event_loop(None)
-
-
-def _execute_faiss_operation(operation: str, kwargs: dict) -> str:
-    """Dispatch FAISS operations synchronously (runs inside threadpool)."""
-    from app.ai.tools.face.faiss_tools import (
-        EraseStudentTool,
-        RebuildIndexTool,
-        ValidateIndexTool,
-    )
-
-    if operation == "backup":
-        return _faiss_backup(kwargs["index_path"], kwargs["backup_path"])
-    elif operation == "restore":
-        return _faiss_restore(kwargs["backup_path"], kwargs["index_path"])
-    elif operation == "rebuild":
-        tool = RebuildIndexTool()
-        return tool.forward(index_path=kwargs["index_path"])
-    elif operation == "compact":
-        return _faiss_compact(kwargs["index_path"])
-    else:
-        raise ValueError(f"Unknown FAISS operation: {operation}")
-
-
-def _faiss_backup(index_path: str, backup_path: str) -> str:
-    """Copy the encrypted index file to a backup location."""
-    import shutil
-    from pathlib import Path
-
-    src = Path(index_path)
-    dst = Path(backup_path)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if not src.exists():
-        raise FileNotFoundError(f"Index not found at {index_path}")
-    shutil.copy2(src, dst)
-    # Also backup the map file
-    map_src = Path(str(index_path).replace(".bin", "_map.json"))
-    if map_src.exists():
-        shutil.copy2(map_src, str(backup_path).replace(".bin", "_map.json"))
-    return f"BACKUP COMPLETE\nSource: {index_path}\nDestination: {backup_path}\nSize: {dst.stat().st_size} bytes"
-
-
-def _faiss_restore(backup_path: str, index_path: str) -> str:
-    """Restore an index from a backup, overwriting the current index."""
-    import shutil
-    from pathlib import Path
-
-    src = Path(backup_path)
-    dst = Path(index_path)
-    if not src.exists():
-        raise FileNotFoundError(f"Backup not found at {backup_path}")
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, dst)
-    map_src = Path(str(backup_path).replace(".bin", "_map.json"))
-    if map_src.exists():
-        shutil.copy2(map_src, str(index_path).replace(".bin", "_map.json"))
-    return f"RESTORE COMPLETE\nSource: {backup_path}\nDestination: {index_path}"
-
-
-def _faiss_compact(index_path: str) -> str:
-    """Remove vectors for students marked as erased, reclaiming index space."""
-    from smartclass_common.faiss_search import FAISSIndex
-
-    fi = FAISSIndex(index_path=index_path, auto_load=True)
-    info_before = fi.get_info()
-    # Remove all vectors for IDs flagged as erased in the student map
-    erased_ids = [
-        s["id"] for s in fi._student_map.get("students", [])
-        if s.get("erased", False)
-    ]
-    if erased_ids:
-        fi.remove_students(erased_ids)
-        fi.save()
-    info_after = fi.get_info()
-    removed = info_before["ntotal"] - info_after["ntotal"]
-    return (
-        f"COMPACT COMPLETE\n"
-        f"Vectors before: {info_before['ntotal']}\n"
-        f"Vectors after:  {info_after['ntotal']}\n"
-        f"Removed: {removed} erased vectors"
-    )
+from app.ai.agent.executor import run_faiss_task as _run_faiss_job
 
 
 # ── Fast / Blocking Endpoints ─────────────────────────────────────────────────
@@ -418,6 +295,7 @@ async def stream_faiss_job_status(
 
     async def event_generator():
         last_status = None
+        heartbeat_counter = 0
         while True:
             try:
                 async with async_session_factory() as db:
@@ -436,6 +314,9 @@ async def stream_faiss_job_status(
                 yield f"data: {json.dumps({'error': f'Stream error: {e}'})}\n\n"
                 break
 
+            heartbeat_counter += 1
+            if heartbeat_counter % 10 == 0:
+                yield ": heartbeat\n\n"
             await asyncio.sleep(1.5)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
