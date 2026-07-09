@@ -181,3 +181,40 @@ async def test_agent_stream_task(mock_session_factory, mock_get_job):
     assert "QUEUED" in body
     assert "RUNNING" in body
     assert "COMPLETED" in body
+
+
+def test_agent_step_callback_execution():
+    from app.ai.callbacks import create_agent_step_callback
+    from smolagents import ActionStep
+    from unittest.mock import patch, MagicMock
+
+    mock_session = MagicMock()
+
+    with patch("app.ai.callbacks._get_sync_session") as mock_get_session:
+        mock_get_session.return_value = mock_session
+
+        callback = create_agent_step_callback("job-123", "postgresql://localhost/db", "enrollment")
+
+        # Construct a mock ActionStep
+        step = MagicMock(spec=ActionStep)
+        step.step_number = 2
+
+        tool_call = MagicMock()
+        tool_call.name = "detect_enrollment_face"
+        tool_call.arguments = {"photo_path": "test.jpg"}
+        step.tool_calls = [tool_call]
+
+        timing = MagicMock()
+        timing.start_time = 100.0
+        timing.end_time = 101.5
+        step.timing = timing
+
+        step.error = None
+        step.action_output = "Face detected successfully"
+
+        callback(step, None)
+
+        # Verify the session was retrieved and executed
+        assert mock_get_session.called
+        assert mock_session.__enter__.return_value.execute.call_count == 2
+
