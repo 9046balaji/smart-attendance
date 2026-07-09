@@ -57,7 +57,7 @@ class TaskStatusResponse(BaseModel):
 
 # ── Agent Factory ─────────────────────────────────────────────────────────────
 
-def _create_enrollment_agent(api_key=None, model_provider="local"):
+def _create_enrollment_agent(api_key=None, model_provider="local", step_callbacks=None):
     """Create the smolagents enrollment operations agent."""
     try:
         from smolagents import InferenceClientModel, OpenAIServerModel, ToolCallingAgent
@@ -105,6 +105,7 @@ def _create_enrollment_agent(api_key=None, model_provider="local"):
         tools=tools,
         model=model,
         max_steps=15,
+        step_callbacks=step_callbacks,
         instructions=(
             "You are the Student Enrollment Operations Agent for SmartClass. "
             "Orchestrate enrollment operations using your tools. "
@@ -137,7 +138,11 @@ def _run_enrollment_task(job_id: str, prompt: str, db_url: str) -> None:
             try:
                 api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("HF_TOKEN", "")
                 provider = "openai" if os.environ.get("OPENAI_API_KEY") else "huggingface"
-                agent = _create_enrollment_agent(api_key=api_key, model_provider=provider)
+                from app.ai.callbacks import create_agent_step_callback
+                cb = create_agent_step_callback(job_id, db_url, "enrollment")
+                agent = _create_enrollment_agent(
+                    api_key=api_key, model_provider=provider, step_callbacks=[cb]
+                )
                 result = agent.run(task=prompt)
                 duration_ms = int((time.monotonic() - t0) * 1000)
 
