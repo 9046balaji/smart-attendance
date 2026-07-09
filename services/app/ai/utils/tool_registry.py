@@ -12,11 +12,21 @@ TOOL_REGISTRY: dict[str, dict] = {
         "gpu_required": False,
         "description": "Assess student photo quality (blur, face, pose, lighting, resolution)",
     },
+    "run_all_quality_checks": {
+        "permissions": ["student", "admin", "superadmin"],
+        "gpu_required": False,
+        "description": "Run ALL quality checks (resolution, face detection, blur, lighting, pose, occlusion) in one call",
+    },
     # Enrollment Agent
     "enroll_batch": {
         "permissions": ["admin", "superadmin"],
         "gpu_required": True,
         "description": "Bulk enroll a section of students from CSV through the full pipeline",
+    },
+    "process_single_student": {
+        "permissions": ["admin", "superadmin"],
+        "gpu_required": True,
+        "description": "Complete single-student enrollment pipeline: validation, quality checks, alignment, embedding extraction, and FAISS index update",
     },
     "retry_enrollment": {
         "permissions": ["admin", "superadmin"],
