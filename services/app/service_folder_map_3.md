@@ -76,6 +76,21 @@
 * **Functions:**
   * `create_agent_step_callback(job_id: str, db_url: str, agent_name: str) -> Callable`: Configures and returns a custom step callback function.
 
+### 📍 `services/app/ai/prompts/agent_prompts.py`
+* **Functionality:** Decoupled prompt engineering registry holding base system instructions for bulk enrollment, diagnostics, and quality analysis.
+* **Constants:** `ENROLLMENT_AGENT_INSTRUCTIONS`, `DIAGNOSTICS_AGENT_INSTRUCTIONS`, `PHOTO_QUALITY_AGENT_INSTRUCTIONS`
+
+### 📍 `services/app/ai/models/llm_client.py`
+* **Functionality:** Unified LLM model client factory, managing InferenceClientModel and OpenAIServerModel connections.
+* **Functions:**
+  * `get_llm_model(model_provider, api_key, is_vision)`: Generates correct backend model bindings.
+
+### 📍 `services/app/ai/agent/executor.py`
+* **Functionality:** Decoupled agent orchestration engine. Houses background task executor loops and local event loops, removing operational setup blocks from web routing controllers.
+* **Functions:**
+  * `_create_enrollment_agent(...)`, `_create_diagnostics_agent(...)`, `_create_quality_agent(...)`: Instantiates domain-specific agent models.
+  * `run_enrollment_task(...)`, `run_diagnostics_task(...)`: Executes execution routines within separate threadpools.
+
 ### 📍 `services/app/ai/tools/__init__.py`
 * **Functionality:** Centralized tool export module. Imports all 35+ agent Tool classes from their submodules and re-exports them via `__all__`, enabling cross-tool imports like `from app.ai.tools import UpdateFAISSIndexTool`.
 * **Exports:** All tool classes from face, FAISS lifecycle, FAISS backend, enrollment, reporting, quality, and ops submodules.
