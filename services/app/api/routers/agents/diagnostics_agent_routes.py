@@ -55,12 +55,20 @@ def _create_diagnostics_agent(api_key=None, model_provider="local"):
     from app.ai.tools.ops.health_check import HealthCheckTool
     from app.ai.tools.ops.troubleshooting import TroubleshootingTool
     from app.ai.tools.ops.edge_metrics import EdgeNodeMetricsTool
+    from app.ai.tools.ops.prometheus import PrometheusQueryTool
+    from app.ai.tools.ops.database import DatabaseMigrationTool
+    from app.ai.tools.ops.environment import EnvironmentConfigTool
+    from app.ai.tools.ops.cicd_pipeline import CICDPipelineTool
 
     tools = [
         HealthCheckTool(),
         DockerComposeTool(),
         TroubleshootingTool(),
-        EdgeNodeMetricsTool()
+        EdgeNodeMetricsTool(),
+        PrometheusQueryTool(),
+        DatabaseMigrationTool(),
+        EnvironmentConfigTool(),
+        CICDPipelineTool(),
     ]
 
     if model_provider == "openai" and api_key:
@@ -77,7 +85,8 @@ def _create_diagnostics_agent(api_key=None, model_provider="local"):
         max_steps=10,
         instructions=(
             "You are the System Diagnostics and Infrastructure Agent for SmartClass. "
-            "Troubleshoot issues, read logs, check docker containers, and assess system health. "
+            "Troubleshoot issues, read logs, check docker containers, query Prometheus metrics, "
+            "validate environment config, and assess system health. "
             "Always summarise your findings clearly to the system administrator."
         ),
     )
@@ -133,9 +142,15 @@ def _run_diag_task(job_id: str, prompt: str, db_url: str) -> None:
                     result_summary=str(exc),
                     job_id=job_id,
                 )
-        await engine.dispose()
+    # Use a fresh dedicated event loop for this thread
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(_run())
+    finally:
+        loop.close()
+        asyncio.set_event_loop(None)
 
-    asyncio.run(_run())
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -244,3 +259,39 @@ async def get_diag_task_status(
         result=job.get("result_summary"),
         error=job.get("error_detail"),
     )
+
+
+@router.get("/api/v1/agent/diagnose/task/{task_id}/stream")
+async def stream_diag_task_status(
+    task_id: str,
+    current_user=Depends(require_role("superadmin")),
+):
+    """Stream the status of an async Diagnostics Agent task using Server-Sent Events (SSE)."""
+    import json
+    from fastapi.responses import StreamingResponse
+    from app.core.database import async_session_factory
+    from app.ai.jobs import get_job
+
+    async def event_generator():
+        last_status = None
+        while True:
+            try:
+                async with async_session_factory() as db:
+                    job = await get_job(db, task_id)
+                if not job:
+                    yield f"data: {json.dumps({'error': 'Job not found'})}\n\n"
+                    break
+
+                if job["status"] != last_status:
+                    last_status = job["status"]
+                    yield f"data: {json.dumps({'task_id': task_id, 'status': job['status'], 'result': job.get('result_summary'), 'error': job.get('error_detail')})}\n\n"
+
+                if job["status"] in ("COMPLETED", "FAILED", "CANCELLED"):
+                    break
+            except Exception as e:
+                yield f"data: {json.dumps({'error': f'Stream error: {e}'})}\n\n"
+                break
+
+            await asyncio.sleep(1.5)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
