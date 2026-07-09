@@ -54,11 +54,14 @@
 * **Functionality:** DB-backed persistent task lifecycle manager. Replaces in-memory job dicts with PostgreSQL storage (`agent_jobs` table) so async agent jobs survive server restarts and Docker container deployments. Supports idempotency keys to prevent duplicate task execution.
 * **Key Dependencies:** `sqlalchemy`, `uuid`, `logging`, `datetime`
 * **Functions:**
-  * `create_job(db, *, agent, prompt, section, created_by, idempotency_key) -> str`: Inserts a new `QUEUED` job or returns existing non-failed job matching idempotency key.
+  * `create_job(db, *, agent, prompt, section, created_by, idempotency_key, timeout_minutes) -> str`: Inserts a new `QUEUED` job (with `timeout_at = NOW() + timeout_minutes`) or returns existing non-failed job matching idempotency key.
   * `mark_running(db, job_id)`: Updates job status to `RUNNING`.
   * `mark_completed(db, job_id, result_summary)`: Updates job status to `COMPLETED` with result text.
   * `mark_failed(db, job_id, error_detail)`: Updates job status to `FAILED` with error details.
-  * `get_job(db, job_id) -> Optional[dict]`: Queries job state by UUID.
+  * `mark_cancelled(db, job_id, reason) -> bool`: Transitions QUEUED/RUNNING jobs to `CANCELLED`. Returns True if updated.
+  * `reap_timed_out_jobs(db) -> int`: Bulk-fails all jobs where `timeout_at < NOW()` and status is QUEUED/RUNNING. Called by background reaper.
+  * `get_job(db, job_id) -> Optional[dict]`: Queries full job state by UUID including `timeout_at` and `created_by`.
+  * `list_jobs_for_user(db, user_id, *, agent, status, limit) -> list[dict]`: Lists recent jobs for a user with optional agent/status filters.
 
 ### 📍 `services/app/ai/tool_registry.py`
 * **Functionality:** Central RBAC and capability registry for all agent tools. Defines `TOOL_REGISTRY` dict mapping tool names to permitted roles, GPU requirements, environment feature flags, and human-readable summaries.
@@ -67,10 +70,30 @@
   * `check_tool_permission(tool_name: str, user_role: str) -> None`: Validates user role permissions and feature flag status; raises HTTP 403 or 404.
   * `list_tools_for_role(user_role: str) -> list[dict]`: Returns available tools and descriptions for a specified role.
 
-### 📍 `services/app/ai/tools.py`
-* **Functionality:** Convenience aggregation module re-exporting all 12 enrollment agent tools into a single `ALL_TOOLS` list.
-* **Key Dependencies:** `app.ai.tools.enrollment.tools_enrollment`, `app.ai.tools.face.tools_face`, `app.ai.tools.reporting.*`
-* **Exports:** `ALL_TOOLS`
+### 📍 `services/app/ai/tools/__init__.py`
+* **Functionality:** Centralized tool export module. Imports all 35+ agent Tool classes from their submodules and re-exports them via `__all__`, enabling cross-tool imports like `from app.ai.tools import UpdateFAISSIndexTool`.
+* **Exports:** All tool classes from face, FAISS lifecycle, FAISS backend, enrollment, reporting, quality, and ops submodules.
+
+---
+
+## 📦 smartclass_common/ (compatibility shim)
+
+### 📍 `services/smartclass_common/__init__.py`
+* **Functionality:** Package marker and documentation for the `smartclass_common` compatibility shim.
+
+### 📍 `services/smartclass_common/faiss_search.py`
+* **Functionality:** Provides the `FAISSIndex` wrapper class used throughout `app/ai/tools/`. Wraps FAISS IndexFlatIP with a JSON student map, per-student `.npy` embedding loading, AES-256-GCM encryption support, cross-process file locking via `_GLOBAL_WRITE_LOCK`, and atomic file writes. Replaces the missing `smartclass_common` external package.
+* **Key Dependencies:** `faiss`, `numpy`, `app.core.crypto`
+* **Constants:** `KEY_LOCATIONS` — list of filesystem paths to check for AES-256 encryption keys.
+* **Classes:**
+  * `FAISSIndex`: FAISS index wrapper with methods: `get_info()`, `add_student()`, `remove_student()`, `search()`, `save()`.
+* **Functions:** `get_api_client()` — N/A in this module (see api_client.py)
+
+### 📍 `services/smartclass_common/api_client.py`
+* **Functionality:** HTTP client for internal API calls from agent tools back to the central API. Reads base URL from `INTERNAL_API_URL` env var.
+* **Classes:**
+  * `SmartClassAPIClient`: Synchronous HTTP client wrapping `requests.Session`. Methods: `health_check()`, `get_faiss_bundle()`, `upload_faiss_bundle()`, `get_system_status()`, `get_students()`.
+* **Functions:** `get_api_client() -> SmartClassAPIClient` — Returns shared singleton client instance.
 
 ---
 
