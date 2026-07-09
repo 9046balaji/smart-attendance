@@ -202,8 +202,32 @@ class VerifyEnrollmentTool(Tool):
                     "[WARN] Direct photo testing requires full pipeline. Provide embedding_path."
                 )
             else:
-                # Use the embedding from the index
-                embedding = index.reconstruct(student_idx)
+                # Try to load the stored .npy embedding file from disk.
+                # This is more reliable than index.reconstruct() which fails
+                # on IndexIDMap2 (the production index type).
+                embed_dir = os.environ.get("EMBEDDINGS_DIR", "data/embeddings")
+                candidate_paths = [
+                    os.path.join(embed_dir, f"{student_id}_aligned.npy"),
+                    os.path.join(embed_dir, f"{student_id}_face_aligned.npy"),
+                    os.path.join(embed_dir, f"{student_id}.npy"),
+                ]
+                embedding = None
+                for p in candidate_paths:
+                    if os.path.exists(p):
+                        embedding = np.load(p)
+                        break
+
+                if embedding is None:
+                    # Last resort: try index.reconstruct() — works on IndexFlatIP
+                    # but NOT on IndexIDMap2. Wrap in try/except gracefully.
+                    try:
+                        embedding = index.reconstruct(student_idx)
+                    except Exception:
+                        raise ValueError(
+                            f"[FAIL] No embedding file found for student '{student_id}' in "
+                            f"'{embed_dir}'. Cannot verify. Provide 'embedding_path' explicitly, "
+                            f"or set EMBEDDINGS_DIR to where .npy files are stored."
+                        )
 
             embedding = embedding.reshape(1, -1).astype(np.float32)
 
