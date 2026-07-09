@@ -40,6 +40,13 @@ class ImportCSVTool(Tool):
     OPTIONAL_COLUMNS = ["Roll_Number", "Email", "Phone", "Semester", "Year"]
 
     def forward(self, file_path: str, dry_run: bool = False) -> str:
+        from app.ai.utils.validators import validate_safe_path
+        try:
+            resolved_path = validate_safe_path(file_path, "CSV file")
+            file_path = str(resolved_path)
+        except Exception as e:
+            return f"[FAIL] Path validation failed: {e!s}"
+
         if not os.path.exists(file_path):
             return f"File not found: {file_path}"
 
