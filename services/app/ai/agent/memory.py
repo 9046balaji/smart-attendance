@@ -24,6 +24,21 @@ def _get_sync_session(db_url: str):
     return _sync_session_factory()
 
 
+def dispose_sync_engine():
+    """Dispose the cached synchronous engine to release DB connections.
+
+    Should be called at the end of each threadpool worker to prevent
+    connection pool leaks in long-running containers.
+    """
+    global _sync_session_factory
+    if _sync_session_factory is not None:
+        try:
+            _sync_session_factory.kw["bind"].dispose()
+        except Exception:
+            pass
+        _sync_session_factory = None
+
+
 def create_agent_step_callback(job_id: str, db_url: str, agent_name: str):
     """
     Returns a step callback function configured for a specific job and database.
