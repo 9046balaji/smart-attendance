@@ -44,11 +44,11 @@ from app.ai.tools.face.faiss_backend_tools import (
     SyncToBackendTool,
 )
 
-# ── Enrollment tools ───────────────────────────────────────────────────────────
 from app.ai.tools.enrollment.tools_enrollment import (
     BatchEnrollStudentsTool,
     ImportCSVTool,
 )
+from app.ai.tools.enrollment.macro_tools import ProcessSingleStudentTool
 
 # ── Reporting / validation tools ───────────────────────────────────────────────
 from app.ai.tools.reporting.tools_reporting import GetEnrollmentStatusTool
@@ -66,6 +66,7 @@ from app.ai.tools.reporting.quality_tools import (
     OcclusionCheckTool,
     PoseEstimationTool,
 )
+from app.ai.tools.reporting.macro_quality import RunAllQualityChecksTool
 
 # ── Ops tools ──────────────────────────────────────────────────────────────────
 from app.ai.tools.ops.cicd_pipeline import CICDPipelineTool
@@ -109,6 +110,7 @@ __all__ = [
     # Enrollment
     "BatchEnrollStudentsTool",
     "ImportCSVTool",
+    "ProcessSingleStudentTool",
     # Reporting
     "GetEnrollmentStatusTool",
     "ValidateCSVFormatTool",
@@ -120,6 +122,7 @@ __all__ = [
     "ImageResolutionTool",
     "OcclusionCheckTool",
     "PoseEstimationTool",
+    "RunAllQualityChecksTool",
     # Ops
     "CICDPipelineTool",
     "DatabaseMigrationTool",
