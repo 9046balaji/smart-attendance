@@ -26,6 +26,7 @@
   * `GET /api/v1/agent/diagnose/gpu` → `agent_diagnose_gpu(...)`: Runs GPU and CUDA status diagnostic checks.
   * `POST /api/v1/agent/diagnose/troubleshoot` → `agent_troubleshoot(...)`: Enqueues an async troubleshooting job.
   * `GET /api/v1/agent/diagnose/task/{task_id}` → `get_diag_task_status(...)`: Polls status of a diagnostics job.
+  * `GET /api/v1/agent/diagnose/task/{task_id}/stream` → `stream_diag_task_status(...)`: Streams real-time diagnostics task status updates via SSE.
 
 ### 📍 `services/app/api/routers/agents/enrollment_agent_routes.py`
 * **Functionality:** REST API router for the Student Enrollment Operations Agent. Handles bulk enrollment orchestration, retry tasks for failed enrollments, job polling, and enrollment status queries. Uses DB-backed `agent_jobs` with idempotency key deduplication.
@@ -33,9 +34,12 @@
 * **Routes / Functions:**
   * `_create_enrollment_agent(api_key, model_provider)`: Wires enrollment, face processing, and validation tools into an agent.
   * `_run_enrollment_task(job_id, prompt, db_url)`: Background worker executing enrollment tasks in threadpools.
-  * `POST /api/v1/agent/enroll` → `agent_enroll(...)`: Initiates a bulk section enrollment job.
+  * `POST /api/v1/agent/enroll` → `agent_enroll(...)`: Initiates a bulk section enrollment job. Includes path traversal guards and concurrency limits.
   * `POST /api/v1/agent/retry` → `agent_retry(...)`: Re-executes failed enrollment tasks for a section.
   * `GET /api/v1/agent/task/{task_id}` → `get_agent_task_status(...)`: Returns async enrollment job status.
+  * `GET /api/v1/agent/task/{task_id}/stream` → `stream_agent_task_status(...)`: Streams real-time task status updates via SSE.
+  * `POST /api/v1/agent/task/{task_id}/cancel` → `cancel_agent_task(...)`: Cancels a queued or running enrollment job.
+  * `GET /api/v1/agent/jobs` → `list_agent_jobs(...)`: Lists recent agent jobs for the current user.
   * `GET /api/v1/agent/enroll-status` → `agent_get_enroll_status(...)`: Queries agent for section enrollment statistics.
 
 ### 📍 `services/app/api/routers/agents/faiss_agent_routes.py`
@@ -51,6 +55,7 @@
   * `POST /api/v1/agent/faiss/rebuild` → `faiss_rebuild(...)`: Dispatches async full index rebuild job.
   * `POST /api/v1/agent/faiss/compact` → `faiss_compact(...)`: Dispatches index compaction to reclaim erased vector space.
   * `GET /api/v1/agent/faiss/job/{task_id}` → `faiss_job_status(...)`: Polls status of async FAISS lifecycle jobs.
+  * `GET /api/v1/agent/faiss/job/{task_id}/stream` → `stream_faiss_job_status(...)`: Streams real-time FAISS job status updates via SSE.
 
 ---
 
