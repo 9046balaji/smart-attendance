@@ -49,31 +49,46 @@
 ### 📍 `services/app/ai/agent/memory.py`
 * **Functionality:** Smolagents execution step callback manager. Intercepts intermediate agent turns and logs trace metrics to the database.
 * **Functions:**
-  * `create_agent_step_callback(job_id: str, db_url: str, agent_name: str) -> Callable`: Configures and returns a custom step callback function.
+  * `create_agent_step_callback(job_id, db_url, agent_name) -> Callable`: Configures and returns a custom step callback.
+  * `dispose_sync_engine()`: Releases the cached synchronous DB connection pool.
 
 ### 📍 `services/app/ai/agent/state.py`
-* **Functionality:** DB-backed persistent task lifecycle manager. Updates, cancels, and queries jobs from the `agent_jobs` PostgreSQL table.
+* **Functionality:** DB-backed persistent task lifecycle manager for the `agent_jobs` PostgreSQL table.
 * **Functions:**
   * `create_job(...)`, `mark_running(...)`, `mark_completed(...)`, `mark_failed(...)`, `mark_cancelled(...)`, `reap_timed_out_jobs(...)`, `get_job(...)`, `list_jobs_for_user(...)`
 
 ### 📍 `services/app/ai/agent/executor.py`
-* **Functionality:** Decoupled agent execution workers running within separate threadpools.
+* **Functionality:** Decoupled agent orchestration engine with wall-clock timeout wrapper, agent factories, unified generic threadpool worker, and centralized FAISS job executor.
 * **Functions:**
-  * `_create_enrollment_agent(...)`, `_create_diagnostics_agent(...)`, `_create_quality_agent(...)`: Instantiates domain-specific agent models.
-  * `run_enrollment_task(...)`, `run_diagnostics_task(...)`: Executes task processing.
+  * `_run_agent_with_timeout(agent, prompt, timeout_seconds)`: Hard wall-clock timeout on agent.run().
+  * `_create_enrollment_agent(...)`, `_create_diagnostics_agent(...)`, `_create_quality_agent(...)`: Agent factory functions.
+  * `_run_generic_task(job_id, prompt, db_url, agent_factory, agent_name)`: Unified threadpool worker.
+  * `run_enrollment_task(...)`, `run_diagnostics_task(...)`, `run_faiss_task(...)`: Convenience wrappers.
+
+### 📍 `services/app/ai/agent/scheduler.py`
+* **Functionality:** Background reaper scheduler. Periodically scans `agent_jobs` for timed-out RUNNING/QUEUED jobs and marks them FAILED.
+* **Functions:**
+  * `start_reaper_loop(interval_seconds)`: Async coroutine for FastAPI lifespan.
+
+### 📍 `services/app/ai/agent/recovery.py`
+* **Functionality:** Startup orphan detection. Marks all RUNNING/QUEUED jobs as FAILED on server restart.
+* **Functions:**
+  * `recover_orphaned_jobs(db) -> int`: One-shot cleanup routine.
 
 ### 📍 `services/app/ai/prompts/agent_prompts.py`
-* **Functionality:** Decoupled prompt engineering registry holding system instructions.
+* **Functionality:** Composed prompt engineering registry. Builds agent instructions from system guidelines + guardrails + domain-specific prompts.
 * **Constants:** `ENROLLMENT_AGENT_INSTRUCTIONS`, `DIAGNOSTICS_AGENT_INSTRUCTIONS`, `PHOTO_QUALITY_AGENT_INSTRUCTIONS`
 
 ### 📍 `services/app/ai/prompts/system_prompts.py`
-* **Functionality:** Decoupled prompt engineering registry holding base guidelines.
-* **Constants:** `BASE_SYSTEM_GUIDELINES`, `FORMATTING_INSTRUCTIONS`
+* **Functionality:** Base behavioral guidelines and safety constraints shared across all agents.
+* **Constants:** `BASE_SYSTEM_GUIDELINES`, `FORMATTING_INSTRUCTIONS`, `AGENT_GUARDRAILS`
 
 ### 📍 `services/app/ai/models/llm_client.py`
-* **Functionality:** Unified LLM model client factory managing provider connections.
+* **Functionality:** Unified LLM model client factory with `RetryableModel` wrapper providing exponential backoff on transient API failures (429/503).
+* **Classes:**
+  * `RetryableModel`: Transparent retry wrapper around any smolagents Model.
 * **Functions:**
-  * `get_llm_model(model_provider, api_key, is_vision)`: Generates backend model bindings.
+  * `get_llm_model(model_provider, api_key, is_vision)`: Generates retry-wrapped backend model bindings.
 
 ### 📍 `services/app/ai/models/embeddings.py`
 * **Functionality:** ONNX-backed MobileFaceNet embedding client wrapping input preprocessing and session execution.
@@ -81,15 +96,27 @@
   * `MobileFaceNetClient`: Extractor client exposing `setup()` and `extract(aligned_face_path, normalize)`.
 
 ### 📍 `services/app/ai/utils/audit.py`
-* **Functionality:** Compliance audit trail writer for agent tools. Persists sanitized args and logs.
+* **Functionality:** Compliance audit trail writer. Persists sanitized args and logs.
 * **Functions:**
   * `write_audit_log(...)`: Async helper writing audit logs.
 
 ### 📍 `services/app/ai/utils/tool_registry.py`
-* **Functionality:** RBAC registry and feature check validations.
+* **Functionality:** RBAC registry and feature-flag validation checks.
 * **Functions:**
   * `check_tool_permission(tool_name, user_role)`: Validates execution permissions.
   * `list_tools_for_role(user_role)`: Returns active tools.
+
+### 📍 `services/app/ai/utils/validators.py`
+* **Functionality:** Tool-level path traversal guard and input sanitization. Prevents LLM-supplied paths from escaping the data directory sandbox.
+* **Functions:**
+  * `validate_safe_path(path_str, context) -> Path`: Resolves and validates filesystem paths.
+  * `sanitize_string_input(value, max_length) -> str`: Strips null bytes and truncates.
+
+### 📍 `services/app/ai/utils/sanitizer.py`
+* **Functionality:** Agent output sanitizer and structured verdict parser.
+* **Functions:**
+  * `sanitize_agent_output(text, max_length) -> str`: Strips HTML/JS injection from LLM output.
+  * `parse_verdict(agent_output) -> str`: Extracts ACCEPTED/REJECTED/NEEDS IMPROVEMENT/INCONCLUSIVE using strict regex.
 
 ### 📍 `services/app/ai/tools/__init__.py`
 * **Functionality:** Centralized tool export module. Imports all 35+ agent Tool classes from their submodules and re-exports them via `__all__`, enabling cross-tool imports like `from app.ai.tools import UpdateFAISSIndexTool`.
