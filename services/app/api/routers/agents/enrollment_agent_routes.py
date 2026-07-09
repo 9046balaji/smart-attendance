@@ -212,6 +212,7 @@ async def stream_agent_task_status(
 
     async def event_generator():
         last_status = None
+        heartbeat_counter = 0
         while True:
             try:
                 async with async_session_factory() as db:
@@ -230,6 +231,9 @@ async def stream_agent_task_status(
                 yield f"data: {json.dumps({'error': f'Stream error: {e}'})}\n\n"
                 break
 
+            heartbeat_counter += 1
+            if heartbeat_counter % 10 == 0:
+                yield ": heartbeat\n\n"
             await asyncio.sleep(1.5)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
