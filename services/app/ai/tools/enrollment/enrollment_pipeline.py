@@ -110,16 +110,16 @@ class EnrollmentPipeline:
         ]:
             os.makedirs(d, exist_ok=True)
 
-        # Initialize quality tools if available
-        if self.use_quality_agent:
-            self._init_quality_tools()
-
         # Setup logging
         logging.basicConfig(
             level=logging.INFO,
             format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         )
         self.logger = logging.getLogger(__name__)
+
+        # Initialize quality tools if available
+        if self.use_quality_agent:
+            self._init_quality_tools()
 
     def _init_quality_tools(self):
         """Initialize face quality assessment tools."""
