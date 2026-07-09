@@ -55,136 +55,9 @@ class TaskStatusResponse(BaseModel):
     error: str | None = None
 
 
-# ── Agent Factory ─────────────────────────────────────────────────────────────
+# ── Agent Executor Core ───────────────────────────────────────────────────────
 
-def _create_enrollment_agent(api_key=None, model_provider="local", step_callbacks=None):
-    """Create the smolagents enrollment operations agent."""
-    try:
-        from smolagents import InferenceClientModel, OpenAIServerModel, ToolCallingAgent
-    except ImportError:
-        logger.error("smolagents not installed.")
-        raise ValueError("Agent framework not installed")
-
-    from app.ai.tools.enrollment.tools_enrollment import BatchEnrollStudentsTool, ImportCSVTool
-    from app.ai.tools.face.tools_face import (
-        AlignFaceTool,
-        AssessPhotoQualityTool,
-        DetectEnrollmentFaceTool,
-        ExtractEmbeddingTool,
-        GenerateAugmentationsTool,
-        UpdateFAISSIndexTool,
-        UploadPhotoTool,
-    )
-    from app.ai.tools.reporting.tools_reporting import GetEnrollmentStatusTool
-    from app.ai.tools.reporting.tools_validation import ValidateCSVFormatTool, VerifyEnrollmentTool
-
-    tools = [
-        ImportCSVTool(),
-        ValidateCSVFormatTool(),
-        UploadPhotoTool(),
-        DetectEnrollmentFaceTool(),
-        AssessPhotoQualityTool(),
-        AlignFaceTool(),
-        ExtractEmbeddingTool(),
-        GenerateAugmentationsTool(),
-        UpdateFAISSIndexTool(),
-        VerifyEnrollmentTool(),
-        BatchEnrollStudentsTool(),
-        GetEnrollmentStatusTool(),
-    ]
-
-    if model_provider == "openai" and api_key:
-        model = OpenAIServerModel(model_id="gpt-4o", api_key=api_key)
-    else:
-        model = InferenceClientModel(
-            model_id="Qwen/Qwen2.5-72B-Instruct",
-            token=api_key or os.environ.get("HF_TOKEN"),
-        )
-
-    return ToolCallingAgent(
-        tools=tools,
-        model=model,
-        max_steps=15,
-        step_callbacks=step_callbacks,
-        instructions=(
-            "You are the Student Enrollment Operations Agent for SmartClass. "
-            "Orchestrate enrollment operations using your tools. "
-            "Always explain your actions clearly and summarise the final results."
-        ),
-    )
-
-
-# ── Background Worker ─────────────────────────────────────────────────────────
-
-def _run_enrollment_task(job_id: str, prompt: str, db_url: str) -> None:
-    """
-    Synchronous function executed in a threadpool.
-    Creates its own dedicated asyncio event loop to avoid conflicts with the
-    ASGI server's event loop (asyncio.run() can fail if the thread already
-    has a running loop under some server configurations).
-    """
-    import asyncio
-
-    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-    from sqlalchemy.orm import sessionmaker
-
-    engine = create_async_engine(db_url, echo=False)
-    async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-
-    async def _run():
-        async with async_session() as db:
-            await mark_running(db, job_id)
-            t0 = time.monotonic()
-            try:
-                api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("HF_TOKEN", "")
-                provider = "openai" if os.environ.get("OPENAI_API_KEY") else "huggingface"
-                from app.ai.callbacks import create_agent_step_callback
-                cb = create_agent_step_callback(job_id, db_url, "enrollment")
-                agent = _create_enrollment_agent(
-                    api_key=api_key, model_provider=provider, step_callbacks=[cb]
-                )
-                result = agent.run(task=prompt)
-                duration_ms = int((time.monotonic() - t0) * 1000)
-
-                await mark_completed(db, job_id, str(result))
-                await write_audit_log(
-                    db,
-                    user_id=None,  # threadpool context — user resolved at dispatch
-                    role="system",
-                    agent="enrollment",
-                    prompt=prompt,
-                    duration_ms=duration_ms,
-                    result_status="SUCCESS",
-                    result_summary=str(result),
-                    job_id=job_id,
-                )
-            except Exception as exc:
-                duration_ms = int((time.monotonic() - t0) * 1000)
-                logger.error("Enrollment agent task %s failed: %s", job_id, exc)
-                await mark_failed(db, job_id, str(exc))
-                await write_audit_log(
-                    db,
-                    user_id=None,
-                    role="system",
-                    agent="enrollment",
-                    prompt=prompt,
-                    duration_ms=duration_ms,
-                    result_status="FAILED",
-                    result_summary=str(exc),
-                    job_id=job_id,
-                )
-        await engine.dispose()
-
-    # Use a fresh dedicated event loop for this thread — never asyncio.run()
-    # because the threadpool thread may be reused and asyncio.run() will fail
-    # if a loop is already set on this thread.
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        loop.run_until_complete(_run())
-    finally:
-        loop.close()
-        asyncio.set_event_loop(None)
+from app.ai.agent.executor import _create_enrollment_agent, run_enrollment_task
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -272,7 +145,7 @@ async def agent_enroll(
     loop = asyncio.get_running_loop()
     loop.run_in_executor(
         None,
-        _run_enrollment_task,
+        run_enrollment_task,
         job_id,
         prompt,
         str(settings.database_url),
@@ -303,7 +176,7 @@ async def agent_retry(
     )
 
     loop = asyncio.get_running_loop()
-    loop.run_in_executor(None, _run_enrollment_task, job_id, prompt, str(settings.database_url))
+    loop.run_in_executor(None, run_enrollment_task, job_id, prompt, str(settings.database_url))
     return TaskStatusResponse(task_id=job_id, status="QUEUED")
 
 
