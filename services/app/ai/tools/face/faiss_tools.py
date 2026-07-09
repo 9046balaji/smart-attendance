@@ -285,16 +285,109 @@ class BuildSectionIndexTool(Tool):
 
     def forward(self, section_id: str, master_index_path: str | None = None) -> str:
         if master_index_path is None:
-            master_index_path = "data/faiss_index.bin"
-        from smartclass_common.faiss_search import FAISSIndex
+            master_index_path = os.environ.get("FAISS_INDEX_PATH", "data/faiss_index.bin")
+
+        master_map_path = master_index_path.replace(".bin", "_map.json")
+        if master_map_path == master_index_path:
+            master_map_path = master_index_path + "_map.json"
+
+        output_dir = os.environ.get(
+            "SECTION_INDEX_DIR",
+            os.path.join(os.path.dirname(master_index_path), "section_indices"),
+        )
+        embed_dir = os.environ.get(
+            "EMBEDDINGS_DIR",
+            os.path.join(os.path.dirname(master_index_path), "embeddings"),
+        )
 
         try:
-            FAISSIndex(index_path=master_index_path, auto_load=True)
-            # This is a simplified implementation - full section building would require
-            # filtering students by section from the master index
-            return f"SECTION INDEX BUILD\nSection: {section_id}\nNote: Full implementation requires section filtering logic"
+            import faiss
+            import numpy as np
+
+            if not os.path.exists(master_map_path):
+                return f"[FAIL] Master map not found: {master_map_path}"
+
+            with open(master_map_path, encoding="utf-8") as f:
+                master_map = json.load(f)
+
+            all_students = master_map.get("students", [])
+            section_students = [
+                s for s in all_students
+                if str(s.get("section", "")).strip().lower() == section_id.strip().lower()
+                and not s.get("erased", False)
+            ]
+
+            if not section_students:
+                return (
+                    f"[WARN] No students found for section '{section_id}' in master map.\n"
+                    f"Available sections: {sorted({s.get('section','') for s in all_students})}"
+                )
+
+            dim = int(master_map.get("embedding_dim", 512))
+            section_index = faiss.IndexFlatIP(dim)
+            section_map_students = []
+
+            missing = []
+            for student in section_students:
+                sid = student.get("id", "")
+                # Try multiple filename patterns for stored embeddings
+                embedding = None
+                for pattern in [
+                    f"{sid}_aligned.npy",
+                    f"{sid}_face_aligned.npy",
+                    f"{sid}.npy",
+                ]:
+                    path = os.path.join(embed_dir, pattern)
+                    if os.path.exists(path):
+                        embedding = np.load(path).astype(np.float32).reshape(1, dim)
+                        break
+
+                if embedding is None:
+                    missing.append(sid)
+                    continue
+
+                faiss.normalize_L2(embedding)
+                section_index.add(embedding)
+                section_map_students.append(student)
+
+            if section_index.ntotal == 0:
+                return (
+                    f"[FAIL] No embeddings found for any student in section '{section_id}'.\n"
+                    f"Expected .npy files in: {embed_dir}"
+                )
+
+            os.makedirs(output_dir, exist_ok=True)
+            sanitized_id = section_id.replace("/", "_").replace("\\", "_")
+            out_index = os.path.join(output_dir, f"section_{sanitized_id}_index.bin")
+            out_map = os.path.join(output_dir, f"section_{sanitized_id}_map.json")
+
+            # Atomic write
+            faiss.write_index(section_index, out_index + ".new")
+            os.replace(out_index + ".new", out_index)
+
+            section_map = [
+                {"id": s.get("id"), "name": s.get("name", ""), "section": section_id}
+                for s in section_map_students
+            ]
+            with open(out_map + ".new", "w", encoding="utf-8") as f:
+                json.dump(section_map, f, indent=2, ensure_ascii=False)
+            os.replace(out_map + ".new", out_map)
+
+            result = (
+                f"SECTION INDEX BUILT\n"
+                f"Section: {section_id}\n"
+                f"Enrolled: {section_index.ntotal}/{len(section_students)} students\n"
+                f"Index: {out_index}\n"
+                f"Map: {out_map}\n"
+            )
+            if missing:
+                result += f"Missing embeddings ({len(missing)}): {missing[:10]}"
+            return result
+
+        except ImportError:
+            return "[FAIL] FAISS not installed. Run: pip install faiss-cpu"
         except Exception as e:
-            return f"ERROR: {type(e).__name__}: {e!s}"
+            return f"ERROR building section index: {type(e).__name__}: {e!s}"
 
 
 class ListSectionIndicesTool(Tool):
@@ -427,9 +520,10 @@ class PublishIndexUpdateTool(Tool):
         try:
             from datetime import datetime, timezone
 
-            import redis as r
+            import redis
 
-            client = r.Redis(host="localhost", port=6379, decode_responses=True)
+            redis_url = os.environ.get("REDIS_URL", "redis://localhost:6379")
+            client = redis.from_url(redis_url, decode_responses=True)
             n = client.publish(
                 f"faiss:index:{section_id}",
                 json.dumps(
@@ -443,7 +537,7 @@ class PublishIndexUpdateTool(Tool):
             client.close()
             return f"Published {event_type} to faiss:index:{section_id} ({n} receivers)"
         except Exception as e:
-            return f"Redis unavailable: {e!s}"
+            return f"Redis unavailable ({os.environ.get('REDIS_URL', 'redis://localhost:6379')}): {e!s}"
 
 
 class RebuildIndexTool(Tool):
@@ -481,16 +575,26 @@ class EncryptionStatusTool(Tool):
     def forward(self, index_path: str | None = None) -> str:
         if index_path is None:
             index_path = "data/faiss_index.bin"
-        import sys
 
-        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        from src.crypto_utils import KEY_LOCATIONS
+        # Import KEY_LOCATIONS from our compatibility shim.
+        # This replaces the broken `from src.crypto_utils import KEY_LOCATIONS` import
+        # that used an incorrect cross-package path.
+        try:
+            from smartclass_common.faiss_search import KEY_LOCATIONS
+        except ImportError:
+            # Final fallback: use known default key locations
+            KEY_LOCATIONS = [
+                "/dev/shm/faiss.key",
+                "/run/secrets/faiss.key",
+                "/tmp/faiss.key",
+            ]
 
         report = "ENCRYPTION STATUS\n"
-        key_found = any(os.path.exists(l) for l in KEY_LOCATIONS) or os.environ.get(
-            "FAISS_ENCRYPTION_KEY"
+        key_found = any(os.path.exists(loc) for loc in KEY_LOCATIONS) or bool(
+            os.environ.get("FAISS_ENCRYPTION_KEY")
         )
         report += f"Key available: {'Yes' if key_found else 'No'}\n"
-        report += f"Encrypted index: {'Yes' if os.path.exists(f'{index_path}.enc') else 'No'}\n"
+        report += f"Key locations checked: {', '.join(KEY_LOCATIONS)}\n"
+        report += f"Encrypted index (.enc): {'Yes' if os.path.exists(f'{index_path}.enc') else 'No'}\n"
         report += f"Plain index: {'Yes (unprotected!)' if os.path.exists(index_path) else 'No'}\n"
         return report
