@@ -95,7 +95,14 @@ def _run_faiss_job(job_id: str, operation: str, kwargs: dict, db_url: str) -> No
                 )
         await engine.dispose()
 
-    asyncio.run(_run())
+    # Use a fresh dedicated event loop for this thread
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(_run())
+    finally:
+        loop.close()
+        asyncio.set_event_loop(None)
 
 
 def _execute_faiss_operation(operation: str, kwargs: dict) -> str:
@@ -396,3 +403,39 @@ async def faiss_job_status(
         result=job.get("result_summary"),
         error=job.get("error_detail"),
     )
+
+
+@router.get("/job/{task_id}/stream")
+async def stream_faiss_job_status(
+    task_id: str,
+    current_user=Depends(require_role("superadmin")),
+):
+    """Stream the status of an async FAISS job using Server-Sent Events (SSE)."""
+    import json
+    from fastapi.responses import StreamingResponse
+    from app.core.database import async_session_factory
+    from app.ai.jobs import get_job
+
+    async def event_generator():
+        last_status = None
+        while True:
+            try:
+                async with async_session_factory() as db:
+                    job = await get_job(db, task_id)
+                if not job:
+                    yield f"data: {json.dumps({'error': 'Job not found'})}\n\n"
+                    break
+
+                if job["status"] != last_status:
+                    last_status = job["status"]
+                    yield f"data: {json.dumps({'task_id': task_id, 'status': job['status'], 'result': job.get('result_summary'), 'error': job.get('error_detail')})}\n\n"
+
+                if job["status"] in ("COMPLETED", "FAILED", "CANCELLED"):
+                    break
+            except Exception as e:
+                yield f"data: {json.dumps({'error': f'Stream error: {e}'})}\n\n"
+                break
+
+            await asyncio.sleep(1.5)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
