@@ -190,7 +190,7 @@ def test_agent_step_callback_execution():
 
     mock_session = MagicMock()
 
-    with patch("app.ai.callbacks._get_sync_session") as mock_get_session:
+    with patch("app.ai.agent.memory._get_sync_session") as mock_get_session:
         mock_get_session.return_value = mock_session
 
         callback = create_agent_step_callback("job-123", "postgresql://localhost/db", "enrollment")
