@@ -474,11 +474,11 @@ class TestReportGeneration:
         assert "Defaulter List" in wb.sheetnames
 
     def test_defaulter_report(self):
-        from services.app.services.reporting.report_phase2 import generate_defaulter_report
         from services.app.models.schemas_phase2 import (
             DefaulterRecord,
             DefaulterSubjectInfo,
         )
+        from services.app.services.reporting.report_phase2 import generate_defaulter_report
 
         barred = [
             DefaulterRecord(
@@ -573,12 +573,12 @@ class TestReportGeneration:
         assert isinstance(buf, bytes)
 
     def test_exam_eligibility_report(self):
-        from services.app.services.reporting.report_phase2 import generate_exam_eligibility_report
         from services.app.models.schemas_phase2 import (
             EligibilityResult,
             ExamEligibilityResponse,
             StudentEligibilityRow,
         )
+        from services.app.services.reporting.report_phase2 import generate_exam_eligibility_report
 
         data = ExamEligibilityResponse(
             department_code="CS",

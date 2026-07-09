@@ -17,9 +17,6 @@ from collections import defaultdict
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.models.schemas_phase2 import (
     DefaulterRecord,
     DefaulterSubjectInfo,
@@ -29,6 +26,8 @@ from app.models.schemas_phase2 import (
     StudentSectionRow,
     SubjectAttendanceSummary,
 )
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 

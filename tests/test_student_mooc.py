@@ -1,11 +1,13 @@
-import pytest
 from unittest.mock import AsyncMock, MagicMock
-from httpx import ASGITransport, AsyncClient
-from services.app.main import app
-from app.core.database import get_db
-from app.core.security import get_current_user, decode_token, is_token_blacklisted
+
+import pytest
 from app.api.routers.student_portal.student_portal_routes import get_current_student
+from app.core.database import get_db
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.sql.elements import TextClause
+
+from services.app.main import app
+
 
 def build_db_execute_mock():
     def db_execute(query, params=None):

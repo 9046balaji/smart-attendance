@@ -1,9 +1,5 @@
-import os
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
-
-import pytest
 
 # Add api-route-navigator directories to path so we can import the tools
 AGENT_ROOT = Path(__file__).parent.parent.parent / "agents" / "api-route-navigator"
@@ -19,8 +15,8 @@ for k in list(sys.modules.keys()):
 sys.path = [str(AGENT_ROOT), str(AGENT_ROOT / "src")] + orig_sys_path
 
 try:
+    from src.route_analyzer import ALL_ROUTES, ROUTERS, get_routes_with_fallback
     from tools import answer_faq, format_json, format_route_table, search_routes
-    from src.route_analyzer import get_routes_with_fallback, ROUTERS, ALL_ROUTES
 finally:
     # Always restore original sys.path and sys.modules to prevent cross-test pollution
     sys.path = orig_sys_path

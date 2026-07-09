@@ -1,26 +1,28 @@
 from datetime import date, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel, Field
-
-from app.models.schemas_phase2 import MOOCEnrollmentOut, MOOCPlatform, BleCheckInRequest, StudentODRequestIn
 from app.api.routers.student_portal.mooc_routes import get_student_mooc
-
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.rate_limiter import limiter
 from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    hash_password,
     is_token_blacklisted,
     oauth2_scheme,
     verify_password,
-    hash_password,
 )
-from app.core.database import get_db
-from app.core.rate_limiter import limiter
-from app.core.config import settings
+from app.models.schemas_phase2 import (
+    BleCheckInRequest,
+    MOOCEnrollmentOut,
+    MOOCPlatform,
+    StudentODRequestIn,
+)
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Student Portal"])
 

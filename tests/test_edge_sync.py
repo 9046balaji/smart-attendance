@@ -1,10 +1,9 @@
 import json
-import threading
 import time
-import pytest
-from unittest.mock import MagicMock, patch, mock_open
+from unittest.mock import MagicMock, mock_open, patch
 
 from src.core.sync import FaissIndexRef, SyncClient
+
 
 def test_faiss_index_ref_swap():
     ref = FaissIndexRef(index="old_index", student_map={"1": "Alice"})

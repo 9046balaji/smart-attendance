@@ -20,15 +20,14 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.runtime import get_redis
 from fastapi import Depends, HTTPException, Request, Security
 from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
 from pwdlib import PasswordHash
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.config import settings
-from app.core.database import get_db
-from app.core.runtime import get_redis
 
 # ── Constants ────────────────────────────────────────────────────────────────
 

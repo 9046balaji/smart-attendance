@@ -1,15 +1,9 @@
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import JSONResponse, StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import enforce_department_scope, require_role
 from app.core.database import get_db
-from app.services.enrollment.enrollment import FAISS_INDEX_PATH, STUDENT_MAP_PATH
 from app.core.rate_limiter import limiter
-from app.services.reporting.report import generate_summary_report
 from app.core.runtime import get_redis
+from app.core.security import enforce_department_scope, require_role
 from app.models.schemas import (
     AttendanceAlert,
     AttendanceAlertResponse,
@@ -24,6 +18,11 @@ from app.services.attendance.summary import (
     get_cached_summary,
     set_cached_summary,
 )
+from app.services.enrollment.enrollment import FAISS_INDEX_PATH, STUDENT_MAP_PATH
+from app.services.reporting.report import generate_summary_report
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Legacy Summary"])
 

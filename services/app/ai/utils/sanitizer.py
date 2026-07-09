@@ -7,9 +7,8 @@ Also provides structured verdict parsing that avoids ambiguous
 substring matching.
 """
 
-import re
 import logging
-from typing import Optional
+import re
 
 logger = logging.getLogger(__name__)
 

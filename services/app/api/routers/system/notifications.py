@@ -1,15 +1,16 @@
 from typing import Any
-from fastapi import APIRouter, Depends, Query, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text
+
 from app.core.database import get_db
 from app.core.security import require_role
 from app.models.schemas_phase2 import (
-    NotificationSendRequest, 
-    SMSCreditsOut, 
     NotificationLogOut,
-    NotificationPaginatedResponse
+    NotificationPaginatedResponse,
+    NotificationSendRequest,
+    SMSCreditsOut,
 )
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1/notifications", tags=["Notifications"])
 

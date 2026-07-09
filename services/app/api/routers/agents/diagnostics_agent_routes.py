@@ -12,15 +12,14 @@ import logging
 import os
 import time
 
+from app.ai.audit import write_audit_log
+from app.ai.jobs import create_job, get_job
+from app.ai.tool_registry import check_tool_permission
+from app.core.database import get_db
+from app.core.security import require_role
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.ai.audit import write_audit_log
-from app.ai.jobs import create_job, get_job, mark_completed, mark_failed, mark_running
-from app.core.security import require_role
-from app.core.database import get_db
-from app.ai.tool_registry import check_tool_permission
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +42,8 @@ class DiagTaskStatusResponse(BaseModel):
 
 # ── Agent Executor Core ───────────────────────────────────────────────────────
 
-from app.ai.agent.executor import _create_diagnostics_agent, run_diagnostics_task as _run_diag_task
+from app.ai.agent.executor import _create_diagnostics_agent
+from app.ai.agent.executor import run_diagnostics_task as _run_diag_task
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
@@ -160,9 +160,10 @@ async def stream_diag_task_status(
 ):
     """Stream the status of an async Diagnostics Agent task using Server-Sent Events (SSE)."""
     import json
-    from fastapi.responses import StreamingResponse
-    from app.core.database import async_session_factory
+
     from app.ai.jobs import get_job
+    from app.core.database import async_session_factory
+    from fastapi.responses import StreamingResponse
 
     async def event_generator():
         last_status = None

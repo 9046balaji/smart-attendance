@@ -25,8 +25,8 @@ async def start_reaper_loop(interval_seconds: int = 60) -> None:
     interval_seconds : int
         Seconds between reaper sweeps (default 60).
     """
-    from app.core.database import async_session_factory
     from app.ai.agent.state import reap_timed_out_jobs
+    from app.core.database import async_session_factory
 
     logger.info(
         "Agent job reaper started (interval=%ds)",

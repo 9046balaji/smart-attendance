@@ -1,11 +1,7 @@
-import os
 import csv
-import tempfile
-from unittest.mock import MagicMock, patch
-import pandas as pd
-import pytest
 
-from build_manifests import get_enrollment_year, build_photo_index, find_photo, load_vfstr_data
+from build_manifests import build_photo_index, find_photo, get_enrollment_year, load_vfstr_data
+
 
 def test_get_enrollment_year():
     """Verify registry prefix translates to 4-digit enrollment year."""

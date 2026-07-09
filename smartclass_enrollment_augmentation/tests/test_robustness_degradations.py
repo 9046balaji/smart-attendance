@@ -1,7 +1,9 @@
 import os
+
 import cv2
 import numpy as np
 from pipeline.preprocessor import FacePreprocessor
+
 
 def degrade_image(img, blur_ksize=None, brightness_factor=None, noise_sigma=None):
     degraded = img.copy()

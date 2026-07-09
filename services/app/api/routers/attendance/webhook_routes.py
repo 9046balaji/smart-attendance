@@ -1,21 +1,16 @@
 import hashlib
 from datetime import date, datetime, time, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.rate_limiter import limiter
+from app.core.runtime import get_redis
 from app.core.security import (
     require_role,
     verify_edge_api_key,
     verify_event_signature,
     write_audit_log,
 )
-from app.core.config import settings
-from app.core.database import get_db
-from app.core.rate_limiter import limiter
-from app.services.reporting.report import generate_xlsx
-from app.core.runtime import get_redis
 from app.models.schemas import (
     AttendanceEventIn,
     AttendanceEventOut,
@@ -23,6 +18,10 @@ from app.models.schemas import (
     AttendanceOverrideOut,
 )
 from app.services.attendance.summary import invalidate_summary_cache
+from app.services.reporting.report import generate_xlsx
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Webhook"])
 
@@ -61,7 +60,7 @@ async def resolve_session_uuid(
 
     # 2. Format 2: free_run_YYYY-MM-DD
     if edge_session_id.startswith("free_run_"):
-        date_str = edge_session_id.split("_")[-1]
+        date_str = edge_session_id.rsplit("_", maxsplit=1)[-1]
         try:
             session_date = datetime.strptime(date_str, "%Y-%m-%d").date()
         except ValueError:

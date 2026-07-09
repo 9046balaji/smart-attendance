@@ -1,10 +1,8 @@
 import os
-import sys
-import urllib.request
 from unittest.mock import MagicMock, patch
-import pytest
 
 from download_models import _progress, download_file, get_models
+
 
 @patch("sys.stdout")
 def test_progress_output(mock_stdout):

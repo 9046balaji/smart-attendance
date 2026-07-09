@@ -11,50 +11,51 @@ import importlib
 import logging
 from contextlib import asynccontextmanager
 
+from app.api.routers.agents.agent_routes import router as agent_router
+from app.api.routers.agents.diagnostics_agent_routes import router as diagnostics_agent_router
+from app.api.routers.agents.enrollment_agent_routes import router as enrollment_agent_router
+from app.api.routers.agents.faiss_agent_routes import router as faiss_agent_router
+from app.api.routers.attendance.legacy_summary import router as legacy_summary_router
+from app.api.routers.attendance.phase2_routes import router as phase2_router
+from app.api.routers.attendance.section_attendance_routes import router as section_attendance_router
+from app.api.routers.attendance.v2_routes import router as phase1_router
+from app.api.routers.attendance.webhook_routes import router as webhook_router
+from app.api.routers.auth.audit_routes import router as audit_router
+from app.api.routers.auth.auth_routes import router as auth_router
+from app.api.routers.auth.compliance_routes import router as compliance_router
+from app.api.routers.enrollment.enrollment_requests_routes import (
+    router as enrollment_requests_router,
+)
+from app.api.routers.enrollment.section_enrollment_routes import router as section_enrollment_router
+from app.api.routers.enrollment.student_enrollment_routes import router as student_enrollment_router
+from app.api.routers.student_portal.mooc_routes import router as mooc_router
+from app.api.routers.student_portal.student_portal_routes import router as student_portal_router
+from app.api.routers.system.dashboard_routes import router as dashboard_router
+from app.api.routers.system.filters import router as filters_router
+from app.api.routers.system.frontend_integration import router as frontend_integration_router
+from app.api.routers.system.health_routes import router as health_router
+from app.api.routers.system.notifications import router as notifications_router
+from app.api.routers.system.system_ops import router as system_ops_router
+from app.api.routers.timetable.sessions_routes import router as sessions_router
+from app.api.routers.timetable.timetable_routes import router as timetable_router
+from app.core.config import settings
+from app.core.database import engine, get_db
+from app.core.rate_limiter import limiter
+from app.core.runtime import close_redis
+from app.core.security import (
+    require_role,
+)
+from app.models.schemas import (
+    DeviceOut,
+)
+from app.services.timetable.timetable import session_scheduler
+from app.workers.redis_consumer import start_redis_consumer, stop_redis_consumer
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import (
-    require_role,
-)
-from app.core.config import settings
-from app.core.database import engine, get_db
-from app.core.rate_limiter import limiter
-from app.workers.redis_consumer import start_redis_consumer, stop_redis_consumer
-from app.api.routers.auth.audit_routes import router as audit_router
-from app.api.routers.auth.auth_routes import router as auth_router
-from app.api.routers.system.dashboard_routes import router as dashboard_router
-from app.api.routers.system.filters import router as filters_router
-from app.api.routers.system.frontend_integration import router as frontend_integration_router
-from app.api.routers.attendance.legacy_summary import router as legacy_summary_router
-from app.api.routers.attendance.section_attendance_routes import router as section_attendance_router
-from app.api.routers.enrollment.section_enrollment_routes import router as section_enrollment_router
-from app.api.routers.timetable.sessions_routes import router as sessions_router
-from app.api.routers.enrollment.student_enrollment_routes import router as student_enrollment_router
-from app.api.routers.enrollment.enrollment_requests_routes import router as enrollment_requests_router
-from app.api.routers.student_portal.student_portal_routes import router as student_portal_router
-from app.api.routers.system.system_ops import router as system_ops_router
-from app.api.routers.timetable.timetable_routes import router as timetable_router
-from app.api.routers.attendance.webhook_routes import router as webhook_router
-from app.api.routers.agents.agent_routes import router as agent_router
-from app.api.routers.agents.enrollment_agent_routes import router as enrollment_agent_router
-from app.api.routers.agents.diagnostics_agent_routes import router as diagnostics_agent_router
-from app.api.routers.agents.faiss_agent_routes import router as faiss_agent_router
-from app.api.routers.system.health_routes import router as health_router
-from app.api.routers.system.notifications import router as notifications_router
-from app.api.routers.auth.compliance_routes import router as compliance_router
-from app.api.routers.student_portal.mooc_routes import router as mooc_router
-from app.api.routers.attendance.phase2_routes import router as phase2_router
-from app.api.routers.attendance.v2_routes import router as phase1_router
-from app.core.runtime import close_redis
-from app.models.schemas import (
-    DeviceOut,
-)
-from app.services.timetable.timetable import session_scheduler
 
 logger = logging.getLogger(__name__)
 

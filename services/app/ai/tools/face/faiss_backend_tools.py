@@ -7,8 +7,9 @@ Tools for syncing FAISS indices with the main backend API.
 import json
 import os
 
-from smartclass_common.api_client import get_api_client
 from smolagents import Tool
+
+from smartclass_common.api_client import get_api_client
 
 
 class SyncFromBackendTool(Tool):

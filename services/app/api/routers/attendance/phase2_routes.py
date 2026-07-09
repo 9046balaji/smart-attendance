@@ -29,30 +29,20 @@ from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import StreamingResponse
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.services.attendance.calculator import AttendanceCalculator
-from app.core.security import get_current_user, require_role, write_audit_log
 from app.core.database import get_db
 from app.core.rate_limiter import limiter
-from app.services.reporting.report_phase2 import (
-    generate_defaulter_report,
-    generate_faculty_load_report,
-    generate_section_attendance_report,
-    generate_semester_summary_report,
-)
+from app.core.security import get_current_user, require_role, write_audit_log
 from app.models.schemas_phase2 import (
     AttendanceBulkMarkRequest,
     AttendanceMarkRequest,
     AttendanceMarkResponse,
     AttendanceOverrideRequest,
     AttendanceRecordOut,
+    CondonationDecision,
     CondonationDecisionRequest,
     CondonationRequestCreate,
     CondonationRequestOut,
+    CondonationReviewRequest,
     DefaulterListResponse,
     EligibilityResult,
     EligibilityStatus,
@@ -61,13 +51,22 @@ from app.models.schemas_phase2 import (
     ODRequestCreate,
     ODRequestOut,
     ODReviewRequest,
-    CondonationReviewRequest,
-    CondonationDecision,
     ODStatus,
     SectionSummaryResponse,
     StudentEligibilityRow,
     StudentFullSummaryResponse,
 )
+from app.services.attendance.calculator import AttendanceCalculator
+from app.services.reporting.report_phase2 import (
+    generate_defaulter_report,
+    generate_faculty_load_report,
+    generate_section_attendance_report,
+    generate_semester_summary_report,
+)
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi.responses import StreamingResponse
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -1303,8 +1302,9 @@ async def review_condonation(
                 student_id = req_row["student_id"]
                 subject_id = req_row["subject_id"]
                 
-                from app.services.attendance.calculator import AttendanceCalculator
                 import math
+
+                from app.services.attendance.calculator import AttendanceCalculator
                 calc = AttendanceCalculator(db)
                 summary = await calc.get_student_subject_summary(
                     student_id=student_id,

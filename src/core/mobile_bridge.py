@@ -12,15 +12,15 @@ components (detector, aligner, recognizer, FAISS search, and event sender).
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
 import logging
+import math
+import os
+import socketserver
 import threading
 import time
-import os
-import hmac
-import hashlib
-import math
-import socketserver
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
@@ -29,13 +29,13 @@ import cv2
 import numpy as np
 
 from src.core.event_sender import AttendanceEvent
-from src.vision.alignment import align_face
-from src.vision.quality import FaceQualityScorer
 from src.core.metrics import (
+    mobile_failures_counter,
     mobile_requests_counter,
     mobile_success_counter,
-    mobile_failures_counter,
 )
+from src.vision.alignment import align_face
+from src.vision.quality import FaceQualityScorer
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +80,7 @@ def _decode_and_verify_jwt(token: str, secret: str) -> dict:
     header_b64, payload_b64, signature_b64 = parts
     
     # Re-calculate signature
-    sig_input = f"{header_b64}.{payload_b64}".encode('utf-8')
+    sig_input = f"{header_b64}.{payload_b64}".encode()
     expected_sig = hmac.new(secret.encode('utf-8'), sig_input, hashlib.sha256).digest()
     
     # Pad and decode signature

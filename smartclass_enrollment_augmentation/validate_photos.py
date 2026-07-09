@@ -14,11 +14,10 @@ Usage:
 import argparse
 import csv
 import os
+import re
 import sys
 import time
-import re
 from dataclasses import dataclass
-from typing import Optional
 
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,14 +30,14 @@ class PhotoValidationResult:
     roll_number: str
     photo_path: str
     status: str  # PASS, FLAG, REVIEW, REJECT
-    reason: Optional[str] = None
+    reason: str | None = None
     confidence: float = 0.0
     face_ratio: float = 0.0
     blur_score: float = 0.0
     estimated_yaw: float = 0.0
     estimated_pitch: float = 0.0
     retry_succeeded: bool = False
-    error: Optional[str] = None
+    error: str | None = None
 
 
 def _run_validation(preprocessor, student: dict) -> PhotoValidationResult:

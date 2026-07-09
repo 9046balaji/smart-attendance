@@ -124,12 +124,11 @@ class IdentityEvidenceEngine:
                 threshold = self.base_threshold - 0.07
             elif count <= 6:
                 threshold = self.base_threshold - 0.11
+            # Require at least 3 high-similarity frames before allowing maximum relaxation
+            elif high_sim_frames >= 3:
+                threshold = self.floor
             else:
-                # Require at least 3 high-similarity frames before allowing maximum relaxation
-                if high_sim_frames >= 3:
-                    threshold = self.floor
-                else:
-                    threshold = self.base_threshold - 0.11
+                threshold = self.base_threshold - 0.11
 
             if avg_score >= threshold:
                 accepted.append((student_id, avg_score, count, track_ids))

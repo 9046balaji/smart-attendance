@@ -1,9 +1,11 @@
-import pytest
-from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, MagicMock
-from app.main import app
-from app.core.database import get_db
+
+import pytest
 from app.api.routers.student_portal.student_portal_routes import get_current_student
+from app.core.database import get_db
+from app.main import app
+from fastapi.testclient import TestClient
+
 
 @pytest.fixture
 def override_get_db():

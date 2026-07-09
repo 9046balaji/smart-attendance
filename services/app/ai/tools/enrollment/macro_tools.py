@@ -5,8 +5,9 @@ and validation into a single tool call.
 """
 
 import os
-from smolagents import Tool
+
 from app.ai.utils.validators import validate_safe_path
+from smolagents import Tool
 
 
 class ProcessSingleStudentTool(Tool):

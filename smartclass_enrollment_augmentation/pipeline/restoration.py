@@ -259,8 +259,9 @@ class RestoreFormerPlusPlusRestorer(FaceRestorer):
     
     def _load_codeformer(self, model_path: str, device: str) -> None:
         """Override to load RestoreFormer++ instead of CodeFormer."""
-        import sys
         import os
+        import sys
+
         import torch
         
         # Add local repo to path to import architecture

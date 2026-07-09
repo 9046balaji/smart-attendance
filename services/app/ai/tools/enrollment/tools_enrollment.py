@@ -2,13 +2,13 @@ import csv
 import json
 import os
 
-from smolagents import Tool
 from app.ai.tools.face.tools_face import (
     AlignFaceTool,
     DetectEnrollmentFaceTool,
     ExtractEmbeddingTool,
     UpdateFAISSIndexTool,
 )
+from smolagents import Tool
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Tool 1: CSV Import

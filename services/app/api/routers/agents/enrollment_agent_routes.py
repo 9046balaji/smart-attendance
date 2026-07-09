@@ -11,23 +11,19 @@ import logging
 import os
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.ai.audit import write_audit_log
 from app.ai.jobs import (
     create_job,
     get_job,
-    mark_cancelled,
-    mark_completed,
-    mark_failed,
-    mark_running,
     list_jobs_for_user,
+    mark_cancelled,
 )
-from app.core.security import require_role
-from app.core.database import get_db
 from app.ai.tool_registry import check_tool_permission
+from app.core.database import get_db
+from app.core.security import require_role
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +55,6 @@ class TaskStatusResponse(BaseModel):
 
 from app.ai.agent.executor import _create_enrollment_agent, run_enrollment_task
 
-
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
 @router.post("/api/v1/agent/enroll", response_model=TaskStatusResponse)
@@ -70,8 +65,9 @@ async def agent_enroll(
 ):
     """Start a bulk enrollment task via the Agent. Returns a task_id for polling."""
     check_tool_permission("enroll_batch", current_user["role"])
-    from app.core.config import settings
     import pathlib
+
+    from app.core.config import settings
 
     # ── Path Traversal Guard (ITEM 19) ─────────────────────────────────────────
     data_dir_env = os.environ.get("DATA_DIR")
@@ -206,9 +202,10 @@ async def stream_agent_task_status(
 ):
     """Stream the status of an async Agent job using Server-Sent Events (SSE)."""
     import json
-    from fastapi.responses import StreamingResponse
-    from app.core.database import async_session_factory
+
     from app.ai.jobs import get_job
+    from app.core.database import async_session_factory
+    from fastapi.responses import StreamingResponse
 
     async def event_generator():
         last_status = None

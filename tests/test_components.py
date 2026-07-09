@@ -31,11 +31,11 @@ import pytest
 # Add src/ to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from src.vision.detector import DetectedFace, SCRFDDetector
-from src.vision.alignment import align_face
-from src.vision.faiss_search import FAISSIndex, SearchResult
 from src.recognition.recognizer import MobileFaceNetRecognizer
 from src.tracking.tracker import ByteTracker, _iou
+from src.vision.alignment import align_face
+from src.vision.detector import DetectedFace, SCRFDDetector
+from src.vision.faiss_search import FAISSIndex, SearchResult
 
 PROJECT_ROOT = os.path.join(os.path.dirname(__file__), "..")
 LFW_DIR = os.path.join(PROJECT_ROOT, "data", "lfw-deepfunneled")

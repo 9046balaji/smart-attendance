@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 
+
 def main():
     worker_mode = os.environ.get("WORKER_MODE", "false").lower() == "true"
 

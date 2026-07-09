@@ -1,15 +1,14 @@
 from datetime import date
 from uuid import UUID
 
+from app.core.database import get_db
+from app.core.runtime import get_redis
+from app.core.security import require_role, write_audit_log
+from app.models.schemas import SessionCreateIn, SessionOut
+from app.services.attendance.summary import compute_absent_insertions, invalidate_summary_cache
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import require_role, write_audit_log
-from app.core.database import get_db
-from app.core.runtime import get_redis
-from app.models.schemas import SessionCreateIn, SessionOut
-from app.services.attendance.summary import compute_absent_insertions, invalidate_summary_cache
 
 router = APIRouter(tags=["Sessions"])
 

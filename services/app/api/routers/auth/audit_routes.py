@@ -2,14 +2,13 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
+from app.core.database import get_db
+from app.core.security import require_role
+from app.models.schemas import AuditLogOut
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import require_role
-from app.core.database import get_db
-from app.models.schemas import AuditLogOut
 
 router = APIRouter(tags=["Audit"])
 

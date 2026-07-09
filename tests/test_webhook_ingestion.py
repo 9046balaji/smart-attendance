@@ -1,9 +1,12 @@
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch, MagicMock
-from services.app.main import app
-from app.core.security import verify_edge_api_key
 from app.core.database import get_db
+from app.core.security import verify_edge_api_key
+from httpx import ASGITransport, AsyncClient
+
+from services.app.main import app
+
 
 @pytest.fixture
 def mock_db():

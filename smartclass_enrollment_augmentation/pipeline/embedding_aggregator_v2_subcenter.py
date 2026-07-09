@@ -39,7 +39,9 @@ except (ImportError, RuntimeError):
     _FAISS_AVAILABLE = False
 
 try:
-    from sklearn.cluster import KMeans  # noqa: F401 — kept for backwards compat; no longer used in _apply_spherical_kmeans (pure-numpy spherical implementation)
+    from sklearn.cluster import (
+        KMeans,  # noqa: F401 — kept for backwards compat; no longer used in _apply_spherical_kmeans (pure-numpy spherical implementation)
+    )
 
     _SKLEARN_AVAILABLE = True
 except ImportError:

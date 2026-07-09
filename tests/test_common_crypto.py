@@ -4,6 +4,7 @@ Covers: encrypt/decrypt round-trip, tampered-ciphertext rejection,
         PBKDF2 key derivation determinism, load_key env-var path, save_key.
 """
 import os
+
 import pytest
 from cryptography.exceptions import InvalidTag
 
@@ -15,7 +16,6 @@ from smartclass_common.crypto import (
     load_key,
     save_key,
 )
-
 
 # ── TC-01 ─────────────────────────────────────────────────────────────────────
 

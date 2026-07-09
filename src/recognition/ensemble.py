@@ -21,9 +21,9 @@ import torch
 from PIL import Image
 from torchvision.transforms import Compose, Normalize, ToTensor
 
+from src.recognition.recognizer import ArcFaceRecognizer, MobileFaceNetRecognizer
 from src.vision.enhancement import enhance_face
 from src.vision.faiss_search import BatchSearchResult, SearchCandidate
-from src.recognition.recognizer import MobileFaceNetRecognizer, ArcFaceRecognizer
 
 logger = logging.getLogger(__name__)
 

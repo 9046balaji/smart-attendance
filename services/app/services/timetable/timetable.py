@@ -12,9 +12,6 @@ import re
 from datetime import date, datetime
 from io import BytesIO
 
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.constants import DAY_MAP_V2, IST, PERIOD_TIMES, python_weekday_to_dow
 from app.models.schemas import (
     SyncSessionsResponse,
@@ -22,6 +19,8 @@ from app.models.schemas import (
     TodayScheduleResponse,
     TodayScheduleSlot,
 )
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 

@@ -3,25 +3,21 @@ import logging
 import os
 import time
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from PIL import Image
-from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.ai.audit import write_audit_log
-from app.core.security import require_role
-from app.core.config import settings
-from app.core.database import get_db
 from app.ai.tool_registry import check_tool_permission
-from app.ai.utils.sanitizer import sanitize_agent_output, parse_verdict
 from app.ai.tools.reporting.quality_tools import (
     BlurDetectionTool,
     BrightnessCheckTool,
     FaceDetectionTool,
     ImageResolutionTool,
-    OcclusionCheckTool,
-    PoseEstimationTool,
 )
+from app.ai.utils.sanitizer import parse_verdict, sanitize_agent_output
+from app.core.database import get_db
+from app.core.security import require_role
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from PIL import Image
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +31,7 @@ class PhotoQualityResponse(BaseModel):
 # ── Agent Executor Core ───────────────────────────────────────────────────────
 
 from app.ai.agent.executor import _create_quality_agent as create_quality_agent
+
 
 @router.post("/api/v1/agent/photo-quality", response_model=PhotoQualityResponse)
 async def analyze_photo_quality(

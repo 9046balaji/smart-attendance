@@ -1,12 +1,11 @@
-import os
 import json
-import sys
-from unittest.mock import MagicMock, patch
-import numpy as np
-import pytest
-import faiss
+import os
+from unittest.mock import MagicMock
 
+import faiss
+import numpy as np
 from edge.edge_compiler import compile_edge_bundle
+
 
 def test_compile_edge_bundle_flat(tmp_path):
     """Verify compile_edge_bundle reads db records and creates Flat IP index bundle."""

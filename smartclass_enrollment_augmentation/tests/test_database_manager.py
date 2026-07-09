@@ -1,12 +1,8 @@
-import os
-import sys
 from unittest.mock import MagicMock, patch
-import pytest
 
 # Ensure SQLAlchemy and models can be imported or mocked
 with patch("sqlalchemy.create_engine"), patch("sqlalchemy.orm.Session"):
     from hub.database_manager import DatabaseManager
-    from hub.models import Student, FaceEmbedding, OrganizationNode, NodeType
 
 @patch("hub.database_manager.create_engine")
 @patch("hub.database_manager.Base.metadata.create_all")

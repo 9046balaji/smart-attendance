@@ -22,16 +22,17 @@ inspect every augmentation tier's output.
 import logging
 import os
 import re
-import stat
-import tempfile as _tempfile
 import time
 from datetime import datetime, timezone
 
 import cv2
 import numpy as np
-from tqdm import tqdm
-
 from hub.cvlface_validator import CVLFaceValidator
+from tqdm import tqdm
+from utils.audit_logger import AuditLogger
+from utils.io_helpers import compute_image_hash, load_student_csv, safe_imread
+from utils.report_generator import generate_enrollment_report
+
 from pipeline.checkpoint_manager import CheckpointManager
 from pipeline.embedding_aggregator import EmbeddingAggregator
 from pipeline.identity_validator import IdentityValidator
@@ -39,9 +40,6 @@ from pipeline.preprocessor import FacePreprocessor, SpoofReviewRequired
 from pipeline.restoration import FaceRestorer, RestoreFormerPlusPlusRestorer
 from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
 from pipeline.tier2_pose import Tier2Config, Tier2PoseSynthesizer
-from utils.audit_logger import AuditLogger
-from utils.io_helpers import compute_image_hash, load_student_csv, safe_imread
-from utils.report_generator import generate_enrollment_report
 
 # Optional Hub DB — imported lazily to avoid hard dependency
 try:
@@ -89,7 +87,6 @@ class _ManualReviewQueue:
         self._count = 0
 
     def add(self, student: dict, reason: str) -> None:
-        from datetime import datetime, timezone
 
         self._writer.writerow(
             [

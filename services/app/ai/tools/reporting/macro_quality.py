@@ -4,17 +4,18 @@ Collapses 6 agent steps into a single tool invocation.
 """
 
 import os
-from PIL import Image
-from smolagents import Tool
-from app.ai.utils.validators import validate_safe_path
+
 from app.ai.tools.reporting.quality_tools import (
-    FaceDetectionTool,
     BlurDetectionTool,
     BrightnessCheckTool,
-    PoseEstimationTool,
-    OcclusionCheckTool,
+    FaceDetectionTool,
     ImageResolutionTool,
+    OcclusionCheckTool,
+    PoseEstimationTool,
 )
+from app.ai.utils.validators import validate_safe_path
+from PIL import Image
+from smolagents import Tool
 
 
 class RunAllQualityChecksTool(Tool):

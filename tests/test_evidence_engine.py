@@ -1,8 +1,9 @@
 """Unit tests for IdentityEvidenceEngine."""
 
 import time
-import pytest
 from collections import namedtuple
+
+import pytest
 
 from src.decision.evidence import IdentityEvidenceEngine
 

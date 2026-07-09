@@ -9,14 +9,18 @@ factory that does `from app.ai.tools import X` works correctly.
 """
 
 # ── Face processing tools ──────────────────────────────────────────────────────
-from app.ai.tools.face.tools_face import (
-    AlignFaceTool,
-    AssessPhotoQualityTool,
-    DetectEnrollmentFaceTool,
-    ExtractEmbeddingTool,
-    GenerateAugmentationsTool,
-    UpdateFAISSIndexTool,
-    UploadPhotoTool,
+from app.ai.tools.enrollment.macro_tools import ProcessSingleStudentTool
+from app.ai.tools.enrollment.tools_enrollment import (
+    BatchEnrollStudentsTool,
+    ImportCSVTool,
+)
+
+# ── FAISS backend sync tools ───────────────────────────────────────────────────
+from app.ai.tools.face.faiss_backend_tools import (
+    BackendStatusTool,
+    ListStudentsTool,
+    SyncFromBackendTool,
+    SyncToBackendTool,
 )
 
 # ── FAISS lifecycle tools ──────────────────────────────────────────────────────
@@ -35,38 +39,15 @@ from app.ai.tools.face.faiss_tools import (
     RebuildIndexTool,
     ValidateIndexTool,
 )
-
-# ── FAISS backend sync tools ───────────────────────────────────────────────────
-from app.ai.tools.face.faiss_backend_tools import (
-    BackendStatusTool,
-    ListStudentsTool,
-    SyncFromBackendTool,
-    SyncToBackendTool,
+from app.ai.tools.face.tools_face import (
+    AlignFaceTool,
+    AssessPhotoQualityTool,
+    DetectEnrollmentFaceTool,
+    ExtractEmbeddingTool,
+    GenerateAugmentationsTool,
+    UpdateFAISSIndexTool,
+    UploadPhotoTool,
 )
-
-from app.ai.tools.enrollment.tools_enrollment import (
-    BatchEnrollStudentsTool,
-    ImportCSVTool,
-)
-from app.ai.tools.enrollment.macro_tools import ProcessSingleStudentTool
-
-# ── Reporting / validation tools ───────────────────────────────────────────────
-from app.ai.tools.reporting.tools_reporting import GetEnrollmentStatusTool
-from app.ai.tools.reporting.tools_validation import (
-    ValidateCSVFormatTool,
-    VerifyEnrollmentTool,
-)
-
-# ── Photo quality tools ────────────────────────────────────────────────────────
-from app.ai.tools.reporting.quality_tools import (
-    BlurDetectionTool,
-    BrightnessCheckTool,
-    FaceDetectionTool,
-    ImageResolutionTool,
-    OcclusionCheckTool,
-    PoseEstimationTool,
-)
-from app.ai.tools.reporting.macro_quality import RunAllQualityChecksTool
 
 # ── Ops tools ──────────────────────────────────────────────────────────────────
 from app.ai.tools.ops.cicd_pipeline import CICDPipelineTool
@@ -78,6 +59,24 @@ from app.ai.tools.ops.environment import EnvironmentConfigTool
 from app.ai.tools.ops.health_check import HealthCheckTool
 from app.ai.tools.ops.prometheus import PrometheusQueryTool
 from app.ai.tools.ops.troubleshooting import TroubleshootingTool
+from app.ai.tools.reporting.macro_quality import RunAllQualityChecksTool
+
+# ── Photo quality tools ────────────────────────────────────────────────────────
+from app.ai.tools.reporting.quality_tools import (
+    BlurDetectionTool,
+    BrightnessCheckTool,
+    FaceDetectionTool,
+    ImageResolutionTool,
+    OcclusionCheckTool,
+    PoseEstimationTool,
+)
+
+# ── Reporting / validation tools ───────────────────────────────────────────────
+from app.ai.tools.reporting.tools_reporting import GetEnrollmentStatusTool
+from app.ai.tools.reporting.tools_validation import (
+    ValidateCSVFormatTool,
+    VerifyEnrollmentTool,
+)
 
 __all__ = [
     # Face

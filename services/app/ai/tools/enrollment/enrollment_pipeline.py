@@ -10,7 +10,6 @@ import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime
-from PIL import Image
 
 # Import face quality tools
 from app.ai.tools.reporting.quality_tools import (
@@ -21,6 +20,7 @@ from app.ai.tools.reporting.quality_tools import (
     OcclusionCheckTool,
     PoseEstimationTool,
 )
+from PIL import Image
 
 FACE_QUALITY_AVAILABLE = True
 

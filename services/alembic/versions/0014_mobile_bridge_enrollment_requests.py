@@ -5,9 +5,9 @@ Revises: 0013_add_password_hash_to_students
 Create Date: 2026-07-07
 """
 from collections.abc import Sequence
-from alembic import op
+
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
+from alembic import op
 
 revision: str = "0014_mobile_bridge_enrollment_requests"
 down_revision: str | None = "0013_add_password_hash_to_students"

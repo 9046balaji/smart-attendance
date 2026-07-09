@@ -1,12 +1,13 @@
-import os
-import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
 from datetime import date, time
 from decimal import Decimal
-from sqlalchemy import text
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
 from services.app.api.routers.attendance.webhook_routes import resolve_session_uuid
 from services.app.services.attendance.calculator import AttendanceCalculator
 from services.app.services.attendance.summary import _SUMMARY_SQL
+
 
 @pytest.mark.asyncio
 async def test_resolve_session_uuid_already_uuid() -> None:

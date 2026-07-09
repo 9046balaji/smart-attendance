@@ -14,23 +14,23 @@ import cv2
 import numpy as np
 import yaml
 
-from src.tracking.capture import Frame, MultiCameraCapture
-from src.vision.detector import SCRFDDetector
+from src.core.event_sender import AttendanceEvent, EventSender
 from src.core.metrics import (
     start_metrics_server,
     update_health_state,
     update_pipeline_metrics,
 )
-from src.core.event_sender import AttendanceEvent, EventSender
-from src.vision.alignment import align_face
-from src.vision.enhancement import enhance_face as _enhance_face
-from src.vision.quality import FaceQualityScorer
-from src.vision.faiss_search import FAISSIndex
 from src.decision.evidence import IdentityEvidenceEngine
-from src.vision.liveness import TemporalLivenessChecker
-from src.recognition.recognizer import MobileFaceNetRecognizer
 from src.decision.review_queue import ReviewQueue
+from src.recognition.recognizer import MobileFaceNetRecognizer
+from src.tracking.capture import Frame, MultiCameraCapture
 from src.tracking.tracker import ByteTracker
+from src.vision.alignment import align_face
+from src.vision.detector import SCRFDDetector
+from src.vision.enhancement import enhance_face as _enhance_face
+from src.vision.faiss_search import FAISSIndex
+from src.vision.liveness import TemporalLivenessChecker
+from src.vision.quality import FaceQualityScorer
 
 logger = logging.getLogger(__name__)
 

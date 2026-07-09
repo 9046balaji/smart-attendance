@@ -7,26 +7,8 @@ Mounts under the main FastAPI app. All write endpoints require admin/superadmin 
 import logging
 from datetime import date
 
-from fastapi import (
-    APIRouter,
-    Depends,
-    File,
-    Form,
-    HTTPException,
-    Query,
-    Request,
-    UploadFile,
-)
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import get_current_user, require_role, write_audit_log
 from app.core.database import get_db
-from app.services.timetable.holidays import (
-    create_holiday,
-    delete_holiday,
-    import_holidays_bulk,
-    list_holidays,
-)
+from app.core.security import get_current_user, require_role, write_audit_log
 from app.models.schemas_v2 import (
     FaceEnrollV2Response,
     HolidayCreateRequest,
@@ -44,12 +26,29 @@ from app.services.enrollment.students_v2 import (
     list_students_v2,
     parse_student_import_xlsx,
 )
+from app.services.timetable.holidays import (
+    create_holiday,
+    delete_holiday,
+    import_holidays_bulk,
+    list_holidays,
+)
 from app.services.timetable.timetable_v2 import (
     generate_sessions_for_range,
     get_timetable_week,
     parse_timetable_xlsx_v2,
     store_timetable_slots_v2,
 )
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 

@@ -7,11 +7,11 @@ execution is routed through ``_run_generic_task`` to eliminate
 code duplication between enrollment, diagnostics, and future agents.
 """
 
-import os
-import time
-import logging
 import asyncio
 import concurrent.futures
+import logging
+import os
+import time
 
 logger = logging.getLogger(__name__)
 
@@ -71,8 +71,8 @@ def _create_enrollment_agent(api_key=None, model_provider="local", step_callback
 
     from app.ai.models import get_llm_model
     from app.ai.prompts import ENROLLMENT_AGENT_INSTRUCTIONS
-    from app.ai.tools.enrollment.tools_enrollment import BatchEnrollStudentsTool, ImportCSVTool
     from app.ai.tools.enrollment.macro_tools import ProcessSingleStudentTool
+    from app.ai.tools.enrollment.tools_enrollment import BatchEnrollStudentsTool, ImportCSVTool
     from app.ai.tools.face.tools_face import (
         AlignFaceTool,
         AssessPhotoQualityTool,
@@ -122,14 +122,14 @@ def _create_diagnostics_agent(api_key=None, model_provider="local", step_callbac
 
     from app.ai.models import get_llm_model
     from app.ai.prompts import DIAGNOSTICS_AGENT_INSTRUCTIONS
-    from app.ai.tools.ops.docker_compose import DockerComposeTool
-    from app.ai.tools.ops.health_check import HealthCheckTool
-    from app.ai.tools.ops.troubleshooting import TroubleshootingTool
-    from app.ai.tools.ops.edge_metrics import EdgeNodeMetricsTool
-    from app.ai.tools.ops.prometheus import PrometheusQueryTool
-    from app.ai.tools.ops.database import DatabaseMigrationTool
-    from app.ai.tools.ops.environment import EnvironmentConfigTool
     from app.ai.tools.ops.cicd_pipeline import CICDPipelineTool
+    from app.ai.tools.ops.database import DatabaseMigrationTool
+    from app.ai.tools.ops.docker_compose import DockerComposeTool
+    from app.ai.tools.ops.edge_metrics import EdgeNodeMetricsTool
+    from app.ai.tools.ops.environment import EnvironmentConfigTool
+    from app.ai.tools.ops.health_check import HealthCheckTool
+    from app.ai.tools.ops.prometheus import PrometheusQueryTool
+    from app.ai.tools.ops.troubleshooting import TroubleshootingTool
 
     tools = [
         HealthCheckTool(),
@@ -163,6 +163,7 @@ def _create_quality_agent(api_key=None, model_provider="local", step_callbacks=N
 
     from app.ai.models import get_llm_model
     from app.ai.prompts import PHOTO_QUALITY_AGENT_INSTRUCTIONS
+    from app.ai.tools.reporting.macro_quality import RunAllQualityChecksTool
     from app.ai.tools.reporting.quality_tools import (
         BlurDetectionTool,
         BrightnessCheckTool,
@@ -171,7 +172,6 @@ def _create_quality_agent(api_key=None, model_provider="local", step_callbacks=N
         OcclusionCheckTool,
         PoseEstimationTool,
     )
-    from app.ai.tools.reporting.macro_quality import RunAllQualityChecksTool
 
     tools = [
         FaceDetectionTool(),
@@ -223,11 +223,11 @@ def _run_generic_task(
     agent_name : str
         Human-readable agent name for audit logging.
     """
-    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-    from sqlalchemy.orm import sessionmaker
-    from app.ai.jobs import mark_running, mark_completed, mark_failed
     from app.ai.audit import write_audit_log
     from app.ai.callbacks import create_agent_step_callback
+    from app.ai.jobs import mark_completed, mark_failed, mark_running
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+    from sqlalchemy.orm import sessionmaker
 
     engine = create_async_engine(db_url, echo=False)
     async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
@@ -327,10 +327,10 @@ def run_faiss_task(
     Unlike the agent workers above, FAISS operations are deterministic
     (no LLM involved), so they call ``_execute_faiss_operation`` directly.
     """
+    from app.ai.audit import write_audit_log
+    from app.ai.jobs import mark_completed, mark_failed, mark_running
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker
-    from app.ai.jobs import mark_running, mark_completed, mark_failed
-    from app.ai.audit import write_audit_log
 
     engine = create_async_engine(db_url, echo=False)
     async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
@@ -373,9 +373,7 @@ def run_faiss_task(
 def _execute_faiss_operation(operation: str, kwargs: dict) -> str:
     """Dispatch FAISS operations synchronously (runs inside threadpool)."""
     from app.ai.tools.face.faiss_tools import (
-        EraseStudentTool,
         RebuildIndexTool,
-        ValidateIndexTool,
     )
 
     if operation == "backup":

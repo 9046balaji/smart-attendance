@@ -1,15 +1,18 @@
 import base64
+import concurrent.futures
+import hashlib
+import hmac
 import json
 import time
-import pytest
+from unittest.mock import MagicMock, patch
+
 import httpx
 import numpy as np
-import hmac
-import hashlib
-import concurrent.futures
-from unittest.mock import MagicMock, patch
-from src.core.mobile_bridge import MobileBridge
+import pytest
+
 from src.core.event_sender import AttendanceEvent
+from src.core.mobile_bridge import MobileBridge
+
 
 # Helper to create test HS256 JWT tokens using stdlib only
 def create_test_jwt(student_id: str, secret: str, expired: bool = False) -> str:
@@ -24,7 +27,7 @@ def create_test_jwt(student_id: str, secret: str, expired: bool = False) -> str:
         
     hdr_b64 = b64url(json.dumps(header).encode('utf-8'))
     pay_b64 = b64url(json.dumps(payload).encode('utf-8'))
-    sig_input = f"{hdr_b64}.{pay_b64}".encode('utf-8')
+    sig_input = f"{hdr_b64}.{pay_b64}".encode()
     sig = hmac.new(secret.encode('utf-8'), sig_input, hashlib.sha256).digest()
     sig_b64 = b64url(sig)
     return f"{hdr_b64}.{pay_b64}.{sig_b64}"

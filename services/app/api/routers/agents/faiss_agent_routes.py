@@ -15,15 +15,14 @@ import logging
 import os
 import time
 
+from app.ai.audit import write_audit_log
+from app.ai.jobs import create_job, get_job
+from app.ai.tool_registry import check_tool_permission
+from app.core.database import get_db
+from app.core.security import require_role
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.ai.audit import write_audit_log
-from app.ai.jobs import create_job, get_job, mark_completed, mark_failed, mark_running
-from app.core.security import require_role
-from app.core.database import get_db
-from app.ai.tool_registry import check_tool_permission
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +59,6 @@ class RebuildRequest(BaseModel):
 # ── Threadpool Worker (centralized in executor) ───────────────────────────────
 
 from app.ai.agent.executor import run_faiss_task as _run_faiss_job
-
 
 # ── Fast / Blocking Endpoints ─────────────────────────────────────────────────
 
@@ -289,9 +287,10 @@ async def stream_faiss_job_status(
 ):
     """Stream the status of an async FAISS job using Server-Sent Events (SSE)."""
     import json
-    from fastapi.responses import StreamingResponse
-    from app.core.database import async_session_factory
+
     from app.ai.jobs import get_job
+    from app.core.database import async_session_factory
+    from fastapi.responses import StreamingResponse
 
     async def event_generator():
         last_status = None

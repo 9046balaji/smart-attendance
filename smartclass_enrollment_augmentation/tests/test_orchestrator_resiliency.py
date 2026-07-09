@@ -1,13 +1,11 @@
-import os
 import csv
-import sys
-import tempfile
+import os
 from unittest.mock import MagicMock, patch
-import numpy as np
-import pytest
 
-from pipeline.orchestrator import EnrollmentOrchestrator, _ManualReviewQueue
+import numpy as np
 from pipeline.checkpoint_manager import CheckpointManager
+from pipeline.orchestrator import EnrollmentOrchestrator, _ManualReviewQueue
+
 
 @patch("pipeline.orchestrator.FacePreprocessor")
 @patch("pipeline.orchestrator.IdentityValidator")

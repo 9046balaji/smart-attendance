@@ -5,7 +5,6 @@ server restarts, Docker restarts, and process crashes.
 """
 
 import logging
-from typing import Optional
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,9 +20,9 @@ async def create_job(
     *,
     agent: str,
     prompt: str,
-    section: Optional[str] = None,
-    created_by: Optional[int] = None,
-    idempotency_key: Optional[str] = None,
+    section: str | None = None,
+    created_by: int | None = None,
+    idempotency_key: str | None = None,
     timeout_minutes: int = _DEFAULT_TIMEOUT_MINUTES,
 ) -> str:
     """
@@ -180,7 +179,7 @@ async def reap_timed_out_jobs(db: AsyncSession) -> int:
     return len(reaped_ids)
 
 
-async def get_job(db: AsyncSession, job_id: str) -> Optional[dict]:
+async def get_job(db: AsyncSession, job_id: str) -> dict | None:
     """Fetch job state by ID. Returns None if not found."""
     result = await db.execute(
         text(
@@ -201,8 +200,8 @@ async def list_jobs_for_user(
     db: AsyncSession,
     user_id: int,
     *,
-    agent: Optional[str] = None,
-    status: Optional[str] = None,
+    agent: str | None = None,
+    status: str | None = None,
     limit: int = 20,
 ) -> list[dict]:
     """

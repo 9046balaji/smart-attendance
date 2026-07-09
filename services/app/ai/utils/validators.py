@@ -7,18 +7,16 @@ preventing the LLM from reading or writing files outside the allowed
 data directories.
 """
 
-import os
-import re
 import logging
+import os
 from pathlib import Path
-from typing import List, Optional
 
 logger = logging.getLogger(__name__)
 
-_ALLOWED_ROOTS: Optional[List[Path]] = None
+_ALLOWED_ROOTS: list[Path] | None = None
 
 
-def get_allowed_roots() -> List[Path]:
+def get_allowed_roots() -> list[Path]:
     """
     Return the list of resolved filesystem roots that tools are
     permitted to access.  Defaults to ``data/`` relative to CWD,

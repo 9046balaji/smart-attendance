@@ -6,7 +6,7 @@ Covers: static spoof, rigid spoof, genuine live face, insufficient frames.
 import numpy as np
 import pytest
 
-from src.vision.liveness import TemporalLivenessChecker, LivenessResult
+from src.vision.liveness import TemporalLivenessChecker
 
 
 @pytest.fixture

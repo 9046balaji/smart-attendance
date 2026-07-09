@@ -7,9 +7,9 @@ behavioral constraints and output formatting across all agents.
 """
 
 from app.ai.prompts.system_prompts import (
+    AGENT_GUARDRAILS,
     BASE_SYSTEM_GUIDELINES,
     FORMATTING_INSTRUCTIONS,
-    AGENT_GUARDRAILS,
 )
 
 

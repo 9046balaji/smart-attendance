@@ -6,6 +6,7 @@ Covers: build_from_embeddings round-trip, V2 schema unroll with gaps,
 """
 import json
 import os
+
 import pytest
 
 pytest.importorskip("faiss")

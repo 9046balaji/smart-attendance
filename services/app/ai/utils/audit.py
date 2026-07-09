@@ -5,7 +5,7 @@ Writes one row per agent call to `agent_audit_log`.
 
 import json
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,16 +43,16 @@ def _sanitise_args(args: dict[str, Any]) -> str:
 async def write_audit_log(
     db: AsyncSession,
     *,
-    user_id: Optional[int],
+    user_id: int | None,
     role: str,
     agent: str,
-    tool_called: Optional[str] = None,
-    prompt: Optional[str] = None,
-    args: Optional[dict[str, Any]] = None,
-    duration_ms: Optional[int] = None,
+    tool_called: str | None = None,
+    prompt: str | None = None,
+    args: dict[str, Any] | None = None,
+    duration_ms: int | None = None,
     result_status: str = "SUCCESS",
-    result_summary: Optional[str] = None,
-    job_id: Optional[str] = None,
+    result_summary: str | None = None,
+    job_id: str | None = None,
 ) -> None:
     """Write a single audit log entry. Never raises — failures are logged only."""
     try:

@@ -166,7 +166,7 @@ class DetectEnrollmentFaceTool(Tool):
                 resolved_path = p
                 break
         try:
-            from .face_processor import FaceAligner, SCRFD_AVAILABLE
+            from .face_processor import SCRFD_AVAILABLE, FaceAligner
             if SCRFD_AVAILABLE and resolved_path:
                 self.face_aligner = FaceAligner(model_path=resolved_path)
                 print(f"DetectEnrollmentFaceTool initialized with SCRFD: {resolved_path}")
@@ -579,7 +579,7 @@ class AlignFaceTool(Tool):
                 resolved_path = p
                 break
         try:
-            from .face_processor import FaceAligner, SCRFD_AVAILABLE
+            from .face_processor import SCRFD_AVAILABLE, FaceAligner
             if SCRFD_AVAILABLE and resolved_path:
                 self.face_aligner = FaceAligner(model_path=resolved_path)
                 print(f"AlignFaceTool initialized with SCRFD: {resolved_path}")

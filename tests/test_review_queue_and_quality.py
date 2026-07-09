@@ -3,15 +3,14 @@ TC-26 to TC-28 — src/decision/review_queue.py
 TC-29 to TC-34 — src/vision/quality.py + src/recognition/recognizer.py
 """
 import json
-import pytest
-import numpy as np
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
+
+import numpy as np
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ReviewQueue tests (TC-26 to TC-28)
 # ─────────────────────────────────────────────────────────────────────────────
-
 from src.decision.review_queue import ReviewQueue
 
 
@@ -184,7 +183,6 @@ def test_score_accepts_good_quality_image():
 # ─────────────────────────────────────────────────────────────────────────────
 
 from src.recognition.recognizer import InsightFaceRecognizer
-
 
 # ── TC-32 ─────────────────────────────────────────────────────────────────────
 

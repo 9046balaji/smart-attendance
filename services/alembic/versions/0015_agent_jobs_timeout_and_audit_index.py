@@ -7,7 +7,6 @@ Create Date: 2026-07-09
 
 from collections.abc import Sequence
 
-import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0015_agent_jobs_timeout_and_audit_index"

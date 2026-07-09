@@ -1,11 +1,10 @@
-import os
 import csv
+import os
 import sys
-import tempfile
 from unittest.mock import MagicMock, patch
-import pytest
 
 from validate_photos import PhotoValidationResult, _run_validation, _write_csv, _write_html
+
 
 def test_run_validation_missing_file():
     """Verify missing files return REJECT status and file_not_found reason."""

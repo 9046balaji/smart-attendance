@@ -9,13 +9,12 @@ import logging
 import math
 from datetime import datetime
 
+from app.core.database import get_db
+from app.core.security import require_role, write_audit_log
+from app.services.faiss.section_faiss import search_in_section
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import text
-
-from app.core.security import require_role, write_audit_log
-from app.core.database import get_db
-from app.services.faiss.section_faiss import search_in_section
 
 logger = logging.getLogger(__name__)
 
@@ -452,7 +451,6 @@ async def recognize_section_attendance(
 
     import cv2
     import numpy as np
-
     from app.services.enrollment.enrollment import _get_models
     from app.utils.face_align import align_face
 

@@ -16,6 +16,15 @@ import logging
 import os
 from datetime import date, datetime, timezone
 
+from app.core.database import get_db
+from app.core.rate_limiter import limiter
+from app.core.security import get_current_user, require_role, write_audit_log
+from app.models.schemas_phase2 import (
+    MOOCEnrollmentOut,
+    MOOCEnrollRequest,
+    MOOCSummaryResponse,
+    MOOCSummaryStudent,
+)
 from fastapi import (
     APIRouter,
     Depends,
@@ -29,16 +38,6 @@ from fastapi import (
 from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import get_current_user, require_role, write_audit_log
-from app.core.database import get_db
-from app.core.rate_limiter import limiter
-from app.models.schemas_phase2 import (
-    MOOCEnrollmentOut,
-    MOOCEnrollRequest,
-    MOOCSummaryResponse,
-    MOOCSummaryStudent,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -285,8 +284,6 @@ async def mooc_summary_report(
 
 def _generate_mooc_xlsx(data: MOOCSummaryResponse) -> bytes:
     """Generate MOOC summary XLSX with VFSTR header."""
-    from openpyxl import Workbook
-
     from app.services.reporting.report_phase2 import (
         _BORDER,
         _CENTER,
@@ -299,6 +296,7 @@ def _generate_mooc_xlsx(data: MOOCSummaryResponse) -> bytes:
         _to_bytes,
         _write_vfstr_header,
     )
+    from openpyxl import Workbook
 
     wb = Workbook()
     ws = wb.active

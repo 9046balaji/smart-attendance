@@ -8,11 +8,10 @@ service unchanged as per the architectural decision matrix.
 """
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import StreamingResponse
-
-from app.core.security import require_role
 from app.core.config import settings
+from app.core.security import require_role
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 router = APIRouter(prefix="/api/v1/compliance", tags=["Compliance Agent (Proxy)"])
 
@@ -75,4 +74,4 @@ async def proxy_compliance_agent(
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Compliance agent request timed out.")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Proxy error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Proxy error: {e!s}")

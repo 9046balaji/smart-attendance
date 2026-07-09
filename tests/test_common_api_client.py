@@ -4,7 +4,6 @@ Covers: health_check success/failure, authenticate sets token,
         get_faiss_bundle error path, submit_attendance_events body.
 All HTTP calls mocked via unittest.mock — no network I/O.
 """
-import pytest
 from unittest.mock import MagicMock, patch
 
 from smartclass_common.api_client import SmartClassAPIClient

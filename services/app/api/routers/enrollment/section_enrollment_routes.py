@@ -4,14 +4,13 @@ Section-specific Student Enrollment Routes
 Provides endpoints for section-scoped face enrollment and attendance.
 """
 
+from app.core.database import get_db
+from app.core.security import require_role, write_audit_log
+from app.models.schemas import FaceEnrollResponse
+from app.services.enrollment.enrollment import _decode_uploaded_image, _get_models
+from app.services.faiss.section_faiss import add_to_section_faiss, build_section_index_from_master
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from sqlalchemy import text
-
-from app.core.security import require_role, write_audit_log
-from app.core.database import get_db
-from app.services.enrollment.enrollment import _decode_uploaded_image, _get_models
-from app.models.schemas import FaceEnrollResponse
-from app.services.faiss.section_faiss import add_to_section_faiss, build_section_index_from_master
 
 router = APIRouter(tags=["Section Enrollment"])
 

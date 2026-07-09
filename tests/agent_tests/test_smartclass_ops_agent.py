@@ -1,10 +1,8 @@
+import importlib.util
 import os
 import sys
-import importlib.util
 from pathlib import Path
 from unittest.mock import MagicMock, patch
-
-import pytest
 
 # Add ops-agent directories to path so we can import the tools
 AGENT_ROOT = Path(__file__).parent.parent.parent / "agents" / "smartclass-ops-agent"

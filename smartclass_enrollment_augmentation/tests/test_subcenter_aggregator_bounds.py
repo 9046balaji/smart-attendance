@@ -1,9 +1,6 @@
-import sys
 import numpy as np
-import pytest
-import faiss
-
 from pipeline.embedding_aggregator_v2_subcenter import SubCenterEmbeddingAggregator
+
 
 def test_spherical_kmeans_degenerate():
     """Verify subcenter clustering behaves correctly when input sample count <= K."""

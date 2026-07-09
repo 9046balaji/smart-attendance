@@ -15,15 +15,14 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from openpyxl import Workbook
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
-
 from app.models.schemas_phase2 import (
     DefaulterRecord,
     ExamEligibilityResponse,
     StudentSectionRow,
 )
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 
 # ── Styles ───────────────────────────────────────────────────────────────────
 

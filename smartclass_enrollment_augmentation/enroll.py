@@ -50,7 +50,8 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
 os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
 
-import cv2  # noqa: E402 — imported here so setNumThreads runs before any cv2 work
+import cv2
+
 cv2.setNumThreads(1)  # Restrict OpenCV to a single thread; chunk-level parallelism is handled above
 
 # [WORKAROUND] Fix ONNX Runtime GPU on Windows by loading CUDA DLLs from PyTorch

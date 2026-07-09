@@ -1,11 +1,9 @@
-import os
 import json
-import sys
-import tempfile
+import os
 from unittest.mock import MagicMock, patch
-import pytest
 
 from migrate_student_map import main
+
 
 @patch("migrate_student_map.parse_args")
 def test_migrate_student_map_dry_run(mock_parse_args, tmp_path, capsys):

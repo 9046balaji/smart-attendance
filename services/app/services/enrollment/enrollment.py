@@ -28,10 +28,6 @@ import cv2
 import faiss
 import numpy as np
 import pandas as pd
-from openpyxl import load_workbook
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.crypto import encrypt_file
 from app.core.runtime import get_redis
 from app.models.schemas import StudentImport
@@ -39,6 +35,9 @@ from app.services.enrollment.face_augmentation import (
     compute_quality_weighted_embedding,
     generate_enrollment_fallback_variants,
 )
+from openpyxl import load_workbook
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 

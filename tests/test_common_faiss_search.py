@@ -4,13 +4,13 @@ Covers: add_student+search round-trip, remove_student filtering,
         _migrate_schema v0→v1, save()+load() round-trip with erasure log.
 """
 import json
+
 import pytest
 
 pytest.importorskip("faiss")
 import numpy as np
-import faiss
 
-from smartclass_common.faiss_search import FAISSIndex, EMBEDDING_DIM
+from smartclass_common.faiss_search import EMBEDDING_DIM, FAISSIndex
 
 
 def _unit_vec(seed: int = 0, dim: int = EMBEDDING_DIM) -> np.ndarray:

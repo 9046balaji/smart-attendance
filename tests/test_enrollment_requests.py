@@ -1,8 +1,10 @@
-import pytest
-from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, MagicMock
-from app.main import app
+
+import pytest
 from app.core.database import get_db
+from app.main import app
+from fastapi.testclient import TestClient
+
 
 @pytest.fixture
 def override_get_db():
@@ -19,7 +21,6 @@ def mock_admin_user():
         return dependency
         
     # We must patch the router dependencies
-    from app.core.security import require_role
     import app.api.routers.enrollment.enrollment_requests_routes as routes
     
     original = routes.require_role

@@ -1,7 +1,7 @@
+import importlib.util
 import os
 import shutil
 import urllib.request
-import importlib.util
 
 MODELS_DIR = "models"
 os.makedirs(MODELS_DIR, exist_ok=True)

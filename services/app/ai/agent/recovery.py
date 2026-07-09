@@ -11,7 +11,6 @@ loop begins.
 """
 
 import logging
-from typing import List
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,7 +39,7 @@ async def recover_orphaned_jobs(db: AsyncSession) -> int:
         )
     )
     await db.commit()
-    orphans: List[str] = [str(r[0]) for r in result.fetchall()]
+    orphans: list[str] = [str(r[0]) for r in result.fetchall()]
     if orphans:
         logger.warning(
             "Recovered %d orphaned agent jobs on startup: %s",

@@ -7,7 +7,6 @@ Prometheus `/metrics` endpoint on the edge nodes.
 
 import httpx
 from smolagents import Tool
-from sqlalchemy import text
 
 
 class EdgeNodeMetricsTool(Tool):

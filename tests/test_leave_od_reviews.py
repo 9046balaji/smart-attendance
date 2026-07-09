@@ -1,11 +1,13 @@
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
-import math
-from unittest.mock import AsyncMock, MagicMock, patch
-from httpx import ASGITransport, AsyncClient
-from services.app.main import app
 from app.core.database import get_db
 from app.core.security import get_current_user
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.sql.elements import TextClause
+
+from services.app.main import app
+
 
 # Helper function to mock db.execute dynamically based on SQL query content
 def build_db_execute_mock(initial_status="pending"):

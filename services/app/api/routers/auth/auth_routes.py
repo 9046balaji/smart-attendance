@@ -1,11 +1,8 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.rate_limiter import limiter
 from app.core.security import (
     blacklist_token,
     create_access_token,
@@ -14,14 +11,11 @@ from app.core.security import (
     get_current_user,
     get_jti_remaining_ttl,
     hash_password,
+    is_token_blacklisted,
     require_role,
     verify_password,
     write_audit_log,
-    is_token_blacklisted,
 )
-from app.core.config import settings
-from app.core.database import get_db
-from app.core.rate_limiter import limiter
 from app.models.schemas import (
     ChangePassword,
     Token,
@@ -30,6 +24,11 @@ from app.models.schemas import (
     UserOut,
     UserUpdate,
 )
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.security import OAuth2PasswordRequestForm
+from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Auth"])
 

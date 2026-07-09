@@ -1,20 +1,7 @@
 from datetime import date
 
-from fastapi import (
-    APIRouter,
-    Depends,
-    File,
-    Form,
-    HTTPException,
-    Query,
-    Request,
-    UploadFile,
-)
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import require_role, write_audit_log
 from app.core.database import get_db
+from app.core.security import require_role, write_audit_log
 from app.models.schemas import (
     SyncSessionsRequest,
     SyncSessionsResponse,
@@ -28,6 +15,18 @@ from app.services.timetable.timetable import (
     parse_timetable_xlsx,
     upsert_timetable_slots,
 )
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Timetable"])
 

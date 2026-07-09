@@ -1,12 +1,10 @@
-import os
-import queue
 import threading
-import time
 from unittest.mock import MagicMock, patch
-import numpy as np
-import pytest
 
-from src.decision.vlm_reviewer import VLMReviewer, VLMResult
+import numpy as np
+
+from src.decision.vlm_reviewer import VLMReviewer
+
 
 def test_vlm_reviewer_fallback_mode(tmp_path):
     """Verify that VLMReviewer handles missing model path and falls back gracefully."""

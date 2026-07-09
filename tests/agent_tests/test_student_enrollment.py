@@ -1,10 +1,12 @@
+from unittest.mock import MagicMock, patch
+
 import pytest
+from app.core.database import get_db
+from app.core.security import get_current_user
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import patch, MagicMock
 
 from services.app.main import app
-from app.core.security import get_current_user
-from app.core.database import get_db
+
 
 @pytest.fixture(autouse=True)
 def auth_override():
@@ -184,9 +186,10 @@ async def test_agent_stream_task(mock_session_factory, mock_get_job):
 
 
 def test_agent_step_callback_execution():
+    from unittest.mock import MagicMock, patch
+
     from app.ai.callbacks import create_agent_step_callback
     from smolagents import ActionStep
-    from unittest.mock import patch, MagicMock
 
     mock_session = MagicMock()
 

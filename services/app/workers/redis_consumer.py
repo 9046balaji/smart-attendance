@@ -61,10 +61,9 @@ async def _consume(pool) -> None:
                 continue
 
             # Import here to avoid circular dependency
-            from sqlalchemy import text
-
-            from app.core.security import verify_event_signature
             from app.core.database import async_session_factory
+            from app.core.security import verify_event_signature
+            from sqlalchemy import text
 
             async with async_session_factory() as db:
                 for _stream_name, messages in entries:
@@ -134,7 +133,9 @@ async def _consume(pool) -> None:
                             )
 
                             # Resolve UUID for the session
-                            from app.api.routers.attendance.webhook_routes import resolve_session_uuid
+                            from app.api.routers.attendance.webhook_routes import (
+                                resolve_session_uuid,
+                            )
                             session_uuid = await resolve_session_uuid(
                                 db, evt["session_id"], evt["room_id"], evt["device_id"]
                             )

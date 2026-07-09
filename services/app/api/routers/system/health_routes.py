@@ -11,12 +11,11 @@ import os
 import time
 from pathlib import Path
 
+from app.core.database import get_db
+from app.core.security import require_role
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import require_role
-from app.core.database import get_db
 
 logger = logging.getLogger(__name__)
 

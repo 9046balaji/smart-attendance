@@ -1,3 +1,18 @@
+from app.core.database import get_db
+from app.core.security import require_role, write_audit_log
+from app.models.schemas import (
+    FaceEnrollResponse,
+    StudentImportResponse,
+    StudentOutEnhanced,
+    StudentStats,
+)
+from app.services.enrollment.enrollment import (
+    bulk_upsert_students,
+    parse_student_csv,
+    parse_student_xlsx,
+    process_face_enrollment,
+    process_face_enrollment_multi,
+)
 from fastapi import (
     APIRouter,
     Depends,
@@ -10,22 +25,6 @@ from fastapi import (
 )
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import require_role, write_audit_log
-from app.core.database import get_db
-from app.services.enrollment.enrollment import (
-    bulk_upsert_students,
-    parse_student_csv,
-    parse_student_xlsx,
-    process_face_enrollment,
-    process_face_enrollment_multi,
-)
-from app.models.schemas import (
-    FaceEnrollResponse,
-    StudentImportResponse,
-    StudentOutEnhanced,
-    StudentStats,
-)
 
 router = APIRouter(tags=["Enrollment"])
 

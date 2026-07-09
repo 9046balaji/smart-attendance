@@ -1,21 +1,17 @@
-from typing import Any
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text
 import uuid
 
-from app.core.security import require_role
 from app.core.database import get_db
+from app.core.security import require_role
 from app.models.schemas_phase2 import (
-    EnrollmentRequestPayload,
-    EnrollmentRequestOut,
-    EnrollmentNotificationOut,
     DashboardStatsOut,
+    EnrollmentNotificationOut,
+    EnrollmentRequestOut,
+    EnrollmentRequestPayload,
     PaginatedStudentListItemResponse,
-    StudentListItem,
-    BranchStat,
-    YearStat,
 )
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Enrollment Requests"])
 

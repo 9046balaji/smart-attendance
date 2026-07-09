@@ -1,12 +1,10 @@
-from datetime import date, datetime, time, timedelta
 
+from app.core.database import get_db
+from app.core.security import require_role
+from app.models.schemas import AttendanceEventOut, DashboardStats
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import require_role
-from app.core.database import get_db
-from app.models.schemas import AttendanceEventOut, DashboardStats
 
 router = APIRouter(tags=["Dashboard"])
 

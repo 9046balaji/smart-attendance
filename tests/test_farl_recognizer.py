@@ -1,9 +1,9 @@
-import os
 from unittest.mock import MagicMock, patch
+
 import numpy as np
-import pytest
 
 from src.recognition.farl import FaRLRecognizer
+
 
 def test_farl_recognizer_fallback_mode():
     """Verify FaRLRecognizer fallback behavior when the model file is missing."""

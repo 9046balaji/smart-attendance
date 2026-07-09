@@ -7,14 +7,14 @@ import numpy as np
 import pytest
 
 from src.vision.enhancement import (
-    gray_world_white_balance,
-    unsharp_mask,
-    single_scale_retinex,
-    multi_scale_retinex,
-    msrcr,
-    simplest_color_balance,
     apply_retinex_to_face,
     enhance_face,
+    gray_world_white_balance,
+    msrcr,
+    multi_scale_retinex,
+    simplest_color_balance,
+    single_scale_retinex,
+    unsharp_mask,
 )
 
 
