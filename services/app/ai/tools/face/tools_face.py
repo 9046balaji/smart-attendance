@@ -729,15 +729,13 @@ class ExtractEmbeddingTool(Tool):
     EMBEDDING_DIM = 512
 
     def setup(self, model_path: str = ""):
-        import onnxruntime as ort
-
+        from app.ai.models import MobileFaceNetClient
         model_path = model_path or "models/w600k_mbf.onnx"
-        if os.path.exists(model_path):
-            self.session = ort.InferenceSession(model_path)
-            self.input_name = self.session.get_inputs()[0].name
-            self.output_name = self.session.get_outputs()[0].name
-        else:
-            self.session = None
+        self.client = MobileFaceNetClient(model_path)
+        try:
+            self.client.setup()
+        except Exception:
+            self.client = None
 
     def forward(
         self, aligned_face_path: str, model_path: str = "", normalize: bool = True
@@ -747,10 +745,10 @@ class ExtractEmbeddingTool(Tool):
 
         model_path = model_path or "models/w600k_mbf.onnx"
 
-        if not hasattr(self, "session") or self.session is None:
+        if not hasattr(self, "client") or self.client is None:
             self.setup(model_path)
 
-        if self.session is None:
+        if self.client is None or not os.path.exists(model_path):
             return (
                 f"[FAIL] ONNX model not found: {model_path}\n\n"
                 f"Please ensure the MobileFaceNet model is available.\n"
@@ -758,28 +756,7 @@ class ExtractEmbeddingTool(Tool):
             )
 
         try:
-            # Load and preprocess image
-            img = Image.open(aligned_face_path).convert("RGB")
-            img_array = np.array(img, dtype=np.float32)
-
-            # Normalize to [-1, 1]
-            img_array = (img_array - 127.5) / 127.5
-
-            # Add batch dimension
-            img_array = np.expand_dims(img_array, 0)
-
-            # Run inference
-            embedding = self.session.run(
-                [self.output_name], {self.input_name: img_array}
-            )[0]
-
-            # Flatten and normalize
-            embedding = embedding.flatten()
-
-            if normalize:
-                norm = np.linalg.norm(embedding)
-                if norm > 0:
-                    embedding = embedding / norm
+            embedding = self.client.extract(aligned_face_path, normalize=normalize)
 
             # Save embedding
             output_dir = "data/embeddings"
