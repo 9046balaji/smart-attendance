@@ -31,55 +31,9 @@ class PhotoQualityResponse(BaseModel):
     feedback: str
     raw_metrics: dict
 
-def create_quality_agent(api_key=None, model_provider="local"):
-    """Create the smolagents quality agent."""
-    try:
-        from smolagents import InferenceClientModel, OpenAIServerModel, ToolCallingAgent
-    except ImportError:
-        logger.error("smolagents not installed. Please install smolagents.")
-        raise HTTPException(status_code=500, detail="Agent framework not installed")
+# ── Agent Executor Core ───────────────────────────────────────────────────────
 
-    tools = [
-        FaceDetectionTool(),
-        BlurDetectionTool(),
-        BrightnessCheckTool(),
-        PoseEstimationTool(),
-        OcclusionCheckTool(),
-        ImageResolutionTool(),
-    ]
-
-    if model_provider == "openai" and api_key:
-        model = OpenAIServerModel(model_id="gpt-4o", api_key=api_key)
-    else:
-        # Default to local HuggingFace inference or API
-        model = InferenceClientModel(
-            model_id="Qwen/Qwen2.5-VL-7B-Instruct",
-            token=api_key or os.environ.get("HF_TOKEN"),
-        )
-
-    agent = ToolCallingAgent(
-        tools=tools,
-        model=model,
-        max_steps=12,
-        instructions="""You are the Photo Quality Verification Agent for a Smart Attendance System.
-Your job is to evaluate student-uploaded enrollment photos and determine if they are suitable for face recognition.
-
-You MUST use ALL your tools to perform a complete analysis:
-1. check_resolution
-2. detect_faces
-3. check_blur
-4. check_lighting
-5. check_pose
-6. check_occlusion
-
-After running all checks, provide a FINAL VERDICT:
-- ACCEPTED: Photo meets all requirements
-- NEEDS IMPROVEMENT: Photo is borderline - list what to fix
-- REJECTED: Photo is not suitable - explain clearly what's wrong and how to fix it
-
-Format your response clearly. End your response with exactly one of the verdict keywords in all caps.""",
-    )
-    return agent
+from app.ai.agent.executor import _create_quality_agent as create_quality_agent
 
 @router.post("/api/v1/agent/photo-quality", response_model=PhotoQualityResponse)
 async def analyze_photo_quality(
