@@ -43,7 +43,7 @@ class DiagTaskStatusResponse(BaseModel):
 
 # ── Agent Factory ─────────────────────────────────────────────────────────────
 
-def _create_diagnostics_agent(api_key=None, model_provider="local"):
+def _create_diagnostics_agent(api_key=None, model_provider="local", step_callbacks=None):
     """Create the smolagents diagnostics operations agent."""
     try:
         from smolagents import InferenceClientModel, OpenAIServerModel, ToolCallingAgent
@@ -83,6 +83,7 @@ def _create_diagnostics_agent(api_key=None, model_provider="local"):
         tools=tools,
         model=model,
         max_steps=10,
+        step_callbacks=step_callbacks,
         instructions=(
             "You are the System Diagnostics and Infrastructure Agent for SmartClass. "
             "Troubleshoot issues, read logs, check docker containers, query Prometheus metrics, "
@@ -111,7 +112,11 @@ def _run_diag_task(job_id: str, prompt: str, db_url: str) -> None:
             try:
                 api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("HF_TOKEN", "")
                 provider = "openai" if os.environ.get("OPENAI_API_KEY") else "huggingface"
-                agent = _create_diagnostics_agent(api_key=api_key, model_provider=provider)
+                from app.ai.callbacks import create_agent_step_callback
+                cb = create_agent_step_callback(job_id, db_url, "diagnostics")
+                agent = _create_diagnostics_agent(
+                    api_key=api_key, model_provider=provider, step_callbacks=[cb]
+                )
                 result = agent.run(task=prompt)
                 duration_ms = int((time.monotonic() - t0) * 1000)
 
