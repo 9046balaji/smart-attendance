@@ -11,8 +11,11 @@ import sys
 import cv2
 import numpy as np
 
-# Add src to path to import SCRFD detector
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
+# Add workspace src and src/vision to path to import SCRFD detector
+_cur_dir = os.path.dirname(os.path.abspath(__file__))
+_workspace_root = os.path.abspath(os.path.join(_cur_dir, "../../../../.."))
+sys.path.append(os.path.join(_workspace_root, "src"))
+sys.path.append(os.path.join(_workspace_root, "src", "vision"))
 
 try:
     from detector import SCRFDDetector
