@@ -139,13 +139,34 @@ class DetectEnrollmentFaceTool(Tool):
     }
     output_type = "string"
 
-    def setup(self):
+    def setup(self, detector_path: str = ""):
         import cv2
-
         self.cv2 = cv2
-        self.face_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-        )
+        self.face_aligner = None
+        paths_to_check = [
+            detector_path,
+            "models/scrfd_2.5g_bnkps.onnx",
+            "models/det_500m.onnx",
+            "../models/scrfd_2.5g_bnkps.onnx",
+            "../models/det_500m.onnx"
+        ]
+        resolved_path = None
+        for p in paths_to_check:
+            if p and os.path.exists(p):
+                resolved_path = p
+                break
+        try:
+            from .face_processor import FaceAligner, SCRFD_AVAILABLE
+            if SCRFD_AVAILABLE and resolved_path:
+                self.face_aligner = FaceAligner(model_path=resolved_path)
+                print(f"DetectEnrollmentFaceTool initialized with SCRFD: {resolved_path}")
+        except Exception as e:
+            print(f"Failed to load FaceAligner with SCRFD: {e}")
+
+        if self.face_aligner is None:
+            self.face_cascade = cv2.CascadeClassifier(
+                cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+            )
 
     def forward(
         self,
@@ -156,7 +177,7 @@ class DetectEnrollmentFaceTool(Tool):
     ) -> str:
         import cv2
 
-        if not hasattr(self, "face_cascade"):
+        if not hasattr(self, "face_cascade") and not hasattr(self, "face_aligner"):
             self.setup()
 
         if not os.path.exists(photo_path):
@@ -169,16 +190,32 @@ class DetectEnrollmentFaceTool(Tool):
             # Load image
             img = Image.open(photo_path)
             img_array = np.array(img.convert("RGB"))
-            gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
-            h, w = gray.shape
+            h, w = img_array.shape[:2]
 
             # Detect faces
-            faces = self.face_cascade.detectMultiScale(
-                gray,
-                scaleFactor=1.05,
-                minNeighbors=6,
-                minSize=(min_face_size, min_face_size),
-            )
+            if getattr(self, "face_aligner", None) is not None and self.face_aligner.scrfd_detector is not None:
+                # SCRFD detector expects BGR
+                bgr_image = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
+                detected = self.face_aligner.scrfd_detector.detect(
+                    bgr_image, conf_threshold=0.5, nms_threshold=0.4
+                )
+                faces = []
+                for f in detected:
+                    box = f.bbox.astype(int)
+                    x1, y1, x2, y2 = box
+                    x1 = max(0, x1)
+                    y1 = max(0, y1)
+                    x2 = min(w, x2)
+                    y2 = min(h, y2)
+                    faces.append([x1, y1, x2 - x1, y2 - y1])
+            else:
+                gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
+                faces = self.face_cascade.detectMultiScale(
+                    gray,
+                    scaleFactor=1.05,
+                    minNeighbors=6,
+                    minSize=(min_face_size, min_face_size),
+                )
 
             if len(faces) == 0:
                 return (
@@ -377,6 +414,65 @@ class AssessPhotoQualityTool(Tool):
                     "message": "Lighting could be better",
                 }
 
+            # 4. Pose estimation check
+            try:
+                from app.ai.tools.reporting.quality_tools import PoseEstimationTool
+                pose_tool = PoseEstimationTool()
+                pose_tool.setup()
+                pose_res = pose_tool.forward(img)
+                pose_status = "PASS"
+                if "Status: PASS" in pose_res:
+                    pose_status = "PASS"
+                elif "Status: NEEDS_IMPROVEMENT" in pose_res:
+                    pose_status = "WARN"
+                else:
+                    pose_status = "FAIL"
+                
+                lines = pose_res.split("\n")
+                assessment_line = [line for line in lines if "Assessment:" in line or "Issues:" in line]
+                msg = assessment_line[0] if assessment_line else "Pose checked"
+                results["pose"] = {
+                    "status": pose_status,
+                    "value": pose_status,
+                    "message": msg
+                }
+            except Exception as pe:
+                results["pose"] = {
+                    "status": "WARN",
+                    "value": "ERROR",
+                    "message": f"Could not check pose: {pe}"
+                }
+
+            # 5. Occlusion check
+            if check_occlusion:
+                try:
+                    from app.ai.tools.reporting.quality_tools import OcclusionCheckTool
+                    occl_tool = OcclusionCheckTool()
+                    occl_tool.setup()
+                    occl_res = occl_tool.forward(img)
+                    occl_status = "PASS"
+                    if "Status: PASS" in occl_res:
+                        occl_status = "PASS"
+                    elif "Status: NEEDS_IMPROVEMENT" in occl_res:
+                        occl_status = "WARN"
+                    else:
+                        occl_status = "FAIL"
+                        
+                    lines = occl_res.split("\n")
+                    assessment_line = [line for line in lines if "Assessment:" in line or "Issues:" in line]
+                    msg = assessment_line[0] if assessment_line else "Occlusion checked"
+                    results["occlusion"] = {
+                        "status": occl_status,
+                        "value": occl_status,
+                        "message": msg
+                    }
+                except Exception as oe:
+                    results["occlusion"] = {
+                        "status": "WARN",
+                        "value": "ERROR",
+                        "message": f"Could not check occlusion: {oe}"
+                    }
+
             # Compile report
             report = [
                 "Photo Quality Assessment",
@@ -456,23 +552,44 @@ class AlignFaceTool(Tool):
         dtype=np.float32,
     )
 
-    def setup(self):
+    def setup(self, detector_path: str = ""):
         import cv2
-
         self.cv2 = cv2
-        self.face_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-        )
-        self.eye_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + "haarcascade_eye.xml"
-        )
+        self.face_aligner = None
+        paths_to_check = [
+            detector_path,
+            "models/scrfd_2.5g_bnkps.onnx",
+            "models/det_500m.onnx",
+            "../models/scrfd_2.5g_bnkps.onnx",
+            "../models/det_500m.onnx"
+        ]
+        resolved_path = None
+        for p in paths_to_check:
+            if p and os.path.exists(p):
+                resolved_path = p
+                break
+        try:
+            from .face_processor import FaceAligner, SCRFD_AVAILABLE
+            if SCRFD_AVAILABLE and resolved_path:
+                self.face_aligner = FaceAligner(model_path=resolved_path)
+                print(f"AlignFaceTool initialized with SCRFD: {resolved_path}")
+        except Exception as e:
+            print(f"Failed to load FaceAligner with SCRFD: {e}")
+
+        if self.face_aligner is None:
+            self.face_cascade = cv2.CascadeClassifier(
+                cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+            )
+            self.eye_cascade = cv2.CascadeClassifier(
+                cv2.data.haarcascades + "haarcascade_eye.xml"
+            )
 
     def forward(
         self, photo_path: str, output_size: int = 112, output_path: str = ""
     ) -> str:
         import cv2
 
-        if not hasattr(self, "face_cascade"):
+        if not hasattr(self, "face_cascade") and not hasattr(self, "face_aligner"):
             self.setup()
 
         if not os.path.exists(photo_path):
@@ -484,73 +601,79 @@ class AlignFaceTool(Tool):
             img = Image.open(photo_path)
             img_array = np.array(img.convert("RGB"))
             h, w = img_array.shape[:2]
-            gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
 
-            # Detect face
-            faces = self.face_cascade.detectMultiScale(gray, 1.05, 6, minSize=(80, 80))
-            if len(faces) == 0:
-                return "[FAIL] No face detected for alignment"
-
-            x, y, fw, fh = faces[0]
-            face_roi = gray[y : y + fh, x : x + fw]
-
-            # Detect eyes for alignment
-            eyes = self.eye_cascade.detectMultiScale(face_roi, 1.1, 5, minSize=(20, 20))
-
-            if len(eyes) >= 2:
-                # Sort eyes by x position
-                eyes_sorted = sorted(eyes[:2], key=lambda e: e[0])
-                le = eyes_sorted[0]
-                re = eyes_sorted[1]
-
-                # Eye centers (relative to full image)
-                le_cx = x + le[0] + le[2] / 2
-                le_cy = y + le[1] + le[3] / 2
-                re_cx = x + re[0] + re[2] / 2
-                re_cy = y + re[1] + re[3] / 2
-
-                # Calculate rotation angle
-                angle = np.degrees(np.arctan2(re_cy - le_cy, re_cx - le_cx))
-
-                # Calculate scale and translation
-                eye_distance = np.sqrt((re_cx - le_cx) ** 2 + (re_cy - le_cy) ** 2)
-                desired_eye_distance = (
-                    self.CANONICAL_LANDMARKS[1][0] - self.CANONICAL_LANDMARKS[0][0]
-                )
-                scale = desired_eye_distance / eye_distance
-
-                # Rotation center (between eyes)
-                center = ((le_cx + re_cx) / 2, (le_cy + re_cy) / 2)
-
-                # Get rotation matrix
-                M = cv2.getRotationMatrix2D(center, angle, scale)
-
-                # Adjust translation
-                target_eye_center_y = (
-                    self.CANONICAL_LANDMARKS[0][1] + self.CANONICAL_LANDMARKS[1][1]
-                ) / 2
-                target_eye_center_x = (
-                    self.CANONICAL_LANDMARKS[0][0] + self.CANONICAL_LANDMARKS[1][0]
-                ) / 2
-
-                M[0, 2] += target_eye_center_x - center[0]
-                M[1, 2] += target_eye_center_y - center[1]
-
-                # Apply transformation
-                aligned = cv2.warpAffine(
-                    img_array, M, (output_size, output_size), flags=cv2.INTER_LINEAR
-                )
+            aligned = None
+            if getattr(self, "face_aligner", None) is not None and self.face_aligner.scrfd_detector is not None:
+                aligned = self.face_aligner.align(img_array)
+                if aligned is None:
+                    return "[FAIL] No face detected for alignment (SCRFD)"
             else:
-                # Fallback: simple center crop and resize
-                cx, cy = x + fw / 2, y + fh / 2
-                crop_size = max(fw, fh) * 1.2
-                x1 = max(0, int(cx - crop_size / 2))
-                y1 = max(0, int(cy - crop_size / 2))
-                x2 = min(w, int(cx + crop_size / 2))
-                y2 = min(h, int(cy + crop_size / 2))
+                gray = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
+                # Detect face
+                faces = self.face_cascade.detectMultiScale(gray, 1.05, 6, minSize=(80, 80))
+                if len(faces) == 0:
+                    return "[FAIL] No face detected for alignment"
 
-                face_crop = img_array[y1:y2, x1:x2]
-                aligned = cv2.resize(face_crop, (output_size, output_size))
+                x, y, fw, fh = faces[0]
+                face_roi = gray[y : y + fh, x : x + fw]
+
+                # Detect eyes for alignment
+                eyes = self.eye_cascade.detectMultiScale(face_roi, 1.1, 5, minSize=(20, 20))
+
+                if len(eyes) >= 2:
+                    # Sort eyes by x position
+                    eyes_sorted = sorted(eyes[:2], key=lambda e: e[0])
+                    le = eyes_sorted[0]
+                    re = eyes_sorted[1]
+
+                    # Eye centers (relative to full image)
+                    le_cx = x + le[0] + le[2] / 2
+                    le_cy = y + le[1] + le[3] / 2
+                    re_cx = x + re[0] + re[2] / 2
+                    re_cy = y + re[1] + re[3] / 2
+
+                    # Calculate rotation angle
+                    angle = np.degrees(np.arctan2(re_cy - le_cy, re_cx - le_cx))
+
+                    # Calculate scale and translation
+                    eye_distance = np.sqrt((re_cx - le_cx) ** 2 + (re_cy - le_cy) ** 2)
+                    desired_eye_distance = (
+                        self.CANONICAL_LANDMARKS[1][0] - self.CANONICAL_LANDMARKS[0][0]
+                    )
+                    scale = desired_eye_distance / eye_distance
+
+                    # Rotation center (between eyes)
+                    center = ((le_cx + re_cx) / 2, (le_cy + re_cy) / 2)
+
+                    # Get rotation matrix
+                    M = cv2.getRotationMatrix2D(center, angle, scale)
+
+                    # Adjust translation
+                    target_eye_center_y = (
+                        self.CANONICAL_LANDMARKS[0][1] + self.CANONICAL_LANDMARKS[1][1]
+                    ) / 2
+                    target_eye_center_x = (
+                        self.CANONICAL_LANDMARKS[0][0] + self.CANONICAL_LANDMARKS[1][0]
+                    ) / 2
+
+                    M[0, 2] += target_eye_center_x - center[0]
+                    M[1, 2] += target_eye_center_y - center[1]
+
+                    # Apply transformation
+                    aligned = cv2.warpAffine(
+                        img_array, M, (output_size, output_size), flags=cv2.INTER_LINEAR
+                    )
+                else:
+                    # Fallback: simple center crop and resize
+                    cx, cy = x + fw / 2, y + fh / 2
+                    crop_size = max(fw, fh) * 1.2
+                    x1 = max(0, int(cx - crop_size / 2))
+                    y1 = max(0, int(cy - crop_size / 2))
+                    x2 = min(w, int(cx + crop_size / 2))
+                    y2 = min(h, int(cy + crop_size / 2))
+
+                    face_crop = img_array[y1:y2, x1:x2]
+                    aligned = cv2.resize(face_crop, (output_size, output_size))
 
             # Save aligned face
             if not output_path:
@@ -866,58 +989,72 @@ class UpdateFAISSIndexTool(Tool):
         index_path = index_path or "data/faiss_index.bin"
         map_path = map_path or "data/student_map.json"
 
+        # Acquire a cross-process file lock before any read→modify→write
+        # so concurrent enrollments cannot corrupt the index.
+        lock_path = index_path + ".lock"
         try:
-            import faiss
+            from filelock import FileLock
+            _lock = FileLock(lock_path, timeout=60)
+        except ImportError:
+            # filelock not installed — fall back to module-level threading lock
+            import threading as _threading
+            _lock = _threading.Lock()
 
-            # Load embedding
-            embedding = np.load(embedding_path)
-            embedding = embedding.reshape(1, -1).astype(np.float32)
+        try:
+            with _lock:
+                import faiss
 
-            # Load or create index
-            if os.path.exists(index_path):
-                index = faiss.read_index(index_path)
-                existing_count = index.ntotal
-            else:
-                index = faiss.IndexFlatIP(512)  # 512-dim for MobileFaceNet
-                existing_count = 0
+                # Load embedding
+                embedding = np.load(embedding_path)
+                embedding = embedding.reshape(1, -1).astype(np.float32)
 
-            # Load or create student map
-            if os.path.exists(map_path):
-                with open(map_path) as f:
-                    student_map = json.load(f)
-            else:
-                student_map = {
-                    "schema_version": 1,
-                    "model": "w600k_mbf.onnx",
-                    "embedding_dim": 512,
-                    "students": [],
-                }
+                # Load or create index
+                if os.path.exists(index_path):
+                    index = faiss.read_index(index_path)
+                    existing_count = index.ntotal
+                else:
+                    index = faiss.IndexFlatIP(512)  # 512-dim for MobileFaceNet
+                    existing_count = 0
 
-            # Check for duplicate
-            existing_ids = {s.get("id") for s in student_map.get("students", [])}
-            if student_id in existing_ids:
-                return f"[WARN] Student {student_id} already exists in index. Use rebuild to update."
+                # Load or create student map
+                if os.path.exists(map_path):
+                    with open(map_path) as f:
+                        student_map = json.load(f)
+                else:
+                    student_map = {
+                        "schema_version": 1,
+                        "model": "w600k_mbf.onnx",
+                        "embedding_dim": 512,
+                        "students": [],
+                    }
 
-            # Add to index
-            index.add(embedding)
+                # Check for duplicate
+                existing_ids = {s.get("id") for s in student_map.get("students", [])}
+                if student_id in existing_ids:
+                    return f"[WARN] Student {student_id} already exists in index. Use rebuild to update."
 
-            # Add to map
-            student_map["students"].append(
-                {
-                    "id": student_id,
-                    "name": student_name or student_id,
-                    "section": section or "Unknown",
-                }
-            )
+                # Add embedding to index
+                index.add(embedding)
 
-            # Save index atomically
-            temp_index = index_path + ".new"
-            faiss.write_index(index, temp_index)
-            os.replace(temp_index, index_path)
+                # Add to student map
+                student_map["students"].append(
+                    {
+                        "id": student_id,
+                        "name": student_name or student_id,
+                        "section": section or "Unknown",
+                    }
+                )
 
-            # Save map
-            with open(map_path, "w") as f:
-                json.dump(student_map, f, indent=2)
+                # Save index atomically via .new swap
+                temp_index = index_path + ".new"
+                faiss.write_index(index, temp_index)
+                os.replace(temp_index, index_path)
+
+                # Save student map atomically via .new swap
+                temp_map = map_path + ".new"
+                with open(temp_map, "w") as f:
+                    json.dump(student_map, f, indent=2)
+                os.replace(temp_map, map_path)
 
             return (
                 f"[SUCCESS] FAISS index updated\n\n"
@@ -934,3 +1071,4 @@ class UpdateFAISSIndexTool(Tool):
             return "[FAIL] FAISS not installed. Run: pip install faiss-cpu"
         except Exception as e:
             return f"Error updating FAISS index: {e!s}"
+
