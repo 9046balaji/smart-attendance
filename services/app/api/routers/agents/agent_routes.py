@@ -13,6 +13,7 @@ from app.core.security import require_role
 from app.core.config import settings
 from app.core.database import get_db
 from app.ai.tool_registry import check_tool_permission
+from app.ai.utils.sanitizer import sanitize_agent_output, parse_verdict
 from app.ai.tools.reporting.quality_tools import (
     BlurDetectionTool,
     BrightnessCheckTool,
@@ -85,7 +86,7 @@ async def analyze_photo_quality(
         agent = create_quality_agent(api_key=api_key, model_provider=provider)
         
         # We need to pass the image to the agent
-        result = agent.run(
+        raw_result = agent.run(
             task=(
                 "Analyze this student enrollment photo. "
                 "Run ALL quality checks (resolution, face detection, blur, lighting, pose, occlusion) "
@@ -95,11 +96,8 @@ async def analyze_photo_quality(
         )
         
         duration_ms = int((time.monotonic() - t0) * 1000)
-        verdict = "REJECTED"
-        if "ACCEPTED" in result.upper():
-            verdict = "ACCEPTED"
-        elif "NEEDS IMPROVEMENT" in result.upper():
-            verdict = "NEEDS IMPROVEMENT"
+        result = sanitize_agent_output(str(raw_result))
+        verdict = parse_verdict(result)
 
         await write_audit_log(
             db,
