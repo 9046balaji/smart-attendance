@@ -1,6 +1,6 @@
 """On-Duty (OD) leave request and approval workflow."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -85,7 +85,7 @@ def approve_od_hod(
 
     od.approved_by_hod = hod_id
     od.status = ODStatus.APPROVED
-    od.approved_at = datetime.utcnow()
+    od.approved_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(od)
 

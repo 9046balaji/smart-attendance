@@ -8,7 +8,7 @@ import os
 import signal
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 import cv2
 import numpy as np
@@ -554,7 +554,7 @@ class CameraPipeline:
             ref_year = datetime.fromtimestamp(os.path.getmtime(__file__)).year
         except Exception:
             ref_year = 2026
-        year = datetime.utcnow().year
+        year = datetime.now(timezone.utc).year
         return (ref_year - 1) <= year <= (ref_year + 3)
 
     @staticmethod

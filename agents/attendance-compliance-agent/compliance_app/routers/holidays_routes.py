@@ -3,7 +3,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from ..holidays import add_holiday, list_holidays, remove_holiday
@@ -26,8 +26,7 @@ class HolidayOut(BaseModel):
     type: str
     affects_sections: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 @router.post("/", response_model=HolidayOut)

@@ -1,7 +1,7 @@
 """Student management endpoints."""
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from ..models import Student, get_db
@@ -26,8 +26,7 @@ class StudentOut(BaseModel):
     semester: str
     email: str | None = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 @router.post("/", response_model=StudentOut)
