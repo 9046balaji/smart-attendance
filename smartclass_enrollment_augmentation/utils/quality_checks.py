@@ -74,9 +74,7 @@ def check_resolution(img: np.ndarray) -> dict:
     if w < 320 or h < 320:
         issues.append(f"Image is too small ({w}x{h}). Minimum recommended: 640x480.")
     if total_pixels < 300_000:
-        issues.append(
-            f"Very low resolution ({megapixels:.2f}MP). Use at least 1MP camera."
-        )
+        issues.append(f"Very low resolution ({megapixels:.2f}MP). Use at least 1MP camera.")
     if estimated_face_side < 112:
         issues.append(
             f"Estimated face resolution (~{estimated_face_side}x{estimated_face_side}px) "
@@ -206,9 +204,7 @@ def _check_mouth_visibility(landmarks: list, h: int, w: int) -> str | None:
         lip_spread = abs(lower_y - upper_y) / h
 
         if lip_spread < 0.005:
-            return (
-                "Lower face region unclear - possible mask or hand covering mouth area."
-            )
+            return "Lower face region unclear - possible mask or hand covering mouth area."
     except (IndexError, KeyError):
         pass
     return None
@@ -300,9 +296,7 @@ def _check_occlusion_mediapipe(img: np.ndarray) -> dict:
         face_roi = gray[y1:y2, x1:x2]
         face_std = float(face_roi.std())
         if face_std < 20:
-            issues.append(
-                "Very low variation in face region - possible uniform occlusion."
-            )
+            issues.append("Very low variation in face region - possible uniform occlusion.")
 
     # --- Determine status ---
     if not issues:
@@ -491,9 +485,7 @@ def _check_pose_mediapipe(img: np.ndarray) -> dict:
     if not issues:
         return {"status": "PASS", "issues": []}
     else:
-        severity = (
-            "REJECT" if abs(yaw) > 35 or abs(pitch) > 30 or abs(roll) > 25 else "FLAG"
-        )
+        severity = "REJECT" if abs(yaw) > 35 or abs(pitch) > 30 or abs(roll) > 25 else "FLAG"
         return {"status": severity, "issues": issues}
 
 
@@ -540,21 +532,15 @@ def _check_pose_haar_fallback(img: np.ndarray) -> dict:
 
     left_space = le_cx
     right_space = 1.0 - re_cx
-    symmetry_ratio = min(left_space, right_space) / (
-        max(left_space, right_space) + 1e-5
-    )
+    symmetry_ratio = min(left_space, right_space) / (max(left_space, right_space) + 1e-5)
 
     issues = []
     if yaw_deviation > 0.12:
-        issues.append(
-            f"Head appears turned to one side (yaw deviation: {yaw_deviation:.2f})."
-        )
+        issues.append(f"Head appears turned to one side (yaw deviation: {yaw_deviation:.2f}).")
     if abs(roll_angle) > 15:
         issues.append(f"Head is tilted (roll: {roll_angle:.1f} degrees).")
     if symmetry_ratio < 0.4:
-        issues.append(
-            "Face appears asymmetric in frame - may indicate significant head turn."
-        )
+        issues.append("Face appears asymmetric in frame - may indicate significant head turn.")
 
     if not issues:
         return {"status": "PASS", "issues": []}

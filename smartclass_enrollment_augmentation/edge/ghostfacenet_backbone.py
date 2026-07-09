@@ -189,8 +189,7 @@ class GhostFaceBackbone:
         """
         if not _ONNX_AVAILABLE:
             raise ImportError(
-                "onnxruntime is required for GhostFaceBackbone. "
-                "Install: pip install onnxruntime"
+                "onnxruntime is required for GhostFaceBackbone. Install: pip install onnxruntime"
             )
 
         self._config = config or GhostFaceConfig()
@@ -215,9 +214,7 @@ class GhostFaceBackbone:
         # Create ONNX session
         sess_options = ort.SessionOptions()
         sess_options.inter_op_num_threads = self._config.num_threads
-        sess_options.graph_optimization_level = (
-            ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        )
+        sess_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
 
         self._session = ort.InferenceSession(
             self._config.model_path,
@@ -270,8 +267,7 @@ class GhostFaceBackbone:
         h, w = self._spec.input_size
         if face is None or face.shape != (h, w, 3):
             raise ValueError(
-                f"Expected ({h},{w},3) uint8 face, got "
-                f"{'None' if face is None else face.shape}"
+                f"Expected ({h},{w},3) uint8 face, got {'None' if face is None else face.shape}"
             )
 
         # BGR → RGB → float32 → normalize
@@ -477,13 +473,11 @@ def main():
             config=GhostFaceConfig(model_key=args.model, model_path=path),
         )
         result = backbone.benchmark(n_iterations=args.iterations)
-        print(f"\n{'='*50}")
+        print(f"\n{'=' * 50}")
         print(f"  {result['model']}")
-        print(
-            f"  Latency: {result['mean_ms']:.2f}ms mean | {result['p95_ms']:.2f}ms p95"
-        )
+        print(f"  Latency: {result['mean_ms']:.2f}ms mean | {result['p95_ms']:.2f}ms p95")
         print(f"  MFLOPs: {result['mflops']}")
-        print(f"{'='*50}")
+        print(f"{'=' * 50}")
         backbone.close()
     else:
         results = compare_backbones(args.model_dir, args.iterations)
@@ -491,9 +485,9 @@ def main():
             print("No edge backbone models found in", args.model_dir)
             return
 
-        print(f"\n{'='*70}")
+        print(f"\n{'=' * 70}")
         print("  Edge Backbone Benchmark Results")
-        print(f"{'='*70}")
+        print(f"{'=' * 70}")
         for r in results:
             print(
                 f"  {r['model']:40s} | "
@@ -501,7 +495,7 @@ def main():
                 f"{r['p95_ms']:6.2f}ms p95 | "
                 f"LFW {r.get('accuracy_lfw', 0):.2f}%"
             )
-        print(f"{'='*70}")
+        print(f"{'=' * 70}")
 
 
 if __name__ == "__main__":

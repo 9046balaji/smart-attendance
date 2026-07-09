@@ -59,9 +59,9 @@ def generate_enrollment_report(
         reason = s.get("flag_reason", "low_variants")
         flagged_rows += (
             f"    <tr>\n"
-            f'      <td>{_esc(s["student_id"])}</td>\n'
-            f'      <td>{_esc(s["name"])}</td>\n'
-            f'      <td>{_esc(s["roll_number"])}</td>\n'
+            f"      <td>{_esc(s['student_id'])}</td>\n"
+            f"      <td>{_esc(s['name'])}</td>\n"
+            f"      <td>{_esc(s['roll_number'])}</td>\n"
             f'      <td class="warn">{s["variant_count"]}</td>\n'
             f"      <td>{_esc(reason)}</td>\n"
             f"    </tr>\n"
@@ -73,7 +73,7 @@ def generate_enrollment_report(
     if variant_counts:
         counts, _ = np.histogram(variant_counts, bins=bins)
         for i, count in enumerate(counts):
-            label = f"{bins[i]}-{bins[i+1]-1}"
+            label = f"{bins[i]}-{bins[i + 1] - 1}"
             pct = count / max(1, total_students) * 100
             bar_width = int(pct * 3)
             hist_rows += (
@@ -109,11 +109,11 @@ def generate_enrollment_report(
 </head>
 <body>
   <h1>SmartClass Enrollment Augmentation Report</h1>
-  <p class="timestamp">Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}</p>
+  <p class="timestamp">Generated: {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")}</p>
 
   <div class="summary-grid">
     <div class="summary-card">
-      <div class="value">{pipeline_stats.get('enrolled', 0)}</div>
+      <div class="value">{pipeline_stats.get("enrolled", 0)}</div>
       <div class="label">Students Enrolled</div>
     </div>
     <div class="summary-card">
@@ -128,10 +128,10 @@ def generate_enrollment_report(
 
   <h2>Pipeline Summary</h2>
   <table>
-    <tr><td>Total Students in Input</td><td>{pipeline_stats.get('total', 0)}</td></tr>
-    <tr><td>Successfully Enrolled</td><td class="good">{pipeline_stats.get('enrolled', 0)}</td></tr>
-    <tr><td>Failed (No Face Detected)</td><td class="warn">{pipeline_stats.get('failed_detection', 0)}</td></tr>
-    <tr><td>Low Variant Count Alerts (&lt; 10)</td><td class="warn">{pipeline_stats.get('low_variant_count', 0)}</td></tr>
+    <tr><td>Total Students in Input</td><td>{pipeline_stats.get("total", 0)}</td></tr>
+    <tr><td>Successfully Enrolled</td><td class="good">{pipeline_stats.get("enrolled", 0)}</td></tr>
+    <tr><td>Failed (No Face Detected)</td><td class="warn">{pipeline_stats.get("failed_detection", 0)}</td></tr>
+    <tr><td>Low Variant Count Alerts (&lt; 10)</td><td class="warn">{pipeline_stats.get("low_variant_count", 0)}</td></tr>
     <tr><td>Total Variants Accepted</td><td>{accept_total}</td></tr>
     <tr><td>Total Variants Rejected</td><td>{reject_total}</td></tr>
     <tr><td>Variant Accept Rate</td><td>{accept_rate:.1%}</td></tr>

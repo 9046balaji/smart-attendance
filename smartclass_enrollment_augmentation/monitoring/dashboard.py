@@ -38,9 +38,7 @@ def generate_html_dashboard(
     hub_io = batch_metrics.get("hub_io", {})
 
     # Color coding for metrics
-    def get_metric_color(
-        value: float, warning: float, critical: float, higher_better: bool = True
-    ):
+    def get_metric_color(value: float, warning: float, critical: float, higher_better: bool = True):
         if higher_better:
             if value < critical:
                 return "#dc3545"  # Red
@@ -64,10 +62,7 @@ def generate_html_dashboard(
             + quality.get("flag_count", 0)
             + quality.get("reject_count", 0)
         )
-        if sum(
-            [quality.get(k, 0) for k in ["pass_count", "flag_count", "reject_count"]]
-        )
-        > 0
+        if sum([quality.get(k, 0) for k in ["pass_count", "flag_count", "reject_count"]]) > 0
         else 0.0
     )
     quality_color = get_metric_color(quality_pass_rate, 0.80, 0.60)
@@ -80,13 +75,13 @@ def generate_html_dashboard(
         tier_rows += f"""
         <tr>
             <td>{tier_name}</td>
-            <td>{tier_data.get('total_invocations', 0)}</td>
-            <td>{tier_data.get('successful_invocations', 0)}</td>
+            <td>{tier_data.get("total_invocations", 0)}</td>
+            <td>{tier_data.get("successful_invocations", 0)}</td>
             <td style="color: {t_color}">{success_val:.1%}</td>
-            <td>{tier_data.get('mean_time', 0):.2f}s</td>
-            <td>{tier_data.get('min_time', 0):.2f}s</td>
-            <td>{tier_data.get('max_time', 0):.2f}s</td>
-            <td>{tier_data.get('total_variants', 0)}</td>
+            <td>{tier_data.get("mean_time", 0):.2f}s</td>
+            <td>{tier_data.get("min_time", 0):.2f}s</td>
+            <td>{tier_data.get("max_time", 0):.2f}s</td>
+            <td>{tier_data.get("total_variants", 0)}</td>
         </tr>
         """
 
@@ -97,8 +92,8 @@ def generate_html_dashboard(
         for bottleneck in profiler_summary.get("bottleneck_tiers", []):
             bottleneck_rows += f"""
             <tr>
-                <td>{bottleneck.get('tier')}</td>
-                <td style="color: #dc3545;">{bottleneck.get('mean_latency_sec', 0):.2f}s</td>
+                <td>{bottleneck.get("tier")}</td>
+                <td style="color: #dc3545;">{bottleneck.get("mean_latency_sec", 0):.2f}s</td>
             </tr>
             """
 
@@ -134,9 +129,9 @@ def generate_html_dashboard(
 
             check_rows += f"""
             <tr>
-                <td>{check.get('check_name')}</td>
-                <td style="color: {status_color}; font-weight: bold;">{check.get('status')}</td>
-                <td>{check.get('message')}</td>
+                <td>{check.get("check_name")}</td>
+                <td style="color: {status_color}; font-weight: bold;">{check.get("status")}</td>
+                <td>{check.get("message")}</td>
             </tr>
             """
 
@@ -246,9 +241,9 @@ def generate_html_dashboard(
             <h1>📊 SmartClass EAP Monitoring Dashboard</h1>
 
             <div style="color: #666; font-size: 14px; margin-bottom: 20px;">
-                <strong>Batch ID:</strong> {batch_metrics.get('batch_id', 'N/A')}<br>
-                <strong>Started:</strong> {batch_metrics.get('start_timestamp', 'N/A')}<br>
-                <strong>Duration:</strong> {batch_metrics.get('total_duration_seconds', 0):.2f}s
+                <strong>Batch ID:</strong> {batch_metrics.get("batch_id", "N/A")}<br>
+                <strong>Started:</strong> {batch_metrics.get("start_timestamp", "N/A")}<br>
+                <strong>Duration:</strong> {batch_metrics.get("total_duration_seconds", 0):.2f}s
             </div>
 
             <h2>📈 Key Metrics</h2>
@@ -256,17 +251,17 @@ def generate_html_dashboard(
                 <div class="metric-card"
                      style="background: linear-gradient(135deg, {enrollment_color}, {enrollment_color});">
                     <div class="metric-label">Enrollment Success Rate</div>
-                    <div class="metric-value">{enrollment.get('success_rate', 0):.1%}</div>
+                    <div class="metric-value">{enrollment.get("success_rate", 0):.1%}</div>
                     <div class="metric-label">
-                        {enrollment.get('successfully_enrolled', 0)} / {enrollment.get('total_students', 0)}
+                        {enrollment.get("successfully_enrolled", 0)} / {enrollment.get("total_students", 0)}
                     </div>
                 </div>
                 <div class="metric-card"
                      style="background: linear-gradient(135deg, {variant_color}, {variant_color});">
                     <div class="metric-label">Variant Acceptance Rate</div>
-                    <div class="metric-value">{variants.get('acceptance_rate', 0):.1%}</div>
+                    <div class="metric-value">{variants.get("acceptance_rate", 0):.1%}</div>
                     <div class="metric-label">
-                        {variants.get('total_accepted', 0)} accepted / {variants.get('total_rejected', 0)} rejected
+                        {variants.get("total_accepted", 0)} accepted / {variants.get("total_rejected", 0)} rejected
                     </div>
                 </div>
                 <div class="metric-card"
@@ -274,14 +269,14 @@ def generate_html_dashboard(
                     <div class="metric-label">Source Quality Pass Rate</div>
                     <div class="metric-value">{quality_pass_rate:.1%}</div>
                     <div class="metric-label">
-                        PASS: {quality.get('pass_count', 0)},
-                        FLAG: {quality.get('flag_count', 0)},
-                        REJECT: {quality.get('reject_count', 0)}
+                        PASS: {quality.get("pass_count", 0)},
+                        FLAG: {quality.get("flag_count", 0)},
+                        REJECT: {quality.get("reject_count", 0)}
                     </div>
                 </div>
                 <div class="metric-card" style="background: linear-gradient(135deg, #667eea, #764ba2);">
                     <div class="metric-label">Avg Processing Time</div>
-                    <div class="metric-value">{enrollment.get('avg_time_per_student', 0):.1f}s</div>
+                    <div class="metric-value">{enrollment.get("avg_time_per_student", 0):.1f}s</div>
                     <div class="metric-label">per student</div>
                 </div>
             </div>
@@ -309,27 +304,27 @@ def generate_html_dashboard(
             <table>
                 <tr>
                     <td><strong>Total Variants Accepted</strong></td>
-                    <td>{variants.get('total_accepted', 0)}</td>
+                    <td>{variants.get("total_accepted", 0)}</td>
                 </tr>
                 <tr>
                     <td><strong>Total Variants Rejected</strong></td>
-                    <td>{variants.get('total_rejected', 0)}</td>
+                    <td>{variants.get("total_rejected", 0)}</td>
                 </tr>
                 <tr>
                     <td><strong>Low Variant Alerts</strong></td>
-                    <td>{quality.get('low_variant_alerts', 0)}</td>
+                    <td>{quality.get("low_variant_alerts", 0)}</td>
                 </tr>
                 <tr>
                     <td><strong>Restoration Attempted</strong></td>
-                    <td>{restoration.get('attempted', 0)}</td>
+                    <td>{restoration.get("attempted", 0)}</td>
                 </tr>
                 <tr>
                     <td><strong>Restoration Applied</strong></td>
-                    <td>{restoration.get('applied', 0)}</td>
+                    <td>{restoration.get("applied", 0)}</td>
                 </tr>
                 <tr>
                     <td><strong>Hub Embeddings Stored</strong></td>
-                    <td>{hub_io.get('embeddings_stored', 0)}</td>
+                    <td>{hub_io.get("embeddings_stored", 0)}</td>
                 </tr>
             </table>
 

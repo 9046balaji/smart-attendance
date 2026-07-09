@@ -156,8 +156,7 @@ class MetricsAggregator:
             r.get("enrollment", {}).get("total_students", 0) for r in self.batch_reports
         )
         successful_enrollments = sum(
-            r.get("enrollment", {}).get("successfully_enrolled", 0)
-            for r in self.batch_reports
+            r.get("enrollment", {}).get("successfully_enrolled", 0) for r in self.batch_reports
         )
 
         def mean(values):

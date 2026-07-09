@@ -1,6 +1,6 @@
 import csv
 
-from build_manifests import build_photo_index, find_photo, get_enrollment_year, load_vfstr_data
+from smartclass_enrollment_augmentation.build_manifests import build_photo_index, find_photo, get_enrollment_year, load_vfstr_data
 
 
 def test_get_enrollment_year():

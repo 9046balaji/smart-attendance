@@ -110,9 +110,7 @@ class DatabaseManager:
 
         # Create all tables if they don't exist (idempotent)
         Base.metadata.create_all(self._engine)
-        logger.info(
-            "Hub database ready: %s", url[:40] + ("..." if len(url) > 40 else "")
-        )
+        logger.info("Hub database ready: %s", url[:40] + ("..." if len(url) > 40 else ""))
 
     def close(self) -> None:
         """Dispose SQLAlchemy engine and release pooled connections."""
@@ -153,9 +151,7 @@ class DatabaseManager:
 
         with self._lock:
             with Session(self._engine) as session:
-                section_node = self._get_or_create_section(
-                    session, year, branch, section
-                )
+                section_node = self._get_or_create_section(session, year, branch, section)
 
                 # Upsert student
                 stmt = select(Student).where(Student.student_id == student_id)
@@ -230,9 +226,7 @@ class DatabaseManager:
             Number of embedding rows inserted.
         """
         if not embeddings:
-            logger.warning(
-                "add_face_embeddings called with empty list for %s", student_id
-            )
+            logger.warning("add_face_embeddings called with empty list for %s", student_id)
             return 0
 
         ts = session_timestamp or datetime.now(timezone.utc)
@@ -327,9 +321,7 @@ class DatabaseManager:
                         )
                     )
                     emb_rows = session.execute(emb_stmt).scalars().all()
-                    emb_arrays = [
-                        np.array(row.vector, dtype=np.float32) for row in emb_rows
-                    ]
+                    emb_arrays = [np.array(row.vector, dtype=np.float32) for row in emb_rows]
 
                     # Detach from session
                     session.expunge(student)
@@ -511,9 +503,7 @@ class DatabaseManager:
                     old_node = session.execute(old_node_stmt).scalar_one_or_none()
                     old_path = old_node.full_path if old_node is not None else None
 
-                section_node = self._get_or_create_section(
-                    session, year, branch, section
-                )
+                section_node = self._get_or_create_section(session, year, branch, section)
                 student.section_id = section_node.id
                 student.is_active = True
                 session.commit()
@@ -724,9 +714,7 @@ class DatabaseManager:
         normalized = path.strip().strip("/")
         parts = [p.strip() for p in normalized.split("/") if p.strip()]
         if len(parts) != 3:
-            raise ValueError(
-                "target_path must be YEAR/BRANCH/SECTION, " f"got '{path}'"
-            )
+            raise ValueError(f"target_path must be YEAR/BRANCH/SECTION, got '{path}'")
 
         try:
             year = int(parts[0])

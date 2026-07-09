@@ -109,9 +109,7 @@ class FaceRestorer:
                 device,
             )
         except Exception as e:
-            logger.warning(
-                "FaceRestorer initialization failed: %s — restoration disabled", e
-            )
+            logger.warning("FaceRestorer initialization failed: %s — restoration disabled", e)
 
     def _load_codeformer(self, model_path: str, device: str) -> None:
         """Load CodeFormer network weights.
@@ -190,9 +188,7 @@ class FaceRestorer:
             import torch
 
             # Upscale to 512x512 for CodeFormer (it expects 512x512 input)
-            face_512 = cv2.resize(
-                aligned_face, (512, 512), interpolation=cv2.INTER_LANCZOS4
-            )
+            face_512 = cv2.resize(aligned_face, (512, 512), interpolation=cv2.INTER_LANCZOS4)
 
             # BGR -> RGB -> tensor [-1, 1]
             face_rgb = cv2.cvtColor(face_512, cv2.COLOR_BGR2RGB)
@@ -205,15 +201,11 @@ class FaceRestorer:
 
             # Tensor -> BGR uint8
             restored_512 = output.squeeze(0).permute(1, 2, 0).cpu().numpy()
-            restored_512 = np.clip((restored_512 + 1.0) * 127.5, 0, 255).astype(
-                np.uint8
-            )
+            restored_512 = np.clip((restored_512 + 1.0) * 127.5, 0, 255).astype(np.uint8)
             restored_512 = cv2.cvtColor(restored_512, cv2.COLOR_RGB2BGR)
 
             # Downscale back to 112x112
-            restored = cv2.resize(
-                restored_512, (112, 112), interpolation=cv2.INTER_LANCZOS4
-            )
+            restored = cv2.resize(restored_512, (112, 112), interpolation=cv2.INTER_LANCZOS4)
             restored_quality = self._compute_quality_score(restored)
 
             return RestorationResult(
@@ -253,26 +245,28 @@ class FaceRestorer:
 
 class RestoreFormerPlusPlusRestorer(FaceRestorer):
     """RestoreFormer++ face restoration for high-fidelity preservation.
-    
+
     Uses RestoreFormer++ checkpoint directly on GPU.
     """
-    
+
     def _load_codeformer(self, model_path: str, device: str) -> None:
         """Override to load RestoreFormer++ instead of CodeFormer."""
         import os
         import sys
 
         import torch
-        
+
         # Add local repo to path to import architecture
-        repo_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "models", "RestoreFormerPlusPlus"))
+        repo_path = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "models", "RestoreFormerPlusPlus")
+        )
         if repo_path not in sys.path:
             sys.path.insert(0, repo_path)
-            
+
         try:
             # VQVAEGANMultiHeadTransformer is the RestoreFormer++ arch
             from RestoreFormer.modules.vqvae.vqvae_arch import VQVAEGANMultiHeadTransformer
-            
+
             # Initialize the model with parameters for RestoreFormer++
             self._net = VQVAEGANMultiHeadTransformer(
                 embed_dim=256,
@@ -289,9 +283,9 @@ class RestoreFormerPlusPlusRestorer(FaceRestorer):
                 dropout=0.0,
                 enable_mid=True,
                 head_size=4,  # ++ uses 4 heads
-                ex_multi_scale_num=1
+                ex_multi_scale_num=1,
             ).to(device)
-            
+
             checkpoint = torch.load(model_path, map_location=device, weights_only=False)
             if "state_dict" in checkpoint:
                 state_dict = checkpoint["state_dict"]
@@ -301,19 +295,19 @@ class RestoreFormerPlusPlusRestorer(FaceRestorer):
                 state_dict = checkpoint["params"]
             else:
                 state_dict = checkpoint
-                
+
             # Filter out discriminator parameters if any, or module prefixes
             clean_state_dict = {}
             for k, v in state_dict.items():
-                if k.startswith('generator.'):
-                    clean_state_dict[k.replace('generator.', '')] = v
-                elif not k.startswith('discriminator.') and not k.startswith('loss'):
+                if k.startswith("generator."):
+                    clean_state_dict[k.replace("generator.", "")] = v
+                elif not k.startswith("discriminator.") and not k.startswith("loss"):
                     clean_state_dict[k] = v
-                    
+
             # Might be some mismatched keys like 'generator.encoder.down.0...' vs 'encoder.down.0...'
             self._net.load_state_dict(clean_state_dict, strict=False)
             self._net.eval()
-            
+
         except Exception as e:
             logger.error("Failed to load RestoreFormer++ architecture from %s: %s", repo_path, e)
             raise

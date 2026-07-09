@@ -92,9 +92,7 @@ class OrganizationNode(Base):
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     node_type: Mapped[NodeType] = mapped_column(
         SAEnum(NodeType, name="node_type_enum"), nullable=False
     )
@@ -106,9 +104,7 @@ class OrganizationNode(Base):
     )
     full_path: Mapped[str] = mapped_column(String(500), nullable=False, unique=True)
     year_num: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default="now()"
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
 
     # Relationships
     children: Mapped[list[OrganizationNode]] = relationship(
@@ -139,12 +135,8 @@ class Student(Base):
 
     __tablename__ = "student"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    student_id: Mapped[str] = mapped_column(
-        String(50), unique=True, nullable=False, index=True
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    student_id: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     roll_number: Mapped[str] = mapped_column(String(50), nullable=False, default="")
     dob: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -155,9 +147,7 @@ class Student(Base):
         index=True,
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default="now()"
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default="now()", onupdate="now()"
     )
@@ -212,9 +202,7 @@ class FaceEmbedding(Base):
         Index("ix_fe_session_lookup", "student_id", "session_version", "is_active"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     student_id: Mapped[str] = mapped_column(
         String(50),
         ForeignKey("student.student_id", ondelete="CASCADE"),
@@ -225,12 +213,8 @@ class FaceEmbedding(Base):
     # (falls back to Text if pgvector not installed, for local dev only)
     vector: Mapped[object] = _build_vector_column()  # type: ignore[assignment]
 
-    session_timestamp: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-    enrollment_ts: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default="now()"
-    )
+    session_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    enrollment_ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     quality_score: Mapped[float] = mapped_column(Float, default=0.0)
     variant_count: Mapped[int] = mapped_column(Integer, default=0)
     source_img_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)

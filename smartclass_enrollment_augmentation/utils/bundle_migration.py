@@ -59,13 +59,9 @@ def migrate_student_map_payload(
         if not isinstance(base_students, list):
             raise ValueError("Existing envelope must contain students[] list")
         students = [normalize_student_record(s, i) for i, s in enumerate(base_students)]
-        payload["students"] = sorted(
-            students, key=lambda s: int(s.get("embedding_idx", 0))
-        )
+        payload["students"] = sorted(students, key=lambda s: int(s.get("embedding_idx", 0)))
         payload["schema_version"] = 1
-        payload["embedding_dim"] = int(
-            payload.get("embedding_dim", embedding_dim) or embedding_dim
-        )
+        payload["embedding_dim"] = int(payload.get("embedding_dim", embedding_dim) or embedding_dim)
         payload["model"] = str(payload.get("model", model_name) or model_name)
         return payload
 
@@ -76,9 +72,7 @@ def migrate_student_map_payload(
             ordered = sorted(raw_map.items(), key=lambda item: int(item[0]))
         except (TypeError, ValueError):
             raise ValueError("Unsupported legacy dict format for student_map")
-        students = [
-            normalize_student_record(record, i) for i, (_, record) in enumerate(ordered)
-        ]
+        students = [normalize_student_record(record, i) for i, (_, record) in enumerate(ordered)]
     else:
         raise ValueError("student_map must be list or object")
 

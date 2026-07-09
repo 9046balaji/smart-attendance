@@ -111,7 +111,7 @@ class AdapterConfig:
     checkpoint_dir: str = "./edge_adapters/"
     device: str = "cpu"
     reg_weight: float = 0.25  # Manifold anchor regularization weight — keeps adapted embeddings
-                               # close to backbone distribution; prevents local overfitting
+    # close to backbone distribution; prevents local overfitting
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -149,11 +149,7 @@ if _TORCH_AVAILABLE:
             in_dim = config.embedding_dim
 
             for i in range(config.num_layers):
-                out_dim = (
-                    config.hidden_dim
-                    if i < config.num_layers - 1
-                    else config.embedding_dim
-                )
+                out_dim = config.hidden_dim if i < config.num_layers - 1 else config.embedding_dim
                 layers.append(nn.Linear(in_dim, out_dim))
                 if i < config.num_layers - 1:
                     layers.append(nn.LayerNorm(out_dim))
@@ -166,9 +162,7 @@ if _TORCH_AVAILABLE:
             # REFACTOR: Per-channel gate vector replaces scalar self.alpha.
             # Initialized near-zero (0.05) so the adapter starts as an identity
             # and gradually opens per-dimension gates during training.
-            self.channel_gate = nn.Parameter(
-                torch.ones(config.embedding_dim) * 0.05
-            )
+            self.channel_gate = nn.Parameter(torch.ones(config.embedding_dim) * 0.05)
 
         def forward(self, x: torch.Tensor) -> torch.Tensor:
             """Forward pass with per-channel gated residual connection.
@@ -272,15 +266,14 @@ class NeuralAdapter:
             self._load_checkpoint()
 
             logger.info(
-                "NeuralAdapter initialized for camera '%s' " "(params=%d, device=%s)",
+                "NeuralAdapter initialized for camera '%s' (params=%d, device=%s)",
                 camera_id,
                 sum(p.numel() for p in self._model.parameters()),
                 self._device,
             )
         else:
             logger.info(
-                "NeuralAdapter for camera '%s' — "
-                "PyTorch not available, using identity passthrough",
+                "NeuralAdapter for camera '%s' — PyTorch not available, using identity passthrough",
                 camera_id,
             )
 
@@ -381,10 +374,7 @@ class NeuralAdapter:
         }
 
         # Trigger training if enough labels have accumulated
-        if (
-            self._training_count >= self._config.update_interval
-            and self._model is not None
-        ):
+        if self._training_count >= self._config.update_interval and self._model is not None:
             train_result = self._train_step()
             result.update(train_result)
             self._training_count = 0
@@ -468,9 +458,7 @@ class NeuralAdapter:
         # the original backbone output, preventing local overfitting on small
         # per-camera pseudo-label queues.
         loss_triplet = self._triplet_loss(adapted_anchors, positive_t, negative_t)
-        loss_anchor = torch.mean(
-            torch.sum((adapted_anchors - anchor_t) ** 2, dim=-1)
-        )
+        loss_anchor = torch.mean(torch.sum((adapted_anchors - anchor_t) ** 2, dim=-1))
         loss = loss_triplet + (self._config.reg_weight * loss_anchor)
 
         # Backward + update

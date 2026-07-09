@@ -173,7 +173,7 @@ class MobileFaceNetBackend(EmbeddingBackend):
     def get_embeddings_batch(self, faces: list[np.ndarray]) -> np.ndarray:
         if not faces:
             return np.zeros((0, self.embedding_dim), dtype=np.float32)
-        
+
         imgs = [self._preprocess_single(f) for f in faces]
         batch = np.stack(imgs, axis=0)
 
@@ -245,13 +245,13 @@ class MagFaceBackend(EmbeddingBackend):
 
 class FaceNetBackend(EmbeddingBackend):
     """FaceNet (InceptionResnetV1) PyTorch backend for GPU-accelerated validation.
-    
+
     This backend natively uses PyTorch and runs perfectly on CUDA.
     Input: float32 tensor of shape (batch, 3, 160, 160), normalized to [-1, 1]
     Output: float32 tensor of shape (batch, 512)
     """
 
-    def __init__(self, model_path: str = None, use_gpu: bool = False) -> None:
+    def __init__(self, model_path: str | None = None, use_gpu: bool = False) -> None:
         try:
             import torch
             from facenet_pytorch import InceptionResnetV1
@@ -261,11 +261,11 @@ class FaceNetBackend(EmbeddingBackend):
                 "Run `pip install facenet-pytorch torch`."
             ) from e
 
-        self.device = torch.device('cuda' if use_gpu and torch.cuda.is_available() else 'cpu')
+        self.device = torch.device("cuda" if use_gpu and torch.cuda.is_available() else "cpu")
         logger.info("FaceNetBackend using device: %s", self.device)
-        
+
         # model_path is ignored because we download pretrained weights or they're cached
-        self.model = InceptionResnetV1(pretrained='vggface2').eval().to(self.device)
+        self.model = InceptionResnetV1(pretrained="vggface2").eval().to(self.device)
 
     @property
     def backend_name(self) -> str:
@@ -273,6 +273,7 @@ class FaceNetBackend(EmbeddingBackend):
 
     def _preprocess(self, faces: list[np.ndarray]):
         import torch
+
         imgs = []
         for face in faces:
             # face is aligned 112x112 BGR uint8
@@ -283,16 +284,17 @@ class FaceNetBackend(EmbeddingBackend):
             img = (img - 0.5) / 0.5
             img = img.transpose(2, 0, 1)  # HWC to CHW
             imgs.append(img)
-            
+
         batch = np.stack(imgs, axis=0)
         return torch.tensor(batch, dtype=torch.float32, device=self.device)
 
     def get_embedding(self, face: np.ndarray) -> np.ndarray:
         import torch
+
         with torch.no_grad():
             tensor = self._preprocess([face])
             embedding = self.model(tensor).cpu().numpy()[0]
-            
+
         norm = np.linalg.norm(embedding)
         if norm < 1e-10:
             return np.zeros(512, dtype=np.float32)
@@ -300,13 +302,14 @@ class FaceNetBackend(EmbeddingBackend):
 
     def get_embeddings_batch(self, faces: list[np.ndarray]) -> np.ndarray:
         import torch
+
         if not faces:
             return np.zeros((0, self.embedding_dim), dtype=np.float32)
-            
+
         with torch.no_grad():
             tensor = self._preprocess(faces)
             embeddings = self.model(tensor).cpu().numpy()
-            
+
         norms = np.linalg.norm(embeddings, axis=1, keepdims=True)
         norms[norms < 1e-10] = 1.0
         embeddings = embeddings / norms
@@ -452,9 +455,7 @@ class IdentityValidator:
         self,
         source_embedding: np.ndarray,
         candidates: list[tuple[str, np.ndarray]],
-    ) -> tuple[
-        list[tuple[str, np.ndarray, float]], list[tuple[str, np.ndarray, float]]
-    ]:
+    ) -> tuple[list[tuple[str, np.ndarray, float]], list[tuple[str, np.ndarray, float]]]:
         accepted: list[tuple[str, np.ndarray, float]] = []
         rejected: list[tuple[str, np.ndarray, float]] = []
 
@@ -463,7 +464,7 @@ class IdentityValidator:
 
         names = [c[0] for c in candidates]
         faces = [c[1] for c in candidates]
-        
+
         try:
             embeddings = self.get_embeddings_batch(faces)
             similarities = np.dot(embeddings, source_embedding)
@@ -476,7 +477,9 @@ class IdentityValidator:
                     rejected.append((names[i], faces[i], sim))
                     logger.debug(
                         "Rejected variant '%s': similarity=%.3f < threshold=%.2f",
-                        names[i], sim, self.threshold
+                        names[i],
+                        sim,
+                        self.threshold,
                     )
         except Exception as e:
             logger.warning("Batch validation failed: %s", e)

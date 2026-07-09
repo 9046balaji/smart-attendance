@@ -233,8 +233,7 @@ class BackgroundCompositor:
 
         if self._refs:
             logger.info(
-                "BackgroundCompositor ready: %d reference rooms, "
-                "max %d variants per student",
+                "BackgroundCompositor ready: %d reference rooms, max %d variants per student",
                 len(self._refs),
                 max_variants,
             )
@@ -347,9 +346,7 @@ class BackgroundCompositor:
             bg_patch[fy0:fy1, fx0:fx1] = photo[cy0:cy1, cx0:cx1]
 
         # Resize background patch to 112x112
-        bg_112 = cv2.resize(
-            bg_patch, (self.OUT_SIZE, self.OUT_SIZE), interpolation=cv2.INTER_CUBIC
-        )
+        bg_112 = cv2.resize(bg_patch, (self.OUT_SIZE, self.OUT_SIZE), interpolation=cv2.INTER_CUBIC)
 
         # Removed background-tinting logic. Adapting face colour to background
         # wall textures caused extreme discolouration (e.g. black faces on chalkboards).
@@ -374,9 +371,7 @@ class BackgroundCompositor:
         mask3 = mask[:, :, np.newaxis]
 
         # Blend
-        blended = mask3 * face_lit.astype(np.float32) + (1.0 - mask3) * bg_112.astype(
-            np.float32
-        )
+        blended = mask3 * face_lit.astype(np.float32) + (1.0 - mask3) * bg_112.astype(np.float32)
         return blended.clip(0, 255).astype(np.uint8)
 
     # ------------------------------------------------------------------
@@ -480,9 +475,7 @@ class BackgroundCompositor:
 # ---------------------------------------------------------------------------
 
 
-def calibrate_seats(
-    photo_path: str, output_json: str = "assets/seat_configs.json"
-) -> None:
+def calibrate_seats(photo_path: str, output_json: str = "assets/seat_configs.json") -> None:
     """Interactive tool to click on student head positions in a classroom photo.
 
     Run as:

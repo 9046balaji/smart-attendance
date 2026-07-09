@@ -35,9 +35,7 @@ def safe_imread(image_path: str) -> np.ndarray:
 
     file_size = os.path.getsize(image_path)
     if file_size > 20 * 1024 * 1024:  # 20MB max per FR-01
-        raise ValueError(
-            f"Image file too large ({file_size / 1e6:.1f}MB > 20MB): {image_path}"
-        )
+        raise ValueError(f"Image file too large ({file_size / 1e6:.1f}MB > 20MB): {image_path}")
 
     try:
         img = cv2.imread(image_path, cv2.IMREAD_COLOR)
@@ -45,9 +43,7 @@ def safe_imread(image_path: str) -> np.ndarray:
         raise ValueError(f"OpenCV failed to read image {image_path}: {e}") from e
 
     if img is None:
-        raise ValueError(
-            f"Cannot decode image (corrupt or unsupported format): {image_path}"
-        )
+        raise ValueError(f"Cannot decode image (corrupt or unsupported format): {image_path}")
 
     h, w = img.shape[:2]
     if h < 100 or w < 100:  # Minimum 100x100 per FR-01
@@ -123,8 +119,7 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
             missing = required - fieldnames
             if missing:
                 raise ValueError(
-                    f"CSV missing required columns {missing}. "
-                    f"Found: {reader.fieldnames}"
+                    f"CSV missing required columns {missing}. Found: {reader.fieldnames}"
                 )
             if "branch" not in fieldnames and "department" not in fieldnames:
                 raise ValueError(
@@ -147,9 +142,7 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
                     )
                     continue
 
-                branch = (
-                    row.get("branch", "").strip() or row.get("department", "").strip()
-                )
+                branch = row.get("branch", "").strip() or row.get("department", "").strip()
                 if not branch:
                     logger.warning(
                         "Row %d (student %s): missing branch/department, skipping",

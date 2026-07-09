@@ -222,10 +222,7 @@ class AlertManager:
         return self.create_alert(
             severity=AlertSeverity.WARNING,
             title=f"Performance Degradation: {metric_name}",
-            message=(
-                f"{metric_name} is {current_value:.2f}, "
-                f"exceeds threshold {threshold:.2f}"
-            ),
+            message=(f"{metric_name} is {current_value:.2f}, exceeds threshold {threshold:.2f}"),
             batch_id=batch_id,
             context={
                 "metric": metric_name,
@@ -286,8 +283,7 @@ class AlertManager:
             severity=AlertSeverity.WARNING,
             title=f"High Failure Rate in {tier_name}",
             message=(
-                f"{tier_name} failure rate is {failure_rate:.1%}, "
-                f"exceeds threshold {threshold:.1%}"
+                f"{tier_name} failure rate is {failure_rate:.1%}, exceeds threshold {threshold:.1%}"
             ),
             batch_id=batch_id,
             context={
@@ -309,8 +305,7 @@ class AlertManager:
             severity=AlertSeverity.INFO,
             title=f"Source Quality Alert: {quality_status}",
             message=(
-                f"Student {student_id}: quality status={quality_status}, "
-                f"score={quality_score:.4f}"
+                f"Student {student_id}: quality status={quality_status}, score={quality_score:.4f}"
             ),
             batch_id=batch_id,
             context={

@@ -73,9 +73,7 @@ class PerStudentMetrics:
     checkpoint_reached: bool = False
 
     # Timestamps
-    start_timestamp: str = field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
-    )
+    start_timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     end_timestamp: str = ""
 
 
@@ -198,9 +196,7 @@ class MetricsCollector:
             csv_source=csv_source,
             start_time=time.time(),
         )
-        self.batch_metrics.batch_start_timestamp = datetime.now(
-            timezone.utc
-        ).isoformat()
+        self.batch_metrics.batch_start_timestamp = datetime.now(timezone.utc).isoformat()
 
         self.current_student_metric: PerStudentMetrics | None = None
         self._tier_timers: dict[str, float] = {}  # tier_name -> start_time
@@ -234,15 +230,10 @@ class MetricsCollector:
 
         self.current_student_metric.enrollment_status = status
         self.current_student_metric.error_reason = error
-        self.current_student_metric.end_timestamp = datetime.now(
-            timezone.utc
-        ).isoformat()
+        self.current_student_metric.end_timestamp = datetime.now(timezone.utc).isoformat()
         self.current_student_metric.total_processing_time = (
             self.current_student_metric.total_processing_time
-            or (
-                time.time()
-                - self._parse_timestamp(self.current_student_metric.start_timestamp)
-            )
+            or (time.time() - self._parse_timestamp(self.current_student_metric.start_timestamp))
         )
 
         self.batch_metrics.student_metrics.append(self.current_student_metric)
@@ -257,9 +248,7 @@ class MetricsCollector:
     ) -> None:
         """Record metrics for a single tier execution."""
         if self.current_student_metric is None:
-            logger.warning(
-                f"record_tier_metric for {tier_name} with no current student"
-            )
+            logger.warning(f"record_tier_metric for {tier_name} with no current student")
             return
 
         # Update per-student tier metrics
@@ -274,9 +263,7 @@ class MetricsCollector:
 
         # Update batch-level tier statistics
         if tier_name not in self.batch_metrics.tier_metrics:
-            self.batch_metrics.tier_metrics[tier_name] = TierMetrics(
-                tier_name=tier_name
-            )
+            self.batch_metrics.tier_metrics[tier_name] = TierMetrics(tier_name=tier_name)
 
         tier_metric = self.batch_metrics.tier_metrics[tier_name]
         tier_metric.total_invocations += 1
@@ -304,9 +291,7 @@ class MetricsCollector:
 
         self.current_student_metric.variants_accepted = variants_accepted
         self.current_student_metric.variants_rejected = variants_rejected
-        self.current_student_metric.total_variants_generated = (
-            variants_accepted + variants_rejected
-        )
+        self.current_student_metric.total_variants_generated = variants_accepted + variants_rejected
         self.current_student_metric.primary_validator_mean_similarity = primary_mean_sim
 
         if variants_accepted + variants_rejected > 0:
@@ -315,9 +300,7 @@ class MetricsCollector:
             )
 
         if secondary_mean_sim is not None:
-            self.current_student_metric.secondary_validator_mean_similarity = (
-                secondary_mean_sim
-            )
+            self.current_student_metric.secondary_validator_mean_similarity = secondary_mean_sim
 
         self.current_student_metric.validation_time = time_taken
 
@@ -382,12 +365,8 @@ class MetricsCollector:
         batch.total_students = len(batch.student_metrics)
 
         if batch.total_students > 0:
-            batch.enrollment_success_rate = (
-                batch.successfully_enrolled / batch.total_students
-            )
-            batch.avg_processing_time_per_student = (
-                batch.total_duration / batch.total_students
-            )
+            batch.enrollment_success_rate = batch.successfully_enrolled / batch.total_students
+            batch.avg_processing_time_per_student = batch.total_duration / batch.total_students
 
         # Variant statistics
         for metric in batch.student_metrics:
@@ -424,9 +403,7 @@ class MetricsCollector:
                 tier_metric.success_rate = (
                     tier_metric.successful_invocations / tier_metric.total_invocations
                 )
-                tier_metric.mean_time = (
-                    tier_metric.total_time / tier_metric.total_invocations
-                )
+                tier_metric.mean_time = tier_metric.total_time / tier_metric.total_invocations
                 tier_metric.mean_variants_per_call = (
                     tier_metric.total_variants_generated / tier_metric.total_invocations
                 )
@@ -446,9 +423,7 @@ class MetricsCollector:
                 "failed_invocations": tier.failed_invocations,
                 "total_time": round(tier.total_time, 2),
                 "mean_time": round(tier.mean_time, 2),
-                "min_time": (
-                    round(tier.min_time, 2) if tier.min_time != float("inf") else 0.0
-                ),
+                "min_time": (round(tier.min_time, 2) if tier.min_time != float("inf") else 0.0),
                 "max_time": round(tier.max_time, 2),
                 "success_rate": round(tier.success_rate, 4),
                 "total_variants": tier.total_variants_generated,

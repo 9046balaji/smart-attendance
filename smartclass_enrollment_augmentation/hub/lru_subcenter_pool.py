@@ -159,8 +159,7 @@ class LRUSubCenterPool:
         self._ensure_audit_dir()
 
         logger.info(
-            "LRUSubCenterPool initialized "
-            "(max_slots=%d, stability=%d days, lru_window=%d days)",
+            "LRUSubCenterPool initialized (max_slots=%d, stability=%d days, lru_window=%d days)",
             self._config.max_dynamic_slots,
             self._config.stability_days,
             self._config.lru_window_days,
@@ -390,7 +389,7 @@ class LRUSubCenterPool:
         victim_index, victim_count, _victim_slot = slot_scores[0]
 
         # ── DPP Volumetric Coverage Check ─────────────────────────────────────
-        # Build existing vector matrix (M × 512, already L2-normalized)
+        # Build existing vector matrix (M x 512, already L2-normalized)
         existing_vectors = np.array(
             [s["vector"] for s in current_dynamic],
             dtype=np.float32,
@@ -416,7 +415,8 @@ class LRUSubCenterPool:
             logger.warning(
                 "DPP check: victim_array_idx %d out of range for %d slots; "
                 "skipping DPP gate and allowing insert",
-                victim_array_idx, M,
+                victim_array_idx,
+                M,
             )
             # Out-of-range index: allow insert without DPP gate
             self._evict_slot(student_id, victim_index)
@@ -433,9 +433,11 @@ class LRUSubCenterPool:
         vol_new = float(np.linalg.det(L_new + np.eye(M) * 1e-4))
 
         logger.debug(
-            "DPP volume check for student %s: vol_old=%.6f vol_new=%.6f "
-            "required_gain=%.2f%%",
-            student_id, vol_old, vol_new, self._config.min_improvement * 100,
+            "DPP volume check for student %s: vol_old=%.6f vol_new=%.6f required_gain=%.2f%%",
+            student_id,
+            vol_old,
+            vol_new,
+            self._config.min_improvement * 100,
         )
 
         # Reject if the proposed swap does not improve angular diversity

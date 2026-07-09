@@ -124,9 +124,7 @@ class SubCenterEmbeddingAggregator:
             ImportError: If faiss or sklearn not installed.
         """
         if not _FAISS_AVAILABLE:
-            raise ImportError(
-                "faiss is required. Install with: pip install faiss-cpu==1.7.4"
-            )
+            raise ImportError("faiss is required. Install with: pip install faiss-cpu==1.7.4")
         if not _SKLEARN_AVAILABLE:
             raise ImportError(
                 "scikit-learn is required for K-Means sub-centers. "
@@ -141,9 +139,7 @@ class SubCenterEmbeddingAggregator:
 
         # P0-3: Use IndexHNSWFlat for O(log N) approximate NN search
         if use_hnsw:
-            self.index = faiss.IndexHNSWFlat(
-                embedding_dim, hnsw_M, faiss.METRIC_INNER_PRODUCT
-            )
+            self.index = faiss.IndexHNSWFlat(embedding_dim, hnsw_M, faiss.METRIC_INNER_PRODUCT)
             self.index.hnsw.efConstruction = hnsw_efConstruction
             self.index.hnsw.efSearch = hnsw_efSearch
             self._index_type = "IndexHNSWFlat"
@@ -156,16 +152,13 @@ class SubCenterEmbeddingAggregator:
         self._student_stats: list[dict] = []
 
         logger.info(
-            "SubCenterEmbeddingAggregator initialized: dim=%d, "
-            "k=%d sub-centers/student, %s",
+            "SubCenterEmbeddingAggregator initialized: dim=%d, k=%d sub-centers/student, %s",
             embedding_dim,
             k_sub_centers,
             self._index_type,
         )
 
-    def _apply_spherical_kmeans(
-        self, embeddings: np.ndarray
-    ) -> tuple[np.ndarray, np.ndarray]:
+    def _apply_spherical_kmeans(self, embeddings: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Apply **True** Spherical K-Means clustering to embeddings.
 
         Assigns clusters by maximum cosine similarity (dot product on unit
@@ -194,17 +187,14 @@ class SubCenterEmbeddingAggregator:
         # Degenerate case: fewer embeddings than requested sub-centers
         if n_samples <= self.k:
             logger.warning(
-                "Fewer embeddings (%d) than sub-centers (%d); "
-                "using all as sub-centers",
+                "Fewer embeddings (%d) than sub-centers (%d); using all as sub-centers",
                 n_samples,
                 self.k,
             )
             centroid = embeddings.mean(axis=0)
             norm = np.linalg.norm(centroid)
             centroid = centroid / norm if norm > 1e-10 else centroid
-            sub_centers = np.vstack(
-                [embeddings, np.tile(centroid, (self.k - n_samples, 1))]
-            )
+            sub_centers = np.vstack([embeddings, np.tile(centroid, (self.k - n_samples, 1))])
             cluster_labels = np.arange(n_samples)
             return sub_centers, cluster_labels
 
@@ -224,9 +214,7 @@ class SubCenterEmbeddingAggregator:
 
             # Check for convergence
             if iteration > 0 and np.array_equal(labels, new_labels):
-                logger.debug(
-                    "Spherical K-Means converged at iteration %d", iteration
-                )
+                logger.debug("Spherical K-Means converged at iteration %d", iteration)
                 break
             labels = new_labels
 
@@ -244,14 +232,15 @@ class SubCenterEmbeddingAggregator:
                         centroids[cluster_idx] = embeddings[rng.choice(n_samples)]
                         logger.warning(
                             "Spherical K-Means: cluster %d collapsed "
-                            "(near-zero mean); reinitializing centroid", cluster_idx
+                            "(near-zero mean); reinitializing centroid",
+                            cluster_idx,
                         )
                 else:
                     # Empty cluster: reinitialize from random point
                     centroids[cluster_idx] = embeddings[rng.choice(n_samples)]
                     logger.warning(
-                        "Spherical K-Means: cluster %d is empty; "
-                        "reinitializing centroid", cluster_idx
+                        "Spherical K-Means: cluster %d is empty; reinitializing centroid",
+                        cluster_idx,
                     )
 
         sub_centers = centroids  # Already L2-normalized after each update step
@@ -357,7 +346,7 @@ class SubCenterEmbeddingAggregator:
         )
 
         logger.debug(
-            "Student %s: clustered %d variants into %d sub-centers " "(sizes: %s)",
+            "Student %s: clustered %d variants into %d sub-centers (sizes: %s)",
             student_id,
             len(embeddings),
             self.k,
@@ -458,8 +447,7 @@ class SubCenterEmbeddingAggregator:
             raise OSError(f"Failed to write manifest to {manifest_path}: {e}") from e
 
         logger.info(
-            "FAISS bundle (schema v2) saved: %d students x %d "
-            "sub-centers = %d vectors → %s",
+            "FAISS bundle (schema v2) saved: %d students x %d sub-centers = %d vectors → %s",
             total_students,
             self.k,
             total_vectors,
@@ -479,13 +467,10 @@ class SubCenterEmbeddingAggregator:
     def _validate_student_map_payload(self, payload: dict) -> None:
         """Validate student map envelope (schema v2)."""
         if int(payload.get("schema_version", 0)) != 2:
-            raise ValueError(
-                f"Expected schema_version 2, " f"got {payload.get('schema_version')}"
-            )
+            raise ValueError(f"Expected schema_version 2, got {payload.get('schema_version')}")
         if int(payload.get("embedding_dim", 0)) != self.dim:
             raise ValueError(
-                f"Embedding dimension mismatch: "
-                f"{payload.get('embedding_dim')} != {self.dim}"
+                f"Embedding dimension mismatch: {payload.get('embedding_dim')} != {self.dim}"
             )
 
         students = payload.get("students", [])
@@ -512,8 +497,7 @@ class SubCenterEmbeddingAggregator:
                 raise ValueError(f"student[{i}].embedding_indices must be a list")
             if len(indices) != self.k:
                 raise ValueError(
-                    f"student[{i}].embedding_indices length {len(indices)} "
-                    f"!= k={self.k}"
+                    f"student[{i}].embedding_indices length {len(indices)} != k={self.k}"
                 )
             if not all(isinstance(idx, int) for idx in indices):
                 raise ValueError(f"student[{i}].embedding_indices must contain ints")

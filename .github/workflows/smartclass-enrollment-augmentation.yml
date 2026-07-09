@@ -41,6 +41,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          submodules: false
       
       - name: Set Up Python Environment
         uses: actions/setup-python@v5
@@ -57,13 +58,13 @@ jobs:
       
       - name: Run Ruff Linter (replaces Pylint/Flake8/isort/Black)
         run: |
-          ruff check pipeline/ hub/ edge/ edge_adapters/ utils/ monitoring/
+          ruff check pipeline/ hub/ edge/ utils/ monitoring/
       
       - name: Run Ruff Format Check
-        run: ruff format --check pipeline/ hub/ edge/ edge_adapters/ utils/ monitoring/
+        run: ruff format --check pipeline/ hub/ edge/ utils/ monitoring/
       
       - name: Run Bandit Security Scan
-        run: bandit -r pipeline/ hub/ edge/ edge_adapters/ utils/ monitoring/ -s B104,B108
+        run: bandit -r pipeline/ hub/ edge/ utils/ monitoring/ -s B104,B108
       
       - name: Run mypy Type Checker
         run: mypy pipeline/ --ignore-missing-imports
@@ -85,6 +86,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          submodules: false
       
       - name: Run Trivy FS Vulnerability Scan
         uses: aquasecurity/trivy-action@master
@@ -131,6 +134,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          submodules: false
       
       - name: Set Up Python Environment
         uses: actions/setup-python@v5
@@ -152,7 +157,6 @@ jobs:
               --cov=pipeline \
               --cov=hub \
               --cov=edge \
-              --cov=edge_adapters \
               --cov=utils \
               --cov=monitoring \
               --cov-report=xml \
@@ -163,6 +167,7 @@ jobs:
           fi
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/eap_test
+          PYTHONPATH: ${{ github.workspace }}
       
       - name: Upload Test Coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -202,6 +207,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          submodules: false
       
       - name: Set Up Docker Buildx Engine
         uses: docker/setup-buildx-action@v3

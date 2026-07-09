@@ -193,9 +193,7 @@ class Profiler:
 
         # Per-student profile
         if self.current_student is not None:
-            self.current_student.record_tier_call(
-                tier_name, latency, variant_count, success
-            )
+            self.current_student.record_tier_call(tier_name, latency, variant_count, success)
 
     def finalize(self) -> None:
         """Finalize all profiles."""
@@ -212,9 +210,7 @@ class Profiler:
         Returns:
             List of (tier_name, mean_latency_sec) tuples, sorted descending.
         """
-        tiers = [
-            (name, profile.mean_latency) for name, profile in self.tier_profiles.items()
-        ]
+        tiers = [(name, profile.mean_latency) for name, profile in self.tier_profiles.items()]
         tiers.sort(key=lambda x: x[1], reverse=True)
         return tiers[:top_n]
 
@@ -235,14 +231,10 @@ class Profiler:
         self.finalize()
 
         total_students = len(self.student_profiles)
-        successful = sum(
-            1 for s in self.student_profiles if s.enrollment_status == "SUCCESS"
-        )
+        successful = sum(1 for s in self.student_profiles if s.enrollment_status == "SUCCESS")
 
         # Compute student time stats
-        student_times = [
-            s.total_time for s in self.student_profiles if s.total_time > 0
-        ]
+        student_times = [s.total_time for s in self.student_profiles if s.total_time > 0]
 
         return {
             "total_students_processed": total_students,
@@ -250,9 +242,7 @@ class Profiler:
             "student_time_stats": {
                 "min_sec": round(min(student_times), 2) if student_times else 0.0,
                 "max_sec": round(max(student_times), 2) if student_times else 0.0,
-                "mean_sec": (
-                    round(statistics.mean(student_times), 2) if student_times else 0.0
-                ),
+                "mean_sec": (round(statistics.mean(student_times), 2) if student_times else 0.0),
                 "median_sec": (
                     round(statistics.median(student_times), 2) if student_times else 0.0
                 ),

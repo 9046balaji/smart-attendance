@@ -167,13 +167,13 @@ class CVLFaceValidator:
 
         try:
             import cv2 as _cv2  # noqa: F401
-            
+
             tensors = []
             for face_bgr in faces_bgr_112:
                 face_rgb = face_bgr[:, :, ::-1]
                 pil_img = _PIL_Image.fromarray(face_rgb)
                 tensors.append(self._transform(pil_img))
-                
+
             batch_tensor = torch.stack(tensors).to(self._device)
 
             with torch.no_grad():
@@ -270,9 +270,7 @@ class CVLFaceValidator:
         try:
             from transformers import AutoFeatureExtractor, AutoModel
         except ImportError:
-            raise ImportError(
-                "transformers not installed. Install: pip install transformers timm"
-            )
+            raise ImportError("transformers not installed. Install: pip install transformers timm")
 
         hf_cache_dir = self._resolve_hf_cache_dir(cache_dir)
         model_source, is_local = self._resolve_model_source(cache_dir)
@@ -280,9 +278,7 @@ class CVLFaceValidator:
 
         # Prefer direct local wrapper loading when bundled assets are present.
         if is_local:
-            logger.info(
-                "Loading CVLFace model via direct local wrapper: %s", model_source
-            )
+            logger.info("Loading CVLFace model via direct local wrapper: %s", model_source)
             model = self._load_local_wrapper_model(model_source)
             model.eval()
             model.to(self._device)
@@ -353,9 +349,7 @@ class CVLFaceValidator:
             # Fallback: try AutoFeatureExtractor
             if is_local:
                 try:
-                    self._transform = self._load_local_model(
-                        model_source, AutoFeatureExtractor
-                    )
+                    self._transform = self._load_local_model(model_source, AutoFeatureExtractor)
                 except Exception:
                     with self._legacy_wrapper_context(support_dir):
                         self._transform = AutoFeatureExtractor.from_pretrained(
@@ -417,9 +411,7 @@ class CVLFaceValidator:
             raise FileNotFoundError(f"wrapper.py not found in {model_dir}")
 
         with CVLFaceValidator._legacy_wrapper_context(model_dir):
-            spec = importlib.util.spec_from_file_location(
-                "cvlface_local_wrapper", wrapper_path
-            )
+            spec = importlib.util.spec_from_file_location("cvlface_local_wrapper", wrapper_path)
             if spec is None or spec.loader is None:
                 raise RuntimeError(f"Could not create import spec for {wrapper_path}")
             module = importlib.util.module_from_spec(spec)
@@ -570,8 +562,6 @@ class CVLFaceValidator:
         if device == "cuda":
             if _TORCH_OK and torch.cuda.is_available():  # type: ignore[union-attr]
                 return "cuda"
-            logger.warning(
-                "CVLFace requested device=cuda but CUDA is unavailable; using CPU"
-            )
+            logger.warning("CVLFace requested device=cuda but CUDA is unavailable; using CPU")
             return "cpu"
         return device

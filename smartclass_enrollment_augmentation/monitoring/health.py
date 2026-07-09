@@ -286,17 +286,13 @@ class HealthMonitor:
         )
 
         pass_rate = (
-            quality.get("pass_count", 0) / total_quality_checks
-            if total_quality_checks > 0
-            else 0.0
+            quality.get("pass_count", 0) / total_quality_checks if total_quality_checks > 0 else 0.0
         )
 
         restoration = batch_metrics.get("restoration", {})
         flag_count = quality.get("flag_count", 0)
         applied_count = restoration.get("applied", 0)
-        restoration_application_rate = (
-            applied_count / flag_count if flag_count > 0 else 0.0
-        )
+        restoration_application_rate = applied_count / flag_count if flag_count > 0 else 0.0
 
         return {
             "source_quality_pass_rate": pass_rate,
@@ -313,9 +309,7 @@ class HealthMonitor:
         tier2_mean = tiers.get("tier2", {}).get("mean_time", 0.0)
 
         return {
-            "avg_processing_time_per_student": enrollment.get(
-                "avg_time_per_student", 0.0
-            ),
+            "avg_processing_time_per_student": enrollment.get("avg_time_per_student", 0.0),
             "tier1_mean_time": tier1_mean,
             "tier2_mean_time": tier2_mean,
         }

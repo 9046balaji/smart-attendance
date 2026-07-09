@@ -112,9 +112,7 @@ def compile_edge_bundle(
         students = db.get_students_in_subtree(target_path)
 
     if not students:
-        logger.warning(
-            "No students found for target '%s' — bundle will be empty", target_path
-        )
+        logger.warning("No students found for target '%s' — bundle will be empty", target_path)
 
     logger.info("Found %d active students for '%s'", len(students), target_path)
     all_embedding_rows = db.get_active_embedding_rows_for_target(target_path)
@@ -141,9 +139,7 @@ def compile_edge_bundle(
         emb_rows = all_embedding_rows.get(student.student_id, [])
 
         if not emb_rows:
-            logger.warning(
-                "Student %s has no active embeddings — skipping", student.student_id
-            )
+            logger.warning("Student %s has no active embeddings — skipping", student.student_id)
             continue
 
         embedding_indices: list[int] = []
@@ -202,8 +198,7 @@ def compile_edge_bundle(
                 {
                     "version": int(row.get("session_version", 1)),
                     "faiss_index": faiss_pos,
-                    "timestamp": row.get("timestamp")
-                    or datetime.now(timezone.utc).isoformat(),
+                    "timestamp": row.get("timestamp") or datetime.now(timezone.utc).isoformat(),
                     "source_count": int(row.get("source_count", 1)),
                 }
             )
@@ -226,9 +221,7 @@ def compile_edge_bundle(
         )
         enrolled_count += 1
 
-    logger.info(
-        "FAISS index built: %d vectors for %d students", faiss_pos, enrolled_count
-    )
+    logger.info("FAISS index built: %d vectors for %d students", faiss_pos, enrolled_count)
 
     # ── 3. Build student_map schema v2 ───────────────────────────────────────
     student_map = {
@@ -387,6 +380,7 @@ def _compute_session_centroid(embeddings: list[np.ndarray]) -> np.ndarray:
     pre_norm = float(np.linalg.norm(centroid))
     if pre_norm < 0.5:
         import logging as _logging
+
         _logging.getLogger(__name__).warning(
             "_compute_session_centroid: pre-normalization norm=%.4f for a %d-embedding "
             "session — high angular spread detected. The arithmetic mean is distorting "
@@ -407,7 +401,7 @@ def _compute_geodesic_session_centroid(embeddings: list[np.ndarray]) -> np.ndarr
     mean.  Use when _compute_session_centroid() emits the angular-spread warning
     regularly.
 
-    Math: For matrix M (n_embeddings × 512), SVD gives M = U Σ Vᵀ.
+    Math: For matrix M (n_embeddings x 512), SVD gives M = U Σ Vᵀ.
     The first row of Vᵀ (vh[0]) is the principal direction in embedding space.
     Sign-flip ensures it points toward the same hemisphere as embeddings[0].
     """

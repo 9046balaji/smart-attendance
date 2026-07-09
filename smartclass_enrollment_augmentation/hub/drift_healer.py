@@ -131,9 +131,7 @@ class DriftHealer:
         """
         from sklearn.cluster import DBSCAN
 
-        effective_dry_run = (
-            dry_run if dry_run is not None else (not self._config.auto_heal)
-        )
+        effective_dry_run = dry_run if dry_run is not None else (not self._config.auto_heal)
         logger.info(
             "Starting drift healing for '%s' (dry_run=%s)",
             section_path,
@@ -141,9 +139,7 @@ class DriftHealer:
         )
 
         # Fetch all active embeddings for target
-        embeddings_by_student = self._db.get_active_embedding_rows_for_target(
-            section_path
-        )
+        embeddings_by_student = self._db.get_active_embedding_rows_for_target(section_path)
 
         results = []
         total_drifted = 0
@@ -294,9 +290,8 @@ class DriftHealer:
         deactivated = 0
         try:
             # Import ORM models
-            from sqlalchemy.orm import Session as SASession
-
             from hub.models import FaceEmbedding
+            from sqlalchemy.orm import Session as SASession
 
             with SASession(self._db._engine) as session:
                 # Get all active embedding IDs for this student
@@ -396,9 +391,7 @@ Examples:
         default=False,
         help="Automatically deactivate drifted embeddings",
     )
-    parser.add_argument(
-        "--eps", type=float, default=0.30, help="DBSCAN eps (default: 0.30)"
-    )
+    parser.add_argument("--eps", type=float, default=0.30, help="DBSCAN eps (default: 0.30)")
     parser.add_argument(
         "--min-samples", type=int, default=3, help="DBSCAN min_samples (default: 3)"
     )
@@ -442,16 +435,16 @@ Examples:
 
     # Print summary
     stats = summary["stats"]
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"Drift Healing Report — {summary['target']}")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     print(f"  Students analysed:    {stats['total_students']}")
     print(f"  Healthy:              {stats['healthy']}")
     print(f"  Drifted embeddings:   {stats['total_drifted_embeddings']}")
     print(f"  Deactivated:          {stats['total_deactivated']}")
     print(f"  Flagged for re-enroll:{stats['total_flagged_for_reenrollment']}")
     print(f"  Skipped (too few):    {stats['skipped']}")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
 
     db.close()
 

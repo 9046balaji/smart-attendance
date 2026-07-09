@@ -102,7 +102,7 @@ def finalize_monitoring(
         f.write(batch_metrics_csv)
 
     logger.info(
-        "Monitoring reports generated:\n" "  HTML: %s\n" "  JSON: %s\n" "  CSV:  %s",
+        "Monitoring reports generated:\n  HTML: %s\n  JSON: %s\n  CSV:  %s",
         html_path,
         json_path,
         csv_path,

@@ -213,9 +213,7 @@ class PnPPoseEstimator:
         # Compute current Euler angles
         current_yaw = np.degrees(np.arctan2(R_current[1, 0], R_current[0, 0]))
         current_pitch = np.degrees(
-            np.arctan2(
-                -R_current[2, 0], np.sqrt(R_current[2, 1] ** 2 + R_current[2, 2] ** 2)
-            )
+            np.arctan2(-R_current[2, 0], np.sqrt(R_current[2, 1] ** 2 + R_current[2, 2] ** 2))
         )
 
         # Delta angles
@@ -425,8 +423,7 @@ class Tier2ExtremePoseSynthesizer:
                 )
 
         logger.info(
-            "Tier2ExtremePoseSynthesizer ready "
-            "(3DDFA=%s, yaw_angles=%s, pitch_angles=%s)",
+            "Tier2ExtremePoseSynthesizer ready (3DDFA=%s, yaw_angles=%s, pitch_angles=%s)",
             self._3ddfa is not None,
             self._config.yaw_angles,
             self._config.pitch_angles,
@@ -471,8 +468,7 @@ class Tier2ExtremePoseSynthesizer:
         """
         if face is None or face.shape != (112, 112, 3):
             raise ValueError(
-                f"Expected (112,112,3) uint8 face, got "
-                f"{'None' if face is None else face.shape}"
+                f"Expected (112,112,3) uint8 face, got {'None' if face is None else face.shape}"
             )
 
         # Extract landmarks for PnP

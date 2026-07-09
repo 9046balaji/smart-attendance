@@ -100,9 +100,7 @@ class EmbeddingAggregator:
 
         # P0-3: Use IndexHNSWFlat for O(log N) approximate nearest-neighbor search
         if use_hnsw:
-            self.index = faiss.IndexHNSWFlat(
-                embedding_dim, hnsw_M, faiss.METRIC_INNER_PRODUCT
-            )
+            self.index = faiss.IndexHNSWFlat(embedding_dim, hnsw_M, faiss.METRIC_INNER_PRODUCT)
             self.index.hnsw.efConstruction = hnsw_efConstruction
             self.index.hnsw.efSearch = hnsw_efSearch
             self._index_type = "IndexHNSWFlat"
@@ -116,9 +114,7 @@ class EmbeddingAggregator:
         else:
             self.index = faiss.IndexFlatIP(embedding_dim)
             self._index_type = "IndexFlatIP"
-            logger.info(
-                "EmbeddingAggregator initialized: dim=%d, IndexFlatIP", embedding_dim
-            )
+            logger.info("EmbeddingAggregator initialized: dim=%d, IndexFlatIP", embedding_dim)
 
         self.student_map: dict[str, dict] = {}
         self._current_idx = 0

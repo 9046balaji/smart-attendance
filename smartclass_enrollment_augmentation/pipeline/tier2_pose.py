@@ -116,13 +116,9 @@ class Tier2PoseSynthesizer:
                         "face_landmarker/face_landmarker/float16/1/"
                         "face_landmarker.task"
                     )
-                    model_path = os.path.join(
-                        tempfile.gettempdir(), "face_landmarker.task"
-                    )
+                    model_path = os.path.join(tempfile.gettempdir(), "face_landmarker.task")
                     if not os.path.isfile(model_path):
-                        logger.info(
-                            "Downloading MediaPipe FaceLandmarker model to temp..."
-                        )
+                        logger.info("Downloading MediaPipe FaceLandmarker model to temp...")
                         urllib.request.urlretrieve(model_url, model_path)
 
                 base_options = mp_tasks.BaseOptions(model_asset_path=model_path)
@@ -132,14 +128,11 @@ class Tier2PoseSynthesizer:
                     output_facial_transformation_matrixes=False,
                     num_faces=1,
                 )
-                self._face_landmarker = mp_vision.FaceLandmarker.create_from_options(
-                    options
-                )
+                self._face_landmarker = mp_vision.FaceLandmarker.create_from_options(options)
                 logger.info("MediaPipe FaceLandmarker (tasks API) initialized")
             except Exception as e:
                 logger.warning(
-                    "Failed to initialize MediaPipe tasks API: %s — "
-                    "pose synthesis disabled",
+                    "Failed to initialize MediaPipe tasks API: %s — pose synthesis disabled",
                     e,
                 )
                 self._face_landmarker = None
@@ -198,8 +191,7 @@ class Tier2PoseSynthesizer:
         """
         if face is None or face.shape != (112, 112, 3):
             raise ValueError(
-                f"Expected (112,112,3) uint8 face, got "
-                f"{'None' if face is None else face.shape}"
+                f"Expected (112,112,3) uint8 face, got {'None' if face is None else face.shape}"
             )
 
         variants: list[tuple[str, np.ndarray]] = []
@@ -525,9 +517,9 @@ class Tier2PoseSynthesizer:
         2D gradient masks that already exist in _illumination_variants.
 
         Three variants are generated with increasing kernel sizes:
-        - sqi_mild   (σ=5):  subtle normalization for moderate lighting
-        - sqi_medium (σ=15): moderate normalization for classroom shadows
-        - sqi_strong (σ=31): aggressive normalization for harsh glare/backlight
+        - sqi_mild   (sigma=5):  subtle normalization for moderate lighting
+        - sqi_medium (sigma=15): moderate normalization for classroom shadows
+        - sqi_strong (sigma=31): aggressive normalization for harsh glare/backlight
 
         The result is renormalized to [0, 255] uint8 and clipped to stay within
         the same dynamic range as the original ArcFace-normalized crops.
@@ -761,9 +753,7 @@ class Tier2PoseSynthesizer:
             target_w = int(w * 0.85)
             scale = target_w / glasses.shape[1]
             new_h = int(glasses.shape[0] * scale)
-            glasses_resized = cv2.resize(
-                glasses, (target_w, new_h), interpolation=cv2.INTER_AREA
-            )
+            glasses_resized = cv2.resize(glasses, (target_w, new_h), interpolation=cv2.INTER_AREA)
 
             gh, gw = glasses_resized.shape[:2]
 
@@ -779,16 +769,14 @@ class Tier2PoseSynthesizer:
             result = face.copy()
             alpha = glasses_resized[:, :, 3:4].astype(np.float32) / 255.0
             bgr = glasses_resized[:, :, :3].astype(np.float32)
-            roi = result[y_start : y_start + gh, x_start : x_start + gw].astype(
-                np.float32
-            )
+            roi = result[y_start : y_start + gh, x_start : x_start + gw].astype(np.float32)
 
             blended = alpha * bgr + (1.0 - alpha) * roi
             result[y_start : y_start + gh, x_start : x_start + gw] = np.clip(
                 blended, 0, 255
             ).astype(np.uint8)
 
-            variants.append((f"glasses_overlay_{i+1}", result))
+            variants.append((f"glasses_overlay_{i + 1}", result))
 
         return variants
 

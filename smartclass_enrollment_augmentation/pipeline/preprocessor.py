@@ -44,7 +44,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
-class SpoofReviewRequired(ValueError):
+class SpoofReviewRequiredError(ValueError):
     """Raised when MiniFASNet detects a possible spoof but confidence is not
     absolute.  Distinct from a hard ValueError so the orchestrator can route
     these students to a manual-review queue instead of a failure bucket.
@@ -52,7 +52,9 @@ class SpoofReviewRequired(ValueError):
     rec.md §10 — Anti-Spoofing recommendation: manual review instead of
     outright rejection for ambiguous spoof signals (class 2 / screen-glare).
     """
+
     pass
+
 
 def _select_onnx_providers(use_gpu: bool) -> list[str]:
     """Return a provider chain that only includes CUDA when available."""
@@ -125,8 +127,8 @@ class FacePreprocessor:
     """
 
     # Quality thresholds from doc 05 §2.2
-    CONFIDENCE_REJECT = 0.75       # Primary detection threshold
-    CONFIDENCE_RETRY  = 0.65       # rec.md §9: retry at relaxed threshold
+    CONFIDENCE_REJECT = 0.75  # Primary detection threshold
+    CONFIDENCE_RETRY = 0.65  # rec.md §9: retry at relaxed threshold
     CONFIDENCE_FLAG = 0.85
     FACE_RATIO_REJECT = 0.10
     FACE_RATIO_FLAG = 0.15
@@ -170,7 +172,7 @@ class FacePreprocessor:
         if detector_mode != "scrfd":
             # TODO: needs verification — RetinaFace integration not yet implemented
             logger.warning(
-                "Detector mode '%s' is not yet implemented. " "Falling back to SCRFD.",
+                "Detector mode '%s' is not yet implemented. Falling back to SCRFD.",
                 detector_mode,
             )
             self._detector_mode = "scrfd"
@@ -270,9 +272,7 @@ class FacePreprocessor:
                 img = enhanced_img
 
         if bboxes is None or len(bboxes) == 0:
-            raise ValueError(
-                "No face detected in the source image (even after CLAHE enhancement)"
-            )
+            raise ValueError("No face detected in the source image (even after CLAHE enhancement)")
 
         # --- rec.md §9: Retry logic for low-confidence detections ---
         # If SCRFD returned a detection but with confidence between CONFIDENCE_RETRY
@@ -423,9 +423,9 @@ class FacePreprocessor:
                         f"Anti-Spoofing Guardrail: Face detected as printed/paper spoof (class {pred})"
                     )
                 else:
-                    # Class 2 (screen) — raise SpoofReviewRequired so orchestrator
+                    # Class 2 (screen) — raise SpoofReviewRequiredError so orchestrator
                     # can write to the manual-review CSV instead of failing entirely.
-                    raise SpoofReviewRequired(
+                    raise SpoofReviewRequiredError(
                         f"Anti-Spoofing Guardrail: Possible screen/glare spoof (class {pred}) — queued for manual review"
                     )
         except Exception as e:

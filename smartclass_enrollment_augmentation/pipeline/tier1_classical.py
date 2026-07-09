@@ -141,9 +141,7 @@ class Tier1Augmentor:
             uint8 lookup table of shape (256,).
         """
         inv_gamma = 1.0 / gamma
-        table = np.array([((i / 255.0) ** inv_gamma) * 255 for i in range(256)]).astype(
-            np.uint8
-        )
+        table = np.array([((i / 255.0) ** inv_gamma) * 255 for i in range(256)]).astype(np.uint8)
         return table
 
     @staticmethod
@@ -199,9 +197,7 @@ class Tier1Augmentor:
         Returns:
             JPEG-compressed image, same shape but with compression artifacts.
         """
-        encode_result, buf = cv2.imencode(
-            ".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality]
-        )
+        encode_result, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
         if not encode_result:
             return img.copy()  # Fallback: return uncompressed copy
         return cv2.imdecode(buf, cv2.IMREAD_COLOR)
