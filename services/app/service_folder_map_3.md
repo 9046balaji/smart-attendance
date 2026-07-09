@@ -70,6 +70,12 @@
   * `check_tool_permission(tool_name: str, user_role: str) -> None`: Validates user role permissions and feature flag status; raises HTTP 403 or 404.
   * `list_tools_for_role(user_role: str) -> list[dict]`: Returns available tools and descriptions for a specified role.
 
+### 📍 `services/app/ai/callbacks.py`
+* **Functionality:** Smolagents synchronous step execution callback. Saves episodic execution traces (thoughts, tool calls, status, durations) directly to database tables (`agent_audit_log` and `agent_jobs`) at the end of each multi-step iteration.
+* **Key Dependencies:** `sqlalchemy`, `json`, `smolagents`
+* **Functions:**
+  * `create_agent_step_callback(job_id: str, db_url: str, agent_name: str) -> Callable`: Configures and returns a custom step callback function.
+
 ### 📍 `services/app/ai/tools/__init__.py`
 * **Functionality:** Centralized tool export module. Imports all 35+ agent Tool classes from their submodules and re-exports them via `__all__`, enabling cross-tool imports like `from app.ai.tools import UpdateFAISSIndexTool`.
 * **Exports:** All tool classes from face, FAISS lifecycle, FAISS backend, enrollment, reporting, quality, and ops submodules.
