@@ -154,6 +154,11 @@ class BatchEnrollStudentsTool(Tool):
             "description": "Generate augmentation variants. Default: false.",
             "nullable": True,
         },
+        "base_data_dir": {
+            "type": "string",
+            "description": "Base directory for intermediate files (crops, aligned, embeddings). Defaults to DATA_DIR env var or 'data'.",
+            "nullable": True,
+        },
     }
     output_type = "string"
 
@@ -162,7 +167,17 @@ class BatchEnrollStudentsTool(Tool):
         students_json: str,
         skip_quality_check: bool = False,
         generate_variants: bool = False,
+        base_data_dir: str = "",
     ) -> str:
+        # Resolve data directory — env var takes precedence, then parameter, then default
+        _data_dir = base_data_dir or os.environ.get("DATA_DIR", "data")
+        _crop_dir = os.path.join(_data_dir, "face_crops")
+        _aligned_dir = os.path.join(_data_dir, "aligned_faces")
+        _embed_dir = os.environ.get("EMBEDDINGS_DIR", os.path.join(_data_dir, "embeddings"))
+        # Ensure directories exist so tools can write into them
+        os.makedirs(_crop_dir, exist_ok=True)
+        os.makedirs(_aligned_dir, exist_ok=True)
+        os.makedirs(_embed_dir, exist_ok=True)
         try:
             students = json.loads(students_json)
         except json.JSONDecodeError:
@@ -218,10 +233,9 @@ class BatchEnrollStudentsTool(Tool):
                     results["details"].append(detail)
                     continue
 
-                # Find the cropped face
-                crop_dir = "data/face_crops"
+                # Find the cropped face (saved by detect_tool)
                 base_name = os.path.splitext(os.path.basename(photo_path))[0]
-                crop_path = os.path.join(crop_dir, f"{base_name}_face.jpg")
+                crop_path = os.path.join(_crop_dir, f"{base_name}_face.jpg")
 
                 if not os.path.exists(crop_path):
                     crop_path = photo_path  # Use original if crop not found
@@ -235,15 +249,12 @@ class BatchEnrollStudentsTool(Tool):
                     results["details"].append(detail)
                     continue
 
-                # Find aligned face
-                aligned_dir = "data/aligned_faces"
-                aligned_path = os.path.join(
-                    aligned_dir, f"{base_name}_face_aligned.jpg"
-                )
+                # Find aligned face (saved by align_tool)
+                aligned_path = os.path.join(_aligned_dir, f"{base_name}_face_aligned.jpg")
 
                 if not os.path.exists(aligned_path):
                     detail["status"] = "failed"
-                    detail["error"] = "Aligned face not found"
+                    detail["error"] = f"Aligned face not found at {aligned_path}"
                     results["failed"] += 1
                     results["details"].append(detail)
                     continue
@@ -257,15 +268,12 @@ class BatchEnrollStudentsTool(Tool):
                     results["details"].append(detail)
                     continue
 
-                # Find embedding
-                embed_dir = "data/embeddings"
-                embedding_path = os.path.join(
-                    embed_dir, f"{base_name}_face_aligned.npy"
-                )
+                # Find embedding (saved by embed_tool)
+                embedding_path = os.path.join(_embed_dir, f"{base_name}_face_aligned.npy")
 
                 if not os.path.exists(embedding_path):
                     detail["status"] = "failed"
-                    detail["error"] = "Embedding file not found"
+                    detail["error"] = f"Embedding file not found at {embedding_path}"
                     results["failed"] += 1
                     results["details"].append(detail)
                     continue
