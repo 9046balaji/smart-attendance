@@ -525,9 +525,9 @@ class Tier2PoseSynthesizer:
         2D gradient masks that already exist in _illumination_variants.
 
         Three variants are generated with increasing kernel sizes:
-        - sqi_mild   (σ=5):  subtle normalization for moderate lighting
-        - sqi_medium (σ=15): moderate normalization for classroom shadows
-        - sqi_strong (σ=31): aggressive normalization for harsh glare/backlight
+        - sqi_mild   (sigma=5):  subtle normalization for moderate lighting
+        - sqi_medium (sigma=15): moderate normalization for classroom shadows
+        - sqi_strong (sigma=31): aggressive normalization for harsh glare/backlight
 
         The result is renormalized to [0, 255] uint8 and clipped to stay within
         the same dynamic range as the original ArcFace-normalized crops.

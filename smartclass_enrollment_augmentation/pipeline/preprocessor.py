@@ -44,7 +44,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
-class SpoofReviewRequired(ValueError):
+class SpoofReviewRequiredError(ValueError):
     """Raised when MiniFASNet detects a possible spoof but confidence is not
     absolute.  Distinct from a hard ValueError so the orchestrator can route
     these students to a manual-review queue instead of a failure bucket.
@@ -423,9 +423,9 @@ class FacePreprocessor:
                         f"Anti-Spoofing Guardrail: Face detected as printed/paper spoof (class {pred})"
                     )
                 else:
-                    # Class 2 (screen) — raise SpoofReviewRequired so orchestrator
+                    # Class 2 (screen) — raise SpoofReviewRequiredError so orchestrator
                     # can write to the manual-review CSV instead of failing entirely.
-                    raise SpoofReviewRequired(
+                    raise SpoofReviewRequiredError(
                         f"Anti-Spoofing Guardrail: Possible screen/glare spoof (class {pred}) — queued for manual review"
                     )
         except Exception as e:

@@ -251,7 +251,7 @@ class FaceNetBackend(EmbeddingBackend):
     Output: float32 tensor of shape (batch, 512)
     """
 
-    def __init__(self, model_path: str = None, use_gpu: bool = False) -> None:
+    def __init__(self, model_path: str | None = None, use_gpu: bool = False) -> None:
         try:
             import torch
             from facenet_pytorch import InceptionResnetV1

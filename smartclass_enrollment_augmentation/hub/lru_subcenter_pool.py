@@ -390,7 +390,7 @@ class LRUSubCenterPool:
         victim_index, victim_count, _victim_slot = slot_scores[0]
 
         # ── DPP Volumetric Coverage Check ─────────────────────────────────────
-        # Build existing vector matrix (M × 512, already L2-normalized)
+        # Build existing vector matrix (M x 512, already L2-normalized)
         existing_vectors = np.array(
             [s["vector"] for s in current_dynamic],
             dtype=np.float32,

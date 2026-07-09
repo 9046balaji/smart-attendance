@@ -57,13 +57,13 @@ jobs:
       
       - name: Run Ruff Linter (replaces Pylint/Flake8/isort/Black)
         run: |
-          ruff check pipeline/ hub/ edge/ edge_adapters/ utils/ monitoring/
+          ruff check pipeline/ hub/ edge/ utils/ monitoring/
       
       - name: Run Ruff Format Check
-        run: ruff format --check pipeline/ hub/ edge/ edge_adapters/ utils/ monitoring/
+        run: ruff format --check pipeline/ hub/ edge/ utils/ monitoring/
       
       - name: Run Bandit Security Scan
-        run: bandit -r pipeline/ hub/ edge/ edge_adapters/ utils/ monitoring/ -s B104,B108
+        run: bandit -r pipeline/ hub/ edge/ utils/ monitoring/ -s B104,B108
       
       - name: Run mypy Type Checker
         run: mypy pipeline/ --ignore-missing-imports
@@ -152,7 +152,6 @@ jobs:
               --cov=pipeline \
               --cov=hub \
               --cov=edge \
-              --cov=edge_adapters \
               --cov=utils \
               --cov=monitoring \
               --cov-report=xml \

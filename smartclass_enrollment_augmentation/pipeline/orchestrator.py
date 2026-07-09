@@ -36,7 +36,7 @@ from utils.report_generator import generate_enrollment_report
 from pipeline.checkpoint_manager import CheckpointManager
 from pipeline.embedding_aggregator import EmbeddingAggregator
 from pipeline.identity_validator import IdentityValidator
-from pipeline.preprocessor import FacePreprocessor, SpoofReviewRequired
+from pipeline.preprocessor import FacePreprocessor, SpoofReviewRequiredError
 from pipeline.restoration import FaceRestorer, RestoreFormerPlusPlusRestorer
 from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
 from pipeline.tier2_pose import Tier2Config, Tier2PoseSynthesizer
@@ -519,7 +519,7 @@ class EnrollmentOrchestrator:
             # Checkpoint if needed
             if checkpoint_mgr.should_checkpoint(self.stats["total"]):
                 checkpoint_mgr.save_checkpoint(
-                    last_student_index=idx,
+                    last_student_index=chunk_start + len(chunk) - 1,
                     faiss_index=self.aggregator.index,
                     student_map=self.aggregator.student_map,
                     stats=self.stats,
@@ -664,7 +664,7 @@ class EnrollmentOrchestrator:
                 self.stats["failed_detection"] += 1
                 self.stats["source_quality_reject"] += 1
                 self.audit.log_enrollment_failed(student_id, str(e))
-            except SpoofReviewRequired as e:
+            except SpoofReviewRequiredError as e:
                 self.stats["spoof_review_queued"] += 1
                 review_queue.add(student, str(e))
                 self.audit.log_enrollment_failed(student_id, f"manual_review: {e}")
@@ -682,7 +682,7 @@ class EnrollmentOrchestrator:
         # --- Stage 3: Batch validate across entire chunk on GPU ---
         flat_faces = []
         for sdata in valid_students:
-            for name, img in sdata["all_candidates"]:
+            for _name, img in sdata["all_candidates"]:
                 flat_faces.append(img)
                 
         # 1 massive GPU forward pass

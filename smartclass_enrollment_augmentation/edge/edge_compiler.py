@@ -407,7 +407,7 @@ def _compute_geodesic_session_centroid(embeddings: list[np.ndarray]) -> np.ndarr
     mean.  Use when _compute_session_centroid() emits the angular-spread warning
     regularly.
 
-    Math: For matrix M (n_embeddings × 512), SVD gives M = U Σ Vᵀ.
+    Math: For matrix M (n_embeddings x 512), SVD gives M = U Σ Vᵀ.
     The first row of Vᵀ (vh[0]) is the principal direction in embedding space.
     Sign-flip ensures it points toward the same hemisphere as embeddings[0].
     """
