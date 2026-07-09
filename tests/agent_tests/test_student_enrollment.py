@@ -120,3 +120,64 @@ async def test_agent_get_enroll_status(mock_create_agent):
     data = response.json()
     assert data["section"] == "A"
     assert data["agent_response"] == "Enrollment status: 100% complete."
+
+
+@pytest.mark.asyncio
+@patch("app.api.routers.agents.enrollment_agent_routes.get_job")
+@patch("app.api.routers.agents.enrollment_agent_routes.mark_cancelled")
+async def test_agent_cancel_task(mock_mark_cancelled, mock_get_job):
+    mock_get_job.return_value = {
+        "status": "RUNNING",
+        "result_summary": None,
+        "error_detail": None
+    }
+    mock_mark_cancelled.return_value = True
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/v1/agent/task/job-999/cancel")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["task_id"] == "job-999"
+    assert data["status"] == "CANCELLED"
+
+
+@pytest.mark.asyncio
+@patch("app.ai.jobs.get_job")
+@patch("app.core.database.async_session_factory")
+async def test_agent_stream_task(mock_session_factory, mock_get_job):
+    # Setup mock session factory to avoid physical DB connection
+    class AsyncContextManagerMock:
+        async def __aenter__(self):
+            return MagicMock()
+        async def __aexit__(self, exc_type, exc_val, exc_tb):
+            pass
+
+    mock_session_factory.return_value = AsyncContextManagerMock()
+
+    # Use an async helper for the side effect so it is awaitable
+    async def mock_get_job_side_effect(*args, **kwargs):
+        if not hasattr(mock_get_job_side_effect, "calls"):
+            mock_get_job_side_effect.calls = [
+                {"status": "QUEUED", "result_summary": None, "error_detail": None},
+                {"status": "RUNNING", "result_summary": None, "error_detail": None},
+                {"status": "COMPLETED", "result_summary": "Done", "error_detail": None}
+            ]
+        if mock_get_job_side_effect.calls:
+            return mock_get_job_side_effect.calls.pop(0)
+        return {"status": "COMPLETED", "result_summary": "Done", "error_detail": None}
+
+    mock_get_job.side_effect = mock_get_job_side_effect
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # We can send request to the stream endpoint
+        response = await client.get("/api/v1/agent/task/job-999/stream")
+
+    assert response.status_code == 200
+    assert "text/event-stream" in response.headers["content-type"]
+    body = response.text
+    assert "QUEUED" in body
+    assert "RUNNING" in body
+    assert "COMPLETED" in body
