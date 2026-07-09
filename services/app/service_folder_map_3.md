@@ -43,53 +43,53 @@
 
 ## 📂 ai/ (root)
 
-### 📍 `services/app/ai/audit.py`
-* **Functionality:** Compliance audit trail writer for AI agent tool invocations. Persists invocation logs to `agent_audit_log` while enforcing strict privacy safeguards: raw image bytes and face embedding vectors are **never** logged; text summaries are capped at 500 characters; arguments are sanitized.
-* **Key Dependencies:** `sqlalchemy`, `json`, `logging`
-* **Functions:**
-  * `_sanitise_args(args: dict) -> str`: Sanitizes arguments, replacing byte arrays and embedding vectors with placeholders.
-  * `write_audit_log(db, *, user_id, role, agent, tool_called, prompt, args, duration_ms, result_status, result_summary, job_id)`: Async helper writing audit log rows. Never crashes request execution.
+### 📍 `services/app/ai/audit.py`, `callbacks.py`, `jobs.py`, `tool_registry.py`
+* **Functionality:** Backward-compatible shim layers re-exporting modules from their new modular directories (`app.ai.utils` and `app.ai.agent`).
 
-### 📍 `services/app/ai/jobs.py`
-* **Functionality:** DB-backed persistent task lifecycle manager. Replaces in-memory job dicts with PostgreSQL storage (`agent_jobs` table) so async agent jobs survive server restarts and Docker container deployments. Supports idempotency keys to prevent duplicate task execution.
-* **Key Dependencies:** `sqlalchemy`, `uuid`, `logging`, `datetime`
-* **Functions:**
-  * `create_job(db, *, agent, prompt, section, created_by, idempotency_key, timeout_minutes) -> str`: Inserts a new `QUEUED` job (with `timeout_at = NOW() + timeout_minutes`) or returns existing non-failed job matching idempotency key.
-  * `mark_running(db, job_id)`: Updates job status to `RUNNING`.
-  * `mark_completed(db, job_id, result_summary)`: Updates job status to `COMPLETED` with result text.
-  * `mark_failed(db, job_id, error_detail)`: Updates job status to `FAILED` with error details.
-  * `mark_cancelled(db, job_id, reason) -> bool`: Transitions QUEUED/RUNNING jobs to `CANCELLED`. Returns True if updated.
-  * `reap_timed_out_jobs(db) -> int`: Bulk-fails all jobs where `timeout_at < NOW()` and status is QUEUED/RUNNING. Called by background reaper.
-  * `get_job(db, job_id) -> Optional[dict]`: Queries full job state by UUID including `timeout_at` and `created_by`.
-  * `list_jobs_for_user(db, user_id, *, agent, status, limit) -> list[dict]`: Lists recent jobs for a user with optional agent/status filters.
-
-### 📍 `services/app/ai/tool_registry.py`
-* **Functionality:** Central RBAC and capability registry for all agent tools. Defines `TOOL_REGISTRY` dict mapping tool names to permitted roles, GPU requirements, environment feature flags, and human-readable summaries.
-* **Key Dependencies:** `fastapi`
-* **Functions:**
-  * `check_tool_permission(tool_name: str, user_role: str) -> None`: Validates user role permissions and feature flag status; raises HTTP 403 or 404.
-  * `list_tools_for_role(user_role: str) -> list[dict]`: Returns available tools and descriptions for a specified role.
-
-### 📍 `services/app/ai/callbacks.py`
-* **Functionality:** Smolagents synchronous step execution callback. Saves episodic execution traces (thoughts, tool calls, status, durations) directly to database tables (`agent_audit_log` and `agent_jobs`) at the end of each multi-step iteration.
-* **Key Dependencies:** `sqlalchemy`, `json`, `smolagents`
+### 📍 `services/app/ai/agent/memory.py`
+* **Functionality:** Smolagents execution step callback manager. Intercepts intermediate agent turns and logs trace metrics to the database.
 * **Functions:**
   * `create_agent_step_callback(job_id: str, db_url: str, agent_name: str) -> Callable`: Configures and returns a custom step callback function.
 
-### 📍 `services/app/ai/prompts/agent_prompts.py`
-* **Functionality:** Decoupled prompt engineering registry holding base system instructions for bulk enrollment, diagnostics, and quality analysis.
-* **Constants:** `ENROLLMENT_AGENT_INSTRUCTIONS`, `DIAGNOSTICS_AGENT_INSTRUCTIONS`, `PHOTO_QUALITY_AGENT_INSTRUCTIONS`
-
-### 📍 `services/app/ai/models/llm_client.py`
-* **Functionality:** Unified LLM model client factory, managing InferenceClientModel and OpenAIServerModel connections.
+### 📍 `services/app/ai/agent/state.py`
+* **Functionality:** DB-backed persistent task lifecycle manager. Updates, cancels, and queries jobs from the `agent_jobs` PostgreSQL table.
 * **Functions:**
-  * `get_llm_model(model_provider, api_key, is_vision)`: Generates correct backend model bindings.
+  * `create_job(...)`, `mark_running(...)`, `mark_completed(...)`, `mark_failed(...)`, `mark_cancelled(...)`, `reap_timed_out_jobs(...)`, `get_job(...)`, `list_jobs_for_user(...)`
 
 ### 📍 `services/app/ai/agent/executor.py`
-* **Functionality:** Decoupled agent orchestration engine. Houses background task executor loops and local event loops, removing operational setup blocks from web routing controllers.
+* **Functionality:** Decoupled agent execution workers running within separate threadpools.
 * **Functions:**
   * `_create_enrollment_agent(...)`, `_create_diagnostics_agent(...)`, `_create_quality_agent(...)`: Instantiates domain-specific agent models.
-  * `run_enrollment_task(...)`, `run_diagnostics_task(...)`: Executes execution routines within separate threadpools.
+  * `run_enrollment_task(...)`, `run_diagnostics_task(...)`: Executes task processing.
+
+### 📍 `services/app/ai/prompts/agent_prompts.py`
+* **Functionality:** Decoupled prompt engineering registry holding system instructions.
+* **Constants:** `ENROLLMENT_AGENT_INSTRUCTIONS`, `DIAGNOSTICS_AGENT_INSTRUCTIONS`, `PHOTO_QUALITY_AGENT_INSTRUCTIONS`
+
+### 📍 `services/app/ai/prompts/system_prompts.py`
+* **Functionality:** Decoupled prompt engineering registry holding base guidelines.
+* **Constants:** `BASE_SYSTEM_GUIDELINES`, `FORMATTING_INSTRUCTIONS`
+
+### 📍 `services/app/ai/models/llm_client.py`
+* **Functionality:** Unified LLM model client factory managing provider connections.
+* **Functions:**
+  * `get_llm_model(model_provider, api_key, is_vision)`: Generates backend model bindings.
+
+### 📍 `services/app/ai/models/embeddings.py`
+* **Functionality:** ONNX-backed MobileFaceNet embedding client wrapping input preprocessing and session execution.
+* **Classes:**
+  * `MobileFaceNetClient`: Extractor client exposing `setup()` and `extract(aligned_face_path, normalize)`.
+
+### 📍 `services/app/ai/utils/audit.py`
+* **Functionality:** Compliance audit trail writer for agent tools. Persists sanitized args and logs.
+* **Functions:**
+  * `write_audit_log(...)`: Async helper writing audit logs.
+
+### 📍 `services/app/ai/utils/tool_registry.py`
+* **Functionality:** RBAC registry and feature check validations.
+* **Functions:**
+  * `check_tool_permission(tool_name, user_role)`: Validates execution permissions.
+  * `list_tools_for_role(user_role)`: Returns active tools.
 
 ### 📍 `services/app/ai/tools/__init__.py`
 * **Functionality:** Centralized tool export module. Imports all 35+ agent Tool classes from their submodules and re-exports them via `__all__`, enabling cross-tool imports like `from app.ai.tools import UpdateFAISSIndexTool`.
