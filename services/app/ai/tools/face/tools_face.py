@@ -47,6 +47,16 @@ class UploadPhotoTool(Tool):
         photo_type: str = "portrait",
         output_dir: str = "",
     ) -> str:
+        from app.ai.utils.validators import validate_safe_path
+        try:
+            resolved_photo = validate_safe_path(photo_path, "photo")
+            photo_path = str(resolved_photo)
+            if output_dir:
+                resolved_out = validate_safe_path(output_dir, "output directory")
+                output_dir = str(resolved_out)
+        except Exception as e:
+            return f"[FAIL] Path validation failed: {e!s}"
+
         if not student_id:
             return "Student ID is required"
 
