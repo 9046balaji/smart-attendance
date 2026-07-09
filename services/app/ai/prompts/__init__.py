@@ -6,6 +6,7 @@ from .agent_prompts import (
 from .system_prompts import (
     BASE_SYSTEM_GUIDELINES,
     FORMATTING_INSTRUCTIONS,
+    AGENT_GUARDRAILS,
 )
 
 __all__ = [
@@ -14,4 +15,5 @@ __all__ = [
     "PHOTO_QUALITY_AGENT_INSTRUCTIONS",
     "BASE_SYSTEM_GUIDELINES",
     "FORMATTING_INSTRUCTIONS",
+    "AGENT_GUARDRAILS",
 ]
