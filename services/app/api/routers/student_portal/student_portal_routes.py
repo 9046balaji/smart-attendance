@@ -159,25 +159,35 @@ async def student_me(current_student=Depends(get_current_student)):
 
 @router.get("/api/v1/student/attendance")
 async def student_attendance(
-    current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)
+    from_date: date | None = None,
+    to_date: date | None = None,
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
-        text(
-            """
-            SELECT
-                COALESCE(ts.subject_name, ts.subject_code, s.subject, 'General') AS subject_name,
-                COUNT(*) FILTER (WHERE ar.status IN ('present', 'late', 'od_present')) AS attended,
-                COUNT(*) AS total
-            FROM attendance_records ar
-            JOIN sessions s ON s.id = ar.session_id
-            LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
-            WHERE ar.student_id = :sid
-            GROUP BY COALESCE(ts.subject_name, ts.subject_code, s.subject, 'General')
-            ORDER BY subject_name
-            """
-        ),
-        {"sid": current_student["id"]},
-    )
+    query_str = """
+        SELECT
+            COALESCE(ts.subject_name, ts.subject_code, s.subject, 'General') AS subject_name,
+            COUNT(*) FILTER (WHERE ar.status IN ('present', 'late', 'od_present')) AS attended,
+            COUNT(*) AS total
+        FROM attendance_records ar
+        JOIN sessions s ON s.id = ar.session_id
+        LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
+        WHERE ar.student_id = :sid
+    """
+    params = {"sid": current_student["id"]}
+    if from_date:
+        query_str += " AND DATE(s.start_time) >= :from_date"
+        params["from_date"] = from_date
+    if to_date:
+        query_str += " AND DATE(s.start_time) <= :to_date"
+        params["to_date"] = to_date
+        
+    query_str += """
+        GROUP BY COALESCE(ts.subject_name, ts.subject_code, s.subject, 'General')
+        ORDER BY subject_name
+    """
+    
+    result = await db.execute(text(query_str), params)
 
     rows = []
     for r in result.mappings().all():
@@ -291,9 +301,14 @@ async def create_student_od_request(
 
 @router.get("/api/v1/student/eligibility")
 async def student_eligibility(
-    current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)
+    from_date: date | None = None,
+    to_date: date | None = None,
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
 ):
-    attendance_rows = await student_attendance(current_student=current_student, db=db)
+    attendance_rows = await student_attendance(
+        from_date=from_date, to_date=to_date, current_student=current_student, db=db
+    )
     if not attendance_rows:
         return {"overall_percentage": 0.0, "overall_status": "barred", "subjects": []}
 
@@ -313,9 +328,47 @@ async def student_eligibility(
 
 @router.get("/api/v1/student/attendance/report")
 async def student_attendance_report(
-    current_student=Depends(get_current_student), db: AsyncSession = Depends(get_db)
+    from_date: date | None = None,
+    to_date: date | None = None,
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
 ):
-    return await student_attendance(current_student=current_student, db=db)
+    query_str = """
+        SELECT 
+            ar.id,
+            s.start_time,
+            COALESCE(ts.subject_name, ts.subject_code, s.subject, 'General') AS subject_name,
+            ar.status,
+            ar.marked_via,
+            ar.marked_at
+        FROM attendance_records ar
+        JOIN sessions s ON s.id = ar.session_id
+        LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
+        WHERE ar.student_id = :sid
+    """
+    params = {"sid": current_student["id"]}
+    if from_date:
+        query_str += " AND DATE(s.start_time) >= :from_date"
+        params["from_date"] = from_date
+    if to_date:
+        query_str += " AND DATE(s.start_time) <= :to_date"
+        params["to_date"] = to_date
+        
+    query_str += " ORDER BY s.start_time DESC"
+    
+    result = await db.execute(text(query_str), params)
+    
+    return [
+        {
+            "id": str(row["id"]),
+            "start_time": row["start_time"].isoformat() if row["start_time"] else "",
+            "subject_name": row["subject_name"],
+            "status": row["status"],
+            "marked_via": row["marked_via"] or "system",
+            "marked_at": row["marked_at"].isoformat() if row["marked_at"] else None
+        }
+        for row in result.mappings().all()
+    ]
 
 
 @router.post("/api/v1/student/change-password")
