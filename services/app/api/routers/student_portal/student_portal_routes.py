@@ -61,6 +61,81 @@ def _normalize_date(value: str) -> date:
         ) from exc
 
 
+async def ensure_academic_tables(db: AsyncSession, student_id: str):
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS internal_marks (
+            id SERIAL PRIMARY KEY,
+            student_id VARCHAR(50) NOT NULL,
+            subject_code VARCHAR(20) NOT NULL,
+            subject_name VARCHAR(100) NOT NULL,
+            semester VARCHAR(20) NOT NULL,
+            mid1 REAL,
+            mid2 REAL,
+            assignment REAL,
+            attendance REAL,
+            total_obtained REAL,
+            total_max REAL DEFAULT 30.0
+        );
+    """))
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS semester_results (
+            id SERIAL PRIMARY KEY,
+            student_id VARCHAR(50) NOT NULL,
+            semester VARCHAR(20) NOT NULL,
+            sgpa REAL NOT NULL,
+            cgpa REAL NOT NULL
+        );
+    """))
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS semester_result_subjects (
+            id SERIAL PRIMARY KEY,
+            student_id VARCHAR(50) NOT NULL,
+            semester VARCHAR(20) NOT NULL,
+            subject_code VARCHAR(20) NOT NULL,
+            subject_name VARCHAR(100) NOT NULL,
+            grade VARCHAR(5) NOT NULL,
+            credits INT NOT NULL,
+            grade_points INT NOT NULL
+        );
+    """))
+    await db.commit()
+
+    check_marks = await db.execute(
+        text("SELECT id FROM internal_marks WHERE student_id = :sid"),
+        {"sid": student_id}
+    )
+    if not check_marks.first():
+        await db.execute(text("""
+            INSERT INTO internal_marks (student_id, subject_code, subject_name, semester, mid1, mid2, assignment, attendance, total_obtained)
+            VALUES 
+            (:sid, '20CS501', 'Machine Learning', 'SEM-5', 9.0, 8.5, 5.0, 5.0, 27.5),
+            (:sid, '20CS502', 'Compiler Design', 'SEM-5', 8.0, 8.0, 5.0, 4.0, 25.0),
+            (:sid, '20CS503', 'Software Engineering', 'SEM-5', 7.5, 8.5, 4.5, 5.0, 25.5),
+            (:sid, '20CS504', 'Web Technologies', 'SEM-5', 9.5, 9.0, 5.0, 5.0, 28.5)
+        """), {"sid": student_id})
+        
+        await db.execute(text("""
+            INSERT INTO semester_results (student_id, semester, sgpa, cgpa)
+            VALUES 
+            (:sid, 'SEM-4', 8.62, 8.41),
+            (:sid, 'SEM-3', 8.24, 8.30),
+            (:sid, 'SEM-2', 8.51, 8.33),
+            (:sid, 'SEM-1', 8.15, 8.15)
+        """), {"sid": student_id})
+        
+        await db.execute(text("""
+            INSERT INTO semester_result_subjects (student_id, semester, subject_code, subject_name, grade, credits, grade_points)
+            VALUES 
+            (:sid, 'SEM-4', '20CS401', 'Database Management Systems', 'A+', 4, 10),
+            (:sid, 'SEM-4', '20CS402', 'Design & Analysis of Algorithms', 'A', 4, 9),
+            (:sid, 'SEM-4', '20CS403', 'Formal Languages & Automata Theory', 'B', 3, 7),
+            (:sid, 'SEM-4', '20CS404', 'Computer Networks', 'A', 4, 9),
+            (:sid, 'SEM-3', '20CS301', 'Operating Systems', 'A', 4, 9),
+            (:sid, 'SEM-3', '20CS302', 'Computer Organization & Architecture', 'B+', 4, 8)
+        """), {"sid": student_id})
+        await db.commit()
+
+
 async def get_current_student(
     token: str = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
@@ -502,3 +577,50 @@ async def student_ble_check_in(
     await db.commit()
     
     return {"message": "Check-in successful", "session_id": str(session_id)}
+
+
+@router.get("/api/v1/student/marks")
+async def student_marks(
+    semester: str | None = None,
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_academic_tables(db, current_student["id"])
+    
+    query = "SELECT subject_code, subject_name, semester, mid1, mid2, assignment, attendance, total_obtained, total_max FROM internal_marks WHERE student_id = :sid"
+    params = {"sid": current_student["id"]}
+    if semester:
+        query += " AND semester = :sem"
+        params["sem"] = semester
+    query += " ORDER BY subject_code"
+    
+    result = await db.execute(text(query), params)
+    return [dict(r) for r in result.mappings().all()]
+
+
+@router.get("/api/v1/student/results")
+async def student_results(
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_academic_tables(db, current_student["id"])
+    
+    res_result = await db.execute(
+        text("SELECT semester, sgpa, cgpa FROM semester_results WHERE student_id = :sid ORDER BY semester DESC"),
+        {"sid": current_student["id"]}
+    )
+    
+    results = []
+    for r in res_result.mappings().all():
+        sem = r["semester"]
+        sub_result = await db.execute(
+            text("SELECT subject_code, subject_name, grade, credits, grade_points FROM semester_result_subjects WHERE student_id = :sid AND semester = :sem ORDER BY subject_code"),
+            {"sid": current_student["id"], "sem": sem}
+        )
+        results.append({
+            "semester": sem,
+            "sgpa": r["sgpa"],
+            "cgpa": r["cgpa"],
+            "subjects": [dict(s) for s in sub_result.mappings().all()]
+        })
+    return results
