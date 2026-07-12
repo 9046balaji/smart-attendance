@@ -218,11 +218,20 @@
   * `GET /api/v1/student/me` → `student_me(...)`: Returns student profile.
   * `GET /api/v1/student/attendance` → `student_attendance(...)`: Returns personal attendance events.
   * `GET /api/v1/student/attendance/summary` → `student_attendance_summary(...)`: Returns subject attendance summary.
+  * `GET /api/v1/student/attendance/report` → `student_attendance_report(...)`: Returns chronological logs.
   * `GET /api/v1/student/od-requests` → `student_od_requests(...)`: Lists submitted OD requests for the student.
   * `POST /api/v1/student/od-requests` → `create_student_od_request(...)`: Submits new student OD request.
   * `POST /api/v1/student/change-password` → `student_change_password(...)`: Changes student portal password.
   * `GET /api/v1/student/mooc` → `student_mooc_history(...)`: Retrieves student MOOC enrollments.
   * `POST /api/v1/student/mooc/enroll` → `student_mooc_enroll(...)`: Self-enrolls student in a MOOC.
+  * `GET /api/v1/student/marks` → `student_marks(...)`: Fetches current or previous semester subject marks.
+  * `GET /api/v1/student/results` → `student_results(...)`: Fetches completed semester grades and GPAs.
+  * `GET /api/v1/student/backlogs` → `student_backlogs(...)`: Fetches active and cleared backlog courses.
+  * `GET /api/v1/student/mentor` → `student_mentor(...)`: Fetches counselor detail card.
+  * `GET /api/v1/student/hall-ticket` → `student_hall_ticket(...)`: Generates attendance and fee-gated exam hall ticket.
+  * `GET /api/v1/student/fees` → `student_fees(...)`: Fetches tuition, exam, and other fee details with payment ledger.
+  * `POST /api/v1/student/fees/pay` → `pay_student_fees(...)`: Processes fee payment with overpayment guards.
+  * `GET /api/v1/student/circulars` → `student_circulars(...)`: Fetches recent college announcements.
 
 ---
 
