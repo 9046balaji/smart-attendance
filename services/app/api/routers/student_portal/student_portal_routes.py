@@ -136,6 +136,60 @@ async def ensure_academic_tables(db: AsyncSession, student_id: str):
         await db.commit()
 
 
+async def ensure_backlogs_table(db: AsyncSession, student_id: str):
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS backlogs (
+            id SERIAL PRIMARY KEY,
+            student_id VARCHAR(50) NOT NULL,
+            subject_code VARCHAR(20) NOT NULL,
+            subject_name VARCHAR(100) NOT NULL,
+            semester_failed VARCHAR(20) NOT NULL,
+            attempts INT NOT NULL DEFAULT 1,
+            next_exam_window VARCHAR(20) NOT NULL,
+            status VARCHAR(30) NOT NULL DEFAULT 'PENDING_REAPPEARANCE'
+        );
+    """))
+    await db.commit()
+
+    check_backlogs = await db.execute(
+        text("SELECT id FROM backlogs WHERE student_id = :sid"),
+        {"sid": student_id}
+    )
+    if not check_backlogs.first():
+        await db.execute(text("""
+            INSERT INTO backlogs (student_id, subject_code, subject_name, semester_failed, attempts, next_exam_window, status)
+            VALUES 
+            (:sid, '20CS302', 'Operating Systems', 'SEM-3', 1, '2026-11-15', 'PENDING_REAPPEARANCE'),
+            (:sid, '20CS204', 'Digital Logic Design', 'SEM-2', 2, '2025-05-10', 'CLEARED')
+        """), {"sid": student_id})
+        await db.commit()
+
+
+async def ensure_mentors_table(db: AsyncSession, student_id: str):
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS student_mentors (
+            student_id VARCHAR(50) PRIMARY KEY,
+            mentor_name VARCHAR(100) NOT NULL,
+            mentor_email VARCHAR(100) NOT NULL,
+            mentor_phone VARCHAR(20) NOT NULL,
+            office_hours VARCHAR(100) NOT NULL,
+            department VARCHAR(50) NOT NULL
+        );
+    """))
+    await db.commit()
+
+    check_mentor = await db.execute(
+        text("SELECT student_id FROM student_mentors WHERE student_id = :sid"),
+        {"sid": student_id}
+    )
+    if not check_mentor.first():
+        await db.execute(text("""
+            INSERT INTO student_mentors (student_id, mentor_name, mentor_email, mentor_phone, office_hours, department)
+            VALUES (:sid, 'Dr. A. Srinivas', 'srinivas.a@vignan.ac.in', '+91 98480 22338', 'Mon/Wed 2:00 PM - 4:00 PM', 'Computer Science & Engineering')
+        """), {"sid": student_id})
+        await db.commit()
+
+
 async def get_current_student(
     token: str = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
@@ -624,3 +678,46 @@ async def student_results(
             "subjects": [dict(s) for s in sub_result.mappings().all()]
         })
     return results
+
+
+@router.get("/api/v1/student/backlogs")
+async def student_backlogs(
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_backlogs_table(db, current_student["id"])
+    
+    result = await db.execute(
+        text("SELECT subject_code, subject_name, semester_failed, attempts, next_exam_window, status FROM backlogs WHERE student_id = :sid ORDER BY status DESC, subject_code"),
+        {"sid": current_student["id"]}
+    )
+    backlogs = [dict(r) for r in result.mappings().all()]
+    active = [b for b in backlogs if b["status"] != "CLEARED"]
+    cleared_count = len([b for b in backlogs if b["status"] == "CLEARED"])
+    return {
+        "active_backlogs": active,
+        "cleared_backlogs_count": cleared_count
+    }
+
+
+@router.get("/api/v1/student/mentor")
+async def student_mentor(
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_mentors_table(db, current_student["id"])
+    
+    result = await db.execute(
+        text("SELECT mentor_name, mentor_email, mentor_phone, office_hours, department FROM student_mentors WHERE student_id = :sid"),
+        {"sid": current_student["id"]}
+    )
+    row = result.mappings().first()
+    if not row:
+        return {
+            "mentor_name": "Dr. A. Srinivas",
+            "mentor_email": "srinivas.a@vignan.ac.in",
+            "mentor_phone": "+91 98480 22338",
+            "office_hours": "Mon/Wed 2:00 PM - 4:00 PM",
+            "department": "Computer Science & Engineering"
+        }
+    return dict(row)
