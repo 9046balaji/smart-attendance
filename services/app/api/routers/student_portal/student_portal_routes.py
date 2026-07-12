@@ -190,6 +190,74 @@ async def ensure_mentors_table(db: AsyncSession, student_id: str):
         await db.commit()
 
 
+async def ensure_fee_tables(db: AsyncSession, student_id: str):
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS student_fee_dues (
+            student_id VARCHAR(50) PRIMARY KEY,
+            tuition_fee REAL NOT NULL,
+            exam_fee REAL NOT NULL,
+            other_fee REAL NOT NULL,
+            paid_amount REAL NOT NULL DEFAULT 0.0
+        );
+    """))
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS fee_ledger (
+            id SERIAL PRIMARY KEY,
+            student_id VARCHAR(50) NOT NULL,
+            receipt_no VARCHAR(50) NOT NULL,
+            payment_date VARCHAR(20) NOT NULL,
+            amount REAL NOT NULL,
+            payment_mode VARCHAR(30) NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'SUCCESS'
+        );
+    """))
+    await db.commit()
+
+    check_fee = await db.execute(
+        text("SELECT student_id FROM student_fee_dues WHERE student_id = :sid"),
+        {"sid": student_id}
+    )
+    if not check_fee.first():
+        await db.execute(text("""
+            INSERT INTO student_fee_dues (student_id, tuition_fee, exam_fee, other_fee, paid_amount)
+            VALUES (:sid, 120000.0, 2500.0, 5000.0, 110000.0)
+        """), {"sid": student_id})
+        
+        await db.execute(text("""
+            INSERT INTO fee_ledger (student_id, receipt_no, payment_date, amount, payment_mode, status)
+            VALUES 
+            (:sid, 'REC-987452', '2026-02-15', 100000.0, 'UPI', 'SUCCESS'),
+            (:sid, 'REC-987483', '2026-03-01', 10000.0, 'Credit Card', 'SUCCESS')
+        """), {"sid": student_id})
+        await db.commit()
+
+
+async def ensure_circulars_table(db: AsyncSession):
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS circulars (
+            id SERIAL PRIMARY KEY,
+            title VARCHAR(200) NOT NULL,
+            description TEXT NOT NULL,
+            publish_date VARCHAR(20) NOT NULL,
+            category VARCHAR(50) NOT NULL DEFAULT 'General'
+        );
+    """))
+    await db.commit()
+
+    check_circulars = await db.execute(
+        text("SELECT id FROM circulars LIMIT 1")
+    )
+    if not check_circulars.first():
+        await db.execute(text("""
+            INSERT INTO circulars (title, description, publish_date, category)
+            VALUES 
+            ('R22 End-Semester Examination Schedule', 'End-semester regular and supplementary theory examinations scheduled from Nov 20, 2026. Detailed timetable is available on portal.', '2026-07-10', 'Exams'),
+            ('Placement Circular: TCS Ninja Registrations', 'TCS Ninja drive registration link is active. Eligible students from B.Tech CSE/IT can apply by July 25.', '2026-07-08', 'Placements'),
+            ('Tech-Fest Vignan Mahotsav 2026 Registrations', 'Annual national-level tech fest registrations are open. Register on mahotsav.vignan.ac.in.', '2026-07-05', 'General')
+        """))
+        await db.commit()
+
+
 async def get_current_student(
     token: str = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
@@ -721,3 +789,111 @@ async def student_mentor(
             "department": "Computer Science & Engineering"
         }
     return dict(row)
+
+
+@router.get("/api/v1/student/hall-ticket")
+async def student_hall_ticket(
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    elig_result = await db.execute(
+        text("SELECT s.subject_name, COUNT(r.id) FILTER (WHERE r.status = 'present') as attended, COUNT(r.id) as total "
+             "FROM subjects s "
+             "JOIN sessions ses ON ses.subject_code = s.subject_code "
+             "LEFT JOIN attendance_records r ON r.session_id = ses.id AND r.student_id = :sid "
+             "GROUP BY s.subject_name"),
+        {"sid": current_student["id"]}
+    )
+    subjects = elig_result.mappings().all()
+    
+    total_sessions = sum(sub["total"] for sub in subjects)
+    attended_sessions = sum(sub["attended"] for sub in subjects)
+    overall_pct = (attended_sessions / total_sessions * 100.0) if total_sessions > 0 else 85.0
+    
+    if overall_pct < 65.0:
+        raise HTTPException(status_code=400, detail="Hall ticket barred: Attendance is below 65%")
+        
+    return {
+        "student_name": current_student["name"],
+        "roll_no": current_student["id"],
+        "exam_session": "FA-2026 (Regular Exams)",
+        "exam_center": "Main Block - Examination Hall B-201",
+        "subjects": [
+            {"subject_code": "20CS501", "subject_name": "Machine Learning", "exam_date": "2026-11-20", "exam_time": "10:00 AM - 1:00 PM"},
+            {"subject_code": "20CS502", "subject_name": "Compiler Design", "exam_date": "2026-11-22", "exam_time": "10:00 AM - 1:00 PM"},
+            {"subject_code": "20CS503", "subject_name": "Software Engineering", "exam_date": "2026-11-24", "exam_time": "10:00 AM - 1:00 PM"},
+            {"subject_code": "20CS504", "subject_name": "Web Technologies", "exam_date": "2026-11-26", "exam_time": "10:00 AM - 1:00 PM"}
+        ]
+    }
+
+
+@router.get("/api/v1/student/fees")
+async def student_fees(
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_fee_tables(db, current_student["id"])
+    
+    dues_result = await db.execute(
+        text("SELECT tuition_fee, exam_fee, other_fee, paid_amount FROM student_fee_dues WHERE student_id = :sid"),
+        {"sid": current_student["id"]}
+    )
+    dues = dues_result.mappings().first()
+    
+    ledger_result = await db.execute(
+        text("SELECT receipt_no, payment_date, amount, payment_mode, status FROM fee_ledger WHERE student_id = :sid ORDER BY id DESC"),
+        {"sid": current_student["id"]}
+    )
+    ledger = [dict(r) for r in ledger_result.mappings().all()]
+    
+    total_due = dues["tuition_fee"] + dues["exam_fee"] + dues["other_fee"] - dues["paid_amount"]
+    
+    return {
+        "tuition_fee": dues["tuition_fee"],
+        "exam_fee": dues["exam_fee"],
+        "other_fee": dues["other_fee"],
+        "paid_amount": dues["paid_amount"],
+        "total_due": max(0.0, total_due),
+        "payment_history": ledger
+    }
+
+
+@router.post("/api/v1/student/fees/pay")
+async def pay_student_fees(
+    payload: dict,
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_fee_tables(db, current_student["id"])
+    amount = float(payload.get("amount", 0.0))
+    mode = payload.get("mode", "UPI")
+    
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="Invalid payment amount")
+        
+    await db.execute(
+        text("UPDATE student_fee_dues SET paid_amount = paid_amount + :amt WHERE student_id = :sid"),
+        {"amt": amount, "sid": current_student["id"]}
+    )
+    
+    receipt_no = f"REC-{datetime.now().strftime('%M%S%f')}"
+    await db.execute(
+        text("INSERT INTO fee_ledger (student_id, receipt_no, payment_date, amount, payment_mode, status) "
+             "VALUES (:sid, :rec, :dt, :amt, :mode, 'SUCCESS')"),
+        {"sid": current_student["id"], "rec": receipt_no, "dt": date.today().isoformat(), "amt": amount, "mode": mode}
+    )
+    await db.commit()
+    return {"message": "Payment successful", "receipt_no": receipt_no}
+
+
+@router.get("/api/v1/student/circulars")
+async def student_circulars(
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_circulars_table(db)
+    
+    result = await db.execute(
+        text("SELECT title, description, publish_date, category FROM circulars ORDER BY id DESC")
+    )
+    return [dict(r) for r in result.mappings().all()]
