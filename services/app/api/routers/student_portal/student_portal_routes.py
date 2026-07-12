@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime, timedelta
 
 from app.api.routers.student_portal.mooc_routes import get_student_mooc
@@ -50,6 +51,11 @@ class StudentLoginIn(BaseModel):
 class StudentPasswordChangeIn(BaseModel):
     current_password: str
     new_password: str
+
+
+class FeePaymentIn(BaseModel):
+    amount: float = Field(..., gt=0)
+    mode: str = Field(default="UPI")
 
 
 def _normalize_date(value: str) -> date:
@@ -173,7 +179,8 @@ async def ensure_mentors_table(db: AsyncSession, student_id: str):
             mentor_email VARCHAR(100) NOT NULL,
             mentor_phone VARCHAR(20) NOT NULL,
             office_hours VARCHAR(100) NOT NULL,
-            department VARCHAR(50) NOT NULL
+            department VARCHAR(50) NOT NULL,
+            designation VARCHAR(100) NOT NULL DEFAULT 'Assistant Professor'
         );
     """))
     await db.commit()
@@ -184,8 +191,8 @@ async def ensure_mentors_table(db: AsyncSession, student_id: str):
     )
     if not check_mentor.first():
         await db.execute(text("""
-            INSERT INTO student_mentors (student_id, mentor_name, mentor_email, mentor_phone, office_hours, department)
-            VALUES (:sid, 'Dr. A. Srinivas', 'srinivas.a@vignan.ac.in', '+91 98480 22338', 'Mon/Wed 2:00 PM - 4:00 PM', 'Computer Science & Engineering')
+            INSERT INTO student_mentors (student_id, mentor_name, mentor_email, mentor_phone, office_hours, department, designation)
+            VALUES (:sid, 'Dr. A. Srinivas', 'srinivas.a@vignan.ac.in', '+91 98480 22338', 'Mon/Wed 2:00 PM - 4:00 PM', 'Computer Science & Engineering', 'Associate Professor')
         """), {"sid": student_id})
         await db.commit()
 
@@ -776,7 +783,7 @@ async def student_mentor(
     await ensure_mentors_table(db, current_student["id"])
     
     result = await db.execute(
-        text("SELECT mentor_name, mentor_email, mentor_phone, office_hours, department FROM student_mentors WHERE student_id = :sid"),
+        text("SELECT mentor_name, mentor_email, mentor_phone, office_hours, department, designation FROM student_mentors WHERE student_id = :sid"),
         {"sid": current_student["id"]}
     )
     row = result.mappings().first()
@@ -786,7 +793,8 @@ async def student_mentor(
             "mentor_email": "srinivas.a@vignan.ac.in",
             "mentor_phone": "+91 98480 22338",
             "office_hours": "Mon/Wed 2:00 PM - 4:00 PM",
-            "department": "Computer Science & Engineering"
+            "department": "Computer Science & Engineering",
+            "designation": "Associate Professor"
         }
     return dict(row)
 
@@ -796,34 +804,60 @@ async def student_hall_ticket(
     current_student=Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
 ):
-    elig_result = await db.execute(
-        text("SELECT s.subject_name, COUNT(r.id) FILTER (WHERE r.status = 'present') as attended, COUNT(r.id) as total "
-             "FROM subjects s "
-             "JOIN sessions ses ON ses.subject_code = s.subject_code "
-             "LEFT JOIN attendance_records r ON r.session_id = ses.id AND r.student_id = :sid "
-             "GROUP BY s.subject_name"),
-        {"sid": current_student["id"]}
+    # Reuse the existing eligibility logic (correct table joins)
+    eligibility = await student_eligibility(
+        from_date=None, to_date=None, current_student=current_student, db=db
     )
-    subjects = elig_result.mappings().all()
-    
-    total_sessions = sum(sub["total"] for sub in subjects)
-    attended_sessions = sum(sub["attended"] for sub in subjects)
-    overall_pct = (attended_sessions / total_sessions * 100.0) if total_sessions > 0 else 85.0
+    overall_pct = eligibility.get("overall_percentage", 0.0)
     
     if overall_pct < 65.0:
         raise HTTPException(status_code=400, detail="Hall ticket barred: Attendance is below 65%")
+    
+    # Check pending fee dues
+    await ensure_fee_tables(db, current_student["id"])
+    fee_result = await db.execute(
+        text("SELECT tuition_fee, exam_fee, other_fee, paid_amount FROM student_fee_dues WHERE student_id = :sid"),
+        {"sid": current_student["id"]}
+    )
+    fee_row = fee_result.mappings().first()
+    if fee_row:
+        total_due = fee_row["tuition_fee"] + fee_row["exam_fee"] + fee_row["other_fee"] - fee_row["paid_amount"]
+        if total_due > 0:
+            raise HTTPException(status_code=400, detail=f"Hall ticket barred: Outstanding fee dues of Rs. {total_due:.0f}")
+    
+    # Dynamically pull subjects from internal_marks for the current semester
+    await ensure_academic_tables(db, current_student["id"])
+    marks_result = await db.execute(
+        text("SELECT DISTINCT semester FROM internal_marks WHERE student_id = :sid ORDER BY semester DESC LIMIT 1"),
+        {"sid": current_student["id"]}
+    )
+    current_sem_row = marks_result.mappings().first()
+    current_sem = current_sem_row["semester"] if current_sem_row else "SEM-5"
+    
+    subj_result = await db.execute(
+        text("SELECT subject_code, subject_name FROM internal_marks WHERE student_id = :sid AND semester = :sem ORDER BY subject_code"),
+        {"sid": current_student["id"], "sem": current_sem}
+    )
+    exam_subjects = []
+    base_date = date(2026, 11, 20)
+    for idx, sub in enumerate(subj_result.mappings().all()):
+        exam_date = base_date + timedelta(days=idx * 2)
+        exam_subjects.append({
+            "subject_code": sub["subject_code"],
+            "subject_name": sub["subject_name"],
+            "exam_date": exam_date.isoformat(),
+            "exam_time": "10:00 AM - 1:00 PM"
+        })
         
     return {
         "student_name": current_student["name"],
         "roll_no": current_student["id"],
+        "department": current_student["department"],
+        "year": current_student["year"],
+        "section": current_student["section"],
         "exam_session": "FA-2026 (Regular Exams)",
         "exam_center": "Main Block - Examination Hall B-201",
-        "subjects": [
-            {"subject_code": "20CS501", "subject_name": "Machine Learning", "exam_date": "2026-11-20", "exam_time": "10:00 AM - 1:00 PM"},
-            {"subject_code": "20CS502", "subject_name": "Compiler Design", "exam_date": "2026-11-22", "exam_time": "10:00 AM - 1:00 PM"},
-            {"subject_code": "20CS503", "subject_name": "Software Engineering", "exam_date": "2026-11-24", "exam_time": "10:00 AM - 1:00 PM"},
-            {"subject_code": "20CS504", "subject_name": "Web Technologies", "exam_date": "2026-11-26", "exam_time": "10:00 AM - 1:00 PM"}
-        ]
+        "subjects": exam_subjects
     }
 
 
@@ -860,27 +894,33 @@ async def student_fees(
 
 @router.post("/api/v1/student/fees/pay")
 async def pay_student_fees(
-    payload: dict,
+    body: FeePaymentIn,
     current_student=Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
 ):
     await ensure_fee_tables(db, current_student["id"])
-    amount = float(payload.get("amount", 0.0))
-    mode = payload.get("mode", "UPI")
     
-    if amount <= 0:
-        raise HTTPException(status_code=400, detail="Invalid payment amount")
+    # Check current outstanding balance and prevent overpayment
+    dues_result = await db.execute(
+        text("SELECT tuition_fee, exam_fee, other_fee, paid_amount FROM student_fee_dues WHERE student_id = :sid"),
+        {"sid": current_student["id"]}
+    )
+    dues = dues_result.mappings().first()
+    total_due = dues["tuition_fee"] + dues["exam_fee"] + dues["other_fee"] - dues["paid_amount"]
+    
+    if body.amount > total_due:
+        raise HTTPException(status_code=400, detail=f"Amount exceeds outstanding balance of Rs. {total_due:.0f}")
         
     await db.execute(
         text("UPDATE student_fee_dues SET paid_amount = paid_amount + :amt WHERE student_id = :sid"),
-        {"amt": amount, "sid": current_student["id"]}
+        {"amt": body.amount, "sid": current_student["id"]}
     )
     
-    receipt_no = f"REC-{datetime.now().strftime('%M%S%f')}"
+    receipt_no = f"REC-{uuid.uuid4().hex[:12].upper()}"
     await db.execute(
         text("INSERT INTO fee_ledger (student_id, receipt_no, payment_date, amount, payment_mode, status) "
              "VALUES (:sid, :rec, :dt, :amt, :mode, 'SUCCESS')"),
-        {"sid": current_student["id"], "rec": receipt_no, "dt": date.today().isoformat(), "amt": amount, "mode": mode}
+        {"sid": current_student["id"], "rec": receipt_no, "dt": date.today().isoformat(), "amt": body.amount, "mode": body.mode}
     )
     await db.commit()
     return {"message": "Payment successful", "receipt_no": receipt_no}
