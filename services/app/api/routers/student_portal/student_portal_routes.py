@@ -115,9 +115,9 @@ async def ensure_academic_tables(db: AsyncSession, student_id: str):
             INSERT INTO internal_marks (student_id, subject_code, subject_name, semester, mid1, mid2, assignment, attendance, total_obtained)
             VALUES 
             (:sid, '20CS501', 'Machine Learning', 'SEM-5', 9.0, 8.5, 5.0, 5.0, 27.5),
-            (:sid, '20CS502', 'Compiler Design', 'SEM-5', 8.0, 8.0, 5.0, 4.0, 25.0),
+            (:sid, '20CS502', 'Compiler Design', 'SEM-5', 8.0, NULL, 5.0, 4.0, 17.0),
             (:sid, '20CS503', 'Software Engineering', 'SEM-5', 7.5, 8.5, 4.5, 5.0, 25.5),
-            (:sid, '20CS504', 'Web Technologies', 'SEM-5', 9.5, 9.0, 5.0, 5.0, 28.5)
+            (:sid, '20CS504', 'Web Technologies', 'SEM-5', 9.5, NULL, 5.0, 5.0, 19.5)
         """), {"sid": student_id})
         
         await db.execute(text("""
@@ -262,6 +262,36 @@ async def ensure_circulars_table(db: AsyncSession):
             ('Placement Circular: TCS Ninja Registrations', 'TCS Ninja drive registration link is active. Eligible students from B.Tech CSE/IT can apply by July 25.', '2026-07-08', 'Placements'),
             ('Tech-Fest Vignan Mahotsav 2026 Registrations', 'Annual national-level tech fest registrations are open. Register on mahotsav.vignan.ac.in.', '2026-07-05', 'General')
         """))
+        await db.commit()
+
+
+async def ensure_notifications_seeded(db: AsyncSession, student_id: str):
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS notification_log (
+            id SERIAL PRIMARY KEY,
+            student_id VARCHAR(20) NOT NULL,
+            notification_type VARCHAR(20) NOT NULL,
+            trigger_event VARCHAR(50) NOT NULL,
+            message_content TEXT NOT NULL,
+            sent_at TIMESTAMPTZ DEFAULT NOW(),
+            delivery_status VARCHAR(20) DEFAULT 'delivered'
+        );
+    """))
+    await db.commit()
+
+    check_notifs = await db.execute(
+        text("SELECT id FROM notification_log WHERE student_id = :sid"),
+        {"sid": student_id}
+    )
+    if not check_notifs.first():
+        await db.execute(text("""
+            INSERT INTO notification_log (student_id, notification_type, trigger_event, message_content, delivery_status)
+            VALUES 
+            (:sid, 'email', 'OD_APPROVED', 'Your OD request for Placement Drive has been approved by the HOD.', 'delivered'),
+            (:sid, 'sms', 'FEE_REMINDER', 'Tuition fee payment receipt generated successfully for REC-987452.', 'delivered'),
+            (:sid, 'whatsapp', 'RESULTS_PUBLISHED', 'Grade cards published for SEM-4. SGPA: 8.62.', 'delivered'),
+            (:sid, 'email', 'EXAM_CELL', 'Backlog registration window for Operating Systems (20CS302) is open.', 'delivered')
+        """), {"sid": student_id})
         await db.commit()
 
 
@@ -693,9 +723,9 @@ async def student_ble_check_in(
     # Insert attendance record
     insert_query = text("""
         INSERT INTO attendance_records (session_id, student_id, status, marked_by, marked_via)
-        VALUES (:session_id, :student_id, 'present', :student_id, 'manual')
+        VALUES (:session_id, :student_id, 'present', :student_id, 'ble')
         ON CONFLICT (session_id, student_id) DO UPDATE 
-        SET status = 'present', marked_via = 'manual', marked_at = now()
+        SET status = 'present', marked_via = 'ble', marked_at = now()
         RETURNING id
     """)
     await db.execute(insert_query, {
@@ -724,7 +754,33 @@ async def student_marks(
     query += " ORDER BY subject_code"
     
     result = await db.execute(text(query), params)
-    return [dict(r) for r in result.mappings().all()]
+    
+    rows = []
+    for r in result.mappings().all():
+        row_dict = dict(r)
+        
+        # Calculate dynamic total obtained and max based on graded components
+        tot_obtained = 0.0
+        tot_max = 0.0
+        
+        if row_dict["mid1"] is not None:
+            tot_obtained += row_dict["mid1"]
+            tot_max += 10.0
+        if row_dict["mid2"] is not None:
+            tot_obtained += row_dict["mid2"]
+            tot_max += 10.0
+        if row_dict["assignment"] is not None:
+            tot_obtained += row_dict["assignment"]
+            tot_max += 5.0
+        if row_dict["attendance"] is not None:
+            tot_obtained += row_dict["attendance"]
+            tot_max += 5.0
+            
+        row_dict["total_obtained"] = tot_obtained if tot_max > 0.0 else None
+        row_dict["total_max"] = tot_max if tot_max > 0.0 else 30.0
+        rows.append(row_dict)
+        
+    return rows
 
 
 @router.get("/api/v1/student/results")
@@ -937,3 +993,26 @@ async def student_circulars(
         text("SELECT title, description, publish_date, category FROM circulars ORDER BY id DESC")
     )
     return [dict(r) for r in result.mappings().all()]
+
+
+@router.get("/api/v1/student/notifications")
+async def student_notifications_list(
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_notifications_seeded(db, current_student["id"])
+    
+    result = await db.execute(
+        text("SELECT id, trigger_event, message_content, sent_at, notification_type FROM notification_log WHERE student_id = :sid ORDER BY sent_at DESC"),
+        {"sid": current_student["id"]}
+    )
+    return [
+        {
+            "id": r["id"],
+            "trigger_event": r["trigger_event"],
+            "message_content": r["message_content"],
+            "sent_at": r["sent_at"].isoformat() if hasattr(r["sent_at"], "isoformat") else str(r["sent_at"]),
+            "notification_type": r["notification_type"]
+        }
+        for r in result.mappings().all()
+    ]
