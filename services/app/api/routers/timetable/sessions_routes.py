@@ -3,7 +3,7 @@ from uuid import UUID
 
 from app.core.database import get_db
 from app.core.runtime import get_redis
-from app.core.security import require_role, write_audit_log
+from app.core.security import require_role, write_audit_log, derive_session_ble_key
 from app.models.schemas import SessionCreateIn, SessionOut
 from app.services.attendance.summary import compute_absent_insertions, invalidate_summary_cache
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -84,7 +84,11 @@ async def list_sessions(
     )
     rows = result.mappings().all()
     return [
-        SessionOut(id=str(r["id"]), **{k: r[k] for k in r.keys() if k != "id"})
+        SessionOut(
+            id=str(r["id"]),
+            ble_key=derive_session_ble_key(str(r["id"])),
+            **{k: r[k] for k in r.keys() if k != "id"}
+        )
         for r in rows
     ]
 
@@ -108,7 +112,44 @@ async def create_session(
     row = result.mappings().first()
     await db.commit()
     return SessionOut(
-        id=str(row["id"]), event_count=0, **{k: row[k] for k in row.keys() if k != "id"}
+        id=str(row["id"]),
+        event_count=0,
+        ble_key=derive_session_ble_key(str(row["id"])),
+        **{k: row[k] for k in row.keys() if k != "id"}
+    )
+
+
+@router.patch("/api/v1/sessions/{session_id}/start", response_model=SessionOut)
+async def start_session(
+    session_id: UUID,
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Manually start a scheduled/existing session."""
+    result = await db.execute(
+        text(
+            """
+            UPDATE sessions 
+            SET status = 'ongoing', started_at = NOW(), ended_at = NULL
+            WHERE id = :sid
+            RETURNING id, room_id, class_id, subject, started_at, ended_at
+            """
+        ),
+        {"sid": session_id},
+    )
+    row = result.mappings().first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Session not found")
+    await db.commit()
+    return SessionOut(
+        id=str(row["id"]),
+        room_id=row["room_id"],
+        class_id=row["class_id"],
+        subject=row["subject"],
+        started_at=row["started_at"],
+        ended_at=row["ended_at"],
+        event_count=0,
+        ble_key=derive_session_ble_key(str(row["id"]))
     )
 
 
