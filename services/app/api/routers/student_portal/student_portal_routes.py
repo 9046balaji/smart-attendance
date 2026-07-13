@@ -13,6 +13,7 @@ from app.core.security import (
     is_token_blacklisted,
     oauth2_scheme,
     verify_password,
+    derive_session_ble_key,
 )
 from app.models.schemas_phase2 import (
     BleCheckInRequest,
@@ -20,7 +21,7 @@ from app.models.schemas_phase2 import (
     MOOCPlatform,
     StudentODRequestIn,
 )
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Header
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,12 +35,16 @@ router = APIRouter(tags=["Student Portal"])
 @router.post("/api/ext/activate", include_in_schema=False)
 async def extension_stub_activate():
     """Stub to suppress 404 logs from browser extensions like Fatkun."""
+    if settings.ENVIRONMENT == "production":
+        raise HTTPException(status_code=404, detail="Not Found")
     return {"status": "ok", "source": "SmartClass API Stub"}
 
 
 @router.post("/api/ext/auth-token", include_in_schema=False)
 async def extension_stub_auth_token():
     """Stub to suppress 404 logs from browser extensions like Fatkun."""
+    if settings.ENVIRONMENT == "production":
+        raise HTTPException(status_code=404, detail="Not Found")
     return {"status": "ok", "token": "stub-token-for-extension"}
 
 
@@ -67,7 +72,8 @@ def _normalize_date(value: str) -> date:
         ) from exc
 
 
-async def ensure_academic_tables(db: AsyncSession, student_id: str):
+async def init_student_portal_db(db: AsyncSession):
+    """Initializes phase 2 student portal database tables once at startup."""
     await db.execute(text("""
         CREATE TABLE IF NOT EXISTS internal_marks (
             id SERIAL PRIMARY KEY,
@@ -104,8 +110,85 @@ async def ensure_academic_tables(db: AsyncSession, student_id: str):
             grade_points INT NOT NULL
         );
     """))
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS backlogs (
+            id SERIAL PRIMARY KEY,
+            student_id VARCHAR(50) NOT NULL,
+            subject_code VARCHAR(20) NOT NULL,
+            subject_name VARCHAR(100) NOT NULL,
+            semester_failed VARCHAR(20) NOT NULL,
+            attempts INT NOT NULL DEFAULT 1,
+            next_exam_window VARCHAR(20) NOT NULL,
+            status VARCHAR(30) NOT NULL DEFAULT 'PENDING_REAPPEARANCE'
+        );
+    """))
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS student_mentors (
+            student_id VARCHAR(50) PRIMARY KEY,
+            mentor_name VARCHAR(100) NOT NULL,
+            mentor_email VARCHAR(100) NOT NULL,
+            mentor_phone VARCHAR(20) NOT NULL,
+            office_hours VARCHAR(100) NOT NULL,
+            department VARCHAR(50) NOT NULL,
+            designation VARCHAR(100) NOT NULL DEFAULT 'Assistant Professor'
+        );
+    """))
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS student_fee_dues (
+            student_id VARCHAR(50) PRIMARY KEY,
+            tuition_fee REAL NOT NULL,
+            exam_fee REAL NOT NULL,
+            other_fee REAL NOT NULL,
+            paid_amount REAL NOT NULL DEFAULT 0.0
+        );
+    """))
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS fee_ledger (
+            id SERIAL PRIMARY KEY,
+            student_id VARCHAR(50) NOT NULL,
+            receipt_no VARCHAR(50) NOT NULL,
+            payment_date VARCHAR(20) NOT NULL,
+            amount REAL NOT NULL,
+            payment_mode VARCHAR(30) NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'SUCCESS'
+        );
+    """))
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS circulars (
+            id SERIAL PRIMARY KEY,
+            title VARCHAR(200) NOT NULL,
+            description TEXT NOT NULL,
+            publish_date VARCHAR(20) NOT NULL,
+            category VARCHAR(50) NOT NULL DEFAULT 'General'
+        );
+    """))
+    await db.execute(text("""
+        CREATE TABLE IF NOT EXISTS notification_log (
+            id SERIAL PRIMARY KEY,
+            student_id VARCHAR(20) NOT NULL,
+            notification_type VARCHAR(20) NOT NULL,
+            trigger_event VARCHAR(50) NOT NULL,
+            message_content TEXT NOT NULL,
+            sent_at TIMESTAMPTZ DEFAULT NOW(),
+            delivery_status VARCHAR(20) DEFAULT 'delivered'
+        );
+    """))
+    # Seed default circulars if none exist
+    check_circulars = await db.execute(
+        text("SELECT id FROM circulars LIMIT 1")
+    )
+    if not check_circulars.first():
+        await db.execute(text("""
+            INSERT INTO circulars (title, description, publish_date, category)
+            VALUES 
+            ('R22 End-Semester Examination Schedule', 'End-semester regular and supplementary theory examinations scheduled from Nov 20, 2026. Detailed timetable is available on portal.', '2026-07-10', 'Exams'),
+            ('Placement Circular: TCS Ninja Registrations', 'TCS Ninja drive registration link is active. Eligible students from B.Tech CSE/IT can apply by July 25.', '2026-07-08', 'Placements'),
+            ('Tech-Fest Vignan Mahotsav 2026 Registrations', 'Annual national-level tech fest registrations are open. Register on mahotsav.vignan.ac.in.', '2026-07-05', 'General')
+        """))
     await db.commit()
 
+
+async def ensure_academic_tables(db: AsyncSession, student_id: str):
     check_marks = await db.execute(
         text("SELECT id FROM internal_marks WHERE student_id = :sid"),
         {"sid": student_id}
@@ -143,20 +226,6 @@ async def ensure_academic_tables(db: AsyncSession, student_id: str):
 
 
 async def ensure_backlogs_table(db: AsyncSession, student_id: str):
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS backlogs (
-            id SERIAL PRIMARY KEY,
-            student_id VARCHAR(50) NOT NULL,
-            subject_code VARCHAR(20) NOT NULL,
-            subject_name VARCHAR(100) NOT NULL,
-            semester_failed VARCHAR(20) NOT NULL,
-            attempts INT NOT NULL DEFAULT 1,
-            next_exam_window VARCHAR(20) NOT NULL,
-            status VARCHAR(30) NOT NULL DEFAULT 'PENDING_REAPPEARANCE'
-        );
-    """))
-    await db.commit()
-
     check_backlogs = await db.execute(
         text("SELECT id FROM backlogs WHERE student_id = :sid"),
         {"sid": student_id}
@@ -172,19 +241,6 @@ async def ensure_backlogs_table(db: AsyncSession, student_id: str):
 
 
 async def ensure_mentors_table(db: AsyncSession, student_id: str):
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS student_mentors (
-            student_id VARCHAR(50) PRIMARY KEY,
-            mentor_name VARCHAR(100) NOT NULL,
-            mentor_email VARCHAR(100) NOT NULL,
-            mentor_phone VARCHAR(20) NOT NULL,
-            office_hours VARCHAR(100) NOT NULL,
-            department VARCHAR(50) NOT NULL,
-            designation VARCHAR(100) NOT NULL DEFAULT 'Assistant Professor'
-        );
-    """))
-    await db.commit()
-
     check_mentor = await db.execute(
         text("SELECT student_id FROM student_mentors WHERE student_id = :sid"),
         {"sid": student_id}
@@ -198,28 +254,6 @@ async def ensure_mentors_table(db: AsyncSession, student_id: str):
 
 
 async def ensure_fee_tables(db: AsyncSession, student_id: str):
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS student_fee_dues (
-            student_id VARCHAR(50) PRIMARY KEY,
-            tuition_fee REAL NOT NULL,
-            exam_fee REAL NOT NULL,
-            other_fee REAL NOT NULL,
-            paid_amount REAL NOT NULL DEFAULT 0.0
-        );
-    """))
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS fee_ledger (
-            id SERIAL PRIMARY KEY,
-            student_id VARCHAR(50) NOT NULL,
-            receipt_no VARCHAR(50) NOT NULL,
-            payment_date VARCHAR(20) NOT NULL,
-            amount REAL NOT NULL,
-            payment_mode VARCHAR(30) NOT NULL,
-            status VARCHAR(20) NOT NULL DEFAULT 'SUCCESS'
-        );
-    """))
-    await db.commit()
-
     check_fee = await db.execute(
         text("SELECT student_id FROM student_fee_dues WHERE student_id = :sid"),
         {"sid": student_id}
@@ -240,45 +274,11 @@ async def ensure_fee_tables(db: AsyncSession, student_id: str):
 
 
 async def ensure_circulars_table(db: AsyncSession):
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS circulars (
-            id SERIAL PRIMARY KEY,
-            title VARCHAR(200) NOT NULL,
-            description TEXT NOT NULL,
-            publish_date VARCHAR(20) NOT NULL,
-            category VARCHAR(50) NOT NULL DEFAULT 'General'
-        );
-    """))
-    await db.commit()
-
-    check_circulars = await db.execute(
-        text("SELECT id FROM circulars LIMIT 1")
-    )
-    if not check_circulars.first():
-        await db.execute(text("""
-            INSERT INTO circulars (title, description, publish_date, category)
-            VALUES 
-            ('R22 End-Semester Examination Schedule', 'End-semester regular and supplementary theory examinations scheduled from Nov 20, 2026. Detailed timetable is available on portal.', '2026-07-10', 'Exams'),
-            ('Placement Circular: TCS Ninja Registrations', 'TCS Ninja drive registration link is active. Eligible students from B.Tech CSE/IT can apply by July 25.', '2026-07-08', 'Placements'),
-            ('Tech-Fest Vignan Mahotsav 2026 Registrations', 'Annual national-level tech fest registrations are open. Register on mahotsav.vignan.ac.in.', '2026-07-05', 'General')
-        """))
-        await db.commit()
+    # DDL moved to init_student_portal_db. No-op here to maintain API compatibility.
+    pass
 
 
 async def ensure_notifications_seeded(db: AsyncSession, student_id: str):
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS notification_log (
-            id SERIAL PRIMARY KEY,
-            student_id VARCHAR(20) NOT NULL,
-            notification_type VARCHAR(20) NOT NULL,
-            trigger_event VARCHAR(50) NOT NULL,
-            message_content TEXT NOT NULL,
-            sent_at TIMESTAMPTZ DEFAULT NOW(),
-            delivery_status VARCHAR(20) DEFAULT 'delivered'
-        );
-    """))
-    await db.commit()
-
     check_notifs = await db.execute(
         text("SELECT id FROM notification_log WHERE student_id = :sid"),
         {"sid": student_id}
@@ -606,7 +606,9 @@ async def student_attendance_report(
 
 
 @router.post("/api/v1/student/change-password")
+@limiter.limit("5/minute")
 async def student_change_password(
+    request: Request,
     body: StudentPasswordChangeIn,
     current_student=Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
@@ -620,6 +622,20 @@ async def student_change_password(
         text("UPDATE students SET password_hash = :new_hash WHERE id = :sid"),
         {"new_hash": new_hash, "sid": current_student["id"]},
     )
+    
+    # Invalidate current session token immediately
+    authz = request.headers.get("authorization") or ""
+    scheme, _, token = authz.partition(" ")
+    if scheme.lower() == "bearer" and token:
+        try:
+            from app.core.security import blacklist_token, get_jti_remaining_ttl
+            access_payload = decode_token(token)
+            access_jti = access_payload.get("jti")
+            if access_jti:
+                await blacklist_token(access_jti, get_jti_remaining_ttl(access_payload))
+        except Exception:
+            pass
+            
     await db.commit()
 
     return {"status": "password_changed"}
@@ -629,7 +645,7 @@ class StudentMOOCEnrollIn(BaseModel):
     course_name: str = Field(..., min_length=3)
     platform: MOOCPlatform
     course_code: str | None = None
-    credits: int | None = Field(None, ge=1)
+    credits: int | None = Field(None, ge=1, le=6)
     enrollment_date: date | None = None
     semester: int | None = Field(None, ge=1, le=8)
     academic_year: str | None = None
@@ -683,7 +699,9 @@ async def student_mooc_enroll(
 
 
 @router.post("/api/v1/student/attendance/check-in")
+@limiter.limit("5/minute")
 async def student_ble_check_in(
+    request: Request,
     body: BleCheckInRequest,
     current_student=Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
@@ -696,7 +714,7 @@ async def student_ble_check_in(
         SELECT s.id 
         FROM sessions s
         JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
-        WHERE s.status = 'active'
+        WHERE s.status IN ('active', 'ongoing')
         AND ts.year = :year
         AND ts.department = :dept
         AND ts.section = :sec
@@ -719,6 +737,47 @@ async def student_ble_check_in(
         raise HTTPException(404, "No active session found for your section")
         
     session_id = session["id"]
+    
+    # Decrypt and validate token
+    import base64
+    import time
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    from cryptography.hazmat.backends import default_backend
+    from cryptography.hazmat.primitives import padding
+    
+    try:
+        encrypted_data = base64.b64decode(body.encrypted_token)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid token encoding")
+        
+    ble_key_hex = derive_session_ble_key(str(session_id))
+    key_bytes = bytes.fromhex(ble_key_hex)
+    
+    try:
+        cipher = Cipher(algorithms.AES(key_bytes), modes.ECB(), backend=default_backend())
+        decryptor = cipher.decryptor()
+        decrypted_padded = decryptor.update(encrypted_data) + decryptor.finalize()
+        
+        unpadder = padding.PKCS7(128).unpadder()
+        decrypted_bytes = unpadder.update(decrypted_padded) + unpadder.finalize()
+        decrypted_str = decrypted_bytes.decode("utf-8")
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Token decryption failed: {str(e)}")
+        
+    try:
+        token_session_id, token_window_str = decrypted_str.split("|", 1)
+        token_window = int(token_window_str)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid token format")
+        
+    current_window = int((time.time() * 1000) / 30000)
+    
+    # Clock drift tolerance: up to 10 windows (5 minutes)
+    if abs(current_window - token_window) > 10:
+        raise HTTPException(status_code=400, detail="Check-in token expired or clock out of sync")
+        
+    if token_session_id != str(session_id):
+        raise HTTPException(status_code=400, detail="Check-in token does not match active session")
     
     # Insert attendance record
     insert_query = text("""
@@ -949,16 +1008,36 @@ async def student_fees(
 
 
 @router.post("/api/v1/student/fees/pay")
+@limiter.limit("5/minute")
 async def pay_student_fees(
+    request: Request,
     body: FeePaymentIn,
+    x_idempotency_key: str | None = Header(None, alias="X-Idempotency-Key"),
     current_student=Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
 ):
+    if settings.ENVIRONMENT == "production":
+        raise HTTPException(
+            status_code=501,
+            detail="Simulated payment gateway is disabled in production environment."
+        )
+
+    if x_idempotency_key:
+        from app.core.runtime import get_redis
+        try:
+            redis = await get_redis()
+            cached_receipt = await redis.get(f"idempotency:fees:{x_idempotency_key}")
+            if cached_receipt:
+                receipt_no = cached_receipt.decode("utf-8") if isinstance(cached_receipt, bytes) else cached_receipt
+                return {"message": "Payment successful (cached)", "receipt_no": receipt_no}
+        except Exception:
+            pass  # Fail open if Redis is down
+
     await ensure_fee_tables(db, current_student["id"])
     
-    # Check current outstanding balance and prevent overpayment
+    # Check current outstanding balance and prevent overpayment using FOR UPDATE lock
     dues_result = await db.execute(
-        text("SELECT tuition_fee, exam_fee, other_fee, paid_amount FROM student_fee_dues WHERE student_id = :sid"),
+        text("SELECT tuition_fee, exam_fee, other_fee, paid_amount FROM student_fee_dues WHERE student_id = :sid FOR UPDATE"),
         {"sid": current_student["id"]}
     )
     dues = dues_result.mappings().first()
@@ -978,6 +1057,15 @@ async def pay_student_fees(
              "VALUES (:sid, :rec, :dt, :amt, :mode, 'SUCCESS')"),
         {"sid": current_student["id"], "rec": receipt_no, "dt": date.today().isoformat(), "amt": body.amount, "mode": body.mode}
     )
+    
+    if x_idempotency_key:
+        from app.core.runtime import get_redis
+        try:
+            redis = await get_redis()
+            await redis.set(f"idempotency:fees:{x_idempotency_key}", receipt_no, ex=86400)
+        except Exception:
+            pass
+
     await db.commit()
     return {"message": "Payment successful", "receipt_no": receipt_no}
 

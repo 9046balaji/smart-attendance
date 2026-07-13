@@ -80,6 +80,17 @@ async def lifespan(app: FastAPI):
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
     logger.info("Starting SmartClass Central Server…")
+    
+    # Initialize student portal database tables
+    try:
+        from app.core.database import async_session_factory
+        from app.api.routers.student_portal.student_portal_routes import init_student_portal_db
+        async with async_session_factory() as db:
+            await init_student_portal_db(db)
+            logger.info("Student portal database tables initialized.")
+    except Exception as db_init_exc:
+        logger.error("Failed to initialize student portal database tables: %s", db_init_exc)
+
     # M-4 fix: preload enrollment ML models before serving requests to avoid
     # blocking the asyncio event loop (1-5 seconds) on the first enrollment request.
     try:
