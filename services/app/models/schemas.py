@@ -55,6 +55,7 @@ class SessionOut(BaseModel):
     started_at: datetime
     ended_at: datetime | None = None
     event_count: int = 0
+    ble_key: str | None = None
 
 
 # ── Manual Override ──────────────────────────────────────────────────────────
