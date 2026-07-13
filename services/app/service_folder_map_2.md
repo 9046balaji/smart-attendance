@@ -208,9 +208,10 @@
   * `GET /api/v1/reports/mooc-summary` → `mooc_summary_report(...)`: Generates MOOC completion summary report.
 
 ### 📍 `services/app/api/routers/student_portal/student_portal_routes.py`
-* **Functionality:** Student self-service portal router. Manages student authentication (`student:` prefixed JWT subjects), student profile retrieval, personal attendance event history, subject-wise attendance percentage summaries, password changes, and browser extension stub endpoints.
+* **Functionality:** Student self-service portal router. Manages student authentication (`student:` prefixed JWT subjects), student profile retrieval, personal attendance event history, subject-wise attendance percentage summaries, BLE check-in token decryption and validation (anti-spoofing proximity checks), password changes, browser extension stub endpoints, and database startup initialization.
 * **Key Dependencies:** `fastapi`, `sqlalchemy`, `app.core.security`, `app.core.database`, `app.core.rate_limiter`
 * **Routes / Functions:**
+  * `init_student_portal_db(...)`: Initializes phase 2 student portal database tables once at startup.
   * `get_current_student(...)`: Dependency resolving student identity from JWT.
   * `POST /api/v1/student/login` → `student_login(...)`: Authenticates student ID and password.
   * `POST /api/v1/student/refresh` → `student_refresh(...)`: Refreshes student JWT.
@@ -219,6 +220,7 @@
   * `GET /api/v1/student/attendance` → `student_attendance(...)`: Returns personal attendance events.
   * `GET /api/v1/student/attendance/summary` → `student_attendance_summary(...)`: Returns subject attendance summary.
   * `GET /api/v1/student/attendance/report` → `student_attendance_report(...)`: Returns chronological logs.
+  * `POST /api/v1/student/attendance/check-in` → `student_ble_check_in(...)`: Validates BLE token proximity and marks attendance.
   * `GET /api/v1/student/od-requests` → `student_od_requests(...)`: Lists submitted OD requests for the student.
   * `POST /api/v1/student/od-requests` → `create_student_od_request(...)`: Submits new student OD request.
   * `POST /api/v1/student/change-password` → `student_change_password(...)`: Changes student portal password.
@@ -232,6 +234,7 @@
   * `GET /api/v1/student/fees` → `student_fees(...)`: Fetches tuition, exam, and other fee details with payment ledger.
   * `POST /api/v1/student/fees/pay` → `pay_student_fees(...)`: Processes fee payment with overpayment guards.
   * `GET /api/v1/student/circulars` → `student_circulars(...)`: Fetches recent college announcements.
+  * `GET /api/v1/student/notifications` → `student_notifications(...)`: Fetches recent notifications log.
 
 ---
 
@@ -297,11 +300,12 @@
 ## 📂 api/routers/timetable/
 
 ### 📍 `services/app/api/routers/timetable/sessions_routes.py`
-* **Functionality:** Academic sessions management router. Supports querying session lists with filters, manual session creation, concluding active sessions with automated absent-record backfill and cache invalidation, and listing session attendance records.
+* **Functionality:** Academic sessions management router. Supports querying session lists with filters, manual session creation, starting scheduled sessions (generating dynamic BLE keys), concluding active sessions with automated absent-record backfill and cache invalidation, and listing session attendance records.
 * **Key Dependencies:** `fastapi`, `sqlalchemy`, `app.core.security`, `app.core.database`, `app.core.runtime`, `app.services.attendance.summary`
 * **Routes / Functions:**
   * `GET /api/v1/sessions` → `list_sessions(...)`: Lists sessions with room, date, department, year, section filters.
   * `POST /api/v1/sessions` → `create_session(...)`: Creates a new active session.
+  * `PATCH /api/v1/sessions/{session_id}/start` → `start_session(...)`: Starts a scheduled session.
   * `PATCH /api/v1/sessions/{session_id}/end` → `end_session(...)`: Ends session, backfills absent records, invalidates summary cache.
   * `GET /api/v1/sessions/{session_id}/attendance` → `session_attendance(...)`: Returns student attendance records for a session.
 

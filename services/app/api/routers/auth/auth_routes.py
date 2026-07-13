@@ -90,22 +90,41 @@ async def refresh_token(body: TokenRefresh, db: AsyncSession = Depends(get_db)):
     if old_refresh_jti:
         await blacklist_token(old_refresh_jti, get_jti_remaining_ttl(payload))
 
-    username = payload.get("sub")
-    result = await db.execute(
-        text(
-            "SELECT id, username, role, department, is_active FROM users WHERE username = :u"
-        ),
-        {"u": username},
-    )
-    user = result.mappings().first()
-    if not user or not user["is_active"]:
-        raise HTTPException(status_code=401, detail="User not found or inactive")
-
-    token_data = {
-        "sub": user["username"],
-        "role": user["role"],
-        "dept": user["department"],
-    }
+    username = payload.get("sub") or ""
+    if username.startswith("student:"):
+        student_id = username.split("student:", 1)[1]
+        result = await db.execute(
+            text(
+                "SELECT id, name, department, is_active FROM students WHERE id = :sid"
+            ),
+            {"sid": student_id},
+        )
+        student = result.mappings().first()
+        if not student or not student["is_active"]:
+            raise HTTPException(status_code=401, detail="Student not found or inactive")
+        
+        token_data = {
+            "sub": f"student:{student['id']}",
+            "role": "student",
+            "dept": student["department"],
+        }
+    else:
+        result = await db.execute(
+            text(
+                "SELECT id, username, role, department, is_active FROM users WHERE username = :u"
+            ),
+            {"u": username},
+        )
+        user = result.mappings().first()
+        if not user or not user["is_active"]:
+            raise HTTPException(status_code=401, detail="User not found or inactive")
+        
+        token_data = {
+            "sub": user["username"],
+            "role": user["role"],
+            "dept": user["department"],
+        }
+        
     access = create_access_token(token_data)
     refresh = create_refresh_token(token_data)
     return Token(access_token=access, refresh_token=refresh)
