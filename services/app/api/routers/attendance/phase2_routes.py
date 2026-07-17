@@ -1160,6 +1160,38 @@ async def create_condonation_request(
     db: AsyncSession = Depends(get_db),
 ):
     """Create a condonation request with optional supporting document."""
+    # 1. Fetch subject semester
+    subject_q = await db.execute(
+        text("SELECT semester FROM subjects WHERE id = :sub_id"),
+        {"sub_id": body.subject_id},
+    )
+    subj_row = subject_q.mappings().first()
+    semester = subj_row["semester"] if subj_row else 1
+    if not isinstance(semester, int) or isinstance(semester, bool):
+        semester = 1
+
+    # 2. Get student summary to enforce 65% aggregate attendance floor
+    from app.services.attendance.calculator import AttendanceCalculator
+    calc = AttendanceCalculator(db)
+    summaries = await calc.get_student_full_summary(
+        student_id=body.student_id,
+        semester=semester
+    )
+    total_attended = sum(s.total_attended for s in summaries)
+    total_sessions = sum(s.total_sessions for s in summaries)
+    
+    if total_sessions > 0:
+        from decimal import Decimal
+        overall_percentage = (Decimal(total_attended * 100) / Decimal(total_sessions)).quantize(
+            Decimal("0.01")
+        )
+        if overall_percentage < Decimal("65.00"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Aggregate attendance ({overall_percentage}%) is below the 65% floor. Condonation is not allowed."
+            )
+
+    # 3. Handle file upload and enforce medical evidence requirement
     doc_path = None
     if supporting_doc and supporting_doc.filename:
         import os
@@ -1172,15 +1204,21 @@ async def create_condonation_request(
         with open(doc_path, "wb") as f:
             f.write(content)
 
+    if body.condonation_ground == "ill-health" and not doc_path:
+        raise HTTPException(
+            status_code=400,
+            detail="Documentary evidence (supporting document) is required for condonation on medical grounds."
+        )
+
     result = await db.execute(
         text(
             """
             INSERT INTO condonation_requests
-                (student_id, subject_id, session_ids, reason, supporting_doc_path)
+                (student_id, subject_id, session_ids, reason, supporting_doc_path, condonation_ground)
             VALUES
-                (:student_id, :subject_id, :session_ids, :reason, :doc_path)
+                (:student_id, :subject_id, :session_ids, :reason, :doc_path, :ground)
             RETURNING *
-        """
+            """
         ),
         {
             "student_id": body.student_id,
@@ -1188,6 +1226,7 @@ async def create_condonation_request(
             "session_ids": body.session_ids,
             "reason": body.reason,
             "doc_path": doc_path,
+            "ground": body.condonation_ground,
         },
     )
     await db.commit()
@@ -1213,16 +1252,56 @@ async def decide_condonation(
     cond_id: int,
     body: CondonationDecisionRequest,
     request: Request,
-    current_user=Depends(require_role("superadmin", "admin")),
+    current_user=Depends(require_role("superadmin", "admin", "condonation_committee")),
     db: AsyncSession = Depends(get_db),
 ):
     """HOD/admin approves or rejects a condonation request."""
     rec = await db.execute(
-        text("SELECT id FROM condonation_requests WHERE id = :cid"),
+        text("SELECT id, student_id, subject_id, condonation_ground, supporting_doc_path FROM condonation_requests WHERE id = :cid"),
         {"cid": cond_id},
     )
-    if not rec.mappings().first():
+    row = rec.mappings().first()
+    if not row:
         raise HTTPException(404, f"Condonation request {cond_id} not found")
+
+    if body.hod_decision.value == "approved":
+        # 1. Fetch subject semester
+        subject_q = await db.execute(
+            text("SELECT semester FROM subjects WHERE id = :sub_id"),
+            {"sub_id": row["subject_id"]},
+        )
+        subj_row = subject_q.mappings().first()
+        semester = subj_row["semester"] if subj_row else 1
+        if not isinstance(semester, int) or isinstance(semester, bool):
+            semester = 1
+
+        # 2. Get student summary to enforce 65% aggregate attendance floor
+        from app.services.attendance.calculator import AttendanceCalculator
+        calc = AttendanceCalculator(db)
+        summaries = await calc.get_student_full_summary(
+            student_id=row["student_id"],
+            semester=semester
+        )
+        total_attended = sum(s.total_attended for s in summaries)
+        total_sessions = sum(s.total_sessions for s in summaries)
+        
+        if total_sessions > 0:
+            from decimal import Decimal
+            overall_percentage = (Decimal(total_attended * 100) / Decimal(total_sessions)).quantize(
+                Decimal("0.01")
+            )
+            if overall_percentage < Decimal("65.00"):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Aggregate attendance ({overall_percentage}%) is below the 65% floor. Condonation cannot be approved."
+                )
+
+        # 3. Medical ground check
+        if row.get("condonation_ground", "other") == "ill-health" and not row.get("supporting_doc_path"):
+            raise HTTPException(
+                status_code=400,
+                detail="Condonation on medical grounds (ill-health) cannot be approved without documentary evidence."
+            )
 
     await db.execute(
         text(
@@ -1275,7 +1354,7 @@ async def review_condonation(
     cond_id: int,
     body: CondonationReviewRequest,
     request: Request,
-    current_user=Depends(require_role("superadmin", "admin")),
+    current_user=Depends(require_role("superadmin", "admin", "condonation_committee")),
     db: AsyncSession = Depends(get_db),
 ):
     """Approve/reject a condonation request using POST alias from the frontend client."""
