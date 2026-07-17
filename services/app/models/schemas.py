@@ -56,6 +56,11 @@ class SessionOut(BaseModel):
     ended_at: datetime | None = None
     event_count: int = 0
     ble_key: str | None = None
+    substitute_faculty_id: UUID | None = None
+
+
+class SessionSubstituteIn(BaseModel):
+    substitute_faculty_id: UUID | None = None
 
 
 # ── Manual Override ──────────────────────────────────────────────────────────
