@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, TypeVar, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -332,6 +332,7 @@ class CondonationRequestCreate(BaseModel):
     subject_id: int
     session_ids: list[UUID] | None = None
     reason: str = Field(..., min_length=10)
+    condonation_ground: Literal["ill-health", "social", "sports-cultural", "placement", "other"] = "other"
 
 
 class CondonationRequestOut(BaseModel):
@@ -340,6 +341,7 @@ class CondonationRequestOut(BaseModel):
     subject_id: int
     session_ids: list[UUID] | None = None
     reason: str
+    condonation_ground: str = "other"
     supporting_doc_path: str | None = None
     applied_on: datetime | None = None
     hod_id: str | None = None
