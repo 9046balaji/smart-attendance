@@ -4,8 +4,10 @@ from datetime import date, datetime, time, timedelta
 from app.core.database import async_session_factory, get_db
 from app.core.runtime import get_redis
 from app.core.security import get_current_user, require_role, verify_edge_api_key
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, File, UploadFile
+from fastapi.responses import StreamingResponse, JSONResponse
+import json
+from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -264,3 +266,131 @@ async def download_faiss_index_encrypted(edge_key=Depends(verify_edge_api_key)):
 async def download_student_map_encrypted(edge_key=Depends(verify_edge_api_key)):
     """Download encrypted FAISS student map for edge sync."""
     return _stream_file(os.path.join(DATA_DIR, "student_map.enc"))
+
+
+@router.get("/api/v1/system/backup")
+async def get_system_backup(
+    current_user=Depends(require_role("superadmin")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Backup all core relational database tables as JSON."""
+    tables = [
+        "rooms",
+        "users",
+        "subjects",
+        "students",
+        "sessions",
+        "attendance_records",
+        "condonation_requests",
+        "od_requests",
+    ]
+    backup_data = {}
+    for table in tables:
+        result = await db.execute(text(f"SELECT * FROM {table}"))
+        rows = result.mappings().all()
+        # Convert rows to serializable format
+        serialized_rows = []
+        for r in rows:
+            row_dict = dict(r)
+            for k, v in row_dict.items():
+                if isinstance(v, (datetime, date, time)):
+                    row_dict[k] = v.isoformat()
+                elif isinstance(v, UUID):
+                    row_dict[k] = str(v)
+                elif isinstance(v, list):
+                    row_dict[k] = [str(x) if isinstance(x, UUID) else x for x in v]
+            serialized_rows.append(row_dict)
+        backup_data[table] = serialized_rows
+    
+    return JSONResponse(content=backup_data)
+
+
+@router.post("/api/v1/system/restore")
+async def restore_system_backup(
+    file: UploadFile = File(...),
+    current_user=Depends(require_role("superadmin")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Restore all core relational database tables from uploaded JSON."""
+    try:
+        content = await file.read()
+        backup_data = json.loads(content.decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid JSON file: {exc}")
+
+    tables = [
+        "rooms",
+        "users",
+        "subjects",
+        "students",
+        "sessions",
+        "attendance_records",
+        "condonation_requests",
+        "od_requests",
+    ]
+
+    # Truncate tables cascade style
+    try:
+        await db.execute(text("TRUNCATE TABLE condonation_requests, od_requests, attendance_records, sessions, students, subjects, rooms, users CASCADE;"))
+        await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Database truncation failed: {exc}")
+
+    # Restore in correct dependency order
+    restored_counts = {}
+    try:
+        for table in tables:
+            rows = backup_data.get(table, [])
+            restored_counts[table] = len(rows)
+            if not rows:
+                continue
+            
+            columns = list(rows[0].keys())
+            col_str = ", ".join(columns)
+            val_str = ", ".join(f":{c}" for c in columns)
+            query = text(f"INSERT INTO {table} ({col_str}) VALUES ({val_str})")
+            
+            for r in rows:
+                parsed_row = {}
+                for k, v in r.items():
+                    if v is None:
+                        parsed_row[k] = None
+                        continue
+                    if isinstance(v, str):
+                        # Try to parse UUID
+                        try:
+                            parsed_row[k] = UUID(v)
+                            continue
+                        except ValueError:
+                            pass
+                        # Try to parse ISO datetime
+                        try:
+                            parsed_row[k] = datetime.fromisoformat(v)
+                            continue
+                        except ValueError:
+                            pass
+                        parsed_row[k] = v
+                    elif isinstance(v, list):
+                        parsed_list = []
+                        for item in v:
+                            if isinstance(item, str):
+                                try:
+                                    parsed_list.append(UUID(item))
+                                except ValueError:
+                                    parsed_list.append(item)
+                            else:
+                                parsed_list.append(item)
+                        parsed_row[k] = parsed_list
+                    else:
+                        parsed_row[k] = v
+                await db.execute(query, parsed_row)
+        await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Database restore failed: {exc}")
+
+    return {
+        "status": "restored",
+        "counts": restored_counts
+    }
