@@ -4,7 +4,7 @@ from uuid import UUID
 from app.core.database import get_db
 from app.core.runtime import get_redis
 from app.core.security import require_role, write_audit_log, derive_session_ble_key
-from app.models.schemas import SessionCreateIn, SessionOut
+from app.models.schemas import SessionCreateIn, SessionOut, SessionSubstituteIn
 from app.services.attendance.summary import compute_absent_insertions, invalidate_summary_cache
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import text
@@ -66,7 +66,7 @@ async def list_sessions(
         text(
             f"""
             SELECT s.id, s.room_id, s.class_id, s.subject,
-                   s.started_at, s.ended_at,
+                   s.started_at, s.ended_at, s.substitute_faculty_id,
                    COUNT(ae.id) AS event_count
             FROM sessions s
             LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
@@ -87,7 +87,8 @@ async def list_sessions(
         SessionOut(
             id=str(r["id"]),
             ble_key=derive_session_ble_key(str(r["id"])),
-            **{k: r[k] for k in r.keys() if k != "id"}
+            substitute_faculty_id=r["substitute_faculty_id"],
+            **{k: r[k] for k in r.keys() if k not in ("id", "substitute_faculty_id")}
         )
         for r in rows
     ]
@@ -104,7 +105,7 @@ async def create_session(
             """
             INSERT INTO sessions (room_id, class_id, subject, started_at)
             VALUES (:room_id, :class_id, :subject, NOW())
-            RETURNING id, room_id, class_id, subject, started_at, ended_at
+            RETURNING id, room_id, class_id, subject, started_at, ended_at, substitute_faculty_id
             """
         ),
         {"room_id": body.room_id, "class_id": body.class_id, "subject": body.subject},
@@ -115,7 +116,8 @@ async def create_session(
         id=str(row["id"]),
         event_count=0,
         ble_key=derive_session_ble_key(str(row["id"])),
-        **{k: row[k] for k in row.keys() if k != "id"}
+        substitute_faculty_id=row["substitute_faculty_id"],
+        **{k: row[k] for k in row.keys() if k not in ("id", "substitute_faculty_id")}
     )
 
 
@@ -132,7 +134,7 @@ async def start_session(
             UPDATE sessions 
             SET status = 'ongoing', started_at = NOW(), ended_at = NULL
             WHERE id = :sid
-            RETURNING id, room_id, class_id, subject, started_at, ended_at
+            RETURNING id, room_id, class_id, subject, started_at, ended_at, substitute_faculty_id
             """
         ),
         {"sid": session_id},
@@ -149,7 +151,8 @@ async def start_session(
         started_at=row["started_at"],
         ended_at=row["ended_at"],
         event_count=0,
-        ble_key=derive_session_ble_key(str(row["id"]))
+        ble_key=derive_session_ble_key(str(row["id"])),
+        substitute_faculty_id=row["substitute_faculty_id"]
     )
 
 
@@ -244,3 +247,61 @@ async def session_attendance(
         "total": len(rows),
         "records": [dict(r) for r in rows],
     }
+
+
+@router.patch("/api/v1/sessions/{session_id}/substitute", response_model=SessionOut)
+async def assign_substitute_faculty(
+    session_id: UUID,
+    body: SessionSubstituteIn,
+    request: Request,
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Assign or clear a substitute faculty member for a session."""
+    # Check if session exists
+    check = await db.execute(
+        text("SELECT id FROM sessions WHERE id = :sid"),
+        {"sid": session_id},
+    )
+    if not check.mappings().first():
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    result = await db.execute(
+        text(
+            """
+            UPDATE sessions
+            SET substitute_faculty_id = :sub_id
+            WHERE id = :sid
+            RETURNING id, room_id, class_id, subject, started_at, ended_at, substitute_faculty_id
+            """
+        ),
+        {
+            "sid": session_id,
+            "sub_id": body.substitute_faculty_id,
+        },
+    )
+    row = result.mappings().first()
+    await db.commit()
+
+    await write_audit_log(
+        db,
+        current_user["id"],
+        "session_assign_substitute",
+        "sessions",
+        resource_id=str(session_id),
+        details={"substitute_faculty_id": str(body.substitute_faculty_id) if body.substitute_faculty_id else None},
+        request=request,
+    )
+    await db.commit()
+
+    return SessionOut(
+        id=str(row["id"]),
+        room_id=row["room_id"],
+        class_id=row["class_id"],
+        subject=row["subject"],
+        started_at=row["started_at"],
+        ended_at=row["ended_at"],
+        event_count=0,
+        ble_key=derive_session_ble_key(str(row["id"])),
+        substitute_faculty_id=row["substitute_faculty_id"]
+    )
