@@ -85,8 +85,10 @@
 ### 📍 `services/app/models/schemas.py`
 * **Functionality:** Pydantic validation schemas for core entity operations, attendance events, sessions, devices, users, dashboard statistics, timetable imports, and authentication requests.
 * **Key Dependencies:** `pydantic`, `datetime`, `typing`, `uuid`
-* **Functions:**
+* **Functions / Schemas:**
   * `validate_password_strength(cls, v: str) -> str`: Enforces password complexity rules.
+  * `SessionOut`: Updated with `substitute_faculty_id` to include substitute faculty mapping in session responses.
+  * `SessionSubstituteIn`: Schema validating input for substitute faculty assignment.
 
 ### 📍 `services/app/models/schemas_phase2.py`
 * **Functionality:** Pydantic models and Enums for Phase 2 feature extensions: On-Duty (OD) approvals, condonation requests, MOOC credit tracking, exam eligibility reports, and student portal request payloads.
@@ -94,6 +96,8 @@
 * **Functions / Schemas:**
   * `StudentODRequestIn`: Input schema for student portal OD request submission.
   * `require_reason_on_reject(self)`: Validates rejection reason presence on OD requests.
+  * `CondonationRequestCreate`: Extended with `condonation_ground` selection (ill-health, social, sports, placement, other).
+  * `CondonationRequestOut`: Updated with `condonation_ground` to track structured application reasons.
 
 ### 📍 `services/app/models/schemas_v2.py`
 * **Functionality:** Pydantic v2 data schemas for timetable slot definitions, bulk student imports, session generation ranges, and holiday management.
