@@ -150,7 +150,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     campus_id         INTEGER REFERENCES campuses(id),
     status            VARCHAR(20) DEFAULT 'ongoing',   -- ongoing | completed | cancelled
     started_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    ended_at          TIMESTAMPTZ
+    ended_at          TIMESTAMPTZ,
+    substitute_faculty_id UUID REFERENCES users(id)
 );
 
 -- ─── Attendance Events (raw edge events) ─────────────────────────────────────
@@ -279,7 +280,8 @@ CREATE TABLE IF NOT EXISTS condonation_requests (
     hod_remarks         TEXT,
     applied_on          TIMESTAMPTZ DEFAULT NOW(),
     resolved_at         TIMESTAMPTZ,
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    condonation_ground  VARCHAR(30) NOT NULL DEFAULT 'other'
 );
 
 -- ═══════════════════════════════════════════════════════════════════════════════
