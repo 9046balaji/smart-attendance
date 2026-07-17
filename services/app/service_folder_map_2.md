@@ -282,7 +282,7 @@
   * `GET /api/v1/health/detailed` → `detailed_health(...)`: Detailed component health inspection report.
 
 ### 📍 `services/app/api/routers/system/system_ops.py`
-* **Functionality:** System operations router. Exposes health endpoints, attendance rate statistics, quick stats overview, live event stream feed, edge device heartbeat registration, and secure distribution of the encrypted FAISS index and AES-256 decryption key to authorized edge nodes.
+* **Functionality:** System operations router. Exposes health endpoints, database backup & restore disaster recovery controls, attendance rate statistics, quick stats overview, live event stream feed, edge device heartbeat registration, and secure distribution of the encrypted FAISS index and AES-256 decryption key to authorized edge nodes.
 * **Key Dependencies:** `fastapi`, `sqlalchemy`, `app.core.security`, `app.core.database`, `app.core.runtime`
 * **Routes / Functions:**
   * `GET /api/v1/health` → Detailed health status (DB, Redis, Edge nodes).
@@ -294,13 +294,15 @@
   * `GET /api/v1/system/faiss/key` → Encrypted FAISS master key distribution.
   * `GET /api/v1/system/faiss/index.enc` → Streams encrypted FAISS index binary.
   * `GET /api/v1/system/faiss/student_map.enc` → Streams encrypted student map binary.
+  * `GET /api/v1/system/backup` → `download_backup(...)`: Securely exports relational database tables as a portable JSON file.
+  * `POST /api/v1/system/restore` → `restore_backup(...)`: Restores relational database tables in dependency order from an uploaded JSON backup.
 
 ---
 
 ## 📂 api/routers/timetable/
 
 ### 📍 `services/app/api/routers/timetable/sessions_routes.py`
-* **Functionality:** Academic sessions management router. Supports querying session lists with filters, manual session creation, starting scheduled sessions (generating dynamic BLE keys), concluding active sessions with automated absent-record backfill and cache invalidation, and listing session attendance records.
+* **Functionality:** Academic sessions management router. Supports querying session lists with filters, manual session creation, starting scheduled sessions (generating dynamic BLE keys), reassigning classes to substitute faculty, concluding active sessions with automated absent-record backfill and cache invalidation, and listing session attendance records.
 * **Key Dependencies:** `fastapi`, `sqlalchemy`, `app.core.security`, `app.core.database`, `app.core.runtime`, `app.services.attendance.summary`
 * **Routes / Functions:**
   * `GET /api/v1/sessions` → `list_sessions(...)`: Lists sessions with room, date, department, year, section filters.
@@ -308,6 +310,7 @@
   * `PATCH /api/v1/sessions/{session_id}/start` → `start_session(...)`: Starts a scheduled session.
   * `PATCH /api/v1/sessions/{session_id}/end` → `end_session(...)`: Ends session, backfills absent records, invalidates summary cache.
   * `GET /api/v1/sessions/{session_id}/attendance` → `session_attendance(...)`: Returns student attendance records for a session.
+  * `PATCH /api/v1/sessions/{session_id}/substitute` → `patch_session_substitute(...)`: Allows administrative users or primary faculty owners to assign a substitute faculty member.
 
 ### 📍 `services/app/api/routers/timetable/timetable_routes.py`
 * **Functionality:** Timetable management router. Supports uploading ACSE-style XLSX timetable files, querying active and historical timetable slots, fetching today's class schedule for a section, and force-creating daily sessions from timetable definitions.
