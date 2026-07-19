@@ -183,7 +183,6 @@ graph TD
     L --> M[Edge Bundle Compiler]
 ```
 
-![alt text](image.png)
 ## 💡 Common Use Cases
 
 ### 1. Standard Full Enrollment (Recommended)
