@@ -162,7 +162,26 @@ smartclass_enrollment_augmentation/
 └── tests/                       # Unit & integration tests
 ```
 
----
+## 🗺️ System Overview & Architecture
+
+The EAP transforms a single high-quality student photo into a robust FAISS search bundle. This bundle runs on classroom edge nodes to detect faces under varying conditions (such as low lighting, extreme seating angles, occlusion, and distance).
+
+```mermaid
+graph TD
+    A[Raw Student Photo & CSV] --> B[Face Preprocessor & Detector - SCRFD]
+    B --> C{Quality Gates Check}
+    C -- Reject --> D[Manual Review Queue]
+    C -- Flagged/Blurry --> E[CodeFormer Restoration]
+    C -- Pass --> F[Tier-1: Classical Augmentations]
+    E --> F
+    F --> G[Tier-2: Pose & Occlusion Synthesis]
+    G --> H[Classroom Background Compositor]
+    F & G & H --> I[Identity Similarity Validator]
+    I -- Similarity >= 0.48 --> J[Weighted Centroid Aggregator]
+    I -- Similarity < 0.48 --> K[Rejected Variants Logged]
+    J --> L[SQLite Hub Database Sync]
+    L --> M[Edge Bundle Compiler]
+```
 
 ![alt text](image.png)
 ## 💡 Common Use Cases
