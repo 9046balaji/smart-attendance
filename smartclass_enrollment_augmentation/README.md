@@ -64,17 +64,21 @@ The EAP transforms a single high-quality student photo into a robust FAISS searc
 graph TD
     A[Raw Student Photo & CSV] --> B[Face Preprocessor & Detector - SCRFD]
     B --> C{Quality Gates Check}
-    C -- Reject --> D[Manual Review Queue]
-    C -- Flagged/Blurry --> E[CodeFormer Restoration]
-    C -- Pass --> F[Tier-1: Classical Augmentations]
+    C -- Reject (Status: REJECT) --> D[Enrollment Failed / Logged]
+    C -- Ambiguous Spoof (Class 2) --> D2[Manual Review Queue]
+    C -- Flagged/Blurry (Status: FLAG) --> E[CodeFormer/RestoreFormer++ Restoration]
+    C -- Pass (Status: PASS) --> F[Tier-1: Classical Augmentations]
     E --> F
     F --> G[Tier-2: Pose & Occlusion Synthesis]
     G --> H[Classroom Background Compositor]
-    F & G & H --> I[Identity Similarity Validator]
+    F --> I[Identity Similarity Validator]
+    G --> I
+    H --> I
     I -- Similarity >= 0.48 --> J[Weighted Centroid Aggregator]
     I -- Similarity < 0.48 --> K[Rejected Variants Logged]
-    J --> L[SQLite Hub Database Sync]
+    J --> L[PostgreSQL Hub Database Sync]
     L --> M[Edge Bundle Compiler]
+```
 ## Components
 
 ### preprocessor (`pipeline/preprocessor.py`)
