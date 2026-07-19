@@ -164,6 +164,7 @@ smartclass_enrollment_augmentation/
 
 ---
 
+![alt text](image.png)
 ## 💡 Common Use Cases
 
 ### 1. Standard Full Enrollment (Recommended)
