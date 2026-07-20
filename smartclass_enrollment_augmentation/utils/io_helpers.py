@@ -184,6 +184,35 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
                     csv_dir = os.path.dirname(os.path.abspath(csv_path))
                     photo_path = os.path.join(csv_dir, photo_path)
 
+                # SEC-01 fix (audit §5): Path traversal guard.
+                # Resolve to canonical absolute path (resolves .., symlinks, etc.)
+                # and verify it stays within a trusted root.
+                #
+                # Trusted roots are:
+                #   1. EAP_PROJECT_ROOT env var (set by enroll.py at startup)
+                #   2. The CSV file's own directory (photos are often co-located)
+                #
+                # This prevents a malicious CSV from reading arbitrary files via:
+                #   photo_path = ../../../../etc/passwd
+                # while allowing photos in the same temp/work dir as the CSV.
+                photo_path_abs = os.path.realpath(photo_path)
+                csv_dir_abs = os.path.realpath(os.path.dirname(os.path.abspath(csv_path)))
+                project_root_abs = os.path.realpath(
+                    os.environ.get("EAP_PROJECT_ROOT", os.path.abspath("."))
+                )
+
+                def _under(base: str, target: str) -> bool:
+                    return target.startswith(base + os.sep) or target == base
+
+                if not (_under(project_root_abs, photo_path_abs) or
+                        _under(csv_dir_abs, photo_path_abs)):
+                    raise ValueError(
+                        f"Row {row_num} (student {student_id}): photo_path escapes "
+                        f"trusted roots. Rejected for security: {photo_path!r}"
+                    )
+                photo_path = photo_path_abs
+
+
                 yield {
                     "student_id": student_id,
                     "name": row.get("name", "").strip(),
