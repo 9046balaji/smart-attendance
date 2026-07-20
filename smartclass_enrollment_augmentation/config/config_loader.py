@@ -217,7 +217,8 @@ def _validate_config(config: dict) -> None:
 
     # --- Aggregation weight mode validation ---
     aggregation = config.get("aggregation", {})
-    valid_weight_modes = ("centroid_sim", "quality_aware")
+    # "source_sim" added per BUG-03 fix: anchors weights to original face embedding
+    valid_weight_modes = ("centroid_sim", "quality_aware", "source_sim")
     weight_mode = aggregation.get("weight_mode", "centroid_sim")
     if weight_mode not in valid_weight_modes:
         raise ValueError(
