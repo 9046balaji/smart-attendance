@@ -225,11 +225,13 @@ class TestNewConfigValidation:
         """Valid aggregation modes should pass validation."""
         from config.config_loader import load_config
 
-        for mode in ("centroid_sim", "quality_aware"):
+        # "source_sim" added per BUG-03 fix (audit §2.3)
+        for mode in ("centroid_sim", "quality_aware", "source_sim"):
             cfg = {**_MINIMAL_CONFIG, "aggregation": {"weight_mode": mode}}
             cfg_path = _write_config(cfg, str(tmp_path))
             config = load_config(cfg_path)
             assert config["aggregation"]["weight_mode"] == mode
+
 
     def test_invalid_restoration_status_raises(self, tmp_path):
         """Invalid restoration.apply_on_status should raise ValueError."""
