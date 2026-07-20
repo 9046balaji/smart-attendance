@@ -353,21 +353,30 @@ class BackgroundCompositor:
         # We rely on Tier 1 & 2 for realistic illumination augmentations instead.
         face_lit = face.astype(np.float32)
 
-        # Build an elliptical alpha mask tuned for 112x112 aligned crops
-        mask = np.zeros((self.OUT_SIZE, self.OUT_SIZE), dtype=np.float32)
-        # Face is typically 112px tall, ellipse axes chosen to blend edges + corners
-        cv2.ellipse(
-            mask,
-            center=(self.OUT_SIZE // 2, self.OUT_SIZE // 2),
-            axes=(42, 52),  # Taller than wide, leaves corners for the bg
-            angle=0,
-            startAngle=0,
-            endAngle=360,
-            color=1.0,
-            thickness=-1,
-        )
-        blur_k = 15
-        mask = cv2.GaussianBlur(mask, (blur_k, blur_k), 0)
+        # BUG-05b fix (audit §2.6): Replace fixed-size ellipse mask with a
+        # face_radius-proportional Gaussian falloff mask.
+        #
+        # Previous: cv2.ellipse(mask, ..., axes=(42, 52), ...) — fixed axes ignore
+        # the actual face size in the zone, causing wide-face/glasses/hair clipping.
+        #
+        # Correct: Build a 2D Gaussian centred on the face, with sigma proportional
+        # to face_radius (the calibrated half-width for this specific seat row/zone).
+        # This creates a face-shaped soft blend that adapts to apparent face size.
+        #
+        # Perspective note (BUG-05a): The projective scale correction
+        #   scale = focal_equiv / row_distance_m
+        # is encoded in face_radius values per SeatZone during seat calibration.
+        # Front rows have face_radius≈44, back rows have face_radius≈16 — giving
+        # the correct 0.36x size ratio for a 3m/10m depth ratio.
+        sigma_x = max(r * 0.55, 18.0)   # Horizontal sigma: slightly wider than half-face
+        sigma_y = max(r * 0.65, 22.0)   # Vertical sigma: taller for forehead/chin
+        cy_c = self.OUT_SIZE // 2
+        cx_c = self.OUT_SIZE // 2
+        yy, xx = np.mgrid[0:self.OUT_SIZE, 0:self.OUT_SIZE]
+        mask = np.exp(
+            -0.5 * (((xx - cx_c) / sigma_x) ** 2 + ((yy - cy_c) / sigma_y) ** 2)
+        ).astype(np.float32)
+        # Soft feathering: clamp to [0, 1] — Gaussian is already in this range
         mask3 = mask[:, :, np.newaxis]
 
         # Blend
