@@ -171,22 +171,22 @@ def test_neural_adapter_torch_training():
     emb_std = np.random.randn(512).astype(np.float32)
     emb_std /= np.linalg.norm(emb_std)
 
-    # Add a pseudo label
-    res = adapter.queue_pseudo_label(
-        face_embedding=emb_std + 0.05 * np.random.randn(512).astype(np.float32),
-        student_id="S001",
-        enrolled_template=emb_std,
-    )
-    assert res["action"] == "queued"
+    # Run 10 training loops to trigger a checkpoint save (since it saves every 10 updates)
+    for i in range(10):
+        # Student S001
+        res = adapter.queue_pseudo_label(
+            face_embedding=emb_std + 0.05 * np.random.randn(512).astype(np.float32),
+            student_id="S001",
+            enrolled_template=emb_std,
+        )
+        # Student S002 to trigger training
+        res = adapter.queue_pseudo_label(
+            face_embedding=emb_std + 0.05 * np.random.randn(512).astype(np.float32),
+            student_id="S002",
+            enrolled_template=emb_std,
+        )
+        assert res["training"] == "completed"
 
-    # Add another one to trigger training
-    res = adapter.queue_pseudo_label(
-        face_embedding=emb_std + 0.05 * np.random.randn(512).astype(np.float32),
-        student_id="S002",
-        enrolled_template=emb_std,
-    )
-
-    assert res["training"] == "completed"
     assert adapter.is_trained
 
     # Verify save & load checkpoint
