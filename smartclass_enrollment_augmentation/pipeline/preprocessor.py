@@ -324,6 +324,17 @@ class FacePreprocessor:
         # that maps the face to the standard ArcFace template
         aligned_face = norm_crop(img, kps)  # shape: (112, 112, 3), dtype: uint8
 
+        # BUG-07 fix (audit): Degenerate alignment guard.
+        # If the 5 landmarks are geometrically invalid (extreme pose, corrupted kps),
+        # norm_crop() can return a near-black or near-white 112x112 frame that would
+        # silently propagate through augmentation and produce a bad centroid vector.
+        face_mean = float(aligned_face.mean())
+        if face_mean < 5.0 or face_mean > 250.0:
+            raise ValueError(
+                f"Alignment produced a degenerate 112x112 crop (mean pixel={face_mean:.1f}). "
+                "This usually indicates extreme pose or corrupted landmarks."
+            )
+
         return PreprocessResult(
             aligned_face=aligned_face,
             bbox=bbox,
@@ -400,8 +411,11 @@ class FacePreprocessor:
             return
 
         crop = cv2.resize(crop, (80, 80))
-        # MiniFASNet typical normalization
-        crop = crop.astype(np.float32)
+        # MiniFASNet normalization: model expects [0, 1] float input, NOT [0, 255]
+        # Passing raw uint8 values causes logits to be dominated by large magnitudes,
+        # biasing all predictions toward the high-intensity class (typically "Real").
+        # Fix (BUG-01 from audit): divide by 255 before NCHW transposition.
+        crop = crop.astype(np.float32) / 255.0  # → [0.0, 1.0]
         # NCHW
         crop = np.transpose(crop, (2, 0, 1))
         crop = np.expand_dims(crop, 0)
