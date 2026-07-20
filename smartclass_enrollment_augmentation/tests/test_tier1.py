@@ -31,9 +31,17 @@ class TestTier1AugmentorBasics:
     def test_augment_returns_10_variants(
         self, augmentor: Tier1Augmentor, sample_face: np.ndarray
     ) -> None:
-        """Augment should return exactly 10 named variants."""
+        """Augment should return exactly 17 named variants.
+
+        Originally 11 variants (audit found 3 bugs in original 10 + motion_blur fix).
+        Added 6 more in Phase 1 of audit fixes:
+          random_erasing, color_jitter, cutout, downscale_upscale,
+          codec_cascade, histogram_stretch.
+        Total: 11 + 6 = 17.
+        """
         variants = augmentor.augment(sample_face)
-        assert len(variants) == 11
+        assert len(variants) == 17
+
 
     def test_all_variants_named(
         self, augmentor: Tier1Augmentor, sample_face: np.ndarray
