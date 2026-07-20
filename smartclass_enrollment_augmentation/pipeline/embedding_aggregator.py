@@ -220,8 +220,21 @@ class EmbeddingAggregator:
             centroid = centroid / centroid_norm
 
             if weights is None:
-                # Default: centroid-sim weighting
-                weights = (emb_matrix @ centroid).clip(min=0)  # Non-negative
+                # BUG-03 fix (audit): "source_sim" weighting replaces the circular "centroid_sim".
+                #
+                # Previous (centroid_sim): weights = (emb_matrix @ centroid).clip(min=0)
+                # Problem: If the source photo is poor quality, all its augmented variants
+                # also have poor embeddings. They cluster around a poor-quality centroid and
+                # receive high weights relative to it — defeating quality filtering entirely.
+                #
+                # Correct (source_sim): anchor to emb_matrix[0], the original aligned face.
+                # Augmentation variants are weighted by how similar they are to the original
+                # face, not to each other. Reference: ArcFace paper Appendix (quality-aware
+                # aggregation), MagFace (CVPR 2021) §3.2 — source confidence anchoring.
+                source_emb = emb_matrix[0]  # Always the original aligned face crop
+                weights = (emb_matrix @ source_emb).clip(min=0)
+                weight_mode = "source_sim"
+
                 weight_sum = weights.sum()
                 if weight_sum < 1e-6:
                     # Fallback: uniform weights
