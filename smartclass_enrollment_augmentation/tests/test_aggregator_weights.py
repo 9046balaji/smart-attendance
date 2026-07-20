@@ -161,7 +161,8 @@ class TestExternalWeights:
             )
         )
         stats = aggregator.get_student_stats()
-        assert stats[0]["weight_mode"] == "centroid_sim"
+        # BUG-03 fix: fallback from invalid external_weights now uses source_sim
+        assert stats[0]["weight_mode"] == "source_sim"
 
     def test_zero_sum_fallback(self, aggregator):
         """All-zero weights should fallback to centroid_sim."""
@@ -174,7 +175,8 @@ class TestExternalWeights:
             )
         )
         stats = aggregator.get_student_stats()
-        assert stats[0]["weight_mode"] == "centroid_sim"
+        # BUG-03 fix: fallback from zero-sum external_weights now uses source_sim
+        assert stats[0]["weight_mode"] == "source_sim"
 
     def test_negative_weights_fallback(self, aggregator):
         """Negative weights should fallback to centroid_sim."""
@@ -187,7 +189,8 @@ class TestExternalWeights:
             )
         )
         stats = aggregator.get_student_stats()
-        assert stats[0]["weight_mode"] == "centroid_sim"
+        # BUG-03 fix: fallback from negative external_weights now uses source_sim
+        assert stats[0]["weight_mode"] == "source_sim"
 
     def test_none_weights_default(self, aggregator):
         """None external_weights should use centroid_sim."""
@@ -199,7 +202,8 @@ class TestExternalWeights:
             )
         )
         stats = aggregator.get_student_stats()
-        assert stats[0]["weight_mode"] == "centroid_sim"
+        # BUG-03 fix: no external_weights → default is now source_sim
+        assert stats[0]["weight_mode"] == "source_sim"
 
 
 class TestWeightDiagnostics:
@@ -232,6 +236,7 @@ class TestWeightDiagnostics:
         stats = aggregator.get_student_stats()
         assert stats[0]["weight_mode"] in (
             "centroid_sim",
+            "source_sim",  # BUG-03 fix: new default anchor mode
             "external",
             "uniform_fallback",
         )
