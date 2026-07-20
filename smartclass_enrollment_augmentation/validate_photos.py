@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """
 validate_photos.py -- Pre-enrollment photo quality validation tool.
 
@@ -235,8 +235,8 @@ def main():
     from pipeline.preprocessor import FacePreprocessor
     from utils.io_helpers import load_student_csv
 
-    config = load_config()
-    detector_path = config["pipeline"]["detector_model_path"]
+    config = load_config("config/eap_config.yaml")
+    detector_path = config["models"]["detector"]
     if not os.path.isabs(detector_path):
         detector_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), detector_path)
 
