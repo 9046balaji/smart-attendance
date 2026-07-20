@@ -530,27 +530,29 @@ class CVLFaceValidator:
     @staticmethod
     @contextmanager
     def _legacy_wrapper_context(support_dir: str | None):
-        """Temporarily set cwd/sys.path so CVLFace wrapper legacy imports resolve."""
-        if not support_dir:
-            yield
-            return
-
-        support_dir = os.path.abspath(support_dir)
-        prev_cwd = os.getcwd()
-        inserted = False
-        try:
+        """Temporarily set cwd/sys.path so CVLFace wrapper legacy imports resolve.
+        Also temporarily strips workspace directory paths from sys.path to prevent namespace conflict with local 'models' folder.
+        """
+        import sys
+        old_path = sys.path.copy()
+        
+        # Strip local folders from sys.path to bypass local 'models' import collision
+        cwd_abs = os.path.abspath(os.getcwd())
+        sys.path = [p for p in sys.path if p not in ("", ".", cwd_abs)]
+        
+        if support_dir:
+            support_dir = os.path.abspath(support_dir)
             if support_dir not in sys.path:
                 sys.path.insert(0, support_dir)
-                inserted = True
-            os.chdir(support_dir)
+                
+        prev_cwd = os.getcwd()
+        try:
+            if support_dir:
+                os.chdir(support_dir)
             yield
         finally:
             os.chdir(prev_cwd)
-            if inserted:
-                try:
-                    sys.path.remove(support_dir)
-                except ValueError:
-                    pass
+            sys.path = old_path
 
     @staticmethod
     def _resolve_device(device: str) -> str:
