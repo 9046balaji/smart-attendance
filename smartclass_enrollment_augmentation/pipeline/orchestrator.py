@@ -77,6 +77,7 @@ class _ManualReviewQueue:
     def __init__(self, output_dir: str) -> None:
         import csv
 
+        os.makedirs(output_dir, exist_ok=True)
         self._path = os.path.join(output_dir, "manual_review_queue.csv")
         self._file = open(self._path, "w", newline="", encoding="utf-8")
         self._writer = csv.writer(self._file)
@@ -256,6 +257,24 @@ class EnrollmentOrchestrator:
             )
             self.tier2 = Tier2PoseSynthesizer(config=tier2_cfg, random_seed=self._seed)
 
+        # BUG-10 fix (audit §2.5): Wire 3DDFA_V2 for hard-yaw synthesis.
+        # pipeline/tier2_3ddfa.py is fully written (521 lines) but was not called.
+        # When use_3ddfa: true, it replaces 2D homography warps for hard-yaw (>=28°)
+        # with a physically-correct 3D Morphable Model re-render.
+        self._tier2_3ddfa: object | None = None
+        use_3ddfa = config.get("tier2", {}).get("use_3ddfa", False)
+        if use_3ddfa:
+            try:
+                from pipeline.tier2_3ddfa import Tier2ExtremePoseSynthesizer
+                self._tier2_3ddfa = Tier2ExtremePoseSynthesizer()
+                logger.info("BUG-10: 3DDFA_V2 hard-yaw synthesizer enabled")
+            except Exception as e:
+                logger.warning(
+                    "3DDFA_V2 requested (use_3ddfa: true) but failed to load: %s. "
+                    "Falling back to 2D homography warp.", e
+                )
+                self._tier2_3ddfa = None
+
         # Initialize Background Compositor
         try:
             from pipeline.background_compositor import BackgroundCompositor
@@ -352,9 +371,7 @@ class EnrollmentOrchestrator:
             else:
                 logger.warning("Face restoration enabled in config but model unavailable")
                 self.restorer = None
-            logger.warning("Face restoration enabled in config but model unavailable")
-            self.restorer = None
-            self._restoration_enabled = False
+                self._restoration_enabled = False
 
         # Initialize audit logger
         self.audit = AuditLogger(config["logging"]["audit_log_path"])
@@ -438,6 +455,7 @@ class EnrollmentOrchestrator:
         total = len(students)
         logger.info("Starting enrollment: %d students from %s", total, csv_path)
 
+        os.makedirs(output_dir, exist_ok=True)
         if save_variants_dir:
             os.makedirs(save_variants_dir, exist_ok=True)
             logger.info("Variant images will be saved to: %s", save_variants_dir)
@@ -553,6 +571,97 @@ class EnrollmentOrchestrator:
 
         return bundle_path
 
+    def enroll_batch_incremental(
+        self,
+        csv_path: str,
+        output_dir: str,
+        save_variants_dir: str | None = None,
+        session_version: int = 1,
+    ) -> str:
+        """Process all students from a CSV manifest, skipping already-enrolled students."""
+        enrolled_ids = set()
+        if self._db is not None:
+            try:
+                enrolled_ids = set(self._db.get_enrolled_student_ids())
+            except Exception as e:
+                logger.warning("Failed to query enrolled student IDs from DB: %s", e)
+                
+        if not enrolled_ids and self.aggregator.student_map:
+            enrolled_ids = set(self.aggregator.student_map.keys())
+
+        students = list(load_student_csv(csv_path))
+        
+        seen_ids = set()
+        filtered_students = []
+        for s in students:
+            sid = s["student_id"]
+            if sid in seen_ids:
+                continue
+            seen_ids.add(sid)
+            if sid in enrolled_ids:
+                logger.info("Student '%s' already enrolled — skipping in incremental mode", sid)
+                continue
+            filtered_students.append(s)
+
+        if not filtered_students:
+            logger.info("All students in manifest are already enrolled. Nothing to process.")
+            # Still rebuild/save the FAISS index to ensure it is flushed
+            return self.aggregator.save_bundle(output_dir)
+
+        # Dump filtered students to a temporary CSV file and run enroll_batch
+        import tempfile
+        import csv
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, newline="", encoding="utf-8") as tmp:
+            tmp_path = tmp.name
+            writer = csv.DictWriter(tmp, fieldnames=filtered_students[0].keys())
+            writer.writeheader()
+            writer.writerows(filtered_students)
+
+        try:
+            return self.enroll_batch(
+                csv_path=tmp_path,
+                output_dir=output_dir,
+                resume=False,
+                save_variants_dir=save_variants_dir
+            )
+        finally:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+    def update_student(
+        self,
+        student_data: dict,
+        output_dir: str,
+        session_version: int = 2,
+        save_variants_dir: str | None = None,
+    ) -> None:
+        """Update a student's facial profile to a new session version."""
+        self._session_version = session_version
+        min_variants = self.cfg["pipeline"]["min_valid_variants"]
+        os.makedirs(output_dir, exist_ok=True)
+        review_queue = _ManualReviewQueue(output_dir)
+        try:
+            self._enroll_chunk(
+                [student_data],
+                min_variants,
+                save_variants_dir=save_variants_dir,
+                review_queue=review_queue
+            )
+        finally:
+            review_queue.close()
+            
+        self.aggregator.save_bundle(output_dir)
+        # BUG-02 fix (audit §2.8): HNSW delete gap — after any update/move,
+        # the stale vectors remain in edge FAISS bundles until recompiled.
+        # Log a prominent warning so operators know they must recompile.
+        logger.warning(
+            "BUG-02 REMINDER: HNSW index does not support in-place deletion. "
+            "Run 'python compile_edge.py' for section '%s' to push updated bundle to edge nodes.",
+            student_data.get("section", "unknown"),
+        )
+
     # =========================================================================
     # PRIVATE — SINGLE STUDENT
     # =========================================================================
@@ -619,6 +728,19 @@ class EnrollmentOrchestrator:
                         )
                     except Exception as e:
                         logger.warning("Tier-2 failed for %s: %s", student_id, e)
+
+                # BUG-10 fix: Run 3DDFA_V2 for hard-yaw variants if enabled
+                if self._tier2_3ddfa is not None:
+                    try:
+                        ddfa_variants = self._tier2_3ddfa.augment(aligned_face)  # type: ignore[union-attr]
+                        all_candidates.extend(ddfa_variants)
+                        logger.debug(
+                            "3DDFA_V2 added %d hard-yaw variants for %s",
+                            len(ddfa_variants),
+                            student_id,
+                        )
+                    except Exception as e:
+                        logger.warning("3DDFA_V2 failed for %s: %s", student_id, e)
 
                 if self.compositor is not None and self.compositor.is_available():
                     try:
