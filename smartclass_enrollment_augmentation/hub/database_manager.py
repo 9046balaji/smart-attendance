@@ -110,7 +110,17 @@ class DatabaseManager:
 
         # Create all tables if they don't exist (idempotent)
         Base.metadata.create_all(self._engine)
-        logger.info("Hub database ready: %s", url[:40] + ("..." if len(url) > 40 else ""))
+        # SEC-03 fix (audit §5): Only log host and database name, never credentials.
+        # The first 40 chars of a postgresql+psycopg2://user:pass@host/db URL can
+        # include the username and partial password, which must not appear in logs.
+        try:
+            from urllib.parse import urlparse as _urlparse
+            _p = _urlparse(url)
+            _safe_url = f"{_p.hostname}/{_p.path.lstrip('/')}"
+        except Exception:
+            _safe_url = "<url parse error>"
+        logger.info("Hub database ready: %s", _safe_url)
+
 
     def close(self) -> None:
         """Dispose SQLAlchemy engine and release pooled connections."""
@@ -184,6 +194,41 @@ class DatabaseManager:
                 # Detach from session before returning so caller can use it freely
                 session.expunge(student)
                 return student
+
+    def enroll_student(
+        self,
+        student_id: str,
+        name: str,
+        roll_number: str,
+        metadata: dict,
+        embedding: object,
+        session_version: int = 1,
+    ) -> None:
+        """Helper to enroll a student by upserting hierarchy and adding centroid embedding."""
+        year = int(metadata.get("year", datetime.now().year))
+        branch = metadata.get("branch", "UNKNOWN")
+        section = metadata.get("section", "A")
+        dob = metadata.get("dob")
+        
+        student_data = {
+            "student_id": student_id,
+            "name": name,
+            "roll_number": roll_number,
+            "dob": dob
+        }
+        
+        # 1) Upsert the student and node hierarchy
+        self.upsert_student_hierarchy(year, branch, section, student_data)
+        
+        # 2) Save the centroid embedding in the database
+        self.add_face_embeddings(
+            student_id=student_id,
+            embeddings=[embedding],
+            quality_score=1.0,
+            variant_count=1,
+            model_version="adaface_ir_18",
+            session_version=session_version
+        )
 
     # ──────────────────────────────────────────────────────────────────────────
     # FACE EMBEDDINGS
