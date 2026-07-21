@@ -175,6 +175,11 @@ Examples:
         help="Use GPU for ONNX inference (CUDA required)",
     )
     parser.add_argument(
+        "--profile",
+        action="store_true",
+        help="Print detailed latency and telemetry profiling summary table upon completion",
+    )
+    parser.add_argument(
         "--seed",
         type=int,
         default=None,
@@ -948,6 +953,9 @@ Examples:
             print(
                 f"[EAP] Variant images saved  : {os.path.abspath(args.save_variants)}"
             )
+
+        if args.profile and hasattr(orchestrator, "profiler"):
+            print("\n" + orchestrator.profiler.format_markdown_table())
 
         # ── Post-enrollment edge compilation ──────────────────────────────────
         if args.compile_edge:
