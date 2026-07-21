@@ -218,6 +218,7 @@ class AuditLogger:
         total_variants_accepted: int,
         total_variants_rejected: int,
         duration_seconds: float,
+        telemetry: dict | None = None,
     ) -> None:
         """Log aggregate batch statistics at pipeline completion.
 
@@ -229,20 +230,26 @@ class AuditLogger:
             total_variants_accepted: Total accepted augmented variants.
             total_variants_rejected: Total rejected variants.
             duration_seconds: Wall-clock time for the batch.
+            telemetry: Optional profiling telemetry metrics dictionary.
         """
-        self._write_entry(
-            {
-                "event": "batch_summary",
-                "total_students": total_students,
-                "enrolled": enrolled,
-                "failed": failed,
-                "low_variant_alerts": low_variant,
-                "total_variants_accepted": total_variants_accepted,
-                "total_variants_rejected": total_variants_rejected,
-                "duration_seconds": round(duration_seconds, 2),
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-            }
-        )
+        entry = {
+            "event": "batch_summary",
+            "total_students": total_students,
+            "enrolled": enrolled,
+            "failed": failed,
+            "low_variant_alerts": low_variant,
+            "total_variants_accepted": total_variants_accepted,
+            "total_variants_rejected": total_variants_rejected,
+            "duration_seconds": round(duration_seconds, 2),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+        if telemetry:
+            entry["telemetry_throughput"] = telemetry.get("throughput_students_per_sec", 0.0)
+            if "stages" in telemetry:
+                entry["stage_latencies_mean_ms"] = {
+                    k: v.get("mean_ms", 0.0) for k, v in telemetry["stages"].items()
+                }
+        self._write_entry(entry)
 
     def log_student_moved(
         self,
