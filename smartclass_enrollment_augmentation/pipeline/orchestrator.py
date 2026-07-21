@@ -33,6 +33,7 @@ from pipeline.embedding_aggregator import EmbeddingAggregator
 from pipeline.identity_validator import IdentityValidator
 from pipeline.preprocessor import FacePreprocessor, SpoofReviewRequiredError
 from pipeline.restoration import FaceRestorer, RestoreFormerPlusPlusRestorer
+from pipeline.pipeline_profiler import PipelineProfiler
 from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
 from pipeline.tier2_pose import Tier2Config, Tier2PoseSynthesizer
 from tqdm import tqdm
@@ -373,8 +374,9 @@ class EnrollmentOrchestrator:
                 self.restorer = None
                 self._restoration_enabled = False
 
-        # Initialize audit logger
+        # Initialize audit logger and profiler
         self.audit = AuditLogger(config["logging"]["audit_log_path"])
+        self.profiler = PipelineProfiler(enabled=pipeline_cfg.get("enable_profiling", True))
 
         # Pipeline statistics
         self.stats: dict = {
@@ -436,6 +438,7 @@ class EnrollmentOrchestrator:
             FileNotFoundError: If csv_path does not exist.
         """
         start_time = time.time()
+        self.profiler.start_batch()
 
         # Load all students into memory for indexing and checkpoint support
         students = list(load_student_csv(csv_path))
@@ -523,6 +526,11 @@ class EnrollmentOrchestrator:
         duration = time.time() - start_time
         self.stats["duration_seconds"] = duration
 
+        self.profiler.end_batch(self.stats["total"])
+        telemetry_path = os.path.join(output_dir, "telemetry_profile.json")
+        self.profiler.export_json(telemetry_path)
+        self.stats["telemetry"] = self.profiler.get_summary_report()
+
         # Close and report manual review queue
         review_queue.close()
         if review_queue.count > 0:
@@ -555,6 +563,7 @@ class EnrollmentOrchestrator:
             total_variants_accepted=self.stats["total_variants_accepted"],
             total_variants_rejected=self.stats["total_variants_rejected"],
             duration_seconds=duration,
+            telemetry=self.stats.get("telemetry"),
         )
 
         # Clear checkpoint on success
@@ -686,9 +695,10 @@ class EnrollmentOrchestrator:
                 self.audit.log_enrollment_start(student_id, image_hash)
 
                 img = safe_imread(photo_path)
-                result = self.preprocessor.preprocess(img)
-                aligned_face = result.aligned_face
-                quality_flagged = result.quality.status == "FLAG"
+                with self.profiler.time_stage("preprocess_quality"):
+                    result = self.preprocessor.preprocess(img)
+                    aligned_face = result.aligned_face
+                    quality_flagged = result.quality.status == "FLAG"
 
                 if result.quality.status == "PASS":
                     self.stats["source_quality_pass"] += 1
@@ -719,21 +729,24 @@ class EnrollmentOrchestrator:
 
                 source_tag = "source_restored" if restoration_applied else "source_raw"
                 all_candidates = [(source_tag, aligned_face)]
-                all_candidates.extend(self.tier1.augment(aligned_face))
+                with self.profiler.time_stage("tier1_augment"):
+                    all_candidates.extend(self.tier1.augment(aligned_face))
 
                 if self.tier2 is not None:
                     try:
-                        all_candidates.extend(
-                            self.tier2.augment(aligned_face, quality_flagged=quality_flagged)
-                        )
+                        with self.profiler.time_stage("tier2_augment"):
+                            all_candidates.extend(
+                                self.tier2.augment(aligned_face, quality_flagged=quality_flagged)
+                            )
                     except Exception as e:
                         logger.warning("Tier-2 failed for %s: %s", student_id, e)
 
                 # BUG-10 fix: Run 3DDFA_V2 for hard-yaw variants if enabled
                 if self._tier2_3ddfa is not None:
                     try:
-                        ddfa_variants = self._tier2_3ddfa.augment(aligned_face)  # type: ignore[union-attr]
-                        all_candidates.extend(ddfa_variants)
+                        with self.profiler.time_stage("3ddfa_v2_augment"):
+                            ddfa_variants = self._tier2_3ddfa.augment(aligned_face)  # type: ignore[union-attr]
+                            all_candidates.extend(ddfa_variants)
                         logger.debug(
                             "3DDFA_V2 added %d hard-yaw variants for %s",
                             len(ddfa_variants),
@@ -744,8 +757,9 @@ class EnrollmentOrchestrator:
 
                 if self.compositor is not None and self.compositor.is_available():
                     try:
-                        bg_variants = self.compositor.augment(aligned_face)
-                        all_candidates.extend(bg_variants)
+                        with self.profiler.time_stage("compositor_augment"):
+                            bg_variants = self.compositor.augment(aligned_face)
+                            all_candidates.extend(bg_variants)
                     except Exception as e:
                         logger.warning("Compositor failed for %s: %s", student_id, e)
 
@@ -788,10 +802,11 @@ class EnrollmentOrchestrator:
                 flat_faces.append(img)
 
         # 1 massive GPU forward pass
-        primary_embs = self.validator.get_embeddings_batch(flat_faces)
-        secondary_embs = None
-        if self.cvlface_validator.is_available():
-            secondary_embs = self.cvlface_validator.get_embeddings_batch(flat_faces)
+        with self.profiler.time_stage("gpu_batch_validate"):
+            primary_embs = self.validator.get_embeddings_batch(flat_faces)
+            secondary_embs = None
+            if self.cvlface_validator.is_available():
+                secondary_embs = self.cvlface_validator.get_embeddings_batch(flat_faces)
 
         offset = 0
         for sdata in valid_students:
@@ -857,18 +872,19 @@ class EnrollmentOrchestrator:
 
             # Stage 5 & 6: Aggregate & FAISS
             try:
-                final_centroid = self.aggregator.add_student(
-                    student_id=student_id,
-                    name=student.get("name", ""),
-                    roll_number=student.get("roll_number", ""),
-                    branch=student.get("branch", ""),
-                    year=int(student.get("year", 0) or 0),
-                    section=student.get("section", ""),
-                    dob=student.get("dob", ""),
-                    augmentation_used=True,
-                    embeddings=accepted_embs,
-                    source_quality_score=1.0,
-                )
+                with self.profiler.time_stage("subcenter_aggregate"):
+                    final_centroid = self.aggregator.add_student(
+                        student_id=student_id,
+                        name=student.get("name", ""),
+                        roll_number=student.get("roll_number", ""),
+                        branch=student.get("branch", ""),
+                        year=int(student.get("year", 0) or 0),
+                        section=student.get("section", ""),
+                        dob=student.get("dob", ""),
+                        augmentation_used=True,
+                        embeddings=accepted_embs,
+                        source_quality_score=1.0,
+                    )
 
                 # Stage 7: DB Write
                 if self._db is not None:
@@ -878,14 +894,15 @@ class EnrollmentOrchestrator:
                         "section": student.get("section", ""),
                         "dob": student.get("dob", ""),
                     }
-                    self._db.enroll_student(
-                        student_id=student_id,
-                        name=student.get("name", ""),
-                        roll_number=student.get("roll_number", ""),
-                        metadata=db_metadata,
-                        embedding=final_centroid,
-                        session_version=self._session_version,
-                    )
+                    with self.profiler.time_stage("hub_db_write"):
+                        self._db.enroll_student(
+                            student_id=student_id,
+                            name=student.get("name", ""),
+                            roll_number=student.get("roll_number", ""),
+                            metadata=db_metadata,
+                            embedding=final_centroid,
+                            session_version=self._session_version,
+                        )
 
                 self.stats["enrolled"] += 1
 
