@@ -106,6 +106,9 @@ export interface Session {
   year: number
   faculty_id?: string
   faculty_name?: string
+  substitute_faculty_id?: string | null
+  substitute_faculty_name?: string | null
+  substitute_reason?: string | null
   session_type: 'L' | 'T' | 'P'
   start_time: string
   end_time?: string | null
@@ -311,8 +314,13 @@ export interface CondonationRequest {
   reviewed_by?: string
   reviewed_at?: string
   review_note?: string
-  status?: 'pending' | 'approved' | 'rejected'
+  status?: 'pending' | 'approved' | 'rejected' | 'hod_approved' | 'vc_approved' | 'vc_rejected'
   approval_history?: ApprovalHistoryItem[]
+  condonation_ground?: CondonationGround | string
+  vc_decision?: 'approved' | 'rejected' | null
+  vc_remarks?: string | null
+  vc_decided_by?: string | null
+  vc_decided_at?: string | null
 }
 
 export interface Holiday {
@@ -405,3 +413,70 @@ export const ATTENDANCE_THRESHOLDS = Object.freeze({
   conditional: 65,
   warning: 85,
 })
+
+// ── Condonation ──────────────────────────────────────────────────────────────
+
+/** The 4 VFSTR R22-valid grounds for attendance condonation. */
+export type CondonationGround =
+  | 'ill-health'
+  | 'social-obligation'
+  | 'sports-cultural'
+  | 'placement'
+
+export const CONDONATION_GROUND_LABELS: Record<CondonationGround, string> = {
+  'ill-health': 'Ill-Health / Medical',
+  'social-obligation': 'Social Obligation',
+  'sports-cultural': 'Sports / Cultural Event',
+  'placement': 'Placement Activity',
+}
+
+export const CONDONATION_GROUND_ICONS: Record<CondonationGround, string> = {
+  'ill-health': '🏥',
+  'social-obligation': '🎓',
+  'sports-cultural': '🏆',
+  'placement': '💼',
+}
+
+export const CONDONATION_GROUND_DOC_LABELS: Record<CondonationGround, string> = {
+  'ill-health': 'Medical certificate required',
+  'social-obligation': 'Marriage / bereavement certificate required',
+  'sports-cultural': 'Institutional participation certificate required',
+  'placement': 'Placement cell authorisation letter required',
+}
+
+export interface VCDecision {
+  id: number
+  decision: 'approved' | 'rejected'
+  remarks: string
+}
+
+// ── Backup & System ───────────────────────────────────────────────────────────
+
+export interface BackupHistoryItem {
+  id: string
+  created_at: string
+  filename: string
+  size_bytes: number
+  status: 'success' | 'failed'
+  triggered_by: 'manual' | 'scheduled'
+  row_counts?: Record<string, number>
+}
+
+export interface ScheduledBackupStatus {
+  enabled: boolean
+  cron_expression?: string
+  next_run_at?: string
+  last_run_at?: string
+  last_run_status?: 'success' | 'failed'
+}
+
+// ── FAISS ─────────────────────────────────────────────────────────────────────
+
+export interface FaissLockStatus {
+  is_locked: boolean
+  locked_by?: string
+  locked_at?: string
+  operation?: string
+  active_scanner_sessions: number
+  estimated_safe_window?: string
+}
