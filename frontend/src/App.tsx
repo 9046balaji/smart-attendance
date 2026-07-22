@@ -47,6 +47,21 @@ const Unauthorized = lazy(() => import('@/pages/admin').then(m => ({ default: m.
 // ─── student portal (student role only) ──────────────────────────
 const StudentPortal = lazy(() => import('@/pages/student').then(m => ({ default: m.StudentPortal })));
 
+// ─── P2 / P3 Pages ────────────────────────────────────────────────
+const MarkAppeal = lazy(() => import('@/pages/staff/MarkAppeal'));
+const TimetableAuthor = lazy(() => import('@/pages/admin/TimetableAuthor'));
+const FacultyWorkload = lazy(() => import('@/pages/admin/FacultyWorkload'));
+const PlacementSync = lazy(() => import('@/pages/admin/PlacementSync'));
+const HostelSync = lazy(() => import('@/pages/admin/HostelSync'));
+const ArchivalConsole = lazy(() => import('@/pages/admin/ArchivalConsole'));
+const CurriculumRegistry = lazy(() => import('@/pages/admin/CurriculumRegistry'));
+const SabbaticalRegistry = lazy(() => import('@/pages/admin/SabbaticalRegistry'));
+const ExamConsole = lazy(() => import('@/pages/admin/ExamConsole'));
+const GrievanceDesk = lazy(() => import('@/pages/admin/GrievanceDesk'));
+const ParentPortal = lazy(() => import('@/pages/student/ParentPortal'));
+const LibraryGating = lazy(() => import('@/pages/admin/LibraryGating'));
+const CampusConfig = lazy(() => import('@/pages/admin/CampusConfig'));
+
 // Loading fallback for Suspense
 const LoadingFallback = () => (
   <div className="bg-[#0a0f1e] min-h-screen flex items-center justify-center">
@@ -205,6 +220,9 @@ function App() {
                   <StudentPortal />
                 </PrivateRoute>
               } />
+
+              {/* ── Parent Portal (special layout — no sidebar) ── */}
+              <Route path="/parent/portal" element={<ParentPortal />} />
               
               {/* ── Main App (with AppLayout sidebar shell) ── */}
               <Route element={<PrivateRoute><AppLayout /></PrivateRoute>}>
@@ -230,6 +248,11 @@ function App() {
                 <Route path="/sessions" element={
                   <PrivateRoute pageId="sessions">
                     <Sessions />
+                  </PrivateRoute>
+                } />
+                <Route path="/mark-appeal" element={
+                  <PrivateRoute pageId="mark-appeal">
+                    <MarkAppeal />
                   </PrivateRoute>
                 } />
                 <Route path="/override" element={
@@ -287,6 +310,61 @@ function App() {
                 <Route path="/agents" element={
                   <PrivateRoute pageId="agents">
                     <AgentOps />
+                  </PrivateRoute>
+                } />
+                <Route path="/timetable-author" element={
+                  <PrivateRoute pageId="timetable-author">
+                    <TimetableAuthor />
+                  </PrivateRoute>
+                } />
+                <Route path="/faculty-workload" element={
+                  <PrivateRoute pageId="faculty-workload">
+                    <FacultyWorkload />
+                  </PrivateRoute>
+                } />
+                <Route path="/placement-sync" element={
+                  <PrivateRoute pageId="placement-sync">
+                    <PlacementSync />
+                  </PrivateRoute>
+                } />
+                <Route path="/hostel-sync" element={
+                  <PrivateRoute pageId="hostel-sync">
+                    <HostelSync />
+                  </PrivateRoute>
+                } />
+                <Route path="/archival" element={
+                  <PrivateRoute pageId="archival">
+                    <ArchivalConsole />
+                  </PrivateRoute>
+                } />
+                <Route path="/curriculum" element={
+                  <PrivateRoute pageId="curriculum">
+                    <CurriculumRegistry />
+                  </PrivateRoute>
+                } />
+                <Route path="/sabbatical" element={
+                  <PrivateRoute pageId="sabbatical">
+                    <SabbaticalRegistry />
+                  </PrivateRoute>
+                } />
+                <Route path="/exam-console" element={
+                  <PrivateRoute pageId="exam-console">
+                    <ExamConsole />
+                  </PrivateRoute>
+                } />
+                <Route path="/grievances" element={
+                  <PrivateRoute pageId="grievances">
+                    <GrievanceDesk />
+                  </PrivateRoute>
+                } />
+                <Route path="/library-gating" element={
+                  <PrivateRoute pageId="library-gating">
+                    <LibraryGating />
+                  </PrivateRoute>
+                } />
+                <Route path="/campus-config" element={
+                  <PrivateRoute pageId="campus-config">
+                    <CampusConfig />
                   </PrivateRoute>
                 } />
                 
