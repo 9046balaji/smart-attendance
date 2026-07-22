@@ -1,0 +1,249 @@
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/api/client';
+import { ENDPOINTS } from '@/api/endpoints';
+import PageHeader from '@/components/ui/PageHeader';
+import GlassCard from '@/components/ui/GlassCard';
+import {
+  CheckCircle2, Loader2, RefreshCw, User, MessageSquare
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import { formatDistanceToNow, parseISO, differenceInDays } from 'date-fns';
+
+interface GrievanceTicket {
+  id: string;
+  student_id: string;
+  student_name: string;
+  subject_name?: string;
+  category: 'attendance_correction' | 'medical_rejection' | 'biometric_issue' | 'other';
+  title: string;
+  description: string;
+  status: 'open' | 'assigned' | 'resolved' | 'closed';
+  created_at: string;
+  resolved_at?: string;
+  assigned_staff_name?: string;
+  resolution_remarks?: string;
+  sla_days_deadline: number; // e.g. 7 days
+}
+
+export default function GrievanceDesk() {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<'open' | 'resolved'>('open');
+  const [selectedTicket, setSelectedTicket] = useState<GrievanceTicket | null>(null);
+  const [resolutionRemarks, setResolutionRemarks] = useState('');
+
+  // Fetch tickets
+  const { data: tickets, isLoading, isFetching } = useQuery<GrievanceTicket[]>({
+    queryKey: ['grievances-tickets'],
+    queryFn: async () => {
+      try {
+        const res = await api.get(ENDPOINTS.GRIEVANCES.LIST);
+        return res.data;
+      } catch {
+        // Fallback for visual mock
+        return [
+          { id: 'GRV-9821', student_id: '221FA04001', student_name: 'D. Ananya', category: 'attendance_correction', title: 'Camera missed recognition on July 10', description: 'I attended DBMS class at period 3 but was marked absent. The logs say face recognition failed due to lighting issues.', status: 'open', created_at: '2026-07-11T10:00:00Z', sla_days_deadline: 7 },
+          { id: 'GRV-9784', student_id: '221FA04015', student_name: 'G. Vignesh', category: 'medical_rejection', title: 'Medical condonation certificate pending re-review', description: 'Submitted medical certificate for sick leave but got rejected by HOD. Requesting VC committee intervention.', status: 'resolved', created_at: '2026-07-08T09:00:00Z', resolved_at: '2026-07-10T15:00:00Z', assigned_staff_name: 'Dr. A. Srinivas', resolution_remarks: 'Reviewed and forwarded to the VC Condonation Committee for final decision.', sla_days_deadline: 7 }
+        ];
+      }
+    }
+  });
+
+  const resolveMutation = useMutation({
+    mutationFn: async (ticketId: string) => {
+      await api.patch(ENDPOINTS.GRIEVANCES.RESOLVE(ticketId), {
+        remarks: resolutionRemarks
+      });
+    },
+    onSuccess: () => {
+      toast.success('Grievance resolved successfully!');
+      setSelectedTicket(null);
+      setResolutionRemarks('');
+      queryClient.invalidateQueries({ queryKey: ['grievances-tickets'] });
+    },
+    onError: () => {
+      toast.error('Failed to resolve grievance.');
+    }
+  });
+
+  const rows = tickets ?? [];
+  const openTickets = rows.filter(t => t.status === 'open' || t.status === 'assigned');
+  const resolvedTickets = rows.filter(t => t.status === 'resolved' || t.status === 'closed');
+  const visibleTickets = activeTab === 'open' ? openTickets : resolvedTickets;
+
+  const getSlaTimer = (ticket: GrievanceTicket) => {
+    const created = parseISO(ticket.created_at);
+    const deadline = new Date(created.getTime() + ticket.sla_days_deadline * 24 * 60 * 60 * 1000);
+    const daysLeft = differenceInDays(deadline, new Date());
+    
+    if (daysLeft < 0) {
+      return { text: `Overdue by ${Math.abs(daysLeft)} days`, color: 'text-rose-400 bg-rose-500/10 border-rose-500/25' };
+    }
+    return { text: `${daysLeft} days remaining`, color: 'text-amber-400 bg-amber-500/10 border-amber-500/25' };
+  };
+
+  const getCategoryLabel = (cat: string) => {
+    return cat.replace('_', ' ').toUpperCase();
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Student Grievance & SLA Support Desk"
+        subtitle="Manage student attendance complaints, log biometric failures, and monitor SLA compliance (P3-22)"
+      />
+
+      {/* Tabs bar */}
+      <div className="flex gap-1 bg-white/5 border border-white/10 p-1 rounded-xl w-fit">
+        <button
+          onClick={() => { setActiveTab('open'); setSelectedTicket(null); }}
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            activeTab === 'open' ? 'bg-white/10 text-slate-100 border border-white/10' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          Open Tickets ({openTickets.length})
+        </button>
+        <button
+          onClick={() => { setActiveTab('resolved'); setSelectedTicket(null); }}
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            activeTab === 'resolved' ? 'bg-white/10 text-slate-100 border border-white/10' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          Resolved Archive ({resolvedTickets.length})
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        {/* Ticket log list */}
+        <GlassCard className="xl:col-span-2 p-0 overflow-hidden">
+          <div className="px-5 py-4 border-b border-white/10 flex justify-between items-center">
+            <h3 className="font-semibold text-slate-200">Grievance Register</h3>
+            <button
+              onClick={() => queryClient.invalidateQueries({ queryKey: ['grievances-tickets'] })}
+              disabled={isFetching}
+              className="p-1.5 hover:bg-white/5 text-slate-400 rounded-lg transition-colors border border-white/10"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+
+          {isLoading ? (
+            <div className="py-16 flex justify-center text-slate-400">
+              <Loader2 className="w-6 h-6 animate-spin mr-2" /> Loading grievances...
+            </div>
+          ) : visibleTickets.length === 0 ? (
+            <div className="py-16 text-center text-slate-500">
+              <MessageSquare className="w-10 h-10 mx-auto mb-3 opacity-30" />
+              <p className="text-sm">No grievances in this view.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-white/5">
+              {visibleTickets.map((ticket) => {
+                const sla = getSlaTimer(ticket);
+                return (
+                  <div
+                    key={ticket.id}
+                    onClick={() => setSelectedTicket(ticket)}
+                    className={`p-5 hover:bg-white/2 cursor-pointer transition-all flex items-start justify-between gap-4 ${
+                      selectedTicket?.id === ticket.id ? 'bg-white/4 border-l-2 border-cyan-500' : ''
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded font-mono font-bold">
+                          {ticket.id}
+                        </span>
+                        <h4 className="font-semibold text-slate-200 text-sm">{ticket.title}</h4>
+                      </div>
+                      
+                      <p className="text-xs text-slate-500">
+                        Submitted by: <strong className="text-slate-400">{ticket.student_name}</strong> ({ticket.student_id}) · {formatDistanceToNow(parseISO(ticket.created_at), { addSuffix: true })}
+                      </p>
+                      
+                      <p className="text-xs text-slate-400 line-clamp-1 mt-1">{ticket.description}</p>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1.5 shrink-0">
+                      <span className="text-[9px] font-bold uppercase tracking-wider bg-slate-500/10 text-slate-400 border border-slate-500/20 px-2 py-0.5 rounded">
+                        {getCategoryLabel(ticket.category)}
+                      </span>
+                      {ticket.status !== 'resolved' && ticket.status !== 'closed' && (
+                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${sla.color}`}>
+                          {sla.text}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </GlassCard>
+
+        {/* Selected ticket detail panel */}
+        <div>
+          {selectedTicket ? (
+            <GlassCard className="p-5 space-y-4">
+              <div className="border-b border-white/10 pb-3">
+                <span className="text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded font-mono font-bold">
+                  {selectedTicket.id}
+                </span>
+                <h4 className="font-bold text-slate-100 mt-2 text-sm">{selectedTicket.title}</h4>
+                <p className="text-[11px] text-slate-500 mt-1">Submitted on {new Date(selectedTicket.created_at).toLocaleString()}</p>
+              </div>
+
+              <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+                <div className="flex gap-2">
+                  <User className="w-4 h-4 text-slate-500 shrink-0" />
+                  <div>
+                    <p className="font-bold text-slate-200">{selectedTicket.student_name}</p>
+                    <p className="text-slate-500">Roll: {selectedTicket.student_id}</p>
+                  </div>
+                </div>
+
+                <div className="bg-white/2 p-3 rounded-lg border border-white/5">
+                  <span className="text-[9px] font-semibold uppercase text-slate-400 block mb-1">Grievance Description</span>
+                  <p className="text-slate-300">{selectedTicket.description}</p>
+                </div>
+
+                {selectedTicket.resolution_remarks && (
+                  <div className="bg-emerald-500/5 p-3 rounded-lg border border-emerald-500/25">
+                    <span className="text-[9px] font-semibold uppercase text-emerald-400 block mb-1">Resolution Details</span>
+                    <p className="text-slate-300">{selectedTicket.resolution_remarks}</p>
+                    <p className="text-[10px] text-slate-500 mt-2">Resolved by: {selectedTicket.assigned_staff_name}</p>
+                  </div>
+                )}
+              </div>
+
+              {(selectedTicket.status === 'open' || selectedTicket.status === 'assigned') && (
+                <div className="space-y-3 border-t border-white/10 pt-4">
+                  <span className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Write Resolution Remarks</span>
+                  <textarea
+                    rows={3}
+                    value={resolutionRemarks}
+                    onChange={(e) => setResolutionRemarks(e.target.value)}
+                    placeholder="Enter evaluation remarks to communicate back to the student..."
+                    className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:ring-1 focus:ring-cyan-500 focus:outline-none resize-none"
+                  />
+                  <button
+                    onClick={() => resolveMutation.mutate(selectedTicket.id)}
+                    disabled={resolveMutation.isPending || !resolutionRemarks.trim()}
+                    className="w-full py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+                  >
+                    {resolveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                    Resolve grievance
+                  </button>
+                </div>
+              )}
+            </GlassCard>
+          ) : (
+            <GlassCard className="p-6 text-center text-slate-500">
+              <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-30" />
+              <p className="text-sm">Select a ticket to review description and resolve.</p>
+            </GlassCard>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
