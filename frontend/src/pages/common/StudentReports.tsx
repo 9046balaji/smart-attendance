@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 
-type ReportType = 'enrollment' | 'branch' | 'year' | 'section' | 'summary' | 'attendance';
+type ReportType = 'enrollment' | 'branch' | 'year' | 'section' | 'summary' | 'attendance' | 'naac';
 
 interface ReportConfig {
   id: ReportType;
@@ -66,6 +66,13 @@ const REPORT_TYPES: ReportConfig[] = [
     icon: <AlertTriangle className="w-6 h-6" />,
     color: 'red',
   },
+  {
+    id: 'naac',
+    title: 'NAAC/NBA Accreditation Report',
+    description: 'Accreditation compliance audit ledger & metrics (P2-12)',
+    icon: <Award className="w-6 h-6" />,
+    color: 'emerald',
+  },
 ];
 
 const colorClasses: Record<string, { bg: string; text: string; border: string; light: string }> = {
@@ -75,6 +82,7 @@ const colorClasses: Record<string, { bg: string; text: string; border: string; l
   orange: { bg: 'bg-orange-500', text: 'text-orange-600', border: 'border-orange-200', light: 'bg-orange-50' },
   cyan: { bg: 'bg-cyan-500', text: 'text-cyan-600', border: 'border-cyan-200', light: 'bg-cyan-50' },
   red: { bg: 'bg-red-500', text: 'text-red-600', border: 'border-red-200', light: 'bg-red-50' },
+  emerald: { bg: 'bg-emerald-500', text: 'text-emerald-600', border: 'border-emerald-200', light: 'bg-emerald-50' },
 };
 
 export default function StudentReports() {
@@ -93,7 +101,7 @@ export default function StudentReports() {
   const students = useMemo(() => studentsData?.items ?? [], [studentsData]);
 
   const { data: attendanceData, isLoading: attendanceLoading } = useAttendanceSummary(
-    selectedReport === 'attendance'
+    selectedReport === 'attendance' || selectedReport === 'naac'
       ? {
           department: filters.department || undefined,
           year: filters.year || undefined,
@@ -158,7 +166,60 @@ export default function StudentReports() {
     let headers: string[] = [];
     let rows: string[][] = [];
 
-    if (selectedReport === 'attendance') {
+    if (selectedReport === 'naac') {
+      headers = ['Branch/Department', 'Total Enrolled Students', 'Biometric Verified Count', 'Biometric Enrolled %', 'Average Attendance %', 'Accreditation Passable % (>=75%)', 'Barred % (<65%)'];
+      
+      const branchSummary: Record<string, { total: number; enrolled: number; totalAttendanceSum: number; attendanceCount: number; eligible: number; barred: number }> = {};
+      
+      students.forEach(s => {
+        if (!branchSummary[s.department]) {
+          branchSummary[s.department] = { total: 0, enrolled: 0, totalAttendanceSum: 0, attendanceCount: 0, eligible: 0, barred: 0 };
+        }
+        branchSummary[s.department].total += 1;
+        if (s.face_enrolled) {
+          branchSummary[s.department].enrolled += 1;
+        }
+      });
+      
+      if (attendanceData && attendanceData.length > 0) {
+        attendanceData.forEach(row => {
+          const stud = students.find(s => s.student_id === row.student_id);
+          const dept = stud ? stud.department : 'Unknown';
+          
+          if (!branchSummary[dept]) {
+            branchSummary[dept] = { total: 0, enrolled: 0, totalAttendanceSum: 0, attendanceCount: 0, eligible: 0, barred: 0 };
+          }
+          
+          branchSummary[dept].totalAttendanceSum += row.overall_percentage;
+          branchSummary[dept].attendanceCount += 1;
+          
+          const hasBarred = row.subjects.some(s => s.eligibility === 'barred');
+          const hasConditional = row.subjects.some(s => s.eligibility === 'conditional');
+          if (hasBarred) {
+            branchSummary[dept].barred += 1;
+          } else if (!hasConditional) {
+            branchSummary[dept].eligible += 1;
+          }
+        });
+      }
+      
+      rows = Object.entries(branchSummary).map(([branch, info]) => {
+        const bioPct = info.total > 0 ? ((info.enrolled / info.total) * 100).toFixed(1) : '0.0';
+        const avgAtt = info.attendanceCount > 0 ? (info.totalAttendanceSum / info.attendanceCount).toFixed(1) : '0.0';
+        const eligiblePct = info.attendanceCount > 0 ? ((info.eligible / info.attendanceCount) * 100).toFixed(1) : '0.0';
+        const barredPct = info.attendanceCount > 0 ? ((info.barred / info.attendanceCount) * 100).toFixed(1) : '0.0';
+        
+        return [
+          branch,
+          String(info.total),
+          String(info.enrolled),
+          bioPct + '%',
+          avgAtt + '%',
+          eligiblePct + '%',
+          barredPct + '%'
+        ];
+      });
+    } else if (selectedReport === 'attendance') {
       headers = ['Student ID', 'Name', 'Roll Number', 'Overall Attendance %', 'Eligibility'];
       rows = (attendanceData ?? []).map(row => {
         // Find worst eligibility to show overall
@@ -697,6 +758,82 @@ export default function StudentReports() {
                               </p>
                             )}
                           </>
+                        )}
+                      </div>
+                    )}
+
+                    {/* NAAC/NBA Accreditation Report */}
+                    {selectedReport === 'naac' && (
+                      <div className="space-y-6">
+                        <div className="flex items-center gap-3 p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5">
+                          <Award className="w-5 h-5 text-emerald-600 shrink-0" />
+                          <div>
+                            <p className="font-semibold text-emerald-800 text-sm">
+                              NAAC/NBA Accreditation Alignment Ledger (P2-12)
+                            </p>
+                            <p className="text-xs text-slate-600 mt-0.5">
+                              Continuous evaluation statistics matching criteria 2.2.1 (Student Centered Methods) and 2.6.3 (Pass percentage of students).
+                            </p>
+                          </div>
+                        </div>
+                        {attendanceLoading ? (
+                          <div className="flex flex-col items-center justify-center py-12">
+                            <Loader2 className="w-8 h-8 text-emerald-500 animate-spin mb-4" />
+                            <p className="text-slate-600">Calculating accreditation audit compliance metrics...</p>
+                          </div>
+                        ) : (
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-sm text-left">
+                              <thead className="bg-slate-100">
+                                <tr>
+                                  <th className="px-4 py-2">Branch/Dept</th>
+                                  <th className="px-4 py-2 text-center">Strength</th>
+                                  <th className="px-4 py-2 text-center">Biometric Verification Rate</th>
+                                  <th className="px-4 py-2 text-center">Avg Attendance</th>
+                                  <th className="px-4 py-2 text-center">Accreditation Passable % (&gt;=75%)</th>
+                                  <th className="px-4 py-2 text-center">Barred % (&lt;65%)</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {(() => {
+                                  const branchMap: Record<string, { total: number; enrolled: number }> = {};
+                                  students.forEach(s => {
+                                    if (!branchMap[s.department]) branchMap[s.department] = { total: 0, enrolled: 0 };
+                                    branchMap[s.department].total += 1;
+                                    if (s.face_enrolled) branchMap[s.department].enrolled += 1;
+                                  });
+
+                                  return Object.entries(branchMap).map(([branch, info]) => {
+                                    const matchingAttendance = (attendanceData ?? []).filter(row => {
+                                      const stud = students.find(s => s.student_id === row.student_id);
+                                      return stud && stud.department === branch;
+                                    });
+                                    
+                                    const count = matchingAttendance.length;
+                                    const sum = matchingAttendance.reduce((s, r) => s + r.overall_percentage, 0);
+                                    const barred = matchingAttendance.filter(r => r.subjects.some(s => s.eligibility === 'barred')).length;
+                                    const eligible = matchingAttendance.filter(r => !r.subjects.some(s => s.eligibility === 'barred' || s.eligibility === 'conditional')).length;
+                                    
+                                    const bioPct = info.total > 0 ? ((info.enrolled / info.total) * 100).toFixed(1) : '0.0';
+                                    const avgAtt = count > 0 ? (sum / count).toFixed(1) : '0.0';
+                                    const eligiblePct = count > 0 ? ((eligible / count) * 100).toFixed(1) : '0.0';
+                                    const barredPct = count > 0 ? ((barred / count) * 100).toFixed(1) : '0.0';
+                                    
+                                    return (
+                                      <tr key={branch} className="hover:bg-slate-50 border-b border-slate-100">
+                                        <td className="px-4 py-3 font-semibold text-black">{branch}</td>
+                                        <td className="px-4 py-3 text-center text-slate-700">{info.total}</td>
+                                        <td className="px-4 py-3 text-center font-medium font-mono text-slate-700">{bioPct}%</td>
+                                        <td className="px-4 py-3 text-center font-medium font-mono text-slate-700">{avgAtt}%</td>
+                                        <td className="px-4 py-3 text-center text-emerald-600 font-semibold font-mono">{eligiblePct}%</td>
+                                        <td className="px-4 py-3 text-center text-rose-600 font-semibold font-mono">{barredPct}%</td>
+                                      </tr>
+                                    );
+                                  });
+                                })()}
+                              </tbody>
+                            </table>
+                          </div>
                         )}
                       </div>
                     )}
