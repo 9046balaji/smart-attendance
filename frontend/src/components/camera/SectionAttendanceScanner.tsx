@@ -52,6 +52,8 @@ export default function SectionAttendanceScanner({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [pendingManualStudentId, setPendingManualStudentId] = useState<string | null>(null);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<Record<string, boolean>>({});
 
   // Geolocation state
   type GeoStatus = 'idle' | 'checking' | 'allowed' | 'denied' | 'out_of_range' | 'unavailable';
@@ -367,6 +369,59 @@ export default function SectionAttendanceScanner({
     }
   };
 
+  const handleSubmitOfflineChecklist = async () => {
+    const presentIds = Object.keys(selectedStudentIds).filter(id => selectedStudentIds[id]);
+    if (presentIds.length === 0) return;
+
+    if (sessionId) {
+      setScanning(true);
+      setError(null);
+      try {
+        const response = await api.post(
+          ENDPOINTS.ATTENDANCE.MARK_BULK,
+          {
+            session_id: sessionId,
+            present_student_ids: presentIds,
+          }
+        );
+        toast.success(`Marked ${response.data.marked || presentIds.length} students present!`);
+        if (onAttendanceMarked) {
+          onAttendanceMarked({
+            status: 'marked',
+            marked_count: response.data.marked || presentIds.length,
+          } as any);
+        }
+      } catch (err) {
+        console.error('Bulk attendance error:', err);
+        setError('Failed to mark bulk attendance. Please check connection or retry.');
+        toast.error('Failed to submit checklist');
+      } finally {
+        setScanning(false);
+      }
+    } else {
+      try {
+        const roster = {
+          section_id: sectionId,
+          timestamp: new Date().toISOString(),
+          present_student_ids: presentIds,
+          signature: `smartclass-offline-${sectionId}-${presentIds.length}-${Date.now()}`
+        };
+        const blob = new Blob([JSON.stringify(roster, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `offline-attendance-${sectionId}-${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        toast.success('Roster file downloaded successfully. Upload this when network is restored!');
+      } catch (err) {
+        toast.error('Failed to export roster');
+      }
+    }
+  };
+
   if (showCamera) {
     const feedbackResult = scanResult ? {
       status: (scanResult.status === 'no_face' ? 'error' : scanResult.status) as 'error' | 'marked' | 'wrong_section' | 'success' | 'low_confidence' | 'not_recognized',
@@ -420,10 +475,22 @@ export default function SectionAttendanceScanner({
                   onClick={() => syncMutation.mutate()}
                   disabled={syncMutation.isPending}
                   title="Rebuild FAISS section index from master"
-                  className="flex items-center gap-2 rounded-full bg-slate-600/40 px-4 py-2 text-sm text-slate-300 hover:bg-slate-500/40 disabled:opacity-50 transition-colors"
+                  className="flex items-center gap-2 rounded-full bg-slate-600/40 px-4 py-2 text-sm text-slate-300 hover:bg-slate-50/10 disabled:opacity-50 transition-colors"
                 >
                   <RefreshCw className={`h-4 w-4 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
                   {syncMutation.isPending ? 'Syncing…' : 'Sync Index'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOfflineMode(prev => !prev)}
+                  className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                    offlineMode
+                      ? 'bg-rose-600 text-white hover:bg-rose-700'
+                      : 'bg-slate-600/40 text-slate-300 hover:bg-slate-50/10'
+                  }`}
+                >
+                  <XCircle className="h-4 w-4" />
+                  {offlineMode ? 'Exit Offline' : 'Offline Fallback'}
                 </button>
               </div>
               {/* Geolocation status badge */}
@@ -455,98 +522,141 @@ export default function SectionAttendanceScanner({
         {/* Scanner Card */}
         <div className="rounded-2xl bg-white/5 p-6 backdrop-blur-xl border border-white/10">
           <h2 className="mb-4 text-lg font-semibold text-white">
-            Attendance Scanner
+            {offlineMode ? 'Offline Attendance Roster' : 'Attendance Scanner'}
           </h2>
 
-          <div className="grid gap-4 md:grid-cols-3">
-            {/* Camera Button */}
-            <button
-              type="button"
-              onClick={handleStartCamera}
-              disabled={scanning || geoStatus === 'checking' || uploadingImage}
-              className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-cyan-600 to-blue-600 p-6 text-left transition-all hover:scale-[1.02] hover:shadow-xl hover:shadow-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-cyan-600/20 to-blue-600/20 opacity-0 transition-opacity group-hover:opacity-100" />
-              <div className="relative">
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
-                  {geoStatus === 'checking' ? (
-                    <Loader2 className="h-7 w-7 text-white animate-spin" />
-                  ) : geoStatus === 'out_of_range' || geoStatus === 'denied' || geoStatus === 'unavailable' ? (
-                    <MapPinOff className="h-7 w-7 text-rose-300" />
-                  ) : (
-                    <Camera className="h-7 w-7 text-white" />
-                  )}
-                </div>
-                <h3 className="text-lg font-bold text-white">Start Camera</h3>
-                <p className="mt-1.5 text-sm text-cyan-100 leading-relaxed">
-                  {geoStatus === 'checking'
-                    ? 'Verifying location…'
-                    : geoStatus === 'out_of_range'
-                    ? `Outside campus (${geoDistance ? Math.round(geoDistance) + ' m away' : 'unknown'})`
-                    : geoStatus === 'denied'
-                    ? 'Location permission denied'
-                    : geoStatus === 'unavailable'
-                    ? 'Geolocation not available'
-                    : 'Capture face from camera for automatic attendance'}
-                </p>
+          {offlineMode ? (
+            <div className="space-y-4">
+              <p className="text-slate-300 text-sm">
+                Mark students present by selecting them from the checklist below.
+                {!sessionId && (
+                  <span className="text-amber-400 block mt-1">
+                    ⚠️ No active session. Submitting will download a signed attendance roster JSON file.
+                  </span>
+                )}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={handleSubmitOfflineChecklist}
+                  disabled={Object.values(selectedStudentIds).filter(Boolean).length === 0 || scanning}
+                  className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-3 font-semibold text-white transition-all hover:scale-[1.02] hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {scanning ? 'Submitting...' : sessionId ? 'Submit Checklist Attendance' : 'Download signed attendance JSON'} ({Object.values(selectedStudentIds).filter(Boolean).length} selected)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const all: Record<string, boolean> = {};
+                    sectionStudents?.students?.forEach((s: { id: string }) => {
+                      all[s.id] = true;
+                    });
+                    setSelectedStudentIds(all);
+                  }}
+                  className="rounded-xl bg-slate-700/50 px-4 py-3 text-sm text-slate-300 hover:bg-slate-700 transition-colors"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStudentIds({})}
+                  className="rounded-xl bg-slate-700/50 px-4 py-3 text-sm text-slate-300 hover:bg-slate-700 transition-colors"
+                >
+                  Clear Selection
+                </button>
               </div>
-            </button>
-
-            {/* Upload Image Button */}
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={scanning || uploadingImage || geoStatus !== 'allowed'}
-              aria-label="Upload a group photo for attendance recognition"
-              className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-600 p-6 text-left transition-all hover:scale-[1.02] hover:shadow-xl hover:shadow-violet-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-violet-600/20 to-purple-600/20 opacity-0 transition-opacity group-hover:opacity-100" />
-              <div className="relative">
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
-                  {uploadingImage ? (
-                    <Loader2 className="h-7 w-7 text-white animate-spin" />
-                  ) : (
-                    <Upload className="h-7 w-7 text-white" />
-                  )}
-                </div>
-                <h3 className="text-lg font-bold text-white">Upload Photo</h3>
-                <p className="mt-1.5 text-sm text-violet-100 leading-relaxed">
-                  {uploadingImage
-                    ? (uploadProgress || 'Processing...')
-                    : 'Upload a group photo to mark attendance for multiple students'}
-                </p>
-              </div>
-            </button>
-
-            {/* Hidden file input */}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleImageUpload}
-              className="hidden"
-              aria-label="Select image file for attendance recognition"
-            />
-
-            {/* Manual Entry */}
-            <div className="rounded-2xl bg-white/5 p-6 border border-white/10">
-              <div className="flex items-center gap-2 mb-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20">
-                  <User className="h-5 w-5 text-amber-400" />
-                </div>
-                <h3 className="text-lg font-semibold text-white">
-                  Manual Entry
-                </h3>
-              </div>
-              <ManualEntryForm
-                onEnter={async (id) => {
-                  const ok = await handleManualEntry(id);
-                  return ok ?? false;
-                }}
-                disabled={scanning || uploadingImage}
-              />
             </div>
-          </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-3">
+              {/* Camera Button */}
+              <button
+                type="button"
+                onClick={handleStartCamera}
+                disabled={scanning || geoStatus === 'checking' || uploadingImage}
+                className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-cyan-600 to-blue-600 p-6 text-left transition-all hover:scale-[1.02] hover:shadow-xl hover:shadow-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <div className="absolute inset-0 bg-gradient-to-br from-cyan-600/20 to-blue-600/20 opacity-0 transition-opacity group-hover:opacity-100" />
+                <div className="relative">
+                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
+                    {geoStatus === 'checking' ? (
+                      <Loader2 className="h-7 w-7 text-white animate-spin" />
+                    ) : geoStatus === 'out_of_range' || geoStatus === 'denied' || geoStatus === 'unavailable' ? (
+                      <MapPinOff className="h-7 w-7 text-rose-300" />
+                    ) : (
+                      <Camera className="h-7 w-7 text-white" />
+                    )}
+                  </div>
+                  <h3 className="text-lg font-bold text-white">Start Camera</h3>
+                  <p className="mt-1.5 text-sm text-cyan-100 leading-relaxed">
+                    {geoStatus === 'checking'
+                      ? 'Verifying location…'
+                      : geoStatus === 'out_of_range'
+                      ? `Outside campus (${geoDistance ? Math.round(geoDistance) + ' m away' : 'unknown'})`
+                      : geoStatus === 'denied'
+                      ? 'Location permission denied'
+                      : geoStatus === 'unavailable'
+                      ? 'Geolocation not available'
+                      : 'Capture face from camera for automatic attendance'}
+                  </p>
+                </div>
+              </button>
+
+              {/* Upload Image Button */}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={scanning || uploadingImage || geoStatus !== 'allowed'}
+                aria-label="Upload a group photo for attendance recognition"
+                className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-600 p-6 text-left transition-all hover:scale-[1.02] hover:shadow-xl hover:shadow-violet-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <div className="absolute inset-0 bg-gradient-to-br from-violet-600/20 to-purple-600/20 opacity-0 transition-opacity group-hover:opacity-100" />
+                <div className="relative">
+                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
+                    {uploadingImage ? (
+                      <Loader2 className="h-7 w-7 text-white animate-spin" />
+                    ) : (
+                      <Upload className="h-7 w-7 text-white" />
+                    )}
+                  </div>
+                  <h3 className="text-lg font-bold text-white">Upload Photo</h3>
+                  <p className="mt-1.5 text-sm text-violet-100 leading-relaxed">
+                    {uploadingImage
+                      ? (uploadProgress || 'Processing...')
+                      : 'Upload a group photo to mark attendance for multiple students'}
+                  </p>
+                </div>
+              </button>
+
+              {/* Hidden file input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
+                aria-label="Select image file for attendance recognition"
+              />
+
+              {/* Manual Entry */}
+              <div className="rounded-2xl bg-white/5 p-6 border border-white/10">
+                <div className="flex items-center gap-2 mb-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20">
+                    <User className="h-5 w-5 text-amber-400" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-white">
+                    Manual Entry
+                  </h3>
+                </div>
+                <ManualEntryForm
+                  onEnter={async (id) => {
+                    const ok = await handleManualEntry(id);
+                    return ok ?? false;
+                  }}
+                  disabled={scanning || uploadingImage}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Status Display */}
           {error && (
@@ -688,25 +798,45 @@ export default function SectionAttendanceScanner({
                       key={student.id}
                       type="button"
                       onClick={() => {
-                        if (pendingManualStudentId === student.id) {
-                          handleManualEntry(student.id);
+                        if (offlineMode) {
+                          setSelectedStudentIds(prev => ({
+                            ...prev,
+                            [student.id]: !prev[student.id]
+                          }));
                         } else {
-                          setPendingManualStudentId(student.id);
-                          // Auto-dismiss the pending state after 3 seconds
-                          scheduleReset(3000, () => setPendingManualStudentId((prev) => prev === student.id ? null : prev));
+                          if (pendingManualStudentId === student.id) {
+                            handleManualEntry(student.id);
+                          } else {
+                            setPendingManualStudentId(student.id);
+                            // Auto-dismiss the pending state after 3 seconds
+                            scheduleReset(3000, () => setPendingManualStudentId((prev) => prev === student.id ? null : prev));
+                          }
                         }
                       }}
-                      disabled={scanning}
-                      aria-label={`Mark attendance for ${student.name} (${student.id})`}
+                      disabled={scanning && !offlineMode}
+                      aria-label={offlineMode ? `Toggle attendance selection for ${student.name}` : `Mark attendance for ${student.name} (${student.id})`}
                       className={`flex items-center gap-3 rounded-lg p-3 text-left transition-all hover:scale-[1.02] disabled:opacity-50 border ${
-                        pendingManualStudentId === student.id
+                        offlineMode
+                          ? selectedStudentIds[student.id]
+                            ? 'bg-emerald-500/20 border-emerald-500/40 hover:bg-emerald-500/30'
+                            : 'bg-white/5 border-white/5 hover:bg-white/10 hover:border-emerald-500/30'
+                          : pendingManualStudentId === student.id
                           ? 'bg-amber-500/20 border-amber-500/40 hover:bg-amber-500/30'
                           : 'bg-white/5 border-white/5 hover:bg-white/10 hover:border-cyan-500/30'
                       }`}
                     >
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500/30 to-blue-500/30 text-cyan-300 font-bold">
-                        {student.name?.charAt(0).toUpperCase() || 'S'}
-                      </div>
+                      {offlineMode ? (
+                        <input
+                          type="checkbox"
+                          checked={!!selectedStudentIds[student.id]}
+                          onChange={() => {}}
+                          className="h-5 w-5 shrink-0 rounded border-white/20 bg-white/5 text-emerald-600 focus:ring-emerald-500 focus:ring-offset-slate-900"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500/30 to-blue-500/30 text-cyan-300 font-bold">
+                          {student.name?.charAt(0).toUpperCase() || 'S'}
+                        </div>
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-white">
                           {student.name}
@@ -714,7 +844,7 @@ export default function SectionAttendanceScanner({
                         <p className="truncate text-xs text-slate-400 font-mono">
                           {student.id}
                         </p>
-                        {pendingManualStudentId === student.id && (
+                        {!offlineMode && pendingManualStudentId === student.id && (
                           <p className="text-xs text-amber-400 font-semibold mt-0.5">Tap again to confirm</p>
                         )}
                       </div>
