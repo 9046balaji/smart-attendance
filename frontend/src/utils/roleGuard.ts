@@ -1,4 +1,5 @@
-import { ROLES, ROLE_PAGES } from '@/utils/constants'
+import { useMemo } from 'react'
+import { ROLES, ROLE_PAGES, VIEWER_BLOCKED_FIELDS } from '@/utils/constants'
 import type { Role } from '@/types/api'
 
 export const canAccess = (role: string, page: string): boolean => {
@@ -29,4 +30,37 @@ export const getRoleLabel = (role: string): string => {
 
 export const getRoleColor = (role: string): string => {
   return ROLES[role as keyof typeof ROLES]?.color || 'bg-gray-500'
+}
+
+// P2-15: Field-level and row-level role-based masking rules
+export const canViewField = (role: string, field: string): boolean => {
+  if (role === 'viewer') {
+    return !VIEWER_BLOCKED_FIELDS.includes(field)
+  }
+  return true
+}
+
+export const canViewStudentRows = (role: string, page: string): boolean => {
+  // Viewer can access aggregate dashboards but not detailed list records
+  if (role === 'viewer' && ['students', 'attendance', 'override'].includes(page)) {
+    return false
+  }
+  return true
+}
+
+export const useViewerPIIFilter = <T extends Record<string, any>>(data: T[] | undefined, role: string): T[] => {
+  return useMemo(() => {
+    if (!data) return []
+    if (role !== 'viewer') return data
+
+    return data.map((item) => {
+      const copy = { ...item }
+      VIEWER_BLOCKED_FIELDS.forEach((field) => {
+        if (field in copy) {
+          copy[field as keyof T] = '●●●●●●●●' as any
+        }
+      });
+      return copy
+    })
+  }, [data, role])
 }
