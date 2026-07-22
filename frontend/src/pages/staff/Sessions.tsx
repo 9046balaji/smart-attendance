@@ -19,10 +19,10 @@ import { useMemo, useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import {
   Calendar, CheckCircle, Circle, Clock, Loader2,
-  Play, Plus, Square, Users, X, RefreshCw,
+  Play, Plus, Square, Users, X, RefreshCw, UserCog, UserCheck,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
 import { useCreateSession, useEndSession, useSessions, useSessionAttendance } from '@/hooks/useSessions';
@@ -48,9 +48,6 @@ function parseSessionDate(value?: string | null): Date | null {
 }
 
 // ─── hook: start an already-scheduled session ─────────────────────────────────
-// BUG FIX #2 — Original code called handleCreateSession() on the scheduled card
-// which created a brand-new session from the form inputs. Instead we PATCH the
-// existing session to move it from scheduled → active.
 function useStartScheduledSession() {
   const queryClient = useQueryClient();
   return useMutation<Session, Error, string>({
@@ -62,6 +59,201 @@ function useStartScheduledSession() {
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
     },
   });
+}
+
+// ─── SubstituteBadge ──────────────────────────────────────────────────────────
+
+interface SubstituteBadgeProps {
+  substituteName?: string | null;
+  substituteId?: string | null;
+  reason?: string | null;
+}
+
+function SubstituteBadge({ substituteName, substituteId, reason }: SubstituteBadgeProps) {
+  if (!substituteId && !substituteName) return null;
+  return (
+    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-purple-500/10 border border-purple-500/25">
+      <UserCheck className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-purple-300 truncate">
+          Sub: {substituteName ?? substituteId}
+        </p>
+        {reason && (
+          <p className="text-xs text-purple-400/70 truncate">{reason}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── SubstituteAssignmentModal ────────────────────────────────────────────────
+
+interface SubstituteModalProps {
+  session: NormalizedSession;
+  faculties: Array<{ id: string; name: string }>;
+  onClose: () => void;
+  onAssigned: () => void;
+}
+
+const SUBSTITUTE_REASONS = [
+  'Sick leave',
+  'Conference / Workshop',
+  'University duty',
+  'Personal emergency',
+  'Official deputation',
+  'Other',
+];
+
+function SubstituteAssignmentModal({ session, faculties, onClose, onAssigned }: SubstituteModalProps) {
+  const [selectedFacultyId, setSelectedFacultyId] = useState(session.substitute_faculty_id ?? '');
+  const [reason, setReason] = useState(session.substitute_reason ?? SUBSTITUTE_REASONS[0]);
+  const [customReason, setCustomReason] = useState('');
+  const [notify, setNotify] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const effectiveReason = reason === 'Other' ? customReason : reason;
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await api.patch(`${ENDPOINTS.SESSIONS.BASE}/${session.id}/substitute`, {
+        substitute_faculty_id: selectedFacultyId || null,
+        substitute_reason: selectedFacultyId ? effectiveReason : null,
+        notify_substitute: notify && !!selectedFacultyId,
+      });
+      toast.success(
+        selectedFacultyId
+          ? `Substitute assigned${notify ? ' — notification sent' : ''}.`
+          : 'Substitute cleared.'
+      );
+      onAssigned();
+      onClose();
+    } catch {
+      toast.error('Failed to update substitute assignment.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const selectedFacultyName = faculties.find((f) => f.id === selectedFacultyId)?.name;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center" aria-modal="true" role="dialog">
+      {/* Backdrop */}
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+
+      {/* Panel */}
+      <div className="relative bg-[#0d1424] border border-white/10 rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-purple-500/15 rounded-lg border border-purple-500/20">
+              <UserCog className="w-5 h-5 text-purple-400" />
+            </div>
+            <div>
+              <h2 className="font-semibold text-slate-100">Assign Substitute Faculty</h2>
+              <p className="text-xs text-slate-400 mt-0.5">{session.displayTitle} · {session.department} Y{session.year} {session.section}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 transition-colors">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="px-6 py-5 space-y-5">
+          {/* Faculty selector */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Substitute Faculty</label>
+            <select
+              value={selectedFacultyId}
+              onChange={(e) => setSelectedFacultyId(e.target.value)}
+              className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-purple-500 focus:outline-none"
+            >
+              <option value="">— Remove substitute —</option>
+              {faculties.map((f) => (
+                <option key={f.id} value={f.id}>{f.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Reason selector */}
+          {selectedFacultyId && (
+            <>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Reason for Substitution</label>
+                <select
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-purple-500 focus:outline-none"
+                >
+                  {SUBSTITUTE_REASONS.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                </select>
+              </div>
+
+              {reason === 'Other' && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Custom Reason</label>
+                  <input
+                    type="text"
+                    value={customReason}
+                    onChange={(e) => setCustomReason(e.target.value)}
+                    placeholder="Describe the reason…"
+                    className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-purple-500 focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {/* Notify toggle */}
+              <label className="flex items-center gap-3 cursor-pointer">
+                <div
+                  onClick={() => setNotify((v) => !v)}
+                  className={`w-10 h-6 rounded-full transition-colors flex items-center px-1 ${notify ? 'bg-purple-500' : 'bg-slate-700'}`}
+                >
+                  <div className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${notify ? 'translate-x-4' : 'translate-x-0'}`} />
+                </div>
+                <div>
+                  <p className="text-sm text-slate-200">Notify substitute</p>
+                  <p className="text-xs text-slate-500">Send an alert to {selectedFacultyName ?? 'selected faculty'}</p>
+                </div>
+              </label>
+            </>
+          )}
+
+          {/* Current substitute info */}
+          {session.substitute_faculty_id && (
+            <div className="rounded-lg bg-purple-500/10 border border-purple-500/20 px-4 py-3">
+              <p className="text-xs text-purple-300 font-semibold mb-0.5">Currently assigned</p>
+              <p className="text-sm text-slate-200">{session.substitute_faculty_name ?? session.substitute_faculty_id}</p>
+              {session.substitute_reason && (
+                <p className="text-xs text-slate-400 mt-0.5">{session.substitute_reason}</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-white/10">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-slate-300 hover:bg-white/10 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-500/20 border border-purple-500/30 text-sm font-semibold text-purple-300 hover:bg-purple-500/30 disabled:opacity-50 transition-colors"
+          >
+            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            {saving ? 'Saving…' : selectedFacultyId ? 'Assign Substitute' : 'Clear Substitute'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // ─── SessionRosterDrawer ──────────────────────────────────────────────────────
@@ -361,6 +553,8 @@ export default function Sessions() {
 
   // Roster drawer state — null means closed
   const [activeRosterSession, setActiveRosterSession] = useState<NormalizedSession | null>(null);
+  // Substitute modal state
+  const [substituteModalSession, setSubstituteModalSession] = useState<NormalizedSession | null>(null);
 
   const { data: sessions = [], isLoading, isError, refetch } = useSessions();
   const { getHolidaysOnDate, isExamPeriod } = useHolidays();
@@ -368,6 +562,12 @@ export default function Sessions() {
   const endSession = useEndSession();
   // BUG FIX #2 — dedicated mutation for starting a scheduled session
   const startScheduled = useStartScheduledSession();
+
+  const { data: faculties = [] } = useQuery<Array<{ id: string; name: string }>>({
+    queryKey: ['faculties'],
+    queryFn: async () => (await api.get(ENDPOINTS.FILTERS.FACULTY)).data,
+    staleTime: 5 * 60 * 1000,
+  });
 
   const today = new Date();
   const todayHolidays = getHolidaysOnDate(today);
@@ -399,13 +599,17 @@ export default function Sessions() {
         status,
         displayTitle: session.subject_name ?? session.subject_code ?? session.id,
         displayRoom: session.room_name ?? session.room_id,
-        // BUG FIX #4 — totalStudents was ?? 0; keep ?? 0 but the roster drawer
-        // now gets a reliable count from the enrolled students fetch.
         attendanceCount: session.attendance_count ?? 0,
         totalStudents: session.total_students ?? 0,
       };
     });
   }, [sessions]);
+
+  // Sessions where the current user IS the substitute
+  const mySubstituteSessions = useMemo(
+    () => normalizedSessions.filter((s) => s.substitute_faculty_id === user?.id),
+    [normalizedSessions, user?.id]
+  );
 
   const filteredSessions = normalizedSessions.filter(
     (s) => filter === 'all' || s.status === filter,
@@ -473,6 +677,27 @@ export default function Sessions() {
             </p>
           </div>
         </div>
+
+        {/* My Substitute Sessions section */}
+        {mySubstituteSessions.length > 0 && (
+          <div className="rounded-2xl border border-purple-500/25 bg-purple-500/5 p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-purple-400" />
+              <h2 className="text-sm font-semibold text-purple-300">You are covering {mySubstituteSessions.length} session{mySubstituteSessions.length > 1 ? 's' : ''} as substitute</h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {mySubstituteSessions.map((s) => (
+                <div key={s.id} className="px-3 py-1.5 rounded-lg bg-purple-500/10 border border-purple-500/20 text-xs text-purple-300">
+                  <span className="font-semibold">{s.displayTitle}</span>
+                  <span className="text-purple-400/60 ml-2">{s.department} Y{s.year} {s.section}</span>
+                  {s.substitute_reason && (
+                    <span className="ml-2 text-purple-400/50">({s.substitute_reason})</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Holiday / exam freeze banner */}
         {todayIsBlocked && (
@@ -675,6 +900,24 @@ export default function Sessions() {
                   </div>
                 )}
 
+                {/* Substitute Faculty — replace bare dropdown with modal trigger */}
+                {(hasRoleOverride || user?.id === session.faculty_id) && (
+                  <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
+                    <SubstituteBadge
+                      substituteId={session.substitute_faculty_id}
+                      substituteName={session.substitute_faculty_name}
+                      reason={session.substitute_reason}
+                    />
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setSubstituteModalSession(session); }}
+                      className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-purple-500/10 border border-purple-500/20 text-xs font-semibold text-purple-400 hover:bg-purple-500/20 transition-colors"
+                    >
+                      <UserCog className="w-3.5 h-3.5" />
+                      {session.substitute_faculty_id ? 'Change Substitute' : 'Assign Substitute'}
+                    </button>
+                  </div>
+                )}
+
                 {/* Hint to open roster */}
                 <p className="text-xs text-slate-500 group-hover:text-slate-300 transition-colors text-center">
                   Click to view live roster →
@@ -747,6 +990,16 @@ export default function Sessions() {
         <SessionRosterDrawer
           session={activeRosterSession}
           onClose={() => setActiveRosterSession(null)}
+        />
+      )}
+
+      {/* Substitute assignment modal */}
+      {substituteModalSession && (
+        <SubstituteAssignmentModal
+          session={substituteModalSession}
+          faculties={faculties}
+          onClose={() => setSubstituteModalSession(null)}
+          onAssigned={() => void refetch()}
         />
       )}
     </div>
