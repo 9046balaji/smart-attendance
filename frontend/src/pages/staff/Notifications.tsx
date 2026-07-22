@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { useSearchParams } from 'react-router-dom'
@@ -72,29 +72,37 @@ export default function Notifications() {
   const selectedStudentId = searchParams.get('student_id') ?? ''
   const searchQueryParam = searchParams.get('q') ?? ''
 
-  const updateQueryParams = (updates: Record<string, string | undefined>) => {
+  const updateQueryParams = useCallback((updates: Record<string, string | undefined>) => {
     const next = new URLSearchParams(searchParams)
+    let changed = false
     Object.entries(updates).forEach(([key, value]) => {
-      if (value && value.trim().length > 0) {
-        next.set(key, value)
-      } else {
-        next.delete(key)
+      const val = value && value.trim().length > 0 ? value.trim() : undefined
+      const current = next.get(key) || undefined
+      if (val !== current) {
+        if (val) {
+          next.set(key, val)
+        } else {
+          next.delete(key)
+        }
+        changed = true
       }
     })
-    setSearchParams(next, { replace: true })
-  }
+    if (changed) {
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
-  const handleTabChange = (tab: NotificationTab) => {
+  const handleTabChange = useCallback((tab: NotificationTab) => {
     updateQueryParams({ tab })
-  }
+  }, [updateQueryParams])
 
-  const handleStudentChange = (studentId: string) => {
+  const handleStudentChange = useCallback((studentId: string) => {
     updateQueryParams({ student_id: studentId || undefined })
-  }
+  }, [updateQueryParams])
 
-  const handleSearchParamChange = (searchTerm?: string) => {
+  const handleSearchParamChange = useCallback((searchTerm?: string) => {
     updateQueryParams({ q: searchTerm || undefined })
-  }
+  }, [updateQueryParams])
 
   const activeTabLabel = TAB_CONFIG.find((tab) => tab.key === activeTab)?.label ?? 'Notification Log'
 
@@ -162,8 +170,11 @@ const NotificationLogTab = ({
   }, [searchQueryParam])
 
   useEffect(() => {
-    setSearchQueryParam(debouncedSearch.trim() || undefined)
-  }, [debouncedSearch, setSearchQueryParam])
+    const trimmed = debouncedSearch.trim()
+    if (trimmed !== searchQueryParam) {
+      setSearchQueryParam(trimmed || undefined)
+    }
+  }, [debouncedSearch, searchQueryParam, setSearchQueryParam])
 
   const { data: notifications, isLoading } = useNotifications({
     page: 1,
