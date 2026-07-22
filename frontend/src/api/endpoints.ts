@@ -65,6 +65,8 @@ export const ENDPOINTS = {
     CONDONATION_LIST: '/api/v1/condonation-requests',
     CONDONATION_CREATE: '/api/v1/condonation-requests',
     CONDONATION_REVIEW: (id: number) => `/api/v1/condonation-requests/${id}/decide`,
+    CONDONATION_VC_QUEUE: '/api/v1/condonation-requests?status=hod_approved',
+    CONDONATION_VC_DECIDE: (id: number) => `/api/v1/condonation-requests/${id}/vc-decide`,
     HOLIDAYS: '/api/v1/holidays',
   },
   STUDENT_PORTAL: {
@@ -110,5 +112,93 @@ export const ENDPOINTS = {
     SUBJECTS: '/api/v1/filters/subjects',
     ROOMS: '/api/v1/filters/rooms',
     FACULTY: '/api/v1/filters/faculty',
+  },
+  SYSTEM: {
+    BACKUP: '/api/v1/system/backup',
+    BACKUP_HISTORY: '/api/v1/system/backup/history',
+    BACKUP_SCHEDULE: '/api/v1/system/backup/schedule',
+    RESTORE: '/api/v1/system/restore',
+    ARCHIVE: '/api/v1/system/archive',
+    ARCHIVE_HISTORY: '/api/v1/system/archive/history',
+    TABLE_SIZES: '/api/v1/system/db/table-sizes',
+  },
+  FAISS: {
+    STATUS: '/api/v1/faiss/status',
+    LOCK_STATUS: '/api/v1/faiss/lock-status',
+    VALIDATE: '/api/v1/faiss/validate',
+    BACKUP: '/api/v1/faiss/backup',
+    RESTORE: '/api/v1/faiss/restore',
+    REBUILD: '/api/v1/faiss/rebuild',
+    COMPACT: '/api/v1/faiss/compact',
+  },
+  // ── P2 / P3 endpoints ────────────────────────────────────────────────────────
+  ANALYTICS_EXT: {
+    SEMESTER_TREND: '/api/v1/analytics/semester-trend',
+    FACULTY_WORKLOAD: '/api/v1/analytics/faculty-load',
+    FACULTY_WORKLOAD_EXPORT: '/api/v1/analytics/faculty-load/export',
+  },
+  REPORTS: {
+    NAAC: '/api/v1/reports/naac',
+    NAAC_EXPORT: '/api/v1/reports/naac/export',
+    CUSTOM: '/api/v1/reports/custom',
+  },
+  COMPLIANCE_EXT: {
+    FEE_STATUS: '/api/v1/students/fee-status',
+    R_GRADE_LEDGER: '/api/v1/compliance/r-grade-ledger',
+    MARK_APPEALS: '/api/v1/mark-appeals',
+    MARK_APPEAL_RESOLVE: (id: number) => `/api/v1/mark-appeals/${id}/resolve`,
+  },
+  TIMETABLE_AUTHOR: {
+    SLOTS_BULK: '/api/v1/timetable/slots/bulk',
+    SLOT_CREATE: '/api/v1/timetable/slots',
+    SLOT_UPDATE: (id: string) => `/api/v1/timetable/slots/${id}`,
+    SLOT_DELETE: (id: string) => `/api/v1/timetable/slots/${id}`,
+    PUBLISH: '/api/v1/timetable/publish',
+  },
+  PLACEMENT: {
+    VERIFY_ROSTER: '/api/v1/placement/verify-roster',
+    EVENTS: '/api/v1/placement/events',
+  },
+  HOSTEL: {
+    OUTING_LOGS: '/api/v1/hostel/outing-logs',
+    ANOMALIES: '/api/v1/hostel/anomalies',
+  },
+  CURRICULUM: {
+    VERSIONS: '/api/v1/curriculum/versions',
+    VERSION_DETAIL: (id: string) => `/api/v1/curriculum/versions/${id}`,
+  },
+  SABBATICAL: {
+    LIST: (studentId: string) => `/api/v1/students/${studentId}/sabbatical`,
+    CREATE: (studentId: string) => `/api/v1/students/${studentId}/sabbatical`,
+    CREDIT_LEDGER: (studentId: string) => `/api/v1/students/${studentId}/credits`,
+  },
+  EXAMS: {
+    SEATING: '/api/v1/exams/seating',
+    SEATING_DETAIL: (id: string) => `/api/v1/exams/seating/${id}`,
+    INVIGILATORS: '/api/v1/exams/invigilators',
+    ROOMS: '/api/v1/exams/rooms',
+  },
+  GRIEVANCES: {
+    LIST: '/api/v1/grievances',
+    CREATE: '/api/v1/grievances',
+    DETAIL: (id: string) => `/api/v1/grievances/${id}`,
+    RESOLVE: (id: string) => `/api/v1/grievances/${id}/resolve`,
+    ASSIGN: (id: string) => `/api/v1/grievances/${id}/assign`,
+  },
+  PARENT_PORTAL: {
+    STUDENT_ATTENDANCE: (id: string) => `/api/v1/parent/student/${id}/attendance`,
+    STUDENT_ELIGIBILITY: (id: string) => `/api/v1/parent/student/${id}/eligibility`,
+    LOGIN: '/api/v1/parent/login',
+  },
+  LIBRARY: {
+    ACCESS: (studentId: string) => `/api/v1/library/access/${studentId}`,
+    LIST: '/api/v1/library/access',
+    BULK_UPDATE: '/api/v1/library/access/bulk',
+  },
+  CAMPUS_CONFIG: {
+    LIST: '/api/v1/config/campuses',
+    CREATE: '/api/v1/config/campuses',
+    UPDATE: (id: string) => `/api/v1/config/campuses/${id}`,
+    DELETE: (id: string) => `/api/v1/config/campuses/${id}`,
   },
 }
