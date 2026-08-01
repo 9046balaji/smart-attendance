@@ -46,7 +46,18 @@
   * `_decode_and_verify_jwt(token, secret)`: Decodes and verifies HS256 JWTs using standard library only.
   * `_is_within_campus(lat, lon, radius)`: WGS-84 haversine coordinate check against authorized campus anchors.
 
+### 📍 `src/core/attestation.py`
+* **Functionality:** Ed25519 Cryptographic Hardware Device Attestation (`DeviceAttestationSigner`). Signs edge node event payloads using local hardware keys (TPM / Ed25519) to prove payload authenticity and prevent rogue device event spoofing.
+* **Key Dependencies:** `cryptography.hazmat.primitives.asymmetric.ed25519`, `base64`, `json`
+* **Classes:** `DeviceAttestationSigner`
+
+### 📍 `src/core/ota_index_manager.py`
+* **Functionality:** Atomic OTA FAISS Index Manager & Auto-Rollback Engine (`OTAIndexManager`). Manages vector index updates with SHA-256 checksum verification, stage loading, and automatic rollback to `index.bin.bak` if update validation fails.
+* **Key Dependencies:** `hashlib`, `shutil`, `smartclass_common.faiss_search`
+* **Classes:** `OTAIndexManager`
+
 ### 📍 `src/core/sync.py`
+
 * **Functionality:** Background edge node synchronization client (`SyncClient`). Periodically polls central server API for timetable schedule updates and FAISS index/key updates over mTLS. Listens on Redis pub/sub (`faiss_update`) for real-time enrollment updates and performs thread-safe in-memory hot-swapping of FAISS index references (`FaissIndexRef`).
 * **Key Dependencies:** `urllib.request`, `hashlib`, `json`, `threading`, `src.core.crypto`
 * **Classes / Functions:**
@@ -66,9 +77,14 @@
 * **Functionality:** Global identity evidence fusion engine (`IdentityEvidenceEngine`). Aggregates Top-K FAISS similarity scores and candidate votes across multiple tracks and video frames over time, preventing single-frame decision failures on blurry, distant, or backlit faces. Uses face size quality weighting and a memory-bounded pool cap (500 student IDs) with LRU eviction.
 * **Key Dependencies:** `time`, `collections.defaultdict`, `logging`
 * **Classes / Functions:**
-  * `IdentityEvidenceEngine`: Maintains a rolling identity evidence pool; applies face-size weightings (`>=100px`: 1.0, `>=60px`: 0.8, `<60px`: 0.5); computes aggregated similarity scores; prunes stale evidence; evicts oldest entries if pool size exceeds `MAX_POOL_SIZE`.
+### 📍 `src/decision/evidence_logger.py`
+* **Functionality:** Non-blocking thread-safe evidence dataset log emitter (`EvidenceLogger`). Appends structured 9-feature evaluation records (`faiss_top1_sim`, `top1_top2_margin`, `track_age_frames`, `laplacian_blur_var`, `pitch_angle`, `yaw_angle`, `hsv_exposure`, `liveness_score`, `past_attendance_prob`) to `data/evidence_training.jsonl` via background daemon queue.
+* **Key Dependencies:** `queue`, `threading`, `json`, `pathlib`
+* **Classes / Functions:**
+  * `EvidenceLogger`: Non-blocking daemon worker queue writer logging features for GBDT training under <0.5ms per-frame overhead.
 
 ### 📍 `services/app/src/decision/review_queue.py` -> `src/decision/review_queue.py`
+
 * **Functionality:** Borderline recognition candidate review queue (`ReviewQueue`). When a face recognition confidence score falls in the uncertain band (e.g. 0.40–0.55), appends candidate details to a persistent JSONL log (`data/review_queue.jsonl`) and saves JPEG face crops to disk for manual operator review or VLM verification.
 * **Key Dependencies:** `cv2`, `numpy`, `json`, `pathlib`, `dataclasses`
 * **Classes / Functions:**
@@ -93,3 +109,18 @@
   * `redis_emit()`: Emits OTA execution status events to Redis stream `ota_events`.
   * `rollback()`: Restores previous image tag and verifies service health.
   * `main()`: Script entrypoint inspecting digests, pulling images, triggering restart, and checking health status.
+
+---
+
+## 📂 Core Edge Autonomous Monitoring & Healing (`src/core/`)
+
+### 📍 `src/core/edge_daemon.py`
+* **Functionality:** Agent 6 — Autonomous Self-Healing Edge Agent Daemon. Monitors edge camera stream connectivity, local SQLite WAL database queue health, and synchronizes FAISS vector deltas dynamically via Redis.
+* **Key Dependencies:** `langgraph`, `src.core.edge_tools`
+* **Functions:**
+  * `run_edge_daemon_loop(...)`: Standalone edge daemon loop executing health checks and self-healing actions.
+
+### 📍 `src/core/edge_tools.py`
+* **Functionality:** Diagnostics tools for the edge daemon. RTSP connection checkers and SQLite queue index recovery tools.
+* **Tool Classes:** `RTSPStreamHealthCheckTool`, `SQLiteQueueRepairTool`
+
