@@ -57,7 +57,15 @@
   * `GET /api/v1/agent/faiss/job/{task_id}` → `faiss_job_status(...)`: Polls status of async FAISS lifecycle jobs.
   * `GET /api/v1/agent/faiss/job/{task_id}/stream` → `stream_faiss_job_status(...)`: Streams real-time FAISS job status updates via SSE.
 
+### 📍 `services/app/api/routers/agents/langgraph_router.py`
+* **Functionality:** REST API router for stateful LangGraph Multi-Agent workflows. Provides HTTP endpoints to trigger the autonomous agents (VLM Judge, OD Verifier, Substitute Faculty Dispatcher, Dispute Resolver, DPDP Erasure, and RAG Assistant) and to resume execution of threads paused at Human-in-the-Loop (HITL) checkpoints.
+* **Key Dependencies:** `fastapi`, `pydantic`, `app.core.security`, `app.ai.agents.*`, `app.ai.checkpointing`
+* **Routes / Functions:**
+  * `POST /api/v1/agents/trigger` → `trigger_agent(...)`: Triggers graph execution for any registered agent.
+  * `POST /api/v1/agents/resume/{thread_id}` → `resume_hitl_agent(...)`: Resumes execution of a paused HITL agent checkpoint thread.
+
 ---
+
 
 ## 📂 api/routers/attendance/
 
@@ -223,6 +231,7 @@
   * `POST /api/v1/student/attendance/check-in` → `student_ble_check_in(...)`: Validates BLE token proximity and marks attendance.
   * `GET /api/v1/student/od-requests` → `student_od_requests(...)`: Lists submitted OD requests for the student.
   * `POST /api/v1/student/od-requests` → `create_student_od_request(...)`: Submits new student OD request.
+  * `POST /api/v1/student-portal/chat` → `student_portal_rag_chat(...)`: Conversational RAG assistant chat endpoint utilizing Agent 7.
   * `POST /api/v1/student/change-password` → `student_change_password(...)`: Changes student portal password.
   * `GET /api/v1/student/mooc` → `student_mooc_history(...)`: Retrieves student MOOC enrollments.
   * `POST /api/v1/student/mooc/enroll` → `student_mooc_enroll(...)`: Self-enrolls student in a MOOC.
