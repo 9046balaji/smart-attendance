@@ -201,3 +201,10 @@
   * `store_timetable_slots_v2(...)`: Persists V2 slots with dynamic relation resolution.
   * `generate_sessions_for_range(...)`: Generates sessions across arbitrary date ranges.
   * `get_timetable_week(...)`: Retrieves weekly slot matrix for a section.
+
+### 📍 `services/app/services/timetable/solver.py`
+* **Functionality:** Google OR-Tools CP-SAT scheduling constraint solver. Solves substitute faculty allocation constraints during unplanned teacher absences, matching workloads, schedule slots, and subject expertise.
+* **Key Dependencies:** `ortools.sat.python.cp_model`, `numpy`, `logging`
+* **Classes / Functions:**
+  * `ORToolsTimetableSolver`: Exposes `solve_substitution(affected_slots, candidate_faculty, weekly_workloads, domain_overlaps) -> dict` returning scheduling verdict and allocations map.
+
