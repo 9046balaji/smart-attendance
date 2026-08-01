@@ -104,7 +104,14 @@
 ### 📍 `services/alembic/versions/0014_mobile_bridge_enrollment_requests.py`
 * **Functionality:** Migration adding `enrollment_requests` and `enrollment_notifications` tables to support the Mobile Bridge enrollment workflows.
 
+### 📍 `services/alembic/versions/0015_agent_jobs_timeout_and_audit_index.py`
+* **Functionality:** Migration adding `timeout_at` to `agent_jobs` and `created_at` indices to `agent_audit_log` for reaper loop and performance scaling.
+
+### 📍 `services/alembic/versions/0016_langgraph_checkpointing_and_agent_tables.py`
+* **Functionality:** Migration adding persistent LangGraph checkpoint tables, `od_requests` enhancements (`supporting_document_url`, `document_scan_result`, `auto_verified`), `attendance_events` proxy anomaly fields, `condonation_outcomes`, and voice biometric speaker embeddings.
+
 ---
+
 
 ## 📂 PostgreSQL Schema & Seeding Scripts
 
