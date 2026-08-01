@@ -298,3 +298,124 @@
 * **Tool Classes:**
   * `ValidateCSVFormatTool` (`validate_csv_format`): Validates CSV structure, column names, and row integrity.
   * `VerifyEnrollmentTool` (`verify_enrollment`): Verifies student vector presence and dimension in FAISS index.
+
+---
+
+## 📂 ai/agents/ (LangGraph Multi-Agent Ecosystem)
+
+### 📍 `services/app/ai/agents/vlm_judge.py`
+* **Functionality:** Agent 1 — VLM Borderline Verification Judge Agent. Parses borderline face crops, compares them against top reference crops, and decides via Qwen2.5-VL to commit or pause for HITL review.
+* **Key Dependencies:** `langgraph`, `app.ai.tools.dispute_tools`
+
+### 📍 `services/app/ai/agents/od_verifier.py`
+* **Functionality:** Agent 2 — LangGraph OD & Leave Verification Agent. Validates certificates, cross-checks academic calendar, checks OD days remaining, and auto-approves or flags for review.
+* **Key Dependencies:** `langgraph`, `app.ai.tools.od_tools`
+
+### 📍 `services/app/ai/agents/substitute_dispatcher.py`
+* **Functionality:** Agent 3 — Smart Substitute Faculty Dispatcher Agent. Solves faculty leave schedule conflicts using OR-Tools and dispatches notification alerts.
+* **Key Dependencies:** `langgraph`, `app.ai.tools.dispatch_tools`
+
+### 📍 `services/app/ai/agents/dispute_resolver.py`
+* **Functionality:** Agent 4 — LangGraph Attendance Audit & Dispute Resolution Agent. Resolves student disputes by re-evaluating frame crops with AdaFace and generating SHAP visual explanations.
+* **Key Dependencies:** `langgraph`, `app.ai.tools.dispute_tools`
+
+### 📍 `services/app/ai/agents/dpdp_erasure.py`
+* **Functionality:** Agent 5 — DPDP Act 2023 Compliance & Erasure Agent. Transactional multi-store erasure manager for student profiles with full state rollback safety.
+* **Key Dependencies:** `langgraph`, `app.ai.tools.dpdp_tools`
+
+### 📍 `services/app/ai/agents/student_rag.py`
+* **Functionality:** Agent 7 — Student & Parent RAG Conversational Assistant Agent. Answers attendance, condonation, and exam eligibility questions with guardrail sanitization.
+* **Key Dependencies:** `langgraph`, `app.ai.tools.rag_tools`
+
+### 📍 `services/app/ai/agents/supervisor.py`
+* **Functionality:** Master Supervisor Orchestrator Agent. Enterprise gateway parsing multi-intent queries, delegating sub-tasks to sub-agents (OD Verifier, Dispute Resolver, Student RAG), handling peer handoffs, and invoking native LangGraph `interrupt()` gates.
+* **Key Dependencies:** `langgraph`, `app.ai.guardrails`
+
+### 📍 `services/app/ai/core/checkpointer.py`
+
+* **Functionality:** Async connection pooling and checkpointer helper for LangGraph agents (`get_checkpointer()`). Uses `psycopg_pool.AsyncConnectionPool` with `autocommit=True` and `row_factory=dict_row`.
+* **Key Dependencies:** `psycopg_pool`, `langgraph.checkpoint.postgres.aio`, `app.core.config`
+
+### 📍 `services/app/ai/checkpointing.py`
+* **Functionality:** Backward-compatible wrapper module re-exporting `get_checkpointer()` from `app.ai.core.checkpointer`.
+* **Key Dependencies:** `app.ai.core.checkpointer`
+
+
+---
+
+## 📂 ai/tools/ (New Additions)
+
+### 📍 `services/app/ai/tools/od_tools.py`
+* **Functionality:** Tools for Agent 2. PDF OCR text extraction and academic calendar holiday/exam checks.
+* **Tool Classes:** `PDFDocumentOCRTool`, `AcademicCalendarTool`
+
+### 📍 `services/app/ai/tools/dispatch_tools.py`
+* **Functionality:** Tools for Agent 3. Bridges input parameters to `ORToolsTimetableSolver` to solve substitute assignments using Google OR-Tools CP-SAT models, and handles multi-channel notification sends.
+* **Tool Classes:** `ORToolsSolverTool`, `NotificationDispatcherTool`
+
+### 📍 `services/app/ai/tools/dispute_tools.py`
+* **Functionality:** Tools for Agent 4. RTSP frame buffer image retriever and SHAP visual explanation map generator.
+* **Tool Classes:** `RTSPFrameBufferRetrieverTool`, `SHAPAttributionVisualizerTool`
+
+### 📍 `services/app/ai/tools/dpdp_tools.py`
+* **Functionality:** Tools for Agent 5. Personal metadata purgers for PostgreSQL, Redis cache, and FAISS indices.
+* **Tool Classes:** `PostgresDataPurgerTool`, `FAISSErasureTool`, `RedisCachePurgerTool`
+
+### 📍 `services/app/ai/tools/rag_tools.py`
+* **Functionality:** Tools for Agent 7. Prompt injection/PII guardrail validator and student attendance context loader.
+
+---
+
+## 📂 ai/observability/ (Telemetry & Trace Engine)
+
+### 📍 `services/app/ai/observability/tracer.py`
+* **Functionality:** Microsecond-resolution execution step tracer (`AgentExecutionTracer`). Captures the full agent lifecycle (`User Input` $\rightarrow$ `Thought` $\rightarrow$ `Tool Call` $\rightarrow$ `Tool Output` $\rightarrow$ `Final Answer`), calculates TTFT, token usage, and enforces step runaway loop budgets.
+* **Classes:** `TraceStep`, `AgentExecutionTracer`
+
+### 📍 `services/app/ai/observability/evaluator.py`
+* **Functionality:** Faithfulness & Hallucination Evaluator (`FaithfulnessEvaluator`). Scores generated agent responses against retrieved grounding vector context chunks.
+* **Classes:** `FaithfulnessEvaluator`
+
+---
+
+## 📂 ai/guardrails/ & ai/memory/ (Governance, Safety, & Episodic Memory)
+
+### 📍 `services/app/ai/guardrails/relevance.py`
+* **Functionality:** Prompt Injection & Relevance Classifiers (`PromptInjectionBlocker`, `RelevanceGuard`). Detects system prompt override attempts, jailbreaks, and off-topic domain queries.
+* **Classes:** `PromptInjectionBlocker`, `RelevanceGuard`
+
+### 📍 `services/app/ai/guardrails/pii_redactor.py`
+* **Functionality:** Bi-directional PII Redaction Middleware (`PIIRedactionMiddleware`). Replaces sensitive PII tokens (emails, phones, SSNs, credit cards) with deterministic placeholders before LLM execution, and restores them post-generation.
+* **Classes:** `PIIRedactionMiddleware`
+
+### 📍 `services/app/ai/guardrails/rbac_guard.py`
+* **Functionality:** Runtime Tool RBAC Guard & Tool Risk Control (`ToolRBACGuard`, `ToolRiskLevel`). Categorizes tools into `LOW_READ`, `MEDIUM_NOTIFY`, and `HIGH_MUTATE` risk levels, enforcing role permissions and approval tokens.
+* **Classes:** `ToolRBACGuard`, `ToolRiskLevel`
+
+### 📍 `services/app/ai/memory/episodic_memory.py`
+* **Functionality:** Episodic Memory & ReAct Reflection Engine (`EpisodicMemoryStore`). Logs execution traces, intermediate tool observations, and generates corrective reflection notes for failed tool calls.
+* **Classes:** `EpisodicMemoryStore`, `EpisodeTrace`
+
+
+---
+
+## 📂 ai/cache/ & ai/mcp/ (Semantic Caching & Protocol Adapters)
+
+### 📍 `services/app/ai/cache/semantic_cache.py`
+* **Functionality:** Vector Cosine Similarity Semantic Query Cache (`SemanticCacheManager`). Intercepts agent queries and returns cached responses for semantically equivalent queries ($S \ge 0.92$).
+* **Classes:** `SemanticCacheManager`
+
+### 📍 `services/app/ai/mcp/mcp_adapter.py`
+* **Functionality:** Model Context Protocol Adapter & Registry (`MCPToolAdapter`, `MCPRegistry`). Provides standardized MCP JSON schema definitions for tool inter-operability.
+* **Classes:** `MCPToolAdapter`, `MCPRegistry`
+
+---
+
+## 📂 ai/evals/ (Golden-Set CI/CD Evaluation Harness)
+
+### 📍 `services/app/ai/evals/golden_set_runner.py`
+* **Functionality:** CI/CD Golden Set Evaluation Harness (`GoldenSetRunner`). Runs standard Q&A benchmark suites against the agent ecosystem to measure accuracy and prevent regression before deployment.
+* **Classes:** `GoldenSetRunner`
+
+* **Tool Classes:** `PIIGuardrailSanitizerTool`, `StudentAttendanceContextTool`
+
