@@ -78,6 +78,12 @@
   * `LivenessResult`: Dataclass returning `is_live` boolean, confidence score, and diagnostic status string.
   * `TemporalLivenessChecker`: Evaluates track history bounding box variance over `min_frames` (default 5); rejects zero-variance static spoofs and rigid motion spoofs.
 
+### 📍 `src/vision/engagement.py`
+* **Functionality:** RTMPose classroom engagement analytics engine. Processes 17 COCO body keypoints per student to estimate head pose orientation angles (pitch, yaw, roll) and classify attentiveness state (ATTENTIVE vs DISTRACTED).
+* **Key Dependencies:** `numpy`, `logging`
+* **Classes / Functions:**
+  * `ClassroomEngagementAnalyzer`: Main engagement analyzer; exposes `compute_attentiveness(pose_landmarks) -> dict` returning verdict, angles, and confidence score.
+
 ### 📍 `src/vision/quality.py`
 * **Functionality:** Composite face quality assessment scorer. Computes a normalized quality score `[0, 1]` based on Laplacian blur variance, face pixel resolution, pose symmetry (eye level + nose position), and HSV lighting exposure. Used to reject unsuitable face crops before embedding extraction.
 * **Key Dependencies:** `cv2`, `numpy`, `dataclasses`, `logging`
@@ -133,9 +139,15 @@
   * `RTSPCameraThread`: Threaded reader reading frames from OpenCV `VideoCapture` into a queue, dropping stale frames on backpressure.
   * `MultiCameraCapture`: Orchestrator starting and stopping multiple camera threads.
 
+### 📍 `src/tracking/multi_cam_fusion.py`
+* **Functionality:** Cross-Camera Re-ID & Spatial Track Fusion Engine (`CrossCameraTrackFusionEngine`). Consolidates track IDs across overlapping camera streams by computing cosine similarity between feature vectors, merging trajectories into a unified global track ID to eliminate duplicate evidence logging.
+* **Key Dependencies:** `math`, `logging`
+* **Classes:** `CrossCameraTrackFusionEngine`
+
 ### 📍 `src/tracking/tracker.py`
 * **Functionality:** ByteTrack multi-object tracking implementation using Kalman filtering and Hungarian linear assignment algorithm. Tracks face bounding boxes across consecutive frames, maintaining identity persistence, track age, candidate recognition votes, quality history, and frame skipping ("track coasting"). Includes robust NaN/negative area drift protection during Kalman predict steps.
 * **Key Dependencies:** `numpy`, `scipy.optimize.linear_sum_assignment`, `src.vision.detector.DetectedFace`, `dataclasses`
 * **Classes / Functions:**
   * `Track`: Dataclass storing track state (`tentative`, `confirmed`, `lost`), bounding box, keypoints, associated student identity, recognition status, and temporal vote history. Includes Kalman state and covariance matrices with negative-value guards.
   * `ByteTracker`: Multi-object tracker maintaining active tracks, predicting Kalman states, matching high-confidence and low-confidence detections via IoU matrices, and updating track identities.
+
