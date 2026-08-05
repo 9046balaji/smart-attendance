@@ -64,6 +64,18 @@ class FAISSIndex:
     def _index_exists(self):
         return os.path.exists(self.index_path)
 
+    def compute_sha256(self) -> str:
+        """Compute SHA-256 hash of the local index file."""
+        if not self._index_exists():
+            return ""
+        import hashlib
+        sha256 = hashlib.sha256()
+        with open(self.index_path, "rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                sha256.update(chunk)
+        return sha256.hexdigest()
+
+
     def load(self):
         """Load index from disk, decrypting if key is provided."""
         with self._lock:

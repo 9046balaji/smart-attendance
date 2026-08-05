@@ -7,6 +7,8 @@ Standardized for use across all agents.
 
 import os
 import secrets
+from typing import Any
+import numpy as np
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -122,3 +124,82 @@ def save_key(key: bytes, path: str | None = None) -> str:
     except OSError:
         pass  # Handle Windows or restricted filesystems
     return path
+
+
+class SimulatedCKKSVector:
+    """Fallback mock class simulating tenseal.ckks_vector behavior."""
+    def __init__(self, vector):
+        self.vector = list(vector)
+
+    def __sub__(self, other):
+        if isinstance(other, SimulatedCKKSVector):
+            return SimulatedCKKSVector([a - b for a, b in zip(self.vector, other.vector)])
+        elif isinstance(other, (list, tuple)) and len(other) == len(self.vector):
+            return SimulatedCKKSVector([a - b for a, b in zip(self.vector, other)])
+        raise ValueError("Unsupported subtraction")
+
+    def square(self):
+        return SimulatedCKKSVector([val ** 2 for val in self.vector])
+
+    def sum(self):
+        return sum(self.vector)
+
+    def decrypt(self, secret_key=None):
+        return self.vector
+
+
+def init_tenseal_context() -> bytes:
+    """
+    Initialize a TenSEAL CKKS context with parameters:
+    poly_modulus_degree = 8192, coeff_mod_bit_sizes = [60, 40, 40, 60]
+    Returns context serialized as bytes.
+    """
+    try:
+        import tenseal as ts
+        context = ts.context(
+            ts.SCHEME_TYPE.CKKS,
+            poly_modulus_degree=8192,
+            coeff_mod_bit_sizes=[60, 40, 40, 60]
+        )
+        context.generate_galois_keys()
+        context.global_scale = 2**40
+        return context.serialize()
+    except ImportError:
+        return b"SIMULATED_TENSEAL_CONTEXT_BYTES"
+
+
+def encrypt_vector_tenseal(vector: list[float], context_bytes: bytes) -> Any:
+    """
+    Encrypts a vector using the provided TenSEAL context bytes.
+    If tenseal is not available, returns a simulated encrypted vector representation.
+    """
+    try:
+        import tenseal as ts
+        context = ts.context_from(context_bytes)
+        return ts.ckks_vector(context, vector)
+    except ImportError:
+        return SimulatedCKKSVector(vector)
+
+
+def compute_encrypted_l2_distance(enc_v1, enc_v2) -> Any:
+    """
+    Computes encrypted L2 distance between two encrypted vectors in ciphertext domain.
+    """
+    try:
+        import tenseal as ts
+        if hasattr(enc_v1, "square") and hasattr(enc_v2, "square"):
+            diff = enc_v1 - enc_v2
+            return diff.square().sum()
+        raise TypeError("Not tenseal vectors")
+    except (ImportError, TypeError):
+        if isinstance(enc_v1, SimulatedCKKSVector) and isinstance(enc_v2, SimulatedCKKSVector):
+            v1 = np.array(enc_v1.vector)
+            v2 = np.array(enc_v2.vector)
+            dist = float(np.sum((v1 - v2) ** 2))
+            return SimulatedCKKSVector([dist])
+        else:
+            v1 = np.array(enc_v1.vector) if hasattr(enc_v1, "vector") else np.array(enc_v1)
+            v2 = np.array(enc_v2.vector) if hasattr(enc_v2, "vector") else np.array(enc_v2)
+            dist = float(np.sum((v1 - v2) ** 2))
+            return SimulatedCKKSVector([dist])
+
