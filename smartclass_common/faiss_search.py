@@ -26,8 +26,9 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+EMBEDDINGS_DIR = os.environ.get("EMBEDDINGS_DIR", "data/embeddings")
 EMBEDDING_DIM = 512
-EXPECTED_MODEL = "adaface_ir_18.onnx"  # Fixed: was w600k_mbf.onnx
+EXPECTED_MODEL = "adaface_ir_18.onnx"
 SCHEMA_VERSION = 1
 
 
@@ -191,7 +192,16 @@ class FAISSIndex:
             if student_id in self._removed_student_ids:
                 continue
 
-            student_info = self._student_map.get(student_id, {"name": "Unknown"})
+            student_info = {}
+            if isinstance(self._student_map, dict) and "students" in self._student_map:
+                for s in self._student_map["students"]:
+                    if s.get("id") == student_id:
+                        student_info = s
+                        break
+            elif isinstance(self._student_map, dict):
+                student_info = self._student_map.get(student_id, {})
+                if isinstance(student_info, str):
+                    student_info = {"name": student_info}
 
             results.append(
                 {
@@ -204,7 +214,7 @@ class FAISSIndex:
 
         return results
 
-    def add_student(self, student_id: str, name: str, embedding: np.ndarray):
+    def add_student(self, student_id: str, name: str, embedding: np.ndarray, section: str = ""):
         """Add a student to the index."""
         with self._lock:
             if self._index is None:
@@ -218,7 +228,22 @@ class FAISSIndex:
             faiss.normalize_L2(emb_f32)
 
             self._index.add(emb_f32)
-            self._student_map[student_id] = {"name": name}
+            
+            # v1 structured format:
+            if isinstance(self._student_map, dict) and "students" in self._student_map:
+                # Remove any existing entry for this ID
+                self._student_map["students"] = [
+                    s for s in self._student_map["students"] if s.get("id") != student_id
+                ]
+                self._student_map["students"].append({
+                    "id": student_id,
+                    "name": name,
+                    "section": section,
+                    "erased": False
+                })
+            else:
+                self._student_map[student_id] = {"name": name, "section": section}
+
             # Append to positional list so search() can resolve FAISS index → student_id.
             self._student_id_list.append(student_id)
             if student_id in self._removed_student_ids:
@@ -228,34 +253,38 @@ class FAISSIndex:
         """Mark a student for erasure (DPDP compliance)."""
         with self._lock:
             self._removed_student_ids.add(student_id)
-            # In a real system, we would eventually rebuild the index to
-            # physically remove the vectors, but marking is enough for immediate compliance.
+            # Soft delete in map
+            if isinstance(self._student_map, dict) and "students" in self._student_map:
+                for s in self._student_map["students"]:
+                    if s.get("id") == student_id:
+                        s["erased"] = True
+                        s["name"] = "[ERASED]"
+                        break
+            elif isinstance(self._student_map, dict) and student_id in self._student_map:
+                self._student_map[student_id] = {"name": "[ERASED]", "erased": True}
 
     def get_info(self) -> dict[str, Any]:
         """Get index metadata."""
+        if isinstance(self._student_map, dict) and "students" in self._student_map:
+            active_cnt = len([s for s in self._student_map["students"] if not s.get("erased", False)])
+        else:
+            active_cnt = len(self._student_map) if self._student_map else 0
         return {
             "ntotal": self._index.ntotal if self._index else 0,
             "dimension": EMBEDDING_DIM,
             "encrypted": self._encryption_key is not None,
-            "student_count": len(self._student_map) if self._student_map else 0,
+            "student_count": active_cnt,
             "erased_count": len(self._removed_student_ids),
             "schema_version": SCHEMA_VERSION,
         }
 
     def _rebuild_student_id_list(self):
-        """Reconstruct _student_id_list from _student_map after a load.
-
-        Supports two map formats:
-        - v1 envelope: {'schema_version': 1, 'students': [{'id': ...}, ...]}
-        - flat dict (legacy v0): {student_id: name, ...}
-        """
+        """Reconstruct _student_id_list from _student_map after a load."""
         if isinstance(self._student_map, dict) and "students" in self._student_map:
-            # v1 envelope: students list is already ordered by FAISS position.
             self._student_id_list = [
                 str(s.get("id", "")) for s in self._student_map["students"]
             ]
         elif isinstance(self._student_map, dict):
-            # v0 flat: key order corresponds to add order (Python 3.7+ dicts are ordered).
             self._student_id_list = list(self._student_map.keys())
         else:
             self._student_id_list = []
@@ -274,10 +303,7 @@ class FAISSIndex:
                 f"Migrating schema from v{current_version} to v{SCHEMA_VERSION}"
             )
 
-            # Migration from v0 (flat dict) to v1 (structured)
             if current_version == 0:
-                # Old format: {"student_id": "name", ...}
-                # New format: {"schema_version": 1, "model": "...", "students": [...]}
                 if "schema_version" not in self._student_map:
                     old_students = dict(self._student_map)  # Copy old data
                     self._student_map = {
@@ -285,11 +311,18 @@ class FAISSIndex:
                         "model": EXPECTED_MODEL,
                         "embedding_dim": EMBEDDING_DIM,
                         "students": [
-                            {"id": sid, "name": name}
+                            {"id": sid, "name": name if isinstance(name, str) else name.get("name", "Unknown")}
                             for sid, name in old_students.items()
                         ],
                     }
                     logger.info(f"Migrated {len(old_students)} students to v1 schema")
+
+            try:
+                with open(self.map_path, "w") as f:
+                    json.dump(self._student_map, f, indent=2)
+                logger.info("Schema migration completed and saved")
+            except Exception as e:
+                logger.error(f"Failed to save migrated schema: {e}")
 
             # Future migrations can be added here
             # elif current_version == 1:
