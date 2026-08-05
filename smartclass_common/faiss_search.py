@@ -324,19 +324,6 @@ class FAISSIndex:
             except Exception as e:
                 logger.error(f"Failed to save migrated schema: {e}")
 
-            # Future migrations can be added here
-            # elif current_version == 1:
-            #     # Migration from v1 to v2
-            #     pass
-
-            # Save migrated schema
-            try:
-                with open(self.map_path, "w") as f:
-                    json.dump(self._student_map, f, indent=2)
-                logger.info("Schema migration completed and saved")
-            except Exception as e:
-                logger.error(f"Failed to save migrated schema: {e}")
-
         elif current_version > SCHEMA_VERSION:
             logger.warning(
                 f"Student map schema v{current_version} is newer than supported v{SCHEMA_VERSION}"
