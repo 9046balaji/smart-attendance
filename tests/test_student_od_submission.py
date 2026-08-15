@@ -1,10 +1,11 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from services.app.api.routers.student_portal.student_portal_routes import get_current_student
-from services.app.core.database import get_db
-from services.app.main import app
+from app.api.routers.student_portal.student_portal_routes import get_current_student
+from app.core.database import get_db
+from app.main import app
 from fastapi.testclient import TestClient
+
 
 
 @pytest.fixture
