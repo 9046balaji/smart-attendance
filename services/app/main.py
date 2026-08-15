@@ -15,6 +15,8 @@ from app.api.routers.agents.agent_routes import router as agent_router
 from app.api.routers.agents.diagnostics_agent_routes import router as diagnostics_agent_router
 from app.api.routers.agents.enrollment_agent_routes import router as enrollment_agent_router
 from app.api.routers.agents.faiss_agent_routes import router as faiss_agent_router
+from app.api.routers.agents.langgraph_router import router as langgraph_router
+
 from app.api.routers.attendance.legacy_summary import router as legacy_summary_router
 from app.api.routers.attendance.phase2_routes import router as phase2_router
 from app.api.routers.attendance.section_attendance_routes import router as section_attendance_router
@@ -163,6 +165,8 @@ app.include_router(agent_router)
 app.include_router(enrollment_agent_router)
 app.include_router(diagnostics_agent_router)
 app.include_router(faiss_agent_router)
+app.include_router(langgraph_router)
+
 app.include_router(health_router)
 app.include_router(compliance_router)
 app.include_router(notifications_router)
