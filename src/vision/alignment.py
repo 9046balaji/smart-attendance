@@ -1,7 +1,7 @@
 # /opt/smartclass/src/face_align.py
 """
 face_align.py — 5-Point Similarity Alignment
-SmartClass Attendance v2.0 — Edge Node
+SmartClass Attendance v2.0 — Edge Node & Cloud Engine
 
 Ref: Repo keep file — uses SCRFD 5-keypoint output (left_eye, right_eye,
      nose, left_mouth, right_mouth) to warp a 112x112 face crop.
@@ -14,7 +14,6 @@ import numpy as np
 from src.vision.detector import DetectedFace
 
 # ArcFace standard 112x112 reference keypoints
-# Ref: InsightFace norm_crop — used unchanged
 _ARCFACE_SRC = np.array(
     [
         [38.2946, 51.6963],
@@ -33,19 +32,10 @@ def align_face(
     """
     Compute an affine warp from the 5 detected keypoints to the ArcFace
     reference positions and return the aligned 112x112 face crop.
-
-    Args:
-        image: BGR uint8 full frame
-        face:  DetectedFace with .kps shape (5, 2)
-        output_size: (W, H) of output crop, default 112x112
-
-    Returns:
-        aligned_face: float32 BGR crop, shape (H, W, 3)
     """
     src = face.kps.astype(np.float32)
     dst = _ARCFACE_SRC.copy()
 
-    # Scale reference if output size differs from 112x112
     if output_size != (112, 112):
         scale_x = output_size[0] / 112.0
         scale_y = output_size[1] / 112.0
@@ -67,8 +57,6 @@ def _estimate_norm(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
     """
     assert src.shape == (5, 2) and dst.shape == (5, 2)
 
-    # Build linear system for similarity transform:
-    # [x', y'] = [a, -b; b, a] * [x, y]^T + [c, d]
     A = np.zeros((10, 4), dtype=np.float64)
     b_vec = np.zeros((10,), dtype=np.float64)
 
@@ -79,7 +67,6 @@ def _estimate_norm(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
         b_vec[2 * i] = dst[i, 0]
         b_vec[2 * i + 1] = dst[i, 1]
 
-    # Issue #9: Check condition number to avoid singular/unstable solves
     cond = np.linalg.cond(A)
     if cond > 1e12:
         raise ValueError(f"Keypoints are nearly colinear, unstable affine solve (cond={cond:.2e})")
@@ -88,3 +75,21 @@ def _estimate_norm(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
     a, b, c, d = result
     M = np.array([[a, -b, c], [b, a, d]], dtype=np.float32)
     return M
+
+
+def align_faces_batch(
+    images: list[np.ndarray],
+    faces_list: list[list[DetectedFace]],
+    output_size: tuple[int, int] = (112, 112),
+) -> list[list[np.ndarray]]:
+    """
+    Perform batch 5-point ArcFace alignment across multiple images and face lists.
+    """
+    batch_aligned: list[list[np.ndarray]] = []
+    for img, faces in zip(images, faces_list):
+        aligned_list: list[np.ndarray] = []
+        for face in faces:
+            aligned = align_face(img, face, output_size=output_size)
+            aligned_list.append(aligned)
+        batch_aligned.append(aligned_list)
+    return batch_aligned
