@@ -334,3 +334,88 @@ VALUES (
 INSERT INTO edge_nodes (device_id, room_id)
 VALUES ('EDGE-A101', 'A101')
 ON CONFLICT (device_id) DO UPDATE SET last_seen = NOW();
+
+-- ═══════════════════════════════════════════════════════════════════════════════
+--  LANGGRAPH CHECKPOINTER & AI AGENT ECOSYSTEM TABLES (Migration 0016 Sync)
+-- ═══════════════════════════════════════════════════════════════════════════════
+
+CREATE TABLE IF NOT EXISTS checkpoints (
+    thread_id TEXT NOT NULL,
+    checkpoint_ns TEXT NOT NULL DEFAULT '',
+    checkpoint_id TEXT NOT NULL,
+    parent_checkpoint_id TEXT,
+    type TEXT,
+    checkpoint BYTEA NOT NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id)
+);
+
+CREATE TABLE IF NOT EXISTS checkpoint_writes (
+    thread_id TEXT NOT NULL,
+    checkpoint_ns TEXT NOT NULL DEFAULT '',
+    checkpoint_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    idx INT NOT NULL,
+    channel TEXT NOT NULL,
+    type TEXT,
+    value BYTEA NOT NULL,
+    PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id, task_id, idx)
+);
+
+CREATE TABLE IF NOT EXISTS agent_audit_log (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INT,
+    role VARCHAR(50) NOT NULL DEFAULT 'system',
+    agent VARCHAR(100) NOT NULL,
+    tool_called VARCHAR(100),
+    prompt_summary VARCHAR(500),
+    args_summary VARCHAR(2048),
+    duration_ms INT,
+    result_status VARCHAR(50) NOT NULL DEFAULT 'SUCCESS',
+    result_summary VARCHAR(500),
+    job_id VARCHAR(100),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS od_documents (
+    id SERIAL PRIMARY KEY,
+    od_request_id INT REFERENCES od_requests(id) ON DELETE CASCADE,
+    document_url TEXT NOT NULL,
+    extracted_text TEXT,
+    has_official_seal BOOLEAN DEFAULT FALSE,
+    has_signature BOOLEAN DEFAULT FALSE,
+    scan_confidence FLOAT DEFAULT 0.0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS condonation_outcomes (
+    id SERIAL PRIMARY KEY,
+    student_id TEXT NOT NULL,
+    semester INT,
+    category TEXT,
+    attendance_pct_at_request DECIMAL(5,2),
+    shortfall_sessions INT,
+    decision TEXT,
+    decided_by TEXT,
+    decided_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS voice_embeddings (
+    id SERIAL PRIMARY KEY,
+    student_id TEXT NOT NULL REFERENCES students(id),
+    embedding BYTEA NOT NULL,
+    enrolled_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    audio_duration_sec FLOAT,
+    snr_db FLOAT,
+    UNIQUE(student_id)
+);
+
+ALTER TABLE attendance_events
+    ADD COLUMN IF NOT EXISTS proxy_flag BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS proxy_anomaly_score FLOAT;
+
+CREATE INDEX IF NOT EXISTS idx_att_events_proxy_lookup
+    ON attendance_events(student_id, created_at DESC);
+
