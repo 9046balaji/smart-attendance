@@ -39,7 +39,6 @@ Here is a quick reference guide of what each folder in the repository contains:
   - [`app/`](file:///c:/Users/ggvfj/Downloads/All%20Projects/Smart_attendance/services/app) — FastAPI core, routers, database models, and background workers.
   - [`alembic/`](file:///c:/Users/ggvfj/Downloads/All%20Projects/Smart_attendance/services/alembic) — Database migrations history and scripts.
   - [`postgres/`](file:///c:/Users/ggvfj/Downloads/All%20Projects/Smart_attendance/services/postgres) — DB init SQL schemas and DDL scripts.
-  - [`smartclass_common/`](file:///c:/Users/ggvfj/Downloads/All%20Projects/Smart_attendance/services/smartclass_common) — Shared libraries linked for API execution.
 - 📍 [`smartclass_common/`](file:///c:/Users/ggvfj/Downloads/All%20Projects/Smart_attendance/smartclass_common) — Shared Python package containing encryption (`crypto.py`), vector search (`faiss_search.py`), and standard utilities.
 - 📍 [`smartclass_enrollment_augmentation/`](file:///c:/Users/ggvfj/Downloads/All%20Projects/Smart_attendance/smartclass_enrollment_augmentation) — Standalone pipeline for photo verification, AI face restoration, student data augmentation, and compiling vector packages.
 - 📍 [`src/`](file:///c:/Users/ggvfj/Downloads/All%20Projects/Smart_attendance/src) — Edge inference node vision pipeline (SCRFD face detection, ByteTrack tracking, ADAFace recognition, and identity evidence assembly).
