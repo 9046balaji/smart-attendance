@@ -82,10 +82,21 @@ async def _consume(pool) -> None:
                             if isinstance(payload_str, bytes):
                                 payload_str = payload_str.decode()
 
-                            evt = json.loads(payload_str)
+                            try:
+                                evt = json.loads(payload_str)
+                            except Exception as parse_err:
+                                logger.error("Corrupt JSON payload in event %s: %s. Pushing to DLQ.", msg_id, parse_err)
+                                try:
+                                    await pool.xadd("attendance_events_dlq", {"raw_payload": str(payload_str), "error": str(parse_err)})
+                                except Exception:
+                                    pass
+                                await pool.xack(stream, group, msg_id)
+                                continue
+
                             if (
                                 evt.get("edge_sig_algo") or "HMAC-SHA256"
                             ) != "HMAC-SHA256":
+
                                 logger.warning(
                                     "Skipping event %s due to unsupported signature algo",
                                     msg_id,
