@@ -78,6 +78,14 @@ from app.ai.tools.reporting.tools_validation import (
     VerifyEnrollmentTool,
 )
 
+# ── New Autonomous Agent Tools ──────────────────────────────────────────────
+from app.ai.tools.od_tools import PDFDocumentOCRTool, AcademicCalendarTool
+from app.ai.tools.dispatch_tools import ORToolsSolverTool, NotificationDispatcherTool
+from app.ai.tools.dispute_tools import RTSPFrameBufferRetrieverTool, SHAPAttributionVisualizerTool
+from app.ai.tools.dpdp_tools import PostgresDataPurgerTool, FAISSErasureTool, RedisCachePurgerTool
+from app.ai.tools.rag_tools import PIIGuardrailSanitizerTool, StudentAttendanceContextTool
+
+
 __all__ = [
     # Face
     "AlignFaceTool",
