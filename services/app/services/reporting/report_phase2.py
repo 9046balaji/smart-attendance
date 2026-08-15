@@ -827,3 +827,23 @@ def generate_exam_eligibility_report(data: ExamEligibilityResponse) -> bytes:
 
     _auto_width(ws)
     return _to_bytes(wb)
+
+
+def generate_defaulters_csv_bytes(defaulters: list[DefaulterRecord]) -> bytes:
+    """
+    Generate lightweight CSV format bytes for defaulter student records.
+    """
+    import csv
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Student Roll No", "Name", "Section", "Total Defaulter Subjects", "Overall Status"])
+    for d in defaulters:
+        writer.writerow([
+            d.student_id,
+            d.name,
+            d.section_id or "",
+            len(d.defaulter_subjects),
+            d.overall_status.value.upper() if d.overall_status else "UNKNOWN"
+        ])
+    return output.getvalue().encode("utf-8")
+
