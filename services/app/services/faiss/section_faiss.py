@@ -38,7 +38,15 @@ SECTION_INDEX_DIR = DATA_DIR / "section_indices"
 _faiss_lock = threading.Lock()
 
 
+def compute_bundle_sha256(index_bytes: bytes) -> str:
+    """Compute SHA-256 hash for a compiled FAISS vector index bundle."""
+    if not index_bytes:
+        return ""
+    return hashlib.sha256(index_bytes).hexdigest()
+
+
 def _get_section_index_path(section_id: str) -> Path:
+
     """Get the FAISS index path for a section."""
     # Sanitize section_id to create valid filename
     sanitized = section_id.replace("/", "_").replace("\\", "_")
