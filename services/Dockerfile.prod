@@ -21,10 +21,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy and install requirements
+# Copy and install requirements and common package
 COPY requirements.txt .
+COPY smartclass_common /build/smartclass_common
 RUN pip install --upgrade pip && \
-    pip install --no-cache-dir --target=/app/deps -r requirements.txt
+    pip install --no-cache-dir --target=/app/deps -r requirements.txt && \
+    pip install --no-cache-dir --target=/app/deps /build/smartclass_common
 
 # ============================================================================
 # Stage 2: Runtime
