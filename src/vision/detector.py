@@ -409,3 +409,20 @@ class SCRFDDetector:
             level_str, ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         )
         return so
+
+    def detect_batch(
+        self,
+        images: list[np.ndarray],
+        conf_threshold: float = 0.45,
+        nms_threshold: float = 0.4,
+    ) -> list[list[DetectedFace]]:
+        """
+        Batch face detection across multiple BGR images.
+        Iterates over images executing SCRFD detection, returning a list of DetectedFace per image.
+        """
+        results: list[list[DetectedFace]] = []
+        for img in images:
+            faces = self.detect(img, conf_threshold=conf_threshold, nms_threshold=nms_threshold)
+            results.append(faces)
+        return results
+
