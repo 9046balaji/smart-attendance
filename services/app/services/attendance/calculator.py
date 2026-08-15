@@ -33,6 +33,14 @@ logger = logging.getLogger(__name__)
 
 TWO_PLACES = Decimal("0.01")
 
+# Fast TTL in-memory cache for attendance calculations (30s TTL)
+_ATTENDANCE_CACHE: dict = {}
+
+def clear_attendance_cache():
+    """Clear in-memory attendance calculation cache."""
+    _ATTENDANCE_CACHE.clear()
+
+
 
 def _pct(attended: int, total: int) -> Decimal:
     """Compute percentage rounded to 2 decimal places using Decimal."""
