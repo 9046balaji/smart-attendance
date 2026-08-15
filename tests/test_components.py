@@ -80,9 +80,13 @@ def faiss_index():
     """Load the built FAISS index from data/."""
     index_path = os.path.join(DATA_DIR, "faiss_index.bin")
     map_path = os.path.join(DATA_DIR, "student_map.json")
-    if not os.path.exists(index_path):
-        pytest.skip("FAISS index not built. Run scripts/build_lfw_faiss.py first")
-    return FAISSIndex(index_path, map_path, cosine_threshold=0.45)
+    if not os.path.exists(index_path) or not os.path.exists(map_path):
+        pytest.skip("FAISS index or student map not built. Run scripts/build_lfw_faiss.py first")
+    idx = FAISSIndex(index_path, map_path, cosine_threshold=0.45)
+    if idx.total_enrolled == 0:
+        pytest.skip("FAISS index has 0 enrolled entries. Run scripts/build_lfw_faiss.py first")
+    return idx
+
 
 
 def _get_lfw_image(person_name: str, image_num: int = 1) -> np.ndarray:
