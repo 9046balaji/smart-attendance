@@ -3,6 +3,8 @@ import time
 from collections import defaultdict
 from typing import Any
 
+from src.decision.evidence_logger import EvidenceLogger
+
 logger = logging.getLogger(__name__)
 
 
@@ -15,7 +17,7 @@ class IdentityEvidenceEngine:
 
     MAX_POOL_SIZE = 500  # Maximum number of tracked student IDs to prevent memory leak
 
-    def __init__(self, base_threshold: float = 0.65, max_evidence_age=5.0, cleanup_interval=10.0):
+    def __init__(self, base_threshold: float = 0.65, max_evidence_age=5.0, cleanup_interval=10.0, logger_path: str | None = None):
         self.base_threshold = base_threshold
         self.floor = base_threshold - 0.13
         self.max_evidence_age = max_evidence_age
@@ -23,6 +25,7 @@ class IdentityEvidenceEngine:
         # Mapping: student_id -> list of evidence dicts
         self.pool = defaultdict(list)
         self.last_cleanup = time.time()
+        self.evidence_logger = EvidenceLogger(log_path=logger_path)
 
     def get_quality_weight(self, box_width, box_height):
         """
@@ -36,14 +39,15 @@ class IdentityEvidenceEngine:
         else:
             return 0.5
 
-    def add_evidence(self, candidates, track_id, bbox):
+    def add_evidence(self, candidates, track_id, bbox, quality_metrics: dict | None = None):
         """
-        Adds Top-K FAISS results to the global identity pool.
+        Adds Top-K FAISS results to the global identity pool and logs feature evidence.
 
         Args:
             candidates: List of SearchCandidate objects.
             track_id: Integer tracker ID.
             bbox: (x1, y1, x2, y2) of the face.
+            quality_metrics: Optional quality metrics dictionary (blur, pose, exposure, etc.)
         """
         self._cleanup()
         if not candidates:
@@ -54,11 +58,34 @@ class IdentityEvidenceEngine:
         weight = self.get_quality_weight(box_w, box_h)
         now = time.time()
 
+        # Extract top-1 and top-2 candidate metrics for feature logging
+        top1_sim = self._extract_candidate_similarity(candidates[0]) or 0.0
+        top2_sim = self._extract_candidate_similarity(candidates[1]) if len(candidates) > 1 else 0.0
+        margin = max(0.0, top1_sim - top2_sim)
+        
+        q_dict = quality_metrics or {}
+        
         for cand in candidates:
             student_id = self._extract_candidate_student_id(cand)
             similarity = self._extract_candidate_similarity(cand)
             if not student_id or similarity is None:
                 continue
+
+            # Log evidence asynchronously
+            self.evidence_logger.log_evidence(
+                faiss_top1_sim=top1_sim,
+                top1_top2_margin=margin,
+                track_age_frames=q_dict.get("track_age_frames", 1),
+                laplacian_blur_var=q_dict.get("laplacian_blur_var", 100.0),
+                pitch_angle=q_dict.get("pitch_angle", 0.0),
+                yaw_angle=q_dict.get("yaw_angle", 0.0),
+                hsv_exposure=q_dict.get("hsv_exposure", 128.0),
+                liveness_score=q_dict.get("liveness_score", 1.0),
+                past_attendance_prob=q_dict.get("past_attendance_prob", 0.85),
+                student_id=student_id,
+                track_id=track_id,
+                verdict="CANDIDATE"
+            )
 
             # We don't ingest extremely low scores to avoid memory pollution
             if similarity < 0.15:
@@ -74,6 +101,7 @@ class IdentityEvidenceEngine:
                     "quality": weight,
                 }
             )
+
 
         # Evict oldest student IDs if pool exceeds cap
         if len(self.pool) > self.MAX_POOL_SIZE:
