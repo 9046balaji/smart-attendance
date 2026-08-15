@@ -206,3 +206,21 @@ class FaceQualityScorer:
         clip_score = 1.0 - np.clip(clip_fraction / self._BRIGHT_CLIP_MAX, 0.0, 1.0)
 
         return float(np.clip(0.5 * brightness_score + 0.5 * clip_score, 0.0, 1.0))
+
+    def score_batch(
+        self,
+        crops: list[np.ndarray],
+        bboxes: list[tuple[int, int, int, int] | None] | None = None,
+        keypoints_list: list[np.ndarray | None] | None = None,
+    ) -> list[FaceQualityResult]:
+        """
+        Evaluate facial quality scores across a batch of face crops.
+        """
+        results: list[FaceQualityResult] = []
+        for i, crop in enumerate(crops):
+            bbox = bboxes[i] if bboxes and i < len(bboxes) else None
+            kps = keypoints_list[i] if keypoints_list and i < len(keypoints_list) else None
+            results.append(self.score(crop, bbox=bbox, kps=kps))
+
+        return results
+
