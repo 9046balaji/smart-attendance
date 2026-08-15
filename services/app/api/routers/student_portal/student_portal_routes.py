@@ -29,6 +29,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 router = APIRouter(tags=["Student Portal"])
 
 
+class StudentChatRequest(BaseModel):
+    query: str
+
+
+@router.post("/api/v1/student-portal/chat")
+async def student_portal_rag_chat(
+    body: StudentChatRequest,
+    current_student=Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
+):
+    """Conversational RAG Assistant for students and parents."""
+    from app.ai.agents import student_rag_graph
+
+    payload = {
+        "student_id": "STU_CURRENT",
+        "user_role": "student",
+        "raw_query": body.query,
+    }
+    result = await student_rag_graph.ainvoke(payload)
+    return {
+        "query": body.query,
+        "answer": result.get("generated_answer", "Unable to generate answer."),
+        "pii_flagged": result.get("pii_flagged", False),
+    }
+
+
+
 # ── Browser Extension Stubs (Fatkun, etc.) ────────────────────────────────────
 
 
