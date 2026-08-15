@@ -272,3 +272,16 @@ async def delete_holiday(db: AsyncSession, holiday_id: int) -> bool:
     if deleted:
         await db.commit()
     return deleted
+
+
+def is_exam_period(target_date: date, exam_ranges: list[tuple[date, date]] | None = None) -> bool:
+    """
+    Check if a target date falls within an official university examination window.
+    """
+    if not exam_ranges:
+        return False
+    for start_dt, end_dt in exam_ranges:
+        if start_dt <= target_date <= end_dt:
+            return True
+    return False
+
