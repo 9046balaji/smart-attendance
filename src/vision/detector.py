@@ -1,3 +1,4 @@
+import os
 # /opt/smartclass/src/detector.py
 """
 detector.py — SCRFD Face Detector (ONNX Runtime)
@@ -47,7 +48,19 @@ class SCRFDDetector:
 
     def __init__(self, model_path: str, session_options: dict):
         sess_opts = self._build_session_options(session_options)
-        providers = session_options.get("providers", ["CPUExecutionProvider"])
+        # Auto-register torch CUDA DLL directory on Windows for ONNX Runtime CUDA provider
+        if os.name == "nt":
+            try:
+                import site
+                for pkg_dir in site.getsitepackages():
+                    torch_lib = os.path.join(pkg_dir, "torch", "lib")
+                    if os.path.exists(torch_lib):
+                        os.add_dll_directory(torch_lib)
+            except Exception:
+                pass
+
+        default_providers = ["CUDAExecutionProvider", "CPUExecutionProvider"] if "CUDAExecutionProvider" in ort.get_available_providers() else ["CPUExecutionProvider"]
+        providers = session_options.get("providers", default_providers)
 
         logger.info("Loading detector: %s | providers: %s", model_path, providers)
         self._session = ort.InferenceSession(
