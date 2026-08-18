@@ -1,3 +1,13 @@
+import os, site
+if os.name == "nt":
+    try:
+        for pkg_dir in site.getsitepackages():
+            torch_lib = os.path.join(pkg_dir, "torch", "lib")
+            if os.path.exists(torch_lib):
+                os.add_dll_directory(torch_lib)
+    except Exception:
+        pass
+
 """
 SmartClass EAP — Face Preprocessor
 
@@ -142,7 +152,7 @@ class FacePreprocessor:
     def __init__(
         self,
         detector_model_path: str,
-        use_gpu: bool = False,
+        use_gpu: bool = True,
         detector_mode: str = "scrfd",
     ) -> None:
         """Initialize the face preprocessor.
@@ -424,20 +434,19 @@ class FacePreprocessor:
             out = self._liveness_session.run(
                 None, {self._liveness_session.get_inputs()[0].name: crop}
             )[0]
-            # out is typically logits for [fake, real, fake] or [fake, real]
-            # We will softly reject if class 1 (real) is not the argmax, or if confidence is very low.
+            # out logits for MiniFASNetV2: [0: printed_spoof, 1: screen_spoof, 2: real_face]
             pred = np.argmax(out[0])
-            # For MiniFASNetV2, class 1 is usually 'Real Face', 0 is 'Printed/Paper', 2 is 'Screen'
-            if pred != 1:
+            # For MiniFASNetV2, class 2 is 'Real Face', 0 is 'Printed/Paper', 1 is 'Screen Replay'
+            if pred != 2:
                 # rec.md §10 — manual review queue instead of hard rejection:
-                # Class 0 = printed/paper spoof → very likely real spoof, hard reject
-                # Class 2 = screen/glare        → ambiguous (bright light), route to review
+                # Class 0 = printed/paper spoof → hard reject
+                # Class 1 = screen/glare        → ambiguous (bright light), route to review
                 if pred == 0:
                     raise ValueError(
                         f"Anti-Spoofing Guardrail: Face detected as printed/paper spoof (class {pred})"
                     )
                 else:
-                    # Class 2 (screen) — raise SpoofReviewRequiredError so orchestrator
+                    # Class 1 (screen) — raise SpoofReviewRequiredError so orchestrator
                     # can write to the manual-review CSV instead of failing entirely.
                     raise SpoofReviewRequiredError(
                         f"Anti-Spoofing Guardrail: Possible screen/glare spoof (class {pred}) — queued for manual review"
