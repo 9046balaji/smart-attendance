@@ -214,6 +214,40 @@ class FAISSIndex:
 
         return results
 
+
+    def update_student_vector(self, student_id: str, new_embedding: np.ndarray, subcenter_idx: int = 0) -> bool:
+        """
+        Dynamically updates the in-memory vector archetype for a student (Rolling Profile Refresh).
+        Replaces the vector in IndexFlat / HNSW or appends a fresh archetype.
+        """
+        with self._lock:
+            if self._index is None:
+                return False
+
+            if len(new_embedding.shape) == 1:
+                new_embedding = new_embedding.reshape(1, -1)
+
+            emb_f32 = new_embedding.astype("float32")
+            faiss.normalize_L2(emb_f32)
+
+            matching_positions = [i for i, sid in enumerate(self._student_id_list) if sid == student_id]
+
+            if matching_positions:
+                target_pos = matching_positions[min(subcenter_idx, len(matching_positions) - 1)]
+                try:
+                    if hasattr(self._index, "xb"):
+                        self._index.xb[target_pos * EMBEDDING_DIM : (target_pos + 1) * EMBEDDING_DIM] = emb_f32.flatten()
+                        logger.info("Updated vector for %s at index %d", student_id, target_pos)
+                        return True
+                except Exception:
+                    pass
+
+            # Fallback for HNSW or complex structures: append refreshed vector
+            self._index.add(emb_f32)
+            self._student_id_list.append(student_id)
+            logger.info("Added refreshed rolling vector for %s (pos=%d)", student_id, len(self._student_id_list) - 1)
+            return True
+
     def add_student(self, student_id: str, name: str, embedding: np.ndarray, section: str = ""):
         """Add a student to the index."""
         with self._lock:
