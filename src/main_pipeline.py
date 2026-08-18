@@ -414,9 +414,22 @@ class CameraPipeline:
                             session_id=session.get("id", ""),
                         )
 
-                    # Add evidence to global identity pool
+                    # Add evidence to global identity pool with quality metrics and rolling embedding
+                    q_blur = getattr(track, "blur_var", 100.0)
+                    q_yaw = getattr(track, "yaw", 0.0)
+                    q_pitch = getattr(track, "pitch", 0.0)
+                    emb = embeddings[i] if i < len(embeddings) else None
+
                     self._identity_engine.add_evidence(
-                        result.candidates, track.track_id, track.bbox
+                        result.candidates,
+                        track.track_id,
+                        track.bbox,
+                        quality_metrics={
+                            "laplacian_blur_var": q_blur,
+                            "yaw_angle": q_yaw,
+                            "pitch_angle": q_pitch,
+                        },
+                        embedding=emb,
                     )
 
             # Evaluate global identity pool
@@ -430,6 +443,13 @@ class CameraPipeline:
                     continue
 
                 self._last_sent[sid] = emit_ts
+
+                # Rolling Profile Vector Refresh (Continuous Lifelong Learning)
+                if avg_sim >= 0.65 and count >= 3:
+                    best_emb = self._identity_engine.get_best_embedding(sid)
+                    if best_emb is not None and hasattr(self._faiss, "update_student_vector"):
+                        self._faiss.update_student_vector(sid, best_emb)
+
                 self._identity_engine.clear_identity(sid)
 
                 if not clock_valid:
