@@ -193,7 +193,7 @@ class EnrollmentOrchestrator:
         self._seed = pipeline_cfg["random_seed"]
         np.random.seed(self._seed)
 
-        use_gpu = pipeline_cfg.get("use_gpu", False)
+        use_gpu = pipeline_cfg.get("use_gpu", True)
 
         # Initialize face detector/preprocessor
         detector_mode = config.get("detector", {}).get("mode", "scrfd")
