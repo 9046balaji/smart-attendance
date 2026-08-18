@@ -1,3 +1,13 @@
+import os, site
+if os.name == "nt":
+    try:
+        for pkg_dir in site.getsitepackages():
+            torch_lib = os.path.join(pkg_dir, "torch", "lib")
+            if os.path.exists(torch_lib):
+                os.add_dll_directory(torch_lib)
+    except Exception:
+        pass
+
 """
 SmartClass EAP — Identity Validator
 
@@ -40,7 +50,7 @@ class EmbeddingBackend(abc.ABC):
     """
 
     @abc.abstractmethod
-    def __init__(self, model_path: str, use_gpu: bool = False) -> None:
+    def __init__(self, model_path: str, use_gpu: bool = True) -> None:
         """Initialize the backend with model path and GPU flag."""
         ...
 
@@ -91,7 +101,7 @@ class MobileFaceNetBackend(EmbeddingBackend):
     def __init__(
         self,
         recognizer_model_path: str,
-        use_gpu: bool = False,
+        use_gpu: bool = True,
     ) -> None:
         """Initialize the MobileFaceNet ONNX backend.
 
@@ -202,7 +212,7 @@ class AdaFaceBackend(EmbeddingBackend):
     Compatible models: adaface_ir_18.onnx, adaface_ir_50.onnx
     """
 
-    def __init__(self, model_path: str, use_gpu: bool = False) -> None:
+    def __init__(self, model_path: str, use_gpu: bool = True) -> None:
         # AdaFace uses identical preprocessing to MobileFaceNet (ArcFace family)
         # Reuse MobileFaceNetBackend's ONNX session — only the model file differs
         self._inner = MobileFaceNetBackend(model_path, use_gpu=use_gpu)
@@ -225,7 +235,7 @@ class MagFaceBackend(EmbeddingBackend):
     preprocessing before production use.
     """
 
-    def __init__(self, model_path: str, use_gpu: bool = False) -> None:
+    def __init__(self, model_path: str, use_gpu: bool = True) -> None:
         # TODO: needs verification — MagFace ONNX export and preprocessing
         raise NotImplementedError(
             "MagFace backend is not yet implemented. "
@@ -251,7 +261,7 @@ class FaceNetBackend(EmbeddingBackend):
     Output: float32 tensor of shape (batch, 512)
     """
 
-    def __init__(self, model_path: str | None = None, use_gpu: bool = False) -> None:
+    def __init__(self, model_path: str | None = None, use_gpu: bool = True) -> None:
         try:
             import torch
             from facenet_pytorch import InceptionResnetV1
@@ -331,7 +341,7 @@ _BACKEND_REGISTRY: dict[str, type[EmbeddingBackend]] = {
 def create_embedding_backend(
     backend_name: str,
     model_path: str,
-    use_gpu: bool = False,
+    use_gpu: bool = True,
 ) -> EmbeddingBackend:
     """Factory function to create an embedding backend by name.
 
@@ -374,7 +384,7 @@ class IdentityValidator:
         self,
         recognizer_model_path: str,
         threshold: float = 0.35,
-        use_gpu: bool = False,
+        use_gpu: bool = True,
         backend_name: str = "mobilefacenet",
     ) -> None:
         """Initialize the identity validator.
