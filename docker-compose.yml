@@ -182,6 +182,10 @@ services:
         reservations:
           cpus: '2'
           memory: 2G
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     networks:
       - sc_net
     # Uses the CMD from Dockerfile.prod: src/main_pipeline.py --config /opt/smartclass/config/edge_config.yaml
