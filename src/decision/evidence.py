@@ -1,3 +1,4 @@
+import numpy as np
 import logging
 import time
 from collections import defaultdict
@@ -27,17 +28,33 @@ class IdentityEvidenceEngine:
         self.last_cleanup = time.time()
         self.evidence_logger = EvidenceLogger(log_path=logger_path)
 
-    def get_quality_weight(self, box_width, box_height):
+    def get_quality_weight(self, box_width, box_height, quality_metrics: dict | None = None):
         """
-        Face size-based confidence weighting.
+        Composite Face Quality and size-based confidence weighting.
+        Combines spatial resolution, Laplacian blur variance, and pose alignment symmetry.
         """
         max_dim = max(box_width, box_height)
         if max_dim >= 100:
-            return 1.0
+            size_w = 1.0
         elif max_dim >= 60:
-            return 0.8
+            size_w = 0.8
         else:
-            return 0.5
+            size_w = 0.5
+
+        if not quality_metrics:
+            return size_w
+
+        # Laplacian sharpness factor (0.0 to 1.0)
+        blur_var = float(quality_metrics.get("laplacian_blur_var", 100.0))
+        blur_factor = min(1.0, max(0.5, blur_var / 120.0))
+
+        # Pose angle penalty
+        yaw = abs(float(quality_metrics.get("yaw_angle", 0.0)))
+        pitch = abs(float(quality_metrics.get("pitch_angle", 0.0)))
+        pose_factor = 1.0 - min(0.4, (yaw + pitch) / 100.0)
+
+        composite_weight = size_w * blur_factor * pose_factor
+        return float(np.clip(composite_weight, 0.25, 1.0))
 
     def add_evidence(self, candidates, track_id, bbox, quality_metrics: dict | None = None):
         """
@@ -53,17 +70,16 @@ class IdentityEvidenceEngine:
         if not candidates:
             return
 
+        q_dict = quality_metrics or {}
         box_w = bbox[2] - bbox[0]
         box_h = bbox[3] - bbox[1]
-        weight = self.get_quality_weight(box_w, box_h)
+        weight = self.get_quality_weight(box_w, box_h, q_dict)
         now = time.time()
 
         # Extract top-1 and top-2 candidate metrics for feature logging
         top1_sim = self._extract_candidate_similarity(candidates[0]) or 0.0
         top2_sim = self._extract_candidate_similarity(candidates[1]) if len(candidates) > 1 else 0.0
         margin = max(0.0, top1_sim - top2_sim)
-        
-        q_dict = quality_metrics or {}
         
         for cand in candidates:
             student_id = self._extract_candidate_student_id(cand)
