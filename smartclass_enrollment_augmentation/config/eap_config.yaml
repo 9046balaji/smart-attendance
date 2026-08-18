@@ -15,8 +15,8 @@ pipeline:
   batch_chunk_size: 4                   # Process N students per GPU batch pass
 
 models:
-  detector: "models/scrfd_2.5g_bnkps.onnx"
-  recognizer: "models/w600k_mbf.onnx"
+  detector: "models/scrfd_10g_bnkps.onnx"
+  recognizer: "models/w600k_r50.onnx"
 
 tier1:
   brightness_up_gamma: 1.4
