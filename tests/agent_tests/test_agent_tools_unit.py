@@ -88,8 +88,8 @@ def test_or_tools_solver_tool_optimal():
     assert tool.name == "or_tools_substitute_solver"
 
     available = [
-        {"id": "FAC101", "name": "Dr. Sarah Jenkins", "free_slot": True},
-        {"id": "FAC102", "name": "Prof. Alan Turing", "free_slot": True},
+        {"id": "FAC101", "name": "Dr. Sarah Jenkins", "subject_expertise": ["CS"], "weekly_workload": 8, "free_slot": True},
+        {"id": "FAC102", "name": "Prof. Alan Turing", "subject_expertise": ["DS"], "weekly_workload": 14, "free_slot": True},
     ]
     res = tool.forward(
         session_id="SESS_99",
