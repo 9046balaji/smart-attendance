@@ -42,7 +42,7 @@ class PipelineProfiler:
         self._batch_start_time: Optional[float] = None
         self._batch_duration: float = 0.0
 
-    def start_batch() -> None:
+    def start_batch(self) -> None:
         """Mark start of batch execution."""
         if self.enabled:
             self._batch_start_time = time.perf_counter()
