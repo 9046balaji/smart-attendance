@@ -149,7 +149,6 @@ app.include_router(phase1_router, tags=["Phase 1 — VFSTR"])
 # ── Phase 2 Attendance Engine & MOOC routes ─────────────────────────────────
 app.include_router(phase2_router)
 app.include_router(mooc_router)
-app.include_router(student_enrollment_router)
 app.include_router(dashboard_router)
 app.include_router(timetable_router)
 app.include_router(filters_router)
