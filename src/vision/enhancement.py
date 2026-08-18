@@ -158,6 +158,23 @@ def unsharp_mask(
     return sharpened
 
 
+
+def adaptive_gamma_correction(img: np.ndarray, gamma_target: float = 128.0) -> np.ndarray:
+    """
+    Dynamically adjusts gamma curve based on mean image brightness.
+    Brightens dark/shadowed crops (mean below 100) and softens overexposed glare (mean above 180).
+    """
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    mean_val = float(gray.mean())
+    if mean_val < 1.0:
+        return img
+    gamma = np.log(gamma_target / 255.0) / np.log(mean_val / 255.0 + 1e-6)
+    gamma = float(np.clip(gamma, 0.45, 2.2))
+    inv_gamma = 1.0 / gamma
+    table = np.array([((i / 255.0) ** inv_gamma) * 255 for i in range(256)]).astype(np.uint8)
+    return cv2.LUT(img, table)
+
+
 def enhance_face(crop: np.ndarray) -> np.ndarray:
     """
     Advanced Sequential Face Restoration Pipeline (V4 - Surveillance Grade).
@@ -177,6 +194,7 @@ def enhance_face(crop: np.ndarray) -> np.ndarray:
 
     # 1. Normalize Color Temperature (White Balance)
     res = gray_world_white_balance(crop)
+    res = adaptive_gamma_correction(res)
 
     # 2. Shadow Recovery (Multi-Scale Retinex)
     # We apply MSR softly (blended) to avoid over-brightening already bright faces
