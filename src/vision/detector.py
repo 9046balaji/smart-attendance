@@ -386,6 +386,9 @@ class SCRFDDetector:
         order = scores.argsort()[::-1]
         keep: list[int] = []
 
+        cx = (x1 + x2) / 2.0
+        cy = (y1 + y2) / 2.0
+
         while order.size > 0:
             i = order[0]
             keep.append(int(i))
@@ -395,7 +398,17 @@ class SCRFDDetector:
             yy2 = np.minimum(y2[i], y2[order[1:]])
             inter = np.maximum(0, xx2 - xx1) * np.maximum(0, yy2 - yy1)
             iou = inter / (areas[i] + areas[order[1:]] - inter + 1e-6)
-            order = order[1:][iou < nms_threshold]
+
+            # Distance-IoU (DIoU) calculation for crowded classroom scenes
+            center_dist_sq = (cx[i] - cx[order[1:]]) ** 2 + (cy[i] - cy[order[1:]]) ** 2
+            enc_x1 = np.minimum(x1[i], x1[order[1:]])
+            enc_y1 = np.minimum(y1[i], y1[order[1:]])
+            enc_x2 = np.maximum(x2[i], x2[order[1:]])
+            enc_y2 = np.maximum(y2[i], y2[order[1:]])
+            diag_sq = (enc_x2 - enc_x1) ** 2 + (enc_y2 - enc_y1) ** 2 + 1e-6
+            diou = iou - (center_dist_sq / diag_sq)
+
+            order = order[1:][diou < nms_threshold]
 
         return [faces[k] for k in keep]
 
