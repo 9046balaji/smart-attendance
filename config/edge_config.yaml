@@ -20,7 +20,7 @@ cameras:
 # ─── Models (Performance Upgrade Plan — Config B: SCRFD-2.5GF + MobileFaceNet) ─
 models:
   detection:
-    path: models/det_500m.onnx       # SCRFD-500M (FP32 for local testing)
+    path: models/scrfd_10g_bnkps.onnx       # SCRFD-500M (FP32 for local testing)
     input_size: [640, 640]
     conf_threshold: 0.45
     nms_threshold: 0.4
@@ -31,7 +31,7 @@ models:
     tile_size: 640
     tile_overlap: 0.20
   recognition:
-    path: models/w600k_mbf.onnx      # MobileFaceNet (FP32 for local testing)
+    path: models/w600k_r50.onnx      # MobileFaceNet (FP32 for local testing)
     input_size: [112, 112]
     embedding_dim: 512
     cosine_threshold: 0.65   # Verification Report §4: recommended threshold
@@ -112,8 +112,8 @@ vlm_reviewer:
 # ─── FAISS Index (Edge Storage) ───────────────────────────────────────────────
 faiss:
   # Plaintext paths for hackathon / local testing; switch to .enc for production.
-  index_path: data/faiss_index.bin
-  student_map_path: data/student_map.json
+  index_path: smartclass_enrollment_augmentation/output/master_faiss_bundle/faiss_index.bin
+  student_map_path: smartclass_enrollment_augmentation/output/master_faiss_bundle/student_map.json
   # section_index_path: data/sections/AIML_Y3_D.faiss      # enable after running generate_section_indices.py
   # section_student_map_path: data/sections/AIML_Y3_D_map.json
   index_type: "Flat"             # IVFFlat for >10k; Flat is fine for 15k (per Roadmap)
