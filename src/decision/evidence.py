@@ -56,7 +56,7 @@ class IdentityEvidenceEngine:
         composite_weight = size_w * blur_factor * pose_factor
         return float(np.clip(composite_weight, 0.25, 1.0))
 
-    def add_evidence(self, candidates, track_id, bbox, quality_metrics: dict | None = None):
+    def add_evidence(self, candidates, track_id, bbox, quality_metrics: dict | None = None, embedding: np.ndarray | None = None):
         """
         Adds Top-K FAISS results to the global identity pool and logs feature evidence.
 
@@ -108,15 +108,16 @@ class IdentityEvidenceEngine:
                 continue
 
             weighted_sim = similarity * weight
-            self.pool[student_id].append(
-                {
-                    "ts": now,
-                    "track_id": track_id,
-                    "sim": weighted_sim,
-                    "raw_sim": similarity,
-                    "quality": weight,
-                }
-            )
+            entry = {
+                "ts": now,
+                "track_id": track_id,
+                "sim": weighted_sim,
+                "raw_sim": similarity,
+                "quality": weight,
+            }
+            if embedding is not None:
+                entry["embedding"] = embedding.copy()
+            self.pool[student_id].append(entry)
 
 
         # Evict oldest student IDs if pool exceeds cap
@@ -178,6 +179,19 @@ class IdentityEvidenceEngine:
                 accepted.append((student_id, avg_score, count, track_ids))
 
         return accepted
+
+
+    def get_best_embedding(self, student_id: str) -> np.ndarray | None:
+        """
+        Returns the highest-quality candidate embedding recorded for a student during the current session.
+        """
+        evidence_list = self.pool.get(student_id, [])
+        valid_with_emb = [e for e in evidence_list if "embedding" in e and e.get("embedding") is not None]
+        if not valid_with_emb:
+            return None
+        # Sort by composite quality * similarity
+        best_entry = max(valid_with_emb, key=lambda e: e.get("sim", 0.0) * e.get("quality", 0.0))
+        return best_entry["embedding"]
 
     def clear_identity(self, student_id):
         """
