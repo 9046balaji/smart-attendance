@@ -19,7 +19,12 @@ router = APIRouter(prefix="/api/v1/compliance", tags=["Compliance Agent (Proxy)"
 client = httpx.AsyncClient(timeout=30.0)
 
 
-@router.api_route("/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"])
+@router.get("/{path:path}", operation_id="proxy_compliance_get")
+@router.post("/{path:path}", operation_id="proxy_compliance_post")
+@router.put("/{path:path}", operation_id="proxy_compliance_put")
+@router.delete("/{path:path}", operation_id="proxy_compliance_delete")
+@router.patch("/{path:path}", operation_id="proxy_compliance_patch")
+@router.options("/{path:path}", operation_id="proxy_compliance_options")
 async def proxy_compliance_agent(
     path: str,
     request: Request,
