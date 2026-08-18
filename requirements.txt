@@ -22,7 +22,7 @@ redis>=5.0.0                  # redis-py with async support
 omegaconf 
 # ── Config & utilities ────────────────────────────────────────────────────
 pyyaml>=6.0.1
-cryptography>=42.0.0
+cryptography>=43.0.0
 ninja
 # ── Monitoring ─────────────────────────────────────────────────────────────
 prometheus-client>=0.20.0
@@ -30,8 +30,8 @@ psutil>=5.9.0
 
 # ── INT8 quantization (run on build machine only, not on RPi5) ────────────
 # onnxruntime-tools>=1.17.0  # uncomment on build machine for quantize_models.py
-aiofiles>=23.2
-jinja2>=3.1
+aiofiles>=24.1.0
+jinja2>=3.1.5
 
 # Reports
 fpdf2>=2.7
