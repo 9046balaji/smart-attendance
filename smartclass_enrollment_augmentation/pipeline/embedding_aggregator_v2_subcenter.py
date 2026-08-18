@@ -243,7 +243,21 @@ class SubCenterEmbeddingAggregator:
                         cluster_idx,
                     )
 
-        sub_centers = centroids  # Already L2-normalized after each update step
+        # Angular dispersion regularization: prevent sub-center angular collapse
+        if self.k > 1:
+            for i in range(self.k):
+                repulsion = np.zeros_like(centroids[i])
+                for j in range(self.k):
+                    if i != j:
+                        dot_sim = float(np.dot(centroids[i], centroids[j]))
+                        if dot_sim > 0.75:  # Force angular diversity across yaw/pitch
+                            repulsion += (dot_sim - 0.75) * centroids[j]
+                centroids[i] = centroids[i] - 0.20 * repulsion
+                c_norm = np.linalg.norm(centroids[i])
+                if c_norm > 1e-10:
+                    centroids[i] /= c_norm
+
+        sub_centers = centroids  # L2-normalized with optimal angular dispersion
         return sub_centers, labels
 
     def add_student(
