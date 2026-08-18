@@ -2,7 +2,7 @@
 # Python 3.11+ required
 
 # Computer Vision & Image Processing
-opencv-python-headless==4.9.0.80
+opencv-python-headless>=4.10.0.84
 numpy==1.26.4
 Pillow>=12.2.0
 
@@ -13,23 +13,23 @@ onnxruntime-gpu==1.19.0
 insightface==0.7.3
 
 # Face Mesh (Tier-2 pose synthesis)
-mediapipe==0.10.14
+mediapipe>=0.10.18
 
 # FAISS Vector Search
 faiss-cpu==1.7.4
 
 # Machine Learning — Clustering (P0-2: K-Means, P1-3: DBSCAN)
-scikit-learn==1.5.1
+scikit-learn>=1.5.2
 
 # Configuration
-PyYAML==6.0.1
+PyYAML>=6.0.2
 
 # Progress Bars
 tqdm>=4.68.4
 
 # Database — Hub storage (P1-2: PostgreSQL migration)
-SQLAlchemy==2.0.30
-psycopg2-binary==2.9.9
+SQLAlchemy>=2.0.38
+psycopg2-binary>=2.9.10
 pgvector==0.3.2
 
 # Testing
