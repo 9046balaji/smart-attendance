@@ -73,6 +73,41 @@ class Tier1Config:
 
 
 class Tier1Augmentor:
+
+    @staticmethod
+    def _distance_subpixel_downsample(img: np.ndarray, target_res: int = 24) -> np.ndarray:
+        """
+        Simulates extreme distance degradation (e.g. back-bench students 8-15m from camera).
+        Decimates resolution down to 24x24 and restores back to 112x112 with bilinear interpolation.
+        """
+        small = cv2.resize(img, (target_res, target_res), interpolation=cv2.INTER_AREA)
+        upscaled = cv2.resize(small, (112, 112), interpolation=cv2.INTER_LINEAR)
+        return upscaled
+
+    @staticmethod
+    def _side_window_shadow(img: np.ndarray, direction: str = "left_bright") -> np.ndarray:
+        """
+        Simulates severe asymmetric side-window lighting common in collegiate lecture halls.
+        Creates a linear horizontal illumination gradient across the face.
+        """
+        h, w = img.shape[:2]
+        if direction == "left_bright":
+            gradient = np.linspace(1.3, 0.45, w).reshape(1, w, 1)
+        else:
+            gradient = np.linspace(0.45, 1.3, w).reshape(1, w, 1)
+        img_float = img.astype(np.float32) * gradient
+        return np.clip(img_float, 0, 255).astype(np.uint8)
+
+    @staticmethod
+    def _fluorescent_tint(img: np.ndarray) -> np.ndarray:
+        """
+        Simulates high-temperature fluorescent classroom lighting (greenish-blue tint).
+        """
+        img_float = img.astype(np.float32)
+        img_float[:, :, 1] *= 1.08  # Slight Green boost
+        img_float[:, :, 0] *= 1.05  # Slight Blue boost
+        return np.clip(img_float, 0, 255).astype(np.uint8)
+
     """Classical computer vision augmentations (Tier-1).
 
     Input:  Aligned 112x112 BGR face crop (np.ndarray, uint8).
@@ -166,6 +201,10 @@ class Tier1Augmentor:
             ("downscale_upscale", lambda f=face.copy(): self._downscale_upscale(f)),
             ("codec_cascade",     lambda f=face.copy(): self._codec_cascade(f)),
             ("histogram_stretch", lambda f=face.copy(): self._histogram_stretch(f)),
+            ("distance_subpixel", lambda f=face.copy(): self._distance_subpixel_downsample(f)),
+            ("side_window_left",  lambda f=face.copy(): self._side_window_shadow(f, "left_bright")),
+            ("side_window_right", lambda f=face.copy(): self._side_window_shadow(f, "right_bright")),
+            ("fluorescent_tint",  lambda f=face.copy(): self._fluorescent_tint(f)),
         ]
 
         results: list[tuple[str, np.ndarray]] = []
