@@ -72,7 +72,7 @@ class FaceRestorer:
         self,
         model_path: str = "",
         fidelity_weight: float = 0.7,
-        device: str = "cpu",
+        device: str = "cuda" if __import__("torch").cuda.is_available() else "cpu",
     ) -> None:
         """Initialize the face restorer.
 
