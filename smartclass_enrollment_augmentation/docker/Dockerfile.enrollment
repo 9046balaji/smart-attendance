@@ -88,6 +88,10 @@ WORKDIR /app
 RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     libgomp1 \
+    libgl1 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 # Create unprivileged user (distroless has 'nonroot', slim needs manual creation)
