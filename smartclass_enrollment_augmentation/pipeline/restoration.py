@@ -72,7 +72,7 @@ class FaceRestorer:
         self,
         model_path: str = "",
         fidelity_weight: float = 0.7,
-        device: str = "cuda" if __import__("torch").cuda.is_available() else "cpu",
+        device: str = "cpu",
     ) -> None:
         """Initialize the face restorer.
 
@@ -86,6 +86,13 @@ class FaceRestorer:
         self._available = False
         self._model_path = model_path
         self._fidelity_weight = max(0.7, fidelity_weight)  # Enforce minimum
+        if device == "cuda":
+            try:
+                import torch
+                if not torch.cuda.is_available():
+                    device = "cpu"
+            except ImportError:
+                device = "cpu"
         self._device = device
         self._net = None
 
