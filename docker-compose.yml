@@ -194,6 +194,8 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:5173:3000"
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
     depends_on:
       api:
         condition: service_healthy
