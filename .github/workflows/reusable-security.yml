@@ -17,44 +17,25 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Initialize CodeQL Engine
-        uses: github/codeql-action/init@v3
-        continue-on-error: true
-
-      - name: Compile Source Code for CodeQL
-        uses: github/codeql-action/autobuild@v3
-        continue-on-error: true
-
-      - name: Run CodeQL Security Audit
-        uses: github/codeql-action/analyze@v3
-        continue-on-error: true
+      - name: Set Up Python Environment
+        uses: actions/setup-python@v5
+        with:
+          python-version: "${{ inputs.python-version }}"
 
       - name: Restore Python Virtual Environment Cache
         uses: actions/cache@v4
         with:
           path: .venv
-          key: ${{ runner.os }}-venv-${{ inputs.python-version }}-${{ hashFiles('**/requirements*.txt') }}
+          key: ${{ runner.os }}-venv-${{ inputs.python-version }}-${{ hashFiles('**/requirements*.txt', 'smartclass_common/**') }}
 
-      - name: Add Python Virtual Environment to PATH
-        run: echo "$PWD/.venv/bin" >> $GITHUB_PATH
-
-      - name: Run Safety Vulnerability Audit
+      - name: Run Bandit Security Analysis
         run: |
+          pip install bandit
+          bandit -r src services edge smartclass_common -s B104,B108 -f json -o /tmp/bandit-report.json || true
+          cat /tmp/bandit-report.json || true
+
+      - name: Run Safety Dependency Check
+        run: |
+          pip install "safety<3.0.0"
           safety check --json > /tmp/safety-report.json || true
-          cat /tmp/safety-report.json
-
-      - name: Collect Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ SECURITY SCAN FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Working Directory: $(pwd)"
-          echo ""
-          echo "🔐 Security Tools Installed:"
-          pip list | grep -E "safety|bandit" || echo "No security tools"
-          echo ""
-          echo "📋 Safety Report (if generated):"
-          if [ -f /tmp/safety-report.json ]; then
-            cat /tmp/safety-report.json
-          fi
+          cat /tmp/safety-report.json || true
