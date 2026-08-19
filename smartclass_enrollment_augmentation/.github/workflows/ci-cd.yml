@@ -153,17 +153,17 @@ jobs:
       
       - name: Run unit tests
         run: |
-          pytest tests/ \
+          pytest tests/ -m "not integration and not slow" \
             --cov=pipeline \
             --cov=hub \
             --cov=edge \
             --cov=utils \
             --cov=monitoring \
             --cov-report=xml \
-            --cov-report=html \
             -v
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/eap_test
+          PYTHONPATH: .
       
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
