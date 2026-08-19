@@ -172,7 +172,7 @@ def test_neural_adapter_torch_training():
     emb_std /= np.linalg.norm(emb_std)
 
     # Run 10 training loops to trigger a checkpoint save (since it saves every 10 updates)
-    for i in range(10):
+    for _i in range(10):
         # Student S001
         res = adapter.queue_pseudo_label(
             face_embedding=emb_std + 0.05 * np.random.randn(512).astype(np.float32),
