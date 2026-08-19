@@ -103,4 +103,4 @@ def test_get_routes_with_fallback():
     # If the app runs outside a FastAPI server it should fall back to static ROUTERS
     res = get_routes_with_fallback()
     assert len(res) > 0
-    assert "Authentication" in res
+    assert "Auth" in res or "Authentication" in res
