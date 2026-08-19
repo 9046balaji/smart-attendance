@@ -57,6 +57,7 @@ def compile_edge_bundle(
     hnsw_efConstruction: int = 200,
     hnsw_efSearch: int = 64,
     use_hnsw: bool = True,
+    index_type: str = "hnsw",
 ) -> str:
     """Compile a FAISS edge bundle from the Hub database.
 
@@ -117,9 +118,16 @@ def compile_edge_bundle(
     logger.info("Found %d active students for '%s'", len(students), target_path)
     all_embedding_rows = db.get_active_embedding_rows_for_target(target_path)
 
+    faiss.omp_set_num_threads(os.cpu_count() or 4)
+
     # ── 2. Build FAISS index and student_map ─────────────────────────────────
-    # P0-3: Use IndexHNSWFlat for O(log N) search at edge nodes
-    if use_hnsw:
+    if index_type == "hnsw_sq8":
+        quantizer = faiss.IndexFlatIP(512)
+        index = faiss.IndexHNSWSQ(quantizer, 512, faiss.ScalarQuantizer.QT_8bit, hnsw_M)
+        index.hnsw.efConstruction = hnsw_efConstruction
+        index.hnsw.efSearch = hnsw_efSearch
+        logger.info("HNSW SQ8 Quantized Index: M=%d, efConstruction=%d, efSearch=%d (75%% memory reduction)", hnsw_M, hnsw_efConstruction, hnsw_efSearch)
+    elif use_hnsw or index_type == "hnsw":
         index = faiss.IndexHNSWFlat(512, hnsw_M, faiss.METRIC_INNER_PRODUCT)
         index.hnsw.efConstruction = hnsw_efConstruction
         index.hnsw.efSearch = hnsw_efSearch
