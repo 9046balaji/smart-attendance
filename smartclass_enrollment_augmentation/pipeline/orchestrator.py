@@ -900,7 +900,7 @@ class EnrollmentOrchestrator:
                             name=student.get("name", ""),
                             roll_number=student.get("roll_number", ""),
                             metadata=db_metadata,
-                            embedding=final_centroid,
+                            embedding=accepted_embs,
                             session_version=self._session_version,
                         )
 
