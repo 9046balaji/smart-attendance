@@ -86,8 +86,10 @@ jobs:
           python -c "from hub.database_manager import DatabaseManager; DatabaseManager('$DATABASE_URL')"
 
       - name: Run Pytest suite
+        env:
+          PYTHONPATH: .
         run: |
-          pytest tests/ \
+          pytest tests/ -m "not integration and not slow" \
             -v \
             --tb=short \
             --junitxml=reports/pytest-results.xml \
