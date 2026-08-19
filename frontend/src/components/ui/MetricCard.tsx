@@ -8,7 +8,7 @@ interface MetricCardProps {
   unit?: string
   icon: ReactNode
   trend?: { value: number; label: string; up: boolean }
-  glow?: 'cyan' | 'violet' | 'green' | 'red'
+  glow?: 'cyan' | 'violet' | 'green' | 'red' | 'amber' | 'yellow' | 'blue'
   loading?: boolean
   subtitle?: string
 }
@@ -55,7 +55,7 @@ export default function MetricCard({
     }
   }, [value, loading, isNumberValue])
 
-  const colorMap = {
+  const colorMap: Record<string, { iconBg: string; iconText: string; iconFloat: string }> = {
     cyan: {
       iconBg: 'bg-cyan/20 ring-1 ring-cyan/30',
       iconText: 'text-cyan',
@@ -76,7 +76,24 @@ export default function MetricCard({
       iconText: 'text-danger',
       iconFloat: 'anim-pulse',
     },
+    amber: {
+      iconBg: 'bg-amber-500/20 ring-1 ring-amber-500/30',
+      iconText: 'text-amber-500',
+      iconFloat: 'anim-pulse',
+    },
+    yellow: {
+      iconBg: 'bg-yellow-500/20 ring-1 ring-yellow-500/30',
+      iconText: 'text-yellow-500',
+      iconFloat: 'anim-pulse',
+    },
+    blue: {
+      iconBg: 'bg-blue-500/20 ring-1 ring-blue-500/30',
+      iconText: 'text-blue-500',
+      iconFloat: 'glow-pulse',
+    },
   }
+
+  const activeColor = colorMap[glow] || colorMap.cyan
 
   if (loading) {
     return (
@@ -108,11 +125,11 @@ export default function MetricCard({
         <div
           className={cn(
             'w-14 h-14 rounded-xl flex items-center justify-center flex-shrink-0 glow-pulse',
-            colorMap[glow].iconBg,
-            colorMap[glow].iconFloat
+            activeColor.iconBg,
+            activeColor.iconFloat
           )}
         >
-          <div className={cn('w-7 h-7', colorMap[glow].iconText)}>{icon}</div>
+          <div className={cn('w-7 h-7', activeColor.iconText)}>{icon}</div>
         </div>
 
         <div className="flex-1 min-w-0">
