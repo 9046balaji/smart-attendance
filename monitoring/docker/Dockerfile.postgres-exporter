@@ -1,30 +1,14 @@
-# monitoring/Dockerfile.postgres-exporter
-# PostgreSQL exporter
-# HARDENED: Removed error masking, enforced fail-fast on binary downloads, version pinning
+# monitoring/docker/Dockerfile.postgres-exporter
+# PostgreSQL metrics exporter for Prometheus
 
-ARG DEBIAN_FRONTEND=noninteractive
-ARG POSTGRES_EXPORTER_VERSION=0.15.0
+ARG POSTGRES_EXPORTER_VERSION=v0.15.0
 
-FROM debian:bookworm-slim AS base
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+FROM prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_VERSION}
 
-FROM base AS builder
-ARG POSTGRES_EXPORTER_VERSION=0.15.0
-WORKDIR /build
-# Download and extract — fail fast on any network/corruption error
-RUN curl -fL https://github.com/prometheus-community/postgres_exporter/releases/download/v${POSTGRES_EXPORTER_VERSION}/postgres_exporter-${POSTGRES_EXPORTER_VERSION}.linux-amd64.tar.gz \
-    -o postgres_exporter.tar.gz && \
-    tar -xzf postgres_exporter.tar.gz && \
-    cp postgres_exporter-${POSTGRES_EXPORTER_VERSION}.linux-amd64/postgres_exporter . && \
-    chmod +x postgres_exporter && \
-    rm -f postgres_exporter.tar.gz postgres_exporter-${POSTGRES_EXPORTER_VERSION}.linux-amd64/postgres_exporter
-
-FROM gcr.io/distroless/static-debian12:nonroot
 LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="PostgreSQL Exporter"
-COPY --from=builder --chown=nonroot:nonroot /build/postgres_exporter /usr/local/bin/
-USER nonroot
+LABEL org.opencontainers.image.description="PostgreSQL metrics bridge for Prometheus"
+
 EXPOSE 9187
+
+ENTRYPOINT ["/postgres_exporter"]
