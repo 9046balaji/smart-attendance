@@ -84,6 +84,7 @@ jobs:
 
   enrollment-augmentation-ci:
     name: 7. Enrollment Augmentation CI Pipeline
+    # Runs independently in parallel — does not need to wait for security gate
     uses: ./.github/workflows/smartclass-enrollment-augmentation.yml
     secrets: inherit
 
