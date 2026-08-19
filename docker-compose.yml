@@ -72,6 +72,7 @@ services:
       - sc_data:/app/data
       - ./src:/app/src:ro
       - ./services/app:/app/app:ro
+      - ./services/alembic:/app/alembic:ro
       - ./models:/app/models:ro
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://sc_user:sc_password@postgres:5432/smartclass}
