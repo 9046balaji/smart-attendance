@@ -16,7 +16,10 @@ import glob
 import os
 from collections import Counter
 
-import pandas as pd
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
 
 BRANCH_FULL_NAMES = {
     "cse": "Computer Science and Engineering",
@@ -79,8 +82,10 @@ def find_photo(student_id: str, vuid: str, photo_index: dict[str, str]) -> str |
     return None
 
 
-def load_vfstr_data(path: str) -> pd.DataFrame:
+def load_vfstr_data(path: str):
     """Load VFSTR CSV/XLSX with support for shifted header rows."""
+    if pd is None:
+        raise RuntimeError("pandas is required to execute load_vfstr_data")
     ext = os.path.splitext(path)[1].lower()
     if ext in (".xlsx", ".xls"):
         raw = pd.read_excel(path, header=None)
