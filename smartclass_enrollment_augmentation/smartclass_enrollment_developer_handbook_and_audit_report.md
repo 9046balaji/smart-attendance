@@ -84,6 +84,8 @@ This section consolidates our deep technical audit across all 4 major subsystems
 | **Backend Core (`services/app/`)** | Heavy DB load recalculating attendance percentages. | Repeated SQL `COUNT(*)` queries on every API request. | Implemented in-memory TTL caching (`_ATTENDANCE_CACHE`) in `calculator.py`. |
 | **Backend Core (`services/app/`)** | Corrupt Redis Stream messages stalled consumer loop. | Missing exception handling around JSON parsing. | Implemented Dead-Letter Queue (`attendance_events_dlq`) routing in `redis_consumer.py`. |
 | **PostgreSQL Schema (`services/postgres/`)** | Fresh DB containers failed on LangGraph agent tables. | `init.sql` missing migration 0016 table DDLs. | Appended DDL for `checkpoints`, `checkpoint_writes`, `agent_audit_log`, `od_documents`, etc. to `init.sql`. |
+| **Enrollment Container (`docker/`)** | GitHub Actions runner ran out of disk space during Docker image build. | Heavy 1.5GB PyPI CUDA wheels in `Dockerfile.enrollment` exhausted free runner disk. | Created lightweight `docker/Dockerfile.enrollment.ci` for CI validation while keeping `docker/Dockerfile.enrollment` 100% GPU-enabled for edge deployment. |
+| **CI Workflow (`.github/`)** | Ruff linter failed with `E902 No such file or directory` on `edge_adapters/`. | Git does not track empty directories so `edge_adapters/` was omitted on clone. | Added `edge_adapters/.gitkeep` and `mkdir -p edge_adapters` step in `.github/workflows/reusable-lint.yml`. |
 
 ---
 
