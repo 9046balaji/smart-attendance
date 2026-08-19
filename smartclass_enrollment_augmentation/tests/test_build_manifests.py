@@ -1,6 +1,19 @@
 import csv
 
-from smartclass_enrollment_augmentation.build_manifests import build_photo_index, find_photo, get_enrollment_year, load_vfstr_data
+try:
+    from smartclass_enrollment_augmentation.build_manifests import (
+        build_photo_index,
+        find_photo,
+        get_enrollment_year,
+        load_vfstr_data,
+    )
+except ModuleNotFoundError:
+    from build_manifests import (
+        build_photo_index,
+        find_photo,
+        get_enrollment_year,
+        load_vfstr_data,
+    )
 
 
 def test_get_enrollment_year():
@@ -27,8 +40,12 @@ def test_build_photo_index_and_find_photo(tmp_path):
     assert find_photo("other", "vuid-123", index) is not None
     assert find_photo("other", "unknown", index) is None
 
+import pytest
+
+
 def test_load_vfstr_data(tmp_path):
     """Verify header row search and spreadsheet loading."""
+    pytest.importorskip("pandas")
     csv_file = tmp_path / "data.csv"
     with open(csv_file, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
