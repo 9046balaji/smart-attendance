@@ -23,9 +23,10 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
 
 COPY requirements.txt .
 
-RUN pip install --upgrade pip setuptools wheel Cython && \
-    pip install --no-cache-dir --target=/app/deps numpy==1.26.4 && \
-    pip install --no-cache-dir --target=/app/deps -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip setuptools wheel Cython && \
+    pip install --target=/app/deps numpy==1.26.4 && \
+    pip install --target=/app/deps -r requirements.txt
 
 # ============================================================================
 # Stage 2: Runtime — Minimal production image
@@ -45,6 +46,8 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
       com.smartclass.monitoring="true"
 
 WORKDIR /app
+
+ENV LD_LIBRARY_PATH=/app/deps/nvidia/cuda_runtime/lib:/app/deps/nvidia/cublas/lib:/app/deps/nvidia/cudnn/lib:/app/deps/nvidia/curand/lib:/app/deps/nvidia/cufft/lib:${LD_LIBRARY_PATH}
 
 # Install runtime shared libraries for OpenCV and FAISS OpenMP
 RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
