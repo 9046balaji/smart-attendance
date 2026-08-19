@@ -1,30 +1,14 @@
-# monitoring/Dockerfile.redis-exporter
-# Redis exporter
-# HARDENED: Removed error masking, enforced fail-fast on binary downloads, version pinning
+# monitoring/docker/Dockerfile.redis-exporter
+# Redis metrics exporter for Prometheus
 
-ARG DEBIAN_FRONTEND=noninteractive
-ARG REDIS_EXPORTER_VERSION=1.58.0
+ARG REDIS_EXPORTER_VERSION=v1.58.0
 
-FROM debian:bookworm-slim AS base
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+FROM oliver006/redis_exporter:${REDIS_EXPORTER_VERSION}
 
-FROM base AS builder
-ARG REDIS_EXPORTER_VERSION=1.58.0
-WORKDIR /build
-# Download and extract — fail fast on any network/corruption error
-RUN curl -fL https://github.com/oliver006/redis_exporter/releases/download/v${REDIS_EXPORTER_VERSION}/redis_exporter-v${REDIS_EXPORTER_VERSION}.linux-amd64.tar.gz \
-    -o redis_exporter.tar.gz && \
-    tar -xzf redis_exporter.tar.gz && \
-    cp redis_exporter-v${REDIS_EXPORTER_VERSION}.linux-amd64/redis_exporter . && \
-    chmod +x redis_exporter && \
-    rm -f redis_exporter.tar.gz redis_exporter-v${REDIS_EXPORTER_VERSION}.linux-amd64/redis_exporter
-
-FROM gcr.io/distroless/static-debian12:nonroot
 LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.title="Redis Exporter"
-COPY --from=builder --chown=nonroot:nonroot /build/redis_exporter /usr/local/bin/
-USER nonroot
+LABEL org.opencontainers.image.description="Redis metrics bridge for Prometheus"
+
 EXPOSE 9121
+
+ENTRYPOINT ["/redis_exporter"]
