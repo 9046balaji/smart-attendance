@@ -32,7 +32,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .venv
-          key: ${{ runner.os }}-venv-${{ inputs.python-version }}-${{ hashFiles('**/requirements*.txt') }}
+          key: ${{ runner.os }}-venv-${{ inputs.python-version }}-${{ hashFiles('**/requirements*.txt', 'smartclass_common/**') }}
           restore-keys: |
             ${{ runner.os }}-venv-${{ inputs.python-version }}-
 
@@ -40,18 +40,18 @@ jobs:
         if: steps.cache-venv.outputs.cache-hit != 'true'
         run: |
           python -m venv .venv
-          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install --upgrade pip setuptools wheel
           
           # Base Linters and Security
-          .venv/bin/pip install ruff bandit black isort "safety<3.0.0"
+          .venv/bin/pip install ruff bandit mypy "safety<3.0.0"
           
           # Test libraries
-          .venv/bin/pip install pytest pytest-cov pytest-asyncio
+          .venv/bin/pip install pytest pytest-cov pytest-asyncio httpx
           
           # Application requirements
+          if [ -d smartclass_common ]; then .venv/bin/pip install -e smartclass_common; fi
           if [ -f services/requirements.txt ]; then .venv/bin/pip install -r services/requirements.txt; fi
           if [ -f requirements.docker.txt ]; then .venv/bin/pip install -r requirements.docker.txt; fi
-          if [ -f requirements.txt ]; then .venv/bin/pip install -r requirements.txt; fi
 
       # -- Node.js Setup & Cache --
       - name: Set Up Node.js Environment
