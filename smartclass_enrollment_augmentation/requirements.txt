@@ -6,8 +6,13 @@ opencv-python-headless>=4.10.0.84
 numpy==1.26.4
 Pillow>=12.2.0
 
-# ONNX Runtime (CPU — install onnxruntime-gpu for GPU support)
+# ONNX Runtime (GPU support via PyPI CUDA 12 runtime wheels)
 onnxruntime-gpu==1.19.0
+nvidia-cuda-runtime-cu12
+nvidia-cublas-cu12
+nvidia-cudnn-cu12
+nvidia-curand-cu12
+nvidia-cufft-cu12
 
 # Face Detection & Alignment
 insightface==0.7.3
