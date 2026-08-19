@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, ClipboardList, NotebookPen, TrendingUp, Calendar } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardList, TrendingUp, Calendar, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import {
     LineChart,
@@ -13,7 +13,6 @@ import {
 } from 'recharts';
 import GlassCard from '@/components/ui/GlassCard';
 import MetricCard from '@/components/ui/MetricCard';
-import Badge from '@/components/ui/Badge';
 import { toSafeNumber } from '@/utils/number';
 import { AttendanceDonut } from '@/components/charts/AttendanceDonut';
 import { RadialGauge } from '@/components/charts/RadialGauge';
@@ -43,7 +42,6 @@ interface OverviewSectionProps {
 }
 
 export function OverviewSection({
-    meData,
     eligibilityData,
     overall,
     sessionStats,
@@ -52,18 +50,25 @@ export function OverviewSection({
     isLoading,
     cardToneClass,
 }: OverviewSectionProps) {
-    // Mock trend data - in real app, this would come from API
+    const safeOverall = toSafeNumber(overall);
+
     const attendanceTrend = [
         { month: 'Aug', attendance: 78 },
         { month: 'Sep', attendance: 82 },
         { month: 'Oct', attendance: 85 },
-        { month: 'Nov', attendance: toSafeNumber(overall) },
-    ];
+        { month: 'Nov', attendance: safeOverall },
+    ].map((item) => ({ ...item, attendance: toSafeNumber(item.attendance) }));
 
-    const subjectComparison = eligibilityData?.subjects.slice(0, 5).map(s => ({
-        subject: s.subject_name.substring(0, 15),
-        percentage: Number.isFinite(s.percentage) ? s.percentage : 0,
-    })) || [];
+    const subjectComparison = (eligibilityData?.subjects || [])
+        .slice(0, 5)
+        .map((s) => ({
+            subject: (s.subject_name || 'Subject').substring(0, 15),
+            percentage: toSafeNumber(s.percentage),
+        }))
+        .filter((s) => Number.isFinite(s.percentage));
+
+    const hasSubjectComparison = subjectComparison.length > 0;
+    const hasTrendData = attendanceTrend.length > 0;
 
     return (
         <div className="space-y-6">
@@ -75,7 +80,7 @@ export function OverviewSection({
             >
                 <MetricCard
                     title="Total Sessions"
-                    value={sessionStats.totalSessions}
+                    value={toSafeNumber(sessionStats.totalSessions)}
                     icon={<ClipboardList className="w-full h-full" />}
                     glow="cyan"
                     loading={isLoading}
@@ -83,7 +88,7 @@ export function OverviewSection({
                 />
                 <MetricCard
                     title="Sessions Attended"
-                    value={sessionStats.attendedSessions}
+                    value={toSafeNumber(sessionStats.attendedSessions)}
                     icon={<CheckCircle2 className="w-full h-full" />}
                     glow="green"
                     loading={isLoading}
@@ -91,7 +96,7 @@ export function OverviewSection({
                 />
                 <MetricCard
                     title="Sessions Missed"
-                    value={sessionStats.missedSessions}
+                    value={toSafeNumber(sessionStats.missedSessions)}
                     icon={<AlertTriangle className="w-full h-full" />}
                     glow="red"
                     loading={isLoading}
@@ -99,74 +104,49 @@ export function OverviewSection({
                 />
                 <MetricCard
                     title="At-Risk Subjects"
-                    value={sessionStats.atRiskSubjects}
-                    icon={<NotebookPen className="w-full h-full" />}
-                    glow="violet"
+                    value={toSafeNumber(sessionStats.atRiskSubjects)}
+                    icon={<AlertTriangle className="w-full h-full" />}
+                    glow="amber"
                     loading={isLoading}
                     subtitle="Below 75% threshold"
                 />
             </motion.div>
 
-            {/* Student Info Cards */}
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-                className="grid grid-cols-1 md:grid-cols-3 gap-4"
-            >
-                <GlassCard className={`p-4 ${cardToneClass}`}>
-                    <p className="text-sm text-muted">Student</p>
-                    <p className="text-lg font-sora font-semibold text-primary">{meData?.name ?? '-'}</p>
-                    <p className="text-xs text-muted mt-1">{meData?.roll_number ?? ''}</p>
-                </GlassCard>
-                <GlassCard className={`p-4 ${cardToneClass}`}>
-                    <p className="text-sm text-muted">Program</p>
-                    <p className="text-lg font-sora font-semibold text-primary">
-                        {meData?.department ?? '-'} {meData?.year ? `• Y${meData.year}` : ''}
-                    </p>
-                    <p className="text-xs text-muted mt-1">Section {meData?.section ?? '-'}</p>
-                </GlassCard>
-                <GlassCard className={`p-4 ${cardToneClass}`}>
-                    <p className="text-sm text-muted">Overall Attendance</p>
-                    <p className="text-lg font-sora font-semibold text-primary">{overall}%</p>
-                    <p className="text-xs text-muted mt-1">Across all subjects</p>
-                </GlassCard>
-            </motion.div>
-
-            {/* Charts Row */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-                <GlassCard className={`p-4 xl:col-span-1 ${cardToneClass}`}>
-                    <div className="flex items-center justify-between mb-3">
-                        <h3 className="font-sora font-semibold text-primary">Eligibility</h3>
-                        <Badge variant={eligibilityData?.overall_status ?? 'pending'} />
-                    </div>
-                    <RadialGauge value={overall} label="Overall" />
+            {/* Attendance Status & Breakdown */}
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <GlassCard className={`p-6 xl:col-span-1 flex flex-col items-center justify-center ${cardToneClass}`}>
+                    <h3 className="font-sora font-semibold text-primary mb-4 text-center">Overall Eligibility</h3>
+                    <RadialGauge value={safeOverall} label="Aggregate" size={180} />
                 </GlassCard>
 
-                <GlassCard className={`p-4 xl:col-span-1 ${cardToneClass}`}>
-                    <h3 className="font-sora font-semibold text-primary mb-3">Attendance Breakdown</h3>
+                <GlassCard className={`p-6 xl:col-span-1 ${cardToneClass}`}>
+                    <h3 className="font-sora font-semibold text-primary mb-4">Class Breakdown</h3>
                     <AttendanceDonut
-                        present={attendanceBreakdown.present}
-                        absent={attendanceBreakdown.absent}
+                        present={toSafeNumber(attendanceBreakdown.present)}
+                        absent={toSafeNumber(attendanceBreakdown.absent)}
                         loading={isLoading}
                     />
                 </GlassCard>
 
-                {/* UI-08: 7-day trend sparkline */}
+                {/* 7-day trend sparkline */}
                 <GlassCard className={`p-4 xl:col-span-1 ${cardToneClass}`}>
                     <h3 className="font-sora font-semibold text-primary mb-2 text-sm">7-Day Trend</h3>
-                    <div className="h-[80px]">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={attendanceTrend.slice(-7)}>
-                                <Line
-                                    type="monotone"
-                                    dataKey="attendance"
-                                    stroke="#06b6d4"
-                                    strokeWidth={2}
-                                    dot={false}
-                                />
-                            </LineChart>
-                        </ResponsiveContainer>
+                    <div className="h-[80px] flex items-center justify-center">
+                        {!hasTrendData ? (
+                            <span className="text-xs text-slate-400 font-medium">No Trend Data</span>
+                        ) : (
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={attendanceTrend.slice(-7)}>
+                                    <Line
+                                        type="monotone"
+                                        dataKey="attendance"
+                                        stroke="#06b6d4"
+                                        strokeWidth={2}
+                                        dot={false}
+                                    />
+                                </LineChart>
+                            </ResponsiveContainer>
+                        )}
                     </div>
                     <p className="text-[11px] text-muted mt-1 text-center">Last {attendanceTrend.length} data points</p>
                 </GlassCard>
@@ -181,49 +161,53 @@ export function OverviewSection({
                             Attendance Trend
                         </h3>
                         <p className="text-xs text-muted mb-6">Your attendance progress over time</p>
-                        <div className="h-[250px]">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <LineChart data={attendanceTrend}>
-                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                    <XAxis
-                                        dataKey="month"
-                                        tick={{ fontSize: 11, fill: '#64748b' }}
-                                        axisLine={false}
-                                        tickLine={false}
-                                    />
-                                    <YAxis
-                                        domain={[0, 100]}
-                                        tick={{ fontSize: 11, fill: '#64748b' }}
-                                        axisLine={false}
-                                        tickLine={false}
-                                    />
-                                    <RechartsTooltip
-                                        content={({ active, payload }) => {
-                                            if (active && payload && payload.length) {
-                                                return (
-                                                    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                                                        <p className="text-xs font-semibold text-black mb-1">
-                                                            {payload[0].payload.month}
-                                                        </p>
-                                                        <p className="text-sm font-bold text-cyan-600">
-                                                            {payload[0].value}%
-                                                        </p>
-                                                    </div>
-                                                );
-                                            }
-                                            return null;
-                                        }}
-                                    />
-                                    <Line
-                                        type="monotone"
-                                        dataKey="attendance"
-                                        stroke="#06b6d4"
-                                        strokeWidth={3}
-                                        dot={{ fill: '#06b6d4', r: 5 }}
-                                        activeDot={{ r: 7 }}
-                                    />
-                                </LineChart>
-                            </ResponsiveContainer>
+                        <div className="h-[250px] flex items-center justify-center">
+                            {!hasTrendData ? (
+                                <span className="text-xs text-slate-400 font-medium">No Data</span>
+                            ) : (
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <LineChart data={attendanceTrend}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                        <XAxis
+                                            dataKey="month"
+                                            tick={{ fontSize: 11, fill: '#64748b' }}
+                                            axisLine={false}
+                                            tickLine={false}
+                                        />
+                                        <YAxis
+                                            domain={[0, 100]}
+                                            tick={{ fontSize: 11, fill: '#64748b' }}
+                                            axisLine={false}
+                                            tickLine={false}
+                                        />
+                                        <RechartsTooltip
+                                            content={({ active, payload }) => {
+                                                if (active && payload && payload.length) {
+                                                    return (
+                                                        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:bg-slate-900 dark:border-slate-800">
+                                                            <p className="text-xs font-semibold text-slate-900 dark:text-white mb-1">
+                                                                {payload[0].payload.month}
+                                                            </p>
+                                                            <p className="text-sm font-bold text-cyan-600 dark:text-cyan-400">
+                                                                {toSafeNumber(payload[0].value)}%
+                                                            </p>
+                                                        </div>
+                                                    );
+                                                }
+                                                return null;
+                                            }}
+                                        />
+                                        <Line
+                                            type="monotone"
+                                            dataKey="attendance"
+                                            stroke="#06b6d4"
+                                            strokeWidth={3}
+                                            dot={{ fill: '#06b6d4', r: 5 }}
+                                            activeDot={{ r: 7 }}
+                                        />
+                                    </LineChart>
+                                </ResponsiveContainer>
+                            )}
                         </div>
                     </div>
                 </GlassCard>
@@ -235,45 +219,52 @@ export function OverviewSection({
                             Top 5 Subjects
                         </h3>
                         <p className="text-xs text-muted mb-6">Subject-wise attendance comparison</p>
-                        <div className="h-[250px]">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={subjectComparison} layout="horizontal">
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                                    <XAxis
-                                        type="number"
-                                        domain={[0, 100]}
-                                        tick={{ fontSize: 11, fill: '#64748b' }}
-                                        axisLine={false}
-                                        tickLine={false}
-                                    />
-                                    <YAxis
-                                        type="category"
-                                        dataKey="subject"
-                                        tick={{ fontSize: 10, fill: '#64748b' }}
-                                        axisLine={false}
-                                        tickLine={false}
-                                        width={100}
-                                    />
-                                    <RechartsTooltip
-                                        content={({ active, payload }) => {
-                                            if (active && payload && payload.length) {
-                                                return (
-                                                    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                                                        <p className="text-xs font-semibold text-black mb-1">
-                                                            {payload[0].payload.subject}
-                                                        </p>
-                                                        <p className="text-sm font-bold text-violet-600">
-                                                            {payload[0].value}%
-                                                        </p>
-                                                    </div>
-                                                );
-                                            }
-                                            return null;
-                                        }}
-                                    />
-                                    <Bar dataKey="percentage" fill="#8b5cf6" radius={[0, 4, 4, 0]} barSize={20} />
-                                </BarChart>
-                            </ResponsiveContainer>
+                        <div className="h-[250px] flex items-center justify-center">
+                            {!hasSubjectComparison ? (
+                                <div className="text-center">
+                                    <AlertCircle className="w-8 h-8 mx-auto mb-2 text-slate-400" />
+                                    <span className="text-xs text-slate-400 font-medium">No Subject Comparison Available</span>
+                                </div>
+                            ) : (
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={subjectComparison} layout="horizontal">
+                                        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
+                                        <XAxis
+                                            type="number"
+                                            domain={[0, 100]}
+                                            tick={{ fontSize: 11, fill: '#64748b' }}
+                                            axisLine={false}
+                                            tickLine={false}
+                                        />
+                                        <YAxis
+                                            type="category"
+                                            dataKey="subject"
+                                            tick={{ fontSize: 10, fill: '#64748b' }}
+                                            axisLine={false}
+                                            tickLine={false}
+                                            width={100}
+                                        />
+                                        <RechartsTooltip
+                                            content={({ active, payload }) => {
+                                                if (active && payload && payload.length) {
+                                                    return (
+                                                        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:bg-slate-900 dark:border-slate-800">
+                                                            <p className="text-xs font-semibold text-slate-900 dark:text-white mb-1">
+                                                                {payload[0].payload.subject}
+                                                            </p>
+                                                            <p className="text-sm font-bold text-violet-600 dark:text-violet-400">
+                                                                {toSafeNumber(payload[0].value)}%
+                                                            </p>
+                                                        </div>
+                                                    );
+                                                }
+                                                return null;
+                                            }}
+                                        />
+                                        <Bar dataKey="percentage" fill="#8b5cf6" radius={[0, 4, 4, 0]} barSize={20} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            )}
                         </div>
                     </div>
                 </GlassCard>
@@ -285,15 +276,15 @@ export function OverviewSection({
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="rounded-xl border border-amber-300/30 bg-amber-500/10 p-3">
                         <p className="text-xs text-muted">Pending</p>
-                        <p className="text-xl font-sora font-semibold text-amber-300">{odSummary.pending}</p>
+                        <p className="text-xl font-sora font-semibold text-amber-300">{toSafeNumber(odSummary.pending)}</p>
                     </div>
                     <div className="rounded-xl border border-emerald-300/30 bg-emerald-500/10 p-3">
                         <p className="text-xs text-muted">Approved</p>
-                        <p className="text-xl font-sora font-semibold text-emerald-300">{odSummary.approved}</p>
+                        <p className="text-xl font-sora font-semibold text-emerald-300">{toSafeNumber(odSummary.approved)}</p>
                     </div>
                     <div className="rounded-xl border border-rose-300/30 bg-rose-500/10 p-3">
                         <p className="text-xs text-muted">Rejected</p>
-                        <p className="text-xl font-sora font-semibold text-rose-300">{odSummary.rejected}</p>
+                        <p className="text-xl font-sora font-semibold text-rose-300">{toSafeNumber(odSummary.rejected)}</p>
                     </div>
                 </div>
             </GlassCard>
