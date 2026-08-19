@@ -1,5 +1,5 @@
-# services/api/Dockerfile.prod — Production Central API
-# Multi-stage: builder (compile deps) → runtime (minimal)
+# services/Dockerfile.prod — Production Central API & Worker
+# Multi-stage build with Python 3.11 Slim
 # Includes: FastAPI, Uvicorn, async SQLAlchemy, Prometheus instrumentation
 
 ARG PYTHON_VERSION=3.11
@@ -14,24 +14,27 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 WORKDIR /build
 
-# Install build tools
+# Install compilation build tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     git \
     pkg-config \
+    libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy and install requirements and common package
-COPY requirements.txt .
-COPY smartclass_common /build/smartclass_common
-RUN pip install --upgrade pip && \
+# Copy dependency specifications
+COPY services/requirements.txt ./requirements.txt
+COPY smartclass_common/ ./smartclass_common/
+
+# Install wheels into /app/deps
+RUN pip install --upgrade pip setuptools wheel && \
     pip install --no-cache-dir --target=/app/deps -r requirements.txt && \
-    pip install --no-cache-dir --target=/app/deps /build/smartclass_common
+    if [ -d "./smartclass_common" ]; then pip install --no-cache-dir --target=/app/deps ./smartclass_common; fi
 
 # ============================================================================
 # Stage 2: Runtime
 # ============================================================================
-FROM gcr.io/distroless/python3-debian12
+FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 
 ARG BUILD_DATE
 ARG VCS_REF
@@ -42,7 +45,7 @@ ARG ENABLE_PROFILING=false
 LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
 LABEL org.opencontainers.image.created="${BUILD_DATE}"
 LABEL org.opencontainers.image.title="SmartClass Central API"
-LABEL org.opencontainers.image.description="FastAPI server with async database"
+LABEL org.opencontainers.image.description="FastAPI server with async database & worker"
 LABEL org.opencontainers.image.version="${VERSION}"
 LABEL com.smartclass.service="api"
 LABEL com.smartclass.worker_mode="${WORKER_MODE}"
@@ -50,10 +53,22 @@ LABEL com.smartclass.monitoring="true"
 
 WORKDIR /app
 
-# Copy deps from builder
+# Install runtime C libraries (libgomp for FAISS, libglib for OpenCV headless, curl for healthcheck)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    libglib2.0-0 \
+    libpq5 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create unprivileged application user
+RUN groupadd -g 65532 smartclass && \
+    useradd -u 65532 -g smartclass -d /app -s /usr/sbin/nologin smartclass
+
+# Copy installed dependencies from builder
 COPY --from=builder --chown=65532:65532 /app/deps /app/deps
 
-# Set environment
+# Set runtime environment
 ENV PATH="/app/deps/bin:$PATH" \
     PYTHONPATH="/app/deps:/app" \
     PYTHONUNBUFFERED=1 \
@@ -62,20 +77,20 @@ ENV PATH="/app/deps/bin:$PATH" \
     WORKER_MODE=${WORKER_MODE} \
     ENABLE_PROFILING=${ENABLE_PROFILING}
 
-# Copy application code
-COPY --chown=65532:65532 app/ ./app/
-COPY --chown=65532:65532 alembic/ ./alembic/
-COPY --chown=65532:65532 alembic.ini ./
-COPY --chown=65532:65532 docker-entrypoint.py ./
+# Copy service application code
+COPY --chown=65532:65532 services/app/ /app/app/
+COPY --chown=65532:65532 services/alembic/ /app/alembic/
+COPY --chown=65532:65532 services/alembic.ini /app/
+COPY --chown=65532:65532 services/docker-entrypoint.py /app/
+
+# Create data directory with write permissions for non-root user
+RUN mkdir -p /app/data && chown -R 65532:65532 /app/data
 
 USER 65532:65532
 
-# Expose port
 EXPOSE 8000 8001
 
-# Health check
-# Note: Distroless has no shell/curl by default, so we might skip healthcheck or use a custom python healthcheck
-# HEALTHCHECK is omitted for pure distroless, or it can be a python script
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -f http://127.0.0.1:8000/health || exit 1
 
-# Use entrypoint script
 ENTRYPOINT ["python", "/app/docker-entrypoint.py"]
