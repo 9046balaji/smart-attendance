@@ -7,10 +7,6 @@ on:
         required: false
         type: string
         default: "3.11"
-      node-version:
-        required: false
-        type: string
-        default: "20"
     secrets:
       CODECOV_TOKEN:
         required: false
@@ -19,64 +15,38 @@ jobs:
   test-unit:
     name: Execute Python Unit Tests
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Python Tests
-            language: python
-            test-path: "tests/"
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # Python Tests
-      - name: Restore Python Virtual Environment Cache
-        if: matrix.language == 'python'
-        uses: actions/cache@v4
+      - name: Set Up Python Environment
+        uses: actions/setup-python@v5
         with:
-          path: .venv
-          key: ${{ runner.os }}-venv-${{ inputs.python-version }}-${{ hashFiles('**/requirements*.txt') }}
+          python-version: "${{ inputs.python-version }}"
+          cache: "pip"
 
-      - name: Add Python Virtual Environment to PATH
-        if: matrix.language == 'python'
-        run: echo "$PWD/.venv/bin" >> $GITHUB_PATH
+      - name: Install Test Dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          if [ -d smartclass_common ]; then pip install -e smartclass_common; fi
+          if [ -f services/requirements.txt ]; then pip install -r services/requirements.txt; fi
+          if [ -f requirements.docker.txt ]; then pip install -r requirements.docker.txt; fi
+          pip install pytest pytest-cov pytest-asyncio
 
-      - name: Run Unit Tests via Pytest (with Code Coverage)
-        if: matrix.language == 'python'
+      - name: Run Unit Tests via Pytest
         env:
           JWT_SECRET_KEY: test-ci-secret-key-012345678901234567890123456789
+          PYTHONPATH: .
         run: |
-          pytest ${{ matrix.test-path }} \
-            --cov=src --cov=services --cov=edge --cov=smartclass_common --cov=edge_adapters \
+          pytest tests/ \
+            --cov=src --cov=services/app --cov=edge --cov=smartclass_common \
             --cov-report=xml --cov-report=term \
-            -v --import-mode=importlib
+            -v
 
       - name: Upload Coverage Results to Codecov
-        if: matrix.language == 'python'
         uses: codecov/codecov-action@v4
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage.xml
           flags: python
           fail_ci_if_error: false
-
-      - name: Collect Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ TESTS FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Working Directory: $(pwd)"
-          echo "📂 Test Path: ${{ matrix.test-path }}"
-          echo ""
-          echo "🧪 Test Files Found:"
-          find ${{ matrix.test-path }} -name "*.py" -o -name "*.js" | head -20
-          echo ""
-          echo "📊 Coverage Report (if exists):"
-          if [ -f coverage.xml ]; then
-            head -20 coverage.xml
-          fi
-          echo ""
-          echo "🐍 Python Packages:"
-          pip list | grep -E "pytest|coverage" || true
