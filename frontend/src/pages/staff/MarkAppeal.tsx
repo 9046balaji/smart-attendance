@@ -13,7 +13,7 @@ import { formatDistanceToNow, differenceInHours, parseISO } from 'date-fns';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface MarkAppeal {
+interface MarkAppealItem {
   id: number;
   student_id: string;
   student_name: string;
@@ -36,7 +36,7 @@ interface MarkAppeal {
 
 type AppealTab = 'pending' | 'under_review' | 'resolved';
 
-const STATUS_CONFIG: Record<MarkAppeal['status'], { label: string; color: string }> = {
+const STATUS_CONFIG: Record<MarkAppealItem['status'], { label: string; color: string }> = {
   pending: { label: 'Pending', color: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
   under_review: { label: 'Under Review', color: 'bg-blue-500/15 text-blue-400 border-blue-500/30' },
   resolved_upheld: { label: 'Upheld', color: 'bg-slate-500/15 text-slate-400 border-slate-500/30' },
@@ -74,7 +74,7 @@ function SLACountdown({ deadline, submittedAt }: { deadline: string; submittedAt
 // ── Resolve Modal ─────────────────────────────────────────────────────────────
 
 interface ResolveModalProps {
-  appeal: MarkAppeal;
+  appeal: MarkAppealItem;
   onClose: () => void;
 }
 
@@ -147,15 +147,15 @@ function ResolveModal({ appeal, onClose }: ResolveModalProps) {
 
 export default function MarkAppeal() {
   const [tab, setTab] = useState<AppealTab>('pending');
-  const [selected, setSelected] = useState<MarkAppeal | null>(null);
-  const [resolving, setResolving] = useState<MarkAppeal | null>(null);
+  const [selected, setSelected] = useState<MarkAppealItem | null>(null);
+  const [resolving, setResolving] = useState<MarkAppealItem | null>(null);
 
-  const { data, isLoading } = useQuery<MarkAppeal[]>({
+  const { data, isLoading } = useQuery<MarkAppealItem[]>({
     queryKey: ['mark-appeals'],
     queryFn: async () => {
       try {
         const res = await api.get(ENDPOINTS.COMPLIANCE_EXT.MARK_APPEALS);
-        return res.data as MarkAppeal[];
+        return res.data as MarkAppealItem[];
       } catch {
         return [];
       }
