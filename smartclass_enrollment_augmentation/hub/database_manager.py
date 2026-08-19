@@ -316,6 +316,24 @@ class DatabaseManager:
                 )
         return count
 
+    def add_face_embeddings_bulk(self, records: list[dict]) -> int:
+        """High-throughput bulk insertion using fast SQLAlchemy bulk_insert_mappings.
+
+        Args:
+            records: List of dictionaries matching FaceEmbedding column fields.
+
+        Returns:
+            Number of rows inserted.
+        """
+        if not records:
+            return 0
+        with self._lock:
+            with Session(self._engine) as session:
+                session.bulk_insert_mappings(FaceEmbedding, records)
+                session.commit()
+        logger.info("Bulk ingested %d face_embedding vector rows", len(records))
+        return len(records)
+
     # ──────────────────────────────────────────────────────────────────────────
     # QUERIES
     # ──────────────────────────────────────────────────────────────────────────
