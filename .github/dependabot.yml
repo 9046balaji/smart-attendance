@@ -5,21 +5,31 @@
 
 version: 2
 updates:
+  # Root Python dependencies
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
       interval: "weekly"
-  
+
+  # Enrollment Augmentation Python dependencies
+  - package-ecosystem: "pip"
+    directory: "/smartclass_enrollment_augmentation"
+    schedule:
+      interval: "weekly"
+
+  # Frontend npm dependencies
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
       interval: "weekly"
 
+  # Root Docker image updates
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
       interval: "weekly"
 
+  # Root GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
