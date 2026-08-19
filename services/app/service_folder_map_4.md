@@ -10,14 +10,14 @@
 ## 📂 Root Infrastructure & Configuration
 
 ### 📍 `services/docker-entrypoint.py`
-* **Functionality:** Container entrypoint startup script for Docker container deployments. Inspects the `WORKER_MODE` environment variable: if `"true"`, launches the Redis stream consumer worker (`app.workers.redis_consumer`); otherwise runs Alembic database migrations (`alembic upgrade head`) and launches the Uvicorn ASGI server (`uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4`).
+* **Functionality:** Container entrypoint startup script for Docker container deployments. Supports direct CLI arguments or inspects the `WORKER_MODE` environment variable: if `"true"`, launches the Redis stream consumer worker (`app.workers.redis_consumer`); otherwise runs Alembic database migrations (`alembic upgrade head`) and launches the Uvicorn ASGI server (`uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4`).
 * **Key Dependencies:** `os`, `subprocess`, `sys`
 * **Functions:**
-  * `main()`: Resolves execution mode from environment variables and execs either Uvicorn or the Redis consumer.
+  * `main()`: Resolves execution mode from CLI arguments or environment variables and execs either Uvicorn or the Redis consumer worker.
 
 ### 📍 `services/Dockerfile.prod`
-* **Functionality:** Multi-stage production Dockerfile for building the Python backend service image. Installs system dependencies (OpenCV GL/EGL requirements, PostgreSQL client libraries), sets up a Python virtual environment, installs `requirements.txt`, copies application source code, and sets `docker-entrypoint.py` as the default container entrypoint.
-* **Key Dependencies:** `python:3.11-slim` base image, `pip`, `uvicorn`
+* **Functionality:** Multi-stage production Dockerfile for building the Python backend service and worker images using `python:3.11-slim-bookworm`. Installs compilation build tools, compiles requirements and `smartclass_common`, provides runtime C libraries (`libgomp1`, `libglib2.0-0`, `libpq5`), creates an unprivileged `smartclass` user (uid: 65532), and configures healthchecks and entrypoints.
+* **Key Dependencies:** `python:3.11-slim-bookworm` base image, `pip`, `uvicorn`, `curl`
 
 ### 📍 `services/.dockerignore`
 * **Functionality:** Specifies file and directory patterns excluded from the Docker build context (e.g. `__pycache__`, `.git`, `.venv`, `.env`, temporary build artifacts, local SQLite databases) to minimize container image size.
