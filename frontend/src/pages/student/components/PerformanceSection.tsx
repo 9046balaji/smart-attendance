@@ -48,17 +48,18 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
   }
 
   const subjectChartData = academicData.subjectRows.map(row => ({
-    subject: row.subject,
-    attendance: row.attendancePercentage || 0,
-    marks: row.marksPercentage || 0,
-  }));
+    subject: row.subject || 'Subject',
+    attendance: toSafeNumber(row.attendancePercentage),
+    marks: toSafeNumber(row.marksPercentage),
+  })).filter(r => Number.isFinite(r.attendance) && Number.isFinite(r.marks));
 
   const performanceDistribution = [
-    { name: 'Attendance', value: Number.isFinite(academicData.overallAttendance) ? academicData.overallAttendance! : 0 },
-    { name: 'Marks', value: Number.isFinite(academicData.averageMarks) ? academicData.averageMarks! : 0 },
-  ];
+    { name: 'Attendance', value: toSafeNumber(academicData.overallAttendance) },
+    { name: 'Marks', value: toSafeNumber(academicData.averageMarks) },
+  ].filter(item => item.value > 0);
 
-  const hasDataForPie = performanceDistribution.some(item => item.value > 0);
+  const hasDataForPie = performanceDistribution.length > 0;
+  const hasDataForRadar = subjectChartData.length > 0 && subjectChartData.some(s => s.attendance > 0 || s.marks > 0);
 
   return (
     <div className="space-y-6">
@@ -67,7 +68,7 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
           <MetricCard
             title="Overall Attendance"
-            value={academicData.overallAttendance || 0}
+            value={toSafeNumber(academicData.overallAttendance)}
             unit="%"
             icon={<Target className="w-full h-full" />}
             glow="cyan"
@@ -78,7 +79,7 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
           <MetricCard
             title="Average Marks"
-            value={academicData.averageMarks || 0}
+            value={toSafeNumber(academicData.averageMarks)}
             unit="%"
             icon={<Award className="w-full h-full" />}
             glow="violet"
@@ -122,7 +123,7 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
                       cy="50%"
                       outerRadius={100}
                       innerRadius={60}
-                      paddingAngle={5}
+                      paddingAngle={performanceDistribution.length > 1 ? 5 : 0}
                     >
                       {performanceDistribution.map((_entry, index) => (
                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -135,7 +136,7 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
                           return (
                             <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                               <p className="text-xs font-semibold text-black mb-1">{payload[0].name}</p>
-                              <p className="text-sm font-bold text-slate-900">{payload[0].value}%</p>
+                              <p className="text-sm font-bold text-slate-900">{toSafeNumber(payload[0].value)}%</p>
                             </div>
                           );
                         }
@@ -153,48 +154,56 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
           <div className="p-6">
             <h3 className="font-sora font-semibold text-primary mb-2">Subject-wise Performance</h3>
             <p className="text-xs text-muted mb-6">Radar view of your performance across subjects</p>
-            <div className="h-[280px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <RadarChart cx="50%" cy="50%" outerRadius="80%" data={subjectChartData.slice(0, 6)}>
-                  <PolarGrid stroke="#e2e8f0" />
-                  <PolarAngleAxis dataKey="subject" tick={{ fontSize: 9, fill: '#64748b' }} />
-                  <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} />
-                  <Radar
-                    name="Attendance"
-                    dataKey="attendance"
-                    stroke="#06b6d4"
-                    fill="#06b6d4"
-                    fillOpacity={0.6}
-                  />
-                  <Radar
-                    name="Marks"
-                    dataKey="marks"
-                    stroke="#8b5cf6"
-                    fill="#8b5cf6"
-                    fillOpacity={0.4}
-                  />
-                  <Legend iconType="circle" wrapperStyle={{ fontSize: 11 }} />
-                  <RechartsTooltip
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        return (
-                          <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                            <p className="text-xs font-semibold text-black mb-2">{payload[0]?.payload?.subject}</p>
-                            {payload.map((entry, index) => (
-                              <div key={index} className="flex items-center gap-2 text-xs">
-                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
-                                <span className="text-slate-600">{entry.name}:</span>
-                                <span className="font-bold text-black">{entry.value}%</span>
-                              </div>
-                            ))}
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                </RadarChart>
-              </ResponsiveContainer>
+            <div className="h-[280px] flex items-center justify-center">
+              {!hasDataForRadar ? (
+                <div className="text-center">
+                  <div className="w-32 h-32 rounded-full border-4 border-dashed border-slate-200 flex items-center justify-center mx-auto mb-3">
+                    <span className="text-xs text-slate-400 font-medium">No Data</span>
+                  </div>
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <RadarChart cx="50%" cy="50%" outerRadius="80%" data={subjectChartData.slice(0, 6)}>
+                    <PolarGrid stroke="#e2e8f0" />
+                    <PolarAngleAxis dataKey="subject" tick={{ fontSize: 9, fill: '#64748b' }} />
+                    <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} />
+                    <Radar
+                      name="Attendance"
+                      dataKey="attendance"
+                      stroke="#06b6d4"
+                      fill="#06b6d4"
+                      fillOpacity={0.6}
+                    />
+                    <Radar
+                      name="Marks"
+                      dataKey="marks"
+                      stroke="#8b5cf6"
+                      fill="#8b5cf6"
+                      fillOpacity={0.4}
+                    />
+                    <Legend iconType="circle" wrapperStyle={{ fontSize: 11 }} />
+                    <RechartsTooltip
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          return (
+                            <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                              <p className="text-xs font-semibold text-black mb-2">{payload[0]?.payload?.subject}</p>
+                              {payload.map((entry, index) => (
+                                <div key={index} className="flex items-center gap-2 text-xs">
+                                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
+                                  <span className="text-slate-600">{entry.name}:</span>
+                                  <span className="font-bold text-black">{toSafeNumber(entry.value)}%</span>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                  </RadarChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </div>
         </GlassCard>

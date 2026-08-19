@@ -32,7 +32,7 @@ const getStatusColor = (value: number): string => {
 }
 
 export const RadialGauge = ({ value: rawValue, label, size = 200 }: RadialGaugeProps): JSX.Element => {
-  const value = toSafeNumber(rawValue)
+  const value = Math.max(0, Math.min(100, toSafeNumber(rawValue)))
   const color = getColorByValue(value)
   const statusText = getStatusText(value)
   const statusColorClass = getStatusColor(value)
@@ -40,7 +40,7 @@ export const RadialGauge = ({ value: rawValue, label, size = 200 }: RadialGaugeP
   const data = [
     {
       name: 'Attendance',
-      value: value,
+      value: value === 0 ? 0.001 : value,
       fill: color,
     },
   ]
