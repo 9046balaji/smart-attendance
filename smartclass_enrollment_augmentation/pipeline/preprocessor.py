@@ -352,6 +352,16 @@ class FacePreprocessor:
             quality=quality,
         )
 
+    def preprocess_batch(self, images: list[np.ndarray]) -> list[PreprocessResult | Exception]:
+        """Preprocess a list of BGR image arrays sequentially or in micro-batches."""
+        results: list[PreprocessResult | Exception] = []
+        for img in images:
+            try:
+                results.append(self.preprocess(img))
+            except Exception as e:
+                results.append(e)
+        return results
+
     def _run_mediapipe_guardrail(self, img: np.ndarray) -> None:
         """Run MediaPipe strict quality checks before alignment.
 
