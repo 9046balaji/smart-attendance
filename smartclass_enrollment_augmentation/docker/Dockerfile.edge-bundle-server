@@ -19,8 +19,9 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir --target=/app/deps \
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip setuptools wheel && \
+    pip install --target=/app/deps \
     fastapi==0.115.0 \
     uvicorn[standard]==0.27.0 \
     python-multipart==0.0.18 \
