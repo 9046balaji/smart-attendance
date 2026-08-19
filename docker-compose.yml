@@ -4,7 +4,6 @@ services:
     image: redis:7-alpine
     container_name: sc_redis
     restart: unless-stopped
-    # HARDENED: Bind to loopback only (zero-trust network isolation)
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -20,7 +19,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    # HARDENED: Resource constraints
     deploy:
       resources:
         limits:
@@ -36,23 +34,20 @@ services:
     image: postgres:16-alpine
     container_name: sc_postgres
     restart: unless-stopped
-    # HARDENED: Bind to loopback only (zero-trust network isolation)
     ports:
       - "127.0.0.1:5433:5432"
     environment:
-      POSTGRES_DB: smartclass
-      POSTGRES_USER: sc_user
-      # HARDENED: Enforce environment-driven secret (fail if not set)
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env or environment}
+      POSTGRES_DB: ${POSTGRES_DB:-smartclass}
+      POSTGRES_USER: ${POSTGRES_USER:-sc_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sc_password}
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./services/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sc_user -d smartclass"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sc_user} -d ${POSTGRES_DB:-smartclass}"]
       interval: 10s
       timeout: 5s
       retries: 5
-    # HARDENED: Resource constraints
     deploy:
       resources:
         limits:
@@ -66,8 +61,8 @@ services:
 
   api:
     build:
-      context: ./services
-      dockerfile: Dockerfile.prod
+      context: .
+      dockerfile: services/Dockerfile.prod
     image: smartclass/api:latest
     container_name: sc_api
     restart: unless-stopped
@@ -79,10 +74,10 @@ services:
       - ./services/app:/app/app:ro
       - ./models:/app/models:ro
     environment:
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
-      REDIS_URL: redis://sc_redis:6379
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env}
-      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS must be set}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://sc_user:sc_password@postgres:5432/smartclass}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-default_development_secret_key_32_bytes_long}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["*"]}
       DISABLE_BUILTIN_WORKER: "True"
     depends_on:
       redis:
@@ -90,12 +85,11 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 30s
-    # HARDENED: Resource constraints
     deploy:
       resources:
         limits:
@@ -109,27 +103,31 @@ services:
 
   api_worker:
     build:
-      context: ./services
-      dockerfile: Dockerfile.prod
+      context: .
+      dockerfile: services/Dockerfile.prod
+      args:
+        WORKER_MODE: "true"
     image: smartclass/api:latest
     container_name: sc_api_worker
     restart: unless-stopped
-    command: python -m app.redis_consumer
+    command: python -m app.workers.redis_consumer
     volumes:
       - sc_data:/app/data
       - ./services/app:/app/app:ro
       - ./models:/app/models:ro
     environment:
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
-      REDIS_URL: redis://sc_redis:6379
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env}
+      WORKER_MODE: "true"
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://sc_user:sc_password@postgres:5432/smartclass}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-default_development_secret_key_32_bytes_long}
       DISABLE_BUILTIN_WORKER: "True"
     depends_on:
       redis:
         condition: service_healthy
       postgres:
         condition: service_healthy
-    # HARDENED: Resource constraints
+      api:
+        condition: service_healthy
     deploy:
       resources:
         limits:
@@ -156,11 +154,10 @@ services:
       - sc_data:/opt/smartclass/data
       - ./logs:/opt/smartclass/logs
     environment:
-      REDIS_URL: redis://sc_redis:6379
+      REDIS_URL: redis://redis:6379
       REDIS_PASSWORD: ""
       EDGE_CONFIG_PATH: /opt/smartclass/config/edge_config.yaml
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env}
-    # HARDENED: Bind metrics to loopback only during compose up; document production override
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-default_development_secret_key_32_bytes_long}
     ports:
       - "127.0.0.1:9100:9100"
       - "127.0.0.1:8090:8080"
@@ -168,12 +165,11 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/metrics')"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9100/metrics"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 45s
-    # HARDENED: Resource constraints
     deploy:
       resources:
         limits:
@@ -182,13 +178,8 @@ services:
         reservations:
           cpus: '2'
           memory: 2G
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
     networks:
       - sc_net
-    # Uses the CMD from Dockerfile.prod: src/main_pipeline.py --config /opt/smartclass/config/edge_config.yaml
 
   frontend:
     build:
@@ -209,8 +200,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 30s
-    # HARDENED: Resource constraints
+      start_period: 15s
     deploy:
       resources:
         limits:
@@ -229,12 +219,10 @@ services:
     image: smartclass/prometheus:latest
     container_name: sc_prometheus
     restart: unless-stopped
-    # HARDENED: Bind to loopback only (zero-trust network isolation)
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/prometheus/config/prometheus.yml:ro
-    # HARDENED: Resource constraints
     deploy:
       resources:
         limits:
