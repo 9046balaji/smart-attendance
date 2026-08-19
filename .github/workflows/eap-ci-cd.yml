@@ -148,6 +148,7 @@ jobs:
             -v
 
       - name: Upload Coverage to Codecov
+        continue-on-error: true
         uses: codecov/codecov-action@v4
         with:
           file: smartclass_enrollment_augmentation/coverage.xml

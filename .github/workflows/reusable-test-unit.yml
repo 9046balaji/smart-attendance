@@ -45,6 +45,7 @@ jobs:
             -v
 
       - name: Upload Coverage Results to Codecov
+        continue-on-error: true
         uses: codecov/codecov-action@v4
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
