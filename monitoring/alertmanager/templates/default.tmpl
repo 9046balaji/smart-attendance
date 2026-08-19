@@ -1,12 +1,28 @@
-{{ define "smartclass.title" }}
-  [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .GroupLabels.SortedPairs.Values | join " " }}
-{{ end }}
+{{ define "smartclass.title" -}}
+[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .GroupLabels.SortedPairs.Values | join " " }}
+{{- end }}
 
-{{ define "smartclass.text" }}
+{{ define "smartclass.text" -}}
 {{ range .Alerts }}
 *Alert:* {{ .Annotations.summary }}
 *Description:* {{ .Annotations.description }}
 *Severity:* {{ .Labels.severity }}
 *Source:* {{ .GeneratorURL }}
 {{ end }}
-{{ end }}
+{{- end }}
+
+{{ define "smartclass.slack.title" -}}
+{{ template "smartclass.title" . }}
+{{- end }}
+
+{{ define "smartclass.slack.text" -}}
+{{ template "smartclass.text" . }}
+{{- end }}
+
+{{ define "smartclass.pagerduty.description" -}}
+{{ .GroupLabels.alertname }} — {{ .CommonLabels.instance }}
+{{- end }}
+
+{{ define "smartclass.email.subject" -}}
+🚨 SmartClass Alert: {{ .GroupLabels.alertname }}
+{{- end }}
