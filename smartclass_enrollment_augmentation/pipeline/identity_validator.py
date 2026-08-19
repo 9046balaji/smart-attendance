@@ -461,6 +461,16 @@ class IdentityValidator:
 
         return similarity >= self.threshold, similarity
 
+    def compute_adaptive_threshold(self, quality_score: float = 1.0, sharpness_var: float = 100.0) -> float:
+        """Compute dynamic threshold based on image quality and landmark sharpness.
+
+        High quality images require strict similarity (0.48), while marginal
+        images adapt dynamically via sigmoid gating to prevent false variant rejections.
+        """
+        sigmoid_weight = 1.0 / (1.0 + np.exp(-0.05 * (sharpness_var - 50.0)))
+        adjusted_thresh = self.threshold * (0.85 + 0.15 * sigmoid_weight)
+        return float(np.clip(adjusted_thresh, 0.38, 0.52))
+
     def batch_validate(
         self,
         source_embedding: np.ndarray,
