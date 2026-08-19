@@ -1,8 +1,8 @@
-# Database initialization scripts for PostgreSQL + pgvector
+-- Database initialization scripts for PostgreSQL + pgvector
 
-# ============================================================================
-# 01-init-db.sql — Create database and users
-# ============================================================================
+-- ============================================================================
+-- 01-init-db.sql — Create database and users
+-- ============================================================================
 -- This script is run as the postgres superuser
 -- It creates the EAP Hub database and application user
 
