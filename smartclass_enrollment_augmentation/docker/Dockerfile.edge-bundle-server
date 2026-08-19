@@ -1,6 +1,5 @@
 # Edge Bundle Server — REST API for FAISS bundle compilation and serving
-# Production-grade with FastAPI and monitoring
-# HARDENED: Non-root path fix, fail-fast healthcheck, loopback binding enforcement
+# Multi-stage with Python 3.11 Slim
 
 ARG PYTHON_VERSION=3.11
 ARG DEBIAN_FRONTEND=noninteractive
@@ -16,30 +15,29 @@ WORKDIR /build
 
 RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     build-essential \
-    git \
     pkg-config \
+    libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install specific dependencies for edge bundle server (skipping heavy ML libs)
-RUN pip install --no-cache-dir --user \
-    fastapi==0.104.1 \
-    uvicorn[standard]==0.24.0 \
-    python-multipart==0.0.6 \
-    pydantic==2.5.0 \
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir --target=/app/deps \
+    fastapi==0.115.0 \
+    uvicorn[standard]==0.27.0 \
+    python-multipart==0.0.18 \
+    pydantic==2.10.0 \
     pydantic-settings==2.1.0 \
-    aiofiles==23.2.1 \
+    aiofiles==24.1.0 \
     faiss-cpu==1.7.4 \
     numpy==1.26.4 \
-    SQLAlchemy==2.0.30 \
-    psycopg2-binary==2.9.9 \
-    pgvector==0.3.2
+    SQLAlchemy==2.0.36 \
+    psycopg2-binary==2.9.10 \
+    pgvector==0.3.6
 
 # ============================================================================
 # Stage 2: Runtime
 # ============================================================================
-FROM gcr.io/distroless/python3-debian12
+FROM python:${PYTHON_VERSION}-slim AS runtime
 
-ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
 ARG VCS_REF
 ARG VERSION=1.0.0
@@ -51,30 +49,39 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
       com.smartclass.service="edge-bundle-server" \
       com.smartclass.monitoring="true"
 
-# Copy Python packages to unprivileged user's directory
-COPY --from=builder --chown=65532:65532 /root/.local /home/edge-user/.local
-
-ENV PATH=/home/edge-user/.local/bin:$PATH \
-    PYTHONPATH=/app:/home/edge-user/.local/lib/python3.11/site-packages \
-    PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONHASHSEED=random \
-    API_PORT=8000 \
-    API_HOST=127.0.0.1 \
-    BUNDLE_CACHE_DIR=/cache/bundles \
-    LOG_LEVEL=INFO \
-    WORKERS=4
-
-COPY --chown=65532:65532 . /app/
 WORKDIR /app
 
-# Setup directories and permissions
-COPY --from=builder --chown=65532:65532 /tmp /cache/bundles
-COPY --from=builder --chown=65532:65532 /tmp /app/logs
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    libpq5 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -g 65532 edge-user && \
+    useradd -u 65532 -g edge-user -d /app -s /usr/sbin/nologin edge-user
+
+COPY --from=builder --chown=65532:65532 /app/deps /app/deps
+
+ENV PATH="/app/deps/bin:$PATH" \
+    PYTHONPATH="/app/deps:/app" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    API_PORT=8000 \
+    API_HOST=0.0.0.0 \
+    BUNDLE_CACHE_DIR=/cache/bundles \
+    LOG_LEVEL=INFO
+
+COPY --chown=65532:65532 . /app/
+
+RUN mkdir -p /cache/bundles /app/logs /output/faiss_bundle && \
+    chown -R 65532:65532 /cache/bundles /app/logs /output
 
 USER 65532:65532
 
 EXPOSE 8000
+
+HEALTHCHECK --interval=15s --timeout=5s --retries=3 --start-period=30s \
+    CMD curl -f http://127.0.0.1:8000/health || exit 1
 
 ENTRYPOINT ["python", "-m", "uvicorn"]
 CMD ["edge.api_server:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--log-level", "info"]
