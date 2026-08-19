@@ -220,12 +220,13 @@ class DatabaseManager:
         # 1) Upsert the student and node hierarchy
         self.upsert_student_hierarchy(year, branch, section, student_data)
         
-        # 2) Save the centroid embedding in the database
+        # 2) Save face embeddings in the database
+        embs = embedding if isinstance(embedding, list) else [embedding]
         self.add_face_embeddings(
             student_id=student_id,
-            embeddings=[embedding],
+            embeddings=embs,
             quality_score=1.0,
-            variant_count=1,
+            variant_count=len(embs),
             model_version="adaface_ir_18",
             session_version=session_version
         )
