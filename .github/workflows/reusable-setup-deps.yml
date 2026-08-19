@@ -39,7 +39,7 @@ jobs:
       - name: Install Python Dependencies via pip
         if: steps.cache-venv.outputs.cache-hit != 'true'
         run: |
-          python -m venv .venv
+          if [ ! -d .venv ]; then python -m venv .venv; fi
           .venv/bin/pip install --upgrade pip setuptools wheel
           
           # Base Linters and Security
