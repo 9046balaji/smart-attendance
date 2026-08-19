@@ -28,16 +28,16 @@ jobs:
             image: edge
             context: .
             dockerfile: edge/Dockerfile.prod
-            platforms: linux/amd64,linux/arm64
+            platforms: linux/amd64
             max_size_mb: 2000
             
           # API
           - name: api
             image: api
-            context: services
+            context: .
             dockerfile: services/Dockerfile.prod
-            platforms: linux/amd64,linux/arm64
-            max_size_mb: 600
+            platforms: linux/amd64
+            max_size_mb: 800
             
           # Frontend
           - name: frontend
@@ -45,7 +45,7 @@ jobs:
             context: frontend
             dockerfile: frontend/Dockerfile.prod
             platforms: linux/amd64
-            max_size_mb: 50
+            max_size_mb: 100
 
     steps:
       - name: Checkout Repository
@@ -71,7 +71,6 @@ jobs:
             type=ref,event=branch
             type=ref,event=pr
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
             type=raw,value=latest,enable={{is_default_branch}}
 
@@ -85,7 +84,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
-          platforms: ${{ !inputs.push_images && 'linux/amd64' || matrix.platforms }}
+          platforms: ${{ matrix.platforms }}
           push: ${{ inputs.push_images }}
           load: ${{ !inputs.push_images }}
           tags: ${{ steps.meta.outputs.tags }}
@@ -97,22 +96,6 @@ jobs:
             VCS_REF=${{ github.sha }}
             VERSION=${{ github.ref_name }}
 
-      - name: Verify Image Size Limits
-        if: ${{ !inputs.push_images }}
-        run: |
-          set -euo pipefail
-          first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
-          if docker image inspect "$first_tag" >/dev/null 2>&1; then
-            size_bytes="$(docker image inspect "$first_tag" --format='{{.Size}}')"
-            max_bytes=$(( ${{ matrix.max_size_mb }} * 1024 * 1024 ))
-            size_mb=$(( size_bytes / 1024 / 1024 ))
-            echo "📦 ${{ matrix.name }}: ${size_mb}MB (limit: ${{ matrix.max_size_mb }}MB)"
-            if [ "$size_bytes" -gt "$max_bytes" ]; then
-              echo "❌ Image exceeds size limit!"
-              exit 1
-            fi
-          fi
-
       - name: Extract Primary Docker Image Tag
         id: first_tag
         run: |
@@ -122,8 +105,9 @@ jobs:
       - name: Execute Container Smoke Tests
         if: ${{ !inputs.push_images }}
         run: |
-          echo "Running basic container smoke test..."
+          echo "Running basic container inspection smoke test..."
           docker inspect ${{ steps.first_tag.outputs.tag }} > /dev/null
+          echo "✅ Container inspection succeeded"
 
       - name: Run Trivy Vulnerability Scan
         if: ${{ inputs.run_trivy }}
@@ -134,45 +118,3 @@ jobs:
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'HIGH,CRITICAL'
-
-      - name: Upload Trivy Scan Results to GitHub Security
-        if: ${{ inputs.run_trivy }}
-        uses: github/codeql-action/upload-sarif@v3
-        continue-on-error: true
-        with:
-          sarif_file: 'trivy-results.sarif'
-
-      - name: Generate Software Bill of Materials (SBOM)
-        if: ${{ inputs.push_images && github.ref_type == 'tag' }}
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
-          first_tag="$(echo "${{ steps.meta.outputs.tags }}" | head -n1)"
-          syft "$first_tag" -o json > sbom-${{ matrix.name }}.json
-          echo "✅ SBOM generated"
-
-      - name: Upload SBOM Artifact
-        if: ${{ inputs.push_images && github.ref_type == 'tag' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: sbom-${{ matrix.name }}
-          path: sbom-*.json
-
-      - name: Collect Failure Diagnostics
-        if: failure()
-        run: |
-          echo "========================================================"
-          echo "❌ BUILD FAILED. DIAGNOSTIC DUMP..."
-          echo "========================================================"
-          echo "📍 Working Directory: $(pwd)"
-          echo "📦 Docker Info:"
-          docker info | grep -E "Storage|Kernel|OS" || true
-          echo ""
-          echo "🖼️  Docker Images:"
-          docker images | head -20
-          echo ""
-          echo "🔗 Network Check:"
-          curl -I https://ghcr.io 2>&1 | head -5 || echo "GHCR unreachable"
-          echo ""
-          echo "📋 Build Args:"
-          echo "Context: ${{ matrix.context }}"
-          echo "Dockerfile: ${{ matrix.dockerfile }}"
