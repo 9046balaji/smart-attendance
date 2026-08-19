@@ -17,10 +17,11 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { BookOpen, Target, Award } from 'lucide-react';
+import { BookOpen, Target, Award, AlertCircle } from 'lucide-react';
 import GlassCard from '@/components/ui/GlassCard';
 import MetricCard from '@/components/ui/MetricCard';
 import Badge from '@/components/ui/Badge';
+import { toSafeNumber } from '@/utils/number';
 import type { StudentAcademicRecord } from '@/types/studentAcademic';
 
 interface PerformanceSectionProps {
@@ -47,19 +48,20 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
     );
   }
 
-  const subjectChartData = academicData.subjectRows.map(row => ({
+  const subjectChartData = (academicData.subjectRows || []).map((row) => ({
     subject: row.subject || 'Subject',
     attendance: toSafeNumber(row.attendancePercentage),
     marks: toSafeNumber(row.marksPercentage),
-  })).filter(r => Number.isFinite(r.attendance) && Number.isFinite(r.marks));
+  })).filter((r) => Number.isFinite(r.attendance) && Number.isFinite(r.marks));
 
   const performanceDistribution = [
     { name: 'Attendance', value: toSafeNumber(academicData.overallAttendance) },
     { name: 'Marks', value: toSafeNumber(academicData.averageMarks) },
-  ].filter(item => item.value > 0);
+  ].filter((item) => item.value > 0);
 
   const hasDataForPie = performanceDistribution.length > 0;
-  const hasDataForRadar = subjectChartData.length > 0 && subjectChartData.some(s => s.attendance > 0 || s.marks > 0);
+  const hasDataForRadar = subjectChartData.length > 0 && subjectChartData.some((s) => s.attendance > 0 || s.marks > 0);
+  const hasDataForBar = subjectChartData.length > 0;
 
   return (
     <div className="space-y-6">
@@ -90,7 +92,7 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
           <MetricCard
             title="Subjects Enrolled"
-            value={academicData.subjectRows.length}
+            value={academicData.subjectRows ? academicData.subjectRows.length : 0}
             icon={<BookOpen className="w-full h-full" />}
             glow="green"
             subtitle="Active courses"
@@ -108,7 +110,7 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
             <div className="h-[280px] flex items-center justify-center">
               {!hasDataForPie ? (
                 <div className="text-center">
-                  <div className="w-32 h-32 rounded-full border-4 border-dashed border-slate-200 flex items-center justify-center mx-auto mb-3">
+                  <div className="w-32 h-32 rounded-full border-4 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center mx-auto mb-3">
                     <span className="text-xs text-slate-400 font-medium">No Data</span>
                   </div>
                 </div>
@@ -134,9 +136,9 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
                       content={({ active, payload }) => {
                         if (active && payload && payload.length) {
                           return (
-                            <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                              <p className="text-xs font-semibold text-black mb-1">{payload[0].name}</p>
-                              <p className="text-sm font-bold text-slate-900">{toSafeNumber(payload[0].value)}%</p>
+                            <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:bg-slate-900 dark:border-slate-800">
+                              <p className="text-xs font-semibold text-slate-900 dark:text-white mb-1">{payload[0].name}</p>
+                              <p className="text-sm font-bold text-cyan-600 dark:text-cyan-400">{toSafeNumber(payload[0].value)}%</p>
                             </div>
                           );
                         }
@@ -157,7 +159,7 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
             <div className="h-[280px] flex items-center justify-center">
               {!hasDataForRadar ? (
                 <div className="text-center">
-                  <div className="w-32 h-32 rounded-full border-4 border-dashed border-slate-200 flex items-center justify-center mx-auto mb-3">
+                  <div className="w-32 h-32 rounded-full border-4 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center mx-auto mb-3">
                     <span className="text-xs text-slate-400 font-medium">No Data</span>
                   </div>
                 </div>
@@ -186,13 +188,13 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
                       content={({ active, payload }) => {
                         if (active && payload && payload.length) {
                           return (
-                            <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                              <p className="text-xs font-semibold text-black mb-2">{payload[0]?.payload?.subject}</p>
+                            <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:bg-slate-900 dark:border-slate-800">
+                              <p className="text-xs font-semibold text-slate-900 dark:text-white mb-2">{payload[0]?.payload?.subject}</p>
                               {payload.map((entry, index) => (
                                 <div key={index} className="flex items-center gap-2 text-xs">
                                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
-                                  <span className="text-slate-600">{entry.name}:</span>
-                                  <span className="font-bold text-black">{toSafeNumber(entry.value)}%</span>
+                                  <span className="text-slate-600 dark:text-slate-400">{entry.name}:</span>
+                                  <span className="font-bold text-slate-900 dark:text-white">{toSafeNumber(entry.value)}%</span>
                                 </div>
                               ))}
                             </div>
@@ -214,85 +216,106 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
         <div className="p-6">
           <h3 className="font-sora font-semibold text-primary mb-2">Detailed Subject Performance</h3>
           <p className="text-xs text-muted mb-6">Comprehensive breakdown of attendance and marks for each subject</p>
-          <div className="h-[400px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={subjectChartData} margin={{ top: 20, right: 30, left: 20, bottom: 80 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis
-                  dataKey="subject"
-                  angle={-45}
-                  textAnchor="end"
-                  height={100}
-                  tick={{ fontSize: 10, fill: '#64748b' }}
-                />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#94a3b8' }} />
-                <RechartsTooltip
-                  content={({ active, payload, label }) => {
-                    if (active && payload && payload.length) {
-                      return (
-                        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                          <p className="text-xs font-semibold text-black mb-2">{label}</p>
-                          {payload.map((entry, index) => (
-                            <div key={index} className="flex items-center gap-2 text-xs">
-                              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
-                              <span className="text-slate-600">{entry.name}:</span>
-                              <span className="font-bold text-black">{entry.value}%</span>
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: 20 }} />
-                <Bar dataKey="attendance" name="Attendance" fill="#06b6d4" radius={[4, 4, 0, 0]} barSize={20} />
-                <Bar dataKey="marks" name="Marks" fill="#8b5cf6" radius={[4, 4, 0, 0]} barSize={20} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="h-[400px] flex items-center justify-center">
+            {!hasDataForBar ? (
+              <div className="text-center">
+                <AlertCircle className="w-10 h-10 mx-auto mb-2 text-slate-400" />
+                <span className="text-xs text-slate-400 font-medium">No Subject Comparison Available</span>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={subjectChartData} margin={{ top: 20, right: 30, left: 20, bottom: 80 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis
+                    dataKey="subject"
+                    angle={-45}
+                    textAnchor="end"
+                    height={100}
+                    tick={{ fontSize: 10, fill: '#64748b' }}
+                  />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#94a3b8' }} />
+                  <RechartsTooltip
+                    content={({ active, payload, label }) => {
+                      if (active && payload && payload.length) {
+                        return (
+                          <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:bg-slate-900 dark:border-slate-800">
+                            <p className="text-xs font-semibold text-slate-900 dark:text-white mb-2">{label}</p>
+                            {payload.map((entry, index) => (
+                              <div key={index} className="flex items-center gap-2 text-xs">
+                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
+                                <span className="text-slate-600 dark:text-slate-400">{entry.name}:</span>
+                                <span className="font-bold text-slate-900 dark:text-white">{toSafeNumber(entry.value)}%</span>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Legend verticalAlign="top" align="right" iconType="circle" wrapperStyle={{ paddingBottom: 20 }} />
+                  <Bar dataKey="attendance" name="Attendance" fill="#06b6d4" radius={[4, 4, 0, 0]} barSize={20} />
+                  <Bar dataKey="marks" name="Marks" fill="#8b5cf6" radius={[4, 4, 0, 0]} barSize={20} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
       </GlassCard>
 
       {/* Subject Details Table */}
       <GlassCard className={`overflow-hidden ${cardToneClass}`}>
-        <div className="p-6 border-b border-slate-200">
+        <div className="p-6 border-b border-slate-200 dark:border-slate-800">
           <h3 className="font-sora font-semibold text-primary">Subject-wise Breakdown</h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200">
+            <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className="px-6 py-3 text-left font-semibold text-slate-600 uppercase text-[10px]">Subject</th>
-                <th className="px-6 py-3 text-right font-semibold text-slate-600 uppercase text-[10px]">Attendance %</th>
-                <th className="px-6 py-3 text-right font-semibold text-slate-600 uppercase text-[10px]">Classes</th>
-                <th className="px-6 py-3 text-right font-semibold text-slate-600 uppercase text-[10px]">Marks %</th>
-                <th className="px-6 py-3 text-center font-semibold text-slate-600 uppercase text-[10px]">Status</th>
+                <th className="px-6 py-3 text-left font-semibold text-slate-600 dark:text-slate-400 uppercase text-[10px]">Subject</th>
+                <th className="px-6 py-3 text-right font-semibold text-slate-600 dark:text-slate-400 uppercase text-[10px]">Attendance %</th>
+                <th className="px-6 py-3 text-right font-semibold text-slate-600 dark:text-slate-400 uppercase text-[10px]">Classes</th>
+                <th className="px-6 py-3 text-right font-semibold text-slate-600 dark:text-slate-400 uppercase text-[10px]">Marks %</th>
+                <th className="px-6 py-3 text-center font-semibold text-slate-600 dark:text-slate-400 uppercase text-[10px]">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
-              {academicData.subjectRows.map((row, idx) => {
-                const attStatus = (row.attendancePercentage || 0) >= 75 ? 'eligible' : (row.attendancePercentage || 0) >= 65 ? 'conditional' : 'barred';
-                return (
-                  <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-6 py-4 font-semibold text-slate-900">{row.subject}</td>
-                    <td className="px-6 py-4 text-right font-mono font-bold text-cyan-700">
-                      {row.attendancePercentage?.toFixed(1) || '-'}%
-                    </td>
-                    <td className="px-6 py-4 text-right text-slate-600">
-                      {row.attendedClasses !== null && row.conductedClasses !== null
-                        ? `${row.attendedClasses.toFixed(0)}/${row.conductedClasses.toFixed(0)}`
-                        : '-'}
-                    </td>
-                    <td className="px-6 py-4 text-right font-mono font-bold text-violet-700">
-                      {row.marksPercentage?.toFixed(1) || '-'}%
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <Badge variant={attStatus} label={attStatus.toUpperCase()} />
-                    </td>
-                  </tr>
-                );
-              })}
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-transparent">
+              {(!academicData.subjectRows || academicData.subjectRows.length === 0) ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-8 text-center text-slate-400 text-sm">
+                    No subject breakdown records found.
+                  </td>
+                </tr>
+              ) : (
+                academicData.subjectRows.map((row, idx) => {
+                  const hasAttData = row.attendancePercentage !== null && row.attendancePercentage !== undefined;
+                  const attPct = hasAttData ? row.attendancePercentage! : 0;
+                  const attStatus = !hasAttData ? 'conditional' : attPct >= 75 ? 'eligible' : attPct >= 65 ? 'conditional' : 'barred';
+                  const statusLabel = !hasAttData ? 'PENDING' : attStatus.toUpperCase();
+
+                  return (
+                    <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                      <td className="px-6 py-4 font-semibold text-slate-900 dark:text-slate-100">{row.subject}</td>
+                      <td className="px-6 py-4 text-right font-mono font-bold text-cyan-600 dark:text-cyan-400">
+                        {hasAttData ? `${row.attendancePercentage!.toFixed(1)}%` : '-'}
+                      </td>
+                      <td className="px-6 py-4 text-right text-slate-600 dark:text-slate-400">
+                        {row.attendedClasses !== null && row.conductedClasses !== null
+                          ? `${row.attendedClasses.toFixed(0)}/${row.conductedClasses.toFixed(0)}`
+                          : '-'}
+                      </td>
+                      <td className="px-6 py-4 text-right font-mono font-bold text-violet-600 dark:text-violet-400">
+                        {row.marksPercentage !== null && row.marksPercentage !== undefined
+                          ? `${row.marksPercentage.toFixed(1)}%`
+                          : '-'}
+                      </td>
+                      <td className="px-6 py-4 text-center">
+                        <Badge variant={attStatus} label={statusLabel} />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
