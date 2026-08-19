@@ -1,47 +1,41 @@
 # edge/Dockerfile.prod — Production Edge Node
-# Multi-stage build optimized for Raspberry Pi 5 and Intel NUC
+# Multi-stage build with Python 3.11 Slim
+# Optimized for Raspberry Pi 5, Intel NUC, and x86_64 edge nodes
 # Includes: ONNX Runtime, OpenCV, ByteTrack, FAISS, Prometheus metrics
-# HARDENED: Non-root path fix, fail-fast healthcheck
 
 ARG PYTHON_VERSION=3.11
 ARG DEBIAN_FRONTEND=noninteractive
 
 # ============================================================================
-# Stage 1: Builder — Compile dependencies
+# Stage 1: Builder — Compile and package dependencies
 # ============================================================================
 FROM python:${PYTHON_VERSION}-slim-bookworm AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
+ARG REQUIREMENTS_FILE=requirements.docker.txt
 
 WORKDIR /build
 
-# Install build tools and system dependencies
+# Install build tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     git \
     pkg-config \
     libopencv-dev \
-    libsm6 \
-    libxext6 \
-    libxrender-dev \
-    libgomp1 \
-    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+    && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements based on environment
-ARG REQUIREMENTS_FILE=requirements.docker.txt
 COPY ${REQUIREMENTS_FILE} ./requirements.txt
+COPY smartclass_common/ ./smartclass_common/
 
-# Install Python dependencies to user site-packages
-RUN pip install --no-cache-dir --user \
-    --no-warn-script-location \
-    -r requirements.txt
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir --target=/opt/smartclass/deps -r requirements.txt && \
+    if [ -d "./smartclass_common" ]; then pip install --no-cache-dir --target=/opt/smartclass/deps ./smartclass_common; fi
 
 # ============================================================================
-# Stage 2: Runtime — Minimal production image
+# Stage 2: Runtime — Production edge image
 # ============================================================================
-FROM gcr.io/distroless/python3-debian12
+FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 
-ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
 ARG VCS_REF
 ARG VERSION=2.0.0
@@ -51,41 +45,53 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}"
 LABEL org.opencontainers.image.title="SmartClass Edge Node"
 LABEL org.opencontainers.image.description="Face recognition inference pipeline"
 LABEL org.opencontainers.image.version="${VERSION}"
-LABEL org.opencontainers.image.revision="${VCS_REF}"
 LABEL com.smartclass.service="edge-node"
 LABEL com.smartclass.monitoring="true"
 
 WORKDIR /opt/smartclass
 
-# Copy Python packages from builder
-COPY --from=builder --chown=65532:65532 /root/.local /home/smartclass/.local
+# Install runtime C libraries for OpenCV, FAISS OpenMP, and healthcheck
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender1 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
 
-# Set PATH to use unprivileged user's Python packages
-ENV PATH=/home/smartclass/.local/bin:$PATH \
+# Create unprivileged non-root user
+RUN groupadd -g 65532 smartclass && \
+    useradd -u 65532 -g smartclass -d /opt/smartclass -s /usr/sbin/nologin smartclass
+
+# Copy compiled dependencies
+COPY --from=builder --chown=65532:65532 /opt/smartclass/deps /opt/smartclass/deps
+
+# Set runtime paths and environment
+ENV PATH="/opt/smartclass/deps/bin:$PATH" \
+    PYTHONPATH="/opt/smartclass/deps:/opt/smartclass/src:/opt/smartclass" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONHASHSEED=random \
-    PYTHONPATH=/opt/smartclass/src
+    PYTHONHASHSEED=random
 
-# Copy application code
-COPY src/ ./src/
+# Copy edge vision pipeline source code
+COPY --chown=65532:65532 src/ ./src/
 
-# Setup directories with proper ownership (we use COPY --chown to create directories in distroless as we cannot run mkdir as root easily in stage 2. Actually, we'll do this in builder and copy over)
-COPY --from=builder --chown=65532:65532 /tmp /opt/smartclass/config
-COPY --from=builder --chown=65532:65532 /tmp /opt/smartclass/models
-COPY --from=builder --chown=65532:65532 /tmp /opt/smartclass/data
-COPY --from=builder --chown=65532:65532 /tmp /opt/smartclass/logs
-COPY --from=builder --chown=65532:65532 /tmp /opt/smartclass/certs
+# Setup runtime storage directories with non-root ownership
+RUN mkdir -p \
+    /opt/smartclass/config \
+    /opt/smartclass/models \
+    /opt/smartclass/data \
+    /opt/smartclass/logs \
+    /opt/smartclass/certs \
+    && chown -R 65532:65532 /opt/smartclass
 
-# Security: Run as non-root
 USER 65532:65532
 
-# Expose Prometheus metrics port
-EXPOSE 9100
+EXPOSE 9100 8080
 
-# Health check — verify metrics endpoint (fail-fast, no error masking)
-# Note: omitted for pure distroless, or replace with python script
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=45s \
+    CMD curl -f http://127.0.0.1:9100/metrics || exit 1
 
-# Entrypoint and default command
 ENTRYPOINT ["python"]
 CMD ["src/main_pipeline.py", "--config", "/opt/smartclass/config/edge_config.yaml"]
