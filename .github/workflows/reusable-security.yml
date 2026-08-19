@@ -21,21 +21,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "${{ inputs.python-version }}"
-
-      - name: Restore Python Virtual Environment Cache
-        uses: actions/cache@v4
-        with:
-          path: .venv
-          key: ${{ runner.os }}-venv-${{ inputs.python-version }}-${{ hashFiles('**/requirements*.txt', 'smartclass_common/**') }}
+          cache: 'pip'
 
       - name: Run Bandit Security Analysis
         run: |
-          pip install bandit
+          python -m pip install bandit "safety<3.0.0"
           bandit -r src services edge smartclass_common -s B104,B108 -f json -o /tmp/bandit-report.json || true
           cat /tmp/bandit-report.json || true
 
       - name: Run Safety Dependency Check
         run: |
-          pip install "safety<3.0.0"
           safety check --json > /tmp/safety-report.json || true
           cat /tmp/safety-report.json || true

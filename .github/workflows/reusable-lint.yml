@@ -38,23 +38,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "${{ inputs.python-version }}"
-
-      - name: Restore Python Virtual Environment Cache
-        if: matrix.language == 'python'
-        id: cache-venv
-        uses: actions/cache@v4
-        with:
-          path: .venv
-          key: ${{ runner.os }}-venv-${{ inputs.python-version }}-${{ hashFiles('**/requirements*.txt', 'smartclass_common/**') }}
+          cache: 'pip'
 
       - name: Ensure Python Linters Installed
         if: matrix.language == 'python'
         run: |
-          if [ -d ".venv" ]; then
-            echo "$PWD/.venv/bin" >> $GITHUB_PATH
-          else
-            pip install ruff bandit
-          fi
+          python -m pip install --upgrade pip
+          pip install ruff bandit
 
       - name: Run Ruff Python Linter
         if: matrix.language == 'python'
