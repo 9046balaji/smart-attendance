@@ -64,7 +64,7 @@ def upgrade() -> None:
     op.execute(
         """
         UPDATE agent_audit_log
-        SET created_at = timestamp
+        SET created_at = COALESCE(created_at, NOW())
         WHERE created_at > NOW() - INTERVAL '1 second';
         """
     )

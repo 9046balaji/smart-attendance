@@ -28,11 +28,11 @@ def upgrade() -> None:
         sa.Column("mobile_number", sa.String(), nullable=True),
         sa.Column("date_of_birth", sa.String(), nullable=True),
         sa.Column("status", sa.String(), server_default="pending", nullable=False),
-        sa.Column("submitted_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=True),
-        sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("submitted_at", sa.TIMESTAMP(timezone=True), server_default=sa.text("now()"), nullable=True),
+        sa.Column("reviewed_at", sa.TIMESTAMP(timezone=True), nullable=True),
         sa.Column("review_comments", sa.String(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("created_at", sa.TIMESTAMP(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("updated_at", sa.TIMESTAMP(timezone=True), server_default=sa.text("now()"), nullable=False),
     )
 
     # Create enrollment_notifications table
@@ -42,7 +42,7 @@ def upgrade() -> None:
         sa.Column("request_id", sa.String(), sa.ForeignKey("enrollment_requests.id", ondelete="CASCADE"), nullable=False),
         sa.Column("message", sa.String(), nullable=False),
         sa.Column("is_read", sa.Boolean(), server_default=sa.text("false"), nullable=False),
-        sa.Column("timestamp", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("timestamp", sa.TIMESTAMP(timezone=True), server_default=sa.text("now()"), nullable=False),
     )
 
 

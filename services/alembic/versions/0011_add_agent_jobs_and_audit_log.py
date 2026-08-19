@@ -30,7 +30,7 @@ def upgrade() -> None:
             completed_at    TIMESTAMPTZ,
             result_summary  TEXT,
             error_detail    TEXT,
-            created_by      INT REFERENCES users(id) ON DELETE SET NULL
+            created_by      UUID REFERENCES users(id) ON DELETE SET NULL
         );
 
         CREATE INDEX IF NOT EXISTS ix_agent_jobs_status
@@ -46,7 +46,7 @@ def upgrade() -> None:
         CREATE TABLE IF NOT EXISTS agent_audit_log (
             id              BIGSERIAL PRIMARY KEY,
             timestamp       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            user_id         INT REFERENCES users(id) ON DELETE SET NULL,
+            user_id         UUID REFERENCES users(id) ON DELETE SET NULL,
             role            TEXT NOT NULL,
             agent           TEXT NOT NULL,
             tool_called     TEXT,
@@ -59,7 +59,7 @@ def upgrade() -> None:
         );
 
         CREATE INDEX IF NOT EXISTS ix_audit_log_timestamp
-            ON agent_audit_log(timestamp DESC);
+            ON agent_audit_log(created_at DESC);
 
         CREATE INDEX IF NOT EXISTS ix_audit_log_user
             ON agent_audit_log(user_id);
