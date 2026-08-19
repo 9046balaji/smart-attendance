@@ -1,0 +1,90 @@
+# Multi-stage Dockerfile for EAP Enrollment Service (CI Validation Image)
+# Optimized CPU-only runtime for fast automated CI/CD builds
+
+ARG PYTHON_VERSION=3.11
+ARG DEBIAN_FRONTEND=noninteractive
+
+# ============================================================================
+# Stage 1: Builder — Compile CPU dependencies
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim AS builder
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /build
+
+# Install build tools and system headers
+RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    pkg-config \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+
+# Install CPU runtime packages for fast CI build validation (filtering out 1.5GB CUDA wheels)
+RUN pip install --upgrade pip setuptools wheel Cython && \
+    pip install --target=/app/deps numpy==1.26.4 && \
+    grep -v -E "nvidia-cu|onnxruntime-gpu" requirements.txt > /tmp/requirements_ci.txt && \
+    echo "onnxruntime==1.19.0" >> /tmp/requirements_ci.txt && \
+    pip install --target=/app/deps --no-cache-dir -r /tmp/requirements_ci.txt
+
+# ============================================================================
+# Stage 2: Runtime — Minimal CI validation image
+# ============================================================================
+FROM python:${PYTHON_VERSION}-slim AS runtime
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG BUILD_DATE
+ARG VCS_REF
+ARG VERSION=1.0.0
+
+LABEL org.opencontainers.image.created="${BUILD_DATE}" \
+      org.opencontainers.image.title="EAP Enrollment Service (CI)" \
+      org.opencontainers.image.description="Face recognition batch enrollment pipeline CI validation image" \
+      org.opencontainers.image.version="${VERSION}" \
+      com.smartclass.service="enrollment" \
+      com.smartclass.monitoring="true"
+
+WORKDIR /app
+
+# Install runtime shared libraries for OpenCV and FAISS OpenMP
+RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
+    libglib2.0-0 \
+    libgomp1 \
+    libgl1 \
+    libegl1 \
+    libopengl0 \
+    libsm6 \
+    libxext6 \
+    libxrender1 \
+    libpq5 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create unprivileged user
+RUN groupadd -g 65532 eap-group && \
+    useradd -u 65532 -g eap-group -d /app -s /usr/sbin/nologin eap-user
+
+# Copy installed dependencies from builder
+COPY --from=builder --chown=65532:65532 /app/deps /app/deps
+
+# Set runtime paths and environment
+ENV PATH="/app/deps/bin:$PATH" \
+    PYTHONPATH="/app/deps:/app" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONHASHSEED=random \
+    MPLCONFIGDIR=/tmp/matplotlib
+
+# Copy application source code
+COPY --chown=65532:65532 . /app/
+
+RUN mkdir -p /app/logs /app/metrics /output/faiss_bundle && \
+    chown -R 65532:65532 /app/logs /app/metrics /output
+
+USER 65532:65532
+
+ENTRYPOINT ["python"]
+CMD ["enroll.py"]

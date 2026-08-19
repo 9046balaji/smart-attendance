@@ -113,7 +113,7 @@ jobs:
       fail-fast: false
       matrix:
         dockerfile:
-          - { name: enrollment, path: docker/Dockerfile.enrollment }
+          - { name: enrollment, path: docker/Dockerfile.enrollment.ci }
           - { name: hub-db, path: docker/Dockerfile.hub-db }
           - { name: edge-bundle-server, path: docker/Dockerfile.edge-bundle-server }
           - { name: model-cache, path: docker/Dockerfile.model-cache }
@@ -122,6 +122,11 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Free Disk Space on Runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/powershell
+          df -h
       
       - name: Set Up Docker Buildx Engine
         uses: docker/setup-buildx-action@v3

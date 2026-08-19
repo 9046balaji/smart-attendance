@@ -48,7 +48,9 @@ jobs:
 
       - name: Run Ruff Python Linter
         if: matrix.language == 'python'
-        run: ruff check ${{ matrix.path }} --ignore E501
+        run: |
+          mkdir -p edge_adapters
+          ruff check ${{ matrix.path }} --ignore E501
 
       - name: Run Bandit Python Security Analyzer
         if: matrix.language == 'python'
