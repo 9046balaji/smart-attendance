@@ -1,12 +1,11 @@
 # Model Cache Server — Central ONNX model repository
-# Optimized for large file serving with compression
-# HARDENED: Non-root path fix, enforced fail-fast on downloads, no error masking
+# Multi-stage with Python 3.11 Slim
 
 ARG PYTHON_VERSION=3.11
 ARG DEBIAN_FRONTEND=noninteractive
 
 # ============================================================================
-# Stage 1: Builder with model downloads
+# Stage 1: Builder
 # ============================================================================
 FROM python:${PYTHON_VERSION}-slim AS builder
 
@@ -16,79 +15,60 @@ WORKDIR /build
 
 RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     build-essential \
-    git \
     && rm -rf /var/lib/apt/lists/*
 
-# Install specific dependencies for model cache
-RUN pip install --no-cache-dir --user \
-    fastapi==0.104.1 \
-    uvicorn[standard]==0.24.0 \
-    aiofiles==23.2.1
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir --target=/app/deps \
+    fastapi==0.115.0 \
+    uvicorn[standard]==0.27.0 \
+    aiofiles==24.1.0
 
 # ============================================================================
-# Stage 2: Model Download Layer (kept separate for caching)
+# Stage 2: Runtime
 # ============================================================================
-FROM builder AS model-downloader
+FROM python:${PYTHON_VERSION}-slim AS runtime
 
-WORKDIR /models
-
-# Set model paths
-ENV ONNX_MODELS_DIR=/models/onnx \
-    HF_CACHE=/models/huggingface \
-    PYTHONUNBUFFERED=1
-
-# Create directories
-RUN mkdir -p /models/onnx /models/huggingface
-
-# Copy model download script
-COPY download_models.py /build/download_models.py
-
-# Pre-download models (fail-fast if network/corruption errors occur)
-# Note: Uncomment to enable; commented by default to reduce build time
-# RUN cd /build && python download_models.py
-
-# ============================================================================
-# Stage 3: Runtime
-# ============================================================================
-FROM gcr.io/distroless/python3-debian12
-
-ARG DEBIAN_FRONTEND=noninteractive
 ARG BUILD_DATE
 ARG VCS_REF
 ARG VERSION=1.0.0
 
-LABEL org.opencontainers.image.created="${BUILD_DATE}" \
-      org.opencontainers.image.title="Model Cache Server" \
-      org.opencontainers.image.description="Central ONNX model cache server" \
-      org.opencontainers.image.version="${VERSION}" \
-      com.smartclass.service="model-cache" \
-      com.smartclass.monitoring="true"
+LABEL maintainer="SmartClass DevOps <devops@smartclass.io>"
+LABEL org.opencontainers.image.created="${BUILD_DATE}"
+LABEL org.opencontainers.image.title="Model Cache Server"
+LABEL org.opencontainers.image.description="Central ONNX model cache server"
+LABEL org.opencontainers.image.version="${VERSION}"
+LABEL com.smartclass.service="model-cache"
+LABEL com.smartclass.monitoring="true"
 
-# Copy Python packages to unprivileged user's directory
-COPY --from=builder --chown=65532:65532 /root/.local /home/model-user/.local
-COPY --from=model-downloader --chown=65532:65532 /models /models
-
-ENV PATH=/home/model-user/.local/bin:$PATH \
-    PYTHONPATH=/app:/home/model-user/.local/lib/python3.11/site-packages \
-    PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONHASHSEED=random \
-    MODEL_SERVER_PORT=7000 \
-    MODEL_SERVER_HOST=127.0.0.1 \
-    MODELS_DIR=/models \
-    ONNX_MODELS_DIR=/models/onnx \
-    HF_CACHE=/models/huggingface \
-    LOG_LEVEL=INFO
-
-COPY --chown=65532:65532 . /app/
 WORKDIR /app
 
-# Setup directories and permissions
-COPY --from=builder --chown=65532:65532 /tmp /app/logs
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -g 65532 model-user && \
+    useradd -u 65532 -g model-user -d /app -s /usr/sbin/nologin model-user
+
+COPY --from=builder --chown=65532:65532 /app/deps /app/deps
+
+ENV PATH="/app/deps/bin:$PATH" \
+    PYTHONPATH="/app/deps:/app" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    MODEL_SERVER_PORT=7000 \
+    MODEL_SERVER_HOST=0.0.0.0 \
+    MODELS_DIR=/models
+
+COPY --chown=65532:65532 . /app/
+
+RUN mkdir -p /models /app/logs && chown -R 65532:65532 /models /app/logs
 
 USER 65532:65532
 
 EXPOSE 7000
+
+HEALTHCHECK --interval=20s --timeout=10s --retries=3 --start-period=30s \
+    CMD curl -f http://127.0.0.1:7000/health || exit 1
 
 ENTRYPOINT ["python", "-m", "uvicorn"]
 CMD ["models.cache_server:app", "--host", "0.0.0.0", "--port", "7000", "--workers", "2", "--log-level", "info"]
