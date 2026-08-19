@@ -27,4 +27,5 @@ langgraph-checkpoint-postgres>=2.0.0
 ortools>=9.8.0
 pypdf>=5.1.0
 pgvector>=0.2.4
+smolagents>=1.1.0
 

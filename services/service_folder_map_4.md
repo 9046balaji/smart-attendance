@@ -16,7 +16,7 @@
   * `main()`: Resolves execution mode from CLI arguments or environment variables and execs either Uvicorn or the Redis consumer worker.
 
 ### 📍 `services/Dockerfile.prod`
-* **Functionality:** Multi-stage production Dockerfile for building the Python backend service and worker images using `python:3.11-slim-bookworm`. Installs compilation build tools, compiles requirements and `smartclass_common`, provides runtime C libraries (`libgomp1`, `libglib2.0-0`, `libpq5`), creates an unprivileged `smartclass` user (uid: 65532), and configures healthchecks and entrypoints.
+* **Functionality:** Multi-stage production Dockerfile for building the Python backend service and worker images using `python:3.11-slim-bookworm`. Configures apt download retries for build reliability, installs compilation build tools, compiles requirements and `smartclass_common`, provides runtime C libraries (`libgomp1`, `libglib2.0-0`, `libpq5`), creates an unprivileged `smartclass` user (uid: 65532), and configures healthchecks and entrypoints.
 * **Key Dependencies:** `python:3.11-slim-bookworm` base image, `pip`, `uvicorn`, `curl`
 
 ### 📍 `services/.dockerignore`
