@@ -14,22 +14,25 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 WORKDIR /build
 
-# Install compilation build tools
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Install compilation build tools (with BuildKit cache mount)
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    printf 'Acquire::Retries "3";\n' > /etc/apt/apt.conf.d/80retries && \
+    apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     git \
     pkg-config \
-    libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
+    libpq-dev
 
 # Copy dependency specifications
 COPY services/requirements.txt ./requirements.txt
 COPY smartclass_common/ ./smartclass_common/
 
-# Install wheels into /app/deps
-RUN pip install --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir --target=/app/deps -r requirements.txt && \
-    if [ -d "./smartclass_common" ]; then pip install --no-cache-dir --target=/app/deps ./smartclass_common; fi
+# Install wheels into /app/deps (with BuildKit pip cache mount)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip setuptools wheel && \
+    pip install --target=/app/deps -r requirements.txt && \
+    if [ -d "./smartclass_common" ]; then pip install --target=/app/deps ./smartclass_common; fi
 
 # ============================================================================
 # Stage 2: Runtime
@@ -54,12 +57,14 @@ LABEL com.smartclass.monitoring="true"
 WORKDIR /app
 
 # Install runtime C libraries (libgomp for FAISS, libglib for OpenCV headless, curl for healthcheck)
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    printf 'Acquire::Retries "3";\n' > /etc/apt/apt.conf.d/80retries && \
+    apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     libglib2.0-0 \
     libpq5 \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+    curl
 
 # Create unprivileged application user
 RUN groupadd -g 65532 smartclass && \

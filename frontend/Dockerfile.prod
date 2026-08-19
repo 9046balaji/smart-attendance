@@ -15,7 +15,8 @@ WORKDIR /app
 # Copy only package files for layer caching
 COPY package*.json ./
 
-RUN npm ci --legacy-peer-deps --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --legacy-peer-deps --no-audit --no-fund
 
 # ============================================================================
 # Stage 2: Builder (Vite build)

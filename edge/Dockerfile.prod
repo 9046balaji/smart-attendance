@@ -16,20 +16,22 @@ ARG REQUIREMENTS_FILE=requirements.docker.txt
 
 WORKDIR /build
 
-# Install build tools
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Configure apt retries and install build tools (with BuildKit cache mount)
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    printf 'Acquire::Retries "3";\n' > /etc/apt/apt.conf.d/80retries && \
+    apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     git \
-    pkg-config \
-    libopencv-dev \
-    && rm -rf /var/lib/apt/lists/*
+    pkg-config
 
 COPY ${REQUIREMENTS_FILE} ./requirements.txt
 COPY smartclass_common/ ./smartclass_common/
 
-RUN pip install --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir --target=/opt/smartclass/deps -r requirements.txt && \
-    if [ -d "./smartclass_common" ]; then pip install --no-cache-dir --target=/opt/smartclass/deps ./smartclass_common; fi
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip setuptools wheel && \
+    pip install --target=/opt/smartclass/deps -r requirements.txt && \
+    if [ -d "./smartclass_common" ]; then pip install --target=/opt/smartclass/deps ./smartclass_common; fi
 
 # ============================================================================
 # Stage 2: Runtime — Production edge image
@@ -50,15 +52,17 @@ LABEL com.smartclass.monitoring="true"
 
 WORKDIR /opt/smartclass
 
-# Install runtime C libraries for OpenCV, FAISS OpenMP, and healthcheck
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Install runtime C libraries for OpenCV, FAISS OpenMP, and healthcheck (with BuildKit cache mount)
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    printf 'Acquire::Retries "3";\n' > /etc/apt/apt.conf.d/80retries && \
+    apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     libglib2.0-0 \
     libsm6 \
     libxext6 \
     libxrender1 \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+    curl
 
 # Create unprivileged non-root user
 RUN groupadd -g 65532 smartclass && \
