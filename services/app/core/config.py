@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     CORS_ORIGINS: list[str] = ["http://localhost:8501"]
-    RATE_LIMIT_LOGIN: str = "5/minute"
+    RATE_LIMIT_LOGIN: str = "60/minute"
     RATE_LIMIT_API: str = "60/minute"
     RATE_LIMIT_EVENTS: str = "1000/minute"
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"

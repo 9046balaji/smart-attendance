@@ -361,15 +361,21 @@ async def get_current_student(
     return student
 
 
+class StudentLoginIn(BaseModel):
+    student_id: str
+    password: str | None = None
+    dob: str | None = None
+
+
 @router.post("/api/v1/student/login")
 @limiter.limit(settings.RATE_LIMIT_LOGIN)
 async def student_login(request: Request, body: StudentLoginIn, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         text(
             """
-            SELECT id, name, department, is_active, password_hash
+            SELECT id, name, department, is_active, dob, password_hash
             FROM students
-            WHERE id = :sid
+            WHERE (LOWER(id) = LOWER(:sid) OR LOWER(email) = LOWER(:sid))
               AND is_active = TRUE
             """
         ),
@@ -378,10 +384,40 @@ async def student_login(request: Request, body: StudentLoginIn, db: AsyncSession
     student = result.mappings().first()
 
     if not student:
-        raise HTTPException(status_code=401, detail="Invalid student ID or password")
+        raise HTTPException(status_code=401, detail="Invalid student ID or date of birth")
 
-    if not student["password_hash"] or not verify_password(body.password, student["password_hash"]):
-        raise HTTPException(status_code=401, detail="Invalid student ID or password")
+    input_secret = (body.dob or body.password or "").strip()
+    authenticated = False
+
+    # Check 1: Date of Birth matching (supports YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY)
+    if student.get("dob") and input_secret:
+        dob_str = str(student["dob"])
+        clean_dob = dob_str.replace("/", "-")
+        clean_input = input_secret.replace("/", "-")
+        possible_dob_formats = {dob_str, clean_dob}
+        
+        parts = clean_dob.split("-")
+        if len(parts) == 3:
+            y, m, d = parts
+            possible_dob_formats.update({
+                f"{y}-{m.zfill(2)}-{d.zfill(2)}",
+                f"{d.zfill(2)}-{m.zfill(2)}-{y}",
+                f"{d}-{m}-{y}",
+            })
+        
+        if clean_input in possible_dob_formats or input_secret in possible_dob_formats:
+            authenticated = True
+
+    # Check 2: Password hash matching fallback
+    if not authenticated and student.get("password_hash") and input_secret:
+        try:
+            if verify_password(input_secret, student["password_hash"]):
+                authenticated = True
+        except Exception:
+            pass
+
+    if not authenticated:
+        raise HTTPException(status_code=401, detail="Invalid student ID or date of birth")
 
     token_data = {
         "sub": f"student:{student['id']}",
