@@ -107,12 +107,13 @@ services:
       dockerfile: services/Dockerfile.prod
       args:
         WORKER_MODE: "true"
-    image: smartclass/api:latest
+    image: smartclass/api-worker:latest
     container_name: sc_api_worker
     restart: unless-stopped
     command: python -m app.workers.redis_consumer
     volumes:
       - sc_data:/app/data
+      - ./src:/app/src:ro
       - ./services/app:/app/app:ro
       - ./models:/app/models:ro
     environment:

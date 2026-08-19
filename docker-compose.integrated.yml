@@ -183,7 +183,7 @@ services:
       dockerfile: services/Dockerfile.prod
       args:
         WORKER_MODE: "true"
-    image: smartclass/api:latest
+    image: smartclass/api-worker:latest
     container_name: sc_api_worker
     hostname: api_worker
     restart: unless-stopped
@@ -200,6 +200,7 @@ services:
       DISABLE_BUILTIN_WORKER: "True"
     volumes:
       - sc_data:/app/data
+      - ./src:/app/src:ro
       - ./services/app:/app/app:ro
       - ./models:/app/models:ro
     depends_on:
