@@ -11,7 +11,7 @@ Variants produced (11 original + 6 new from audit improvements):
     3.  rotate_left           — Affine rotation -15° (tilted head)
     4.  rotate_right          — Affine rotation +15°
     5.  flip_horizontal       — Mirror (with similarity guard vs original)
-    6.  gaussian_blur         — 3x3 kernel σ=1.0 (distance/focus blur)
+    6.  gaussian_blur         — 3x3 kernel sigma=1.0 (distance/focus blur)
     7.  jpeg_compress         — Q=60 (low-bitrate CCTV simulation)
     8.  grayscale             — Channel collapse → 3ch (B&W camera mode)
     9.  clahe_contrast        — CLAHE clipLimit=3.0 (shadow normalization)
@@ -20,7 +20,7 @@ Variants produced (11 original + 6 new from audit improvements):
     12. random_erasing        — NEW: partial face occlusion (badge/arm/hand)
     13. color_jitter          — NEW: hue ±10° shift (warm/cool classroom light)
     14. cutout                — NEW: black square cutout (distributed feature forcing)
-    15. downscale_upscale     — NEW: CCTV at 30×30 → upscaled (back-row sim)
+    15. downscale_upscale     — NEW: CCTV at 30x30 → upscaled (back-row sim)
     16. codec_cascade         — NEW: JPEG→WebP→JPEG (modern CCTV codec chain)
     17. histogram_stretch     — NEW: backlit overexposure + stretch correction
 
@@ -90,7 +90,7 @@ class Tier1Augmentor:
         Simulates severe asymmetric side-window lighting common in collegiate lecture halls.
         Creates a linear horizontal illumination gradient across the face.
         """
-        h, w = img.shape[:2]
+        _h, w = img.shape[:2]
         if direction == "left_bright":
             gradient = np.linspace(1.3, 0.45, w).reshape(1, w, 1)
         else:
@@ -476,11 +476,11 @@ class Tier1Augmentor:
         return out
 
     def _downscale_upscale(self, img: np.ndarray) -> np.ndarray:
-        """Simulate a CCTV back-row student face: compress to 28×28 then upscale.
+        """Simulate a CCTV back-row student face: compress to 28x28 then upscale.
 
         NEW (audit §2.4): A student at the back of a 12m deep room on a 1080p
         camera may occupy only 25-35 pixels wide. Their face is then upscaled
-        by the display/pipeline to 112×112. This creates characteristic bilinear
+        by the display/pipeline to 112x112. This creates characteristic bilinear
         interpolation artifacts that the model should be robust to.
 
         Args:
