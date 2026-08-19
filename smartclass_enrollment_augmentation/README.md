@@ -439,9 +439,15 @@ python download_models.py
 ## Docker
 
 ### Build the Image
-To compile the hardened EAP enrollment service container:
+
+**Production Image (GPU-Accelerated for Edge & Local Workstations):**
 ```bash
 docker build -t eap-enrollment -f docker/Dockerfile.enrollment .
+```
+
+**CI/CD Validation Image (Lightweight CPU-Optimized for Automated Workflows):**
+```bash
+docker build -t eap-enrollment-ci -f docker/Dockerfile.enrollment.ci .
 ```
 
 ### Run the Container
@@ -504,6 +510,7 @@ smartclass_enrollment_augmentation/
 │   ├── .dockerignore
 │   ├── Dockerfile.edge-bundle-server
 │   ├── Dockerfile.enrollment
+│   ├── Dockerfile.enrollment.ci
 │   ├── Dockerfile.hub-db
 │   ├── Dockerfile.model-cache
 │   ├── Dockerfile.monitoring-dashboard
