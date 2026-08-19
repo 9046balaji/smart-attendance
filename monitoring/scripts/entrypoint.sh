@@ -1,5 +1,5 @@
 #!/bin/sh
-# monitoring/entrypoint.sh
+# monitoring/scripts/entrypoint.sh
 # Safely handles conditional exporter type selection
 # Usage: ENTRYPOINT ["/entrypoint.sh"]
 
@@ -14,7 +14,9 @@ fi
 case "$EXPORTER_TYPE" in
     redis)
         echo "Starting Redis Exporter..."
-        exec redis_exporter "${REDIS_ADDR}" "${REDIS_PASSWORD:+--redis.password=$REDIS_PASSWORD}"
+        exec redis_exporter \
+            --redis.addr="${REDIS_ADDR:-redis://redis:6379}" \
+            ${REDIS_PASSWORD:+--redis.password="$REDIS_PASSWORD"}
         ;;
     postgres)
         echo "Starting PostgreSQL Exporter..."
