@@ -179,10 +179,21 @@ def load_student_csv(csv_path: str) -> Generator[dict, None, None]:
                     )
                     continue
 
-                # Resolve photo path relative to CSV directory if not absolute
+                # Normalize Windows backslashes and handle cross-platform path resolution
+                photo_path = photo_path.replace("\\", "/")
+                if "/photos/" in photo_path:
+                    idx = photo_path.find("/photos/")
+                    photo_path = photo_path[idx + 1:]
+
+                # Resolve photo path relative to CWD / /app / CSV directory if not absolute
                 if not os.path.isabs(photo_path):
-                    csv_dir = os.path.dirname(os.path.abspath(csv_path))
-                    photo_path = os.path.join(csv_dir, photo_path)
+                    if os.path.isfile(photo_path):
+                        pass  # Valid relative to CWD (e.g. /app/photos/...)
+                    elif os.path.isfile(os.path.join("/app", photo_path)):
+                        photo_path = os.path.join("/app", photo_path)
+                    else:
+                        csv_dir = os.path.dirname(os.path.abspath(csv_path))
+                        photo_path = os.path.join(csv_dir, photo_path)
 
                 # SEC-01 fix (audit §5): Path traversal guard.
                 # Resolve to canonical absolute path (resolves .., symlinks, etc.)
