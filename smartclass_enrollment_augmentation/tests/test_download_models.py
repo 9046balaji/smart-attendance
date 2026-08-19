@@ -18,7 +18,7 @@ def test_progress_output(mock_stdout):
 def test_download_file_new(mock_request, mock_urlopen, tmp_path):
     """Verify download_file fetches URL and writes output properly."""
     dest = tmp_path / "test.task"
-    
+
     # Mock network stream
     mock_resp = MagicMock()
     mock_resp.info.return_value = {"Content-Length": "16"}
@@ -37,7 +37,7 @@ def test_download_file_new(mock_request, mock_urlopen, tmp_path):
 def test_get_models_no_hf(mock_download_file, mock_find_spec, capsys):
     """Verify get_models skips HF downloads when huggingface_hub missing."""
     mock_find_spec.return_value = None  # Mock huggingface_hub as not installed
-    
+
     get_models()
 
     captured = capsys.readouterr()

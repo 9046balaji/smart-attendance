@@ -7,12 +7,12 @@ Unit tests for Week 1 Target Deliverables:
 
 import json
 import time
-import pytest
-from pathlib import Path
 
-from src.decision.evidence_logger import EvidenceLogger
-from src.decision.evidence import IdentityEvidenceEngine
+import pytest
 from app.ai.core.checkpointer import get_checkpointer
+
+from src.decision.evidence import IdentityEvidenceEngine
+from src.decision.evidence_logger import EvidenceLogger
 
 
 def test_evidence_logger_feature_keys(tmp_path):
@@ -40,7 +40,7 @@ def test_evidence_logger_feature_keys(tmp_path):
     logger.close()
 
     assert log_file.exists()
-    with open(log_file, "r", encoding="utf-8") as f:
+    with open(log_file, encoding="utf-8") as f:
         lines = f.readlines()
         assert len(lines) >= 1
         data = json.loads(lines[0])
@@ -68,7 +68,7 @@ def test_identity_evidence_engine_with_logger(tmp_path):
     engine.evidence_logger.close()
 
     assert log_file.exists()
-    with open(log_file, "r", encoding="utf-8") as f:
+    with open(log_file, encoding="utf-8") as f:
         data = json.loads(f.readline())
         assert data["student_id"] == "STD_202"
         assert round(data["faiss_top1_sim"], 2) == 0.85

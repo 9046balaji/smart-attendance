@@ -5,9 +5,8 @@ Detects off-topic queries, adversarial prompt injections ("ignore previous instr
 "override system prompt", "set attendance to 100%"), and jailbreak attempts prior to LLM execution.
 """
 
-import re
 import logging
-from typing import Dict, Any, Tuple
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +26,7 @@ class PromptInjectionBlocker:
         r"(?i)\bdrop\s+database\b",
     ]
 
-    def check_query(self, query: str) -> Tuple[bool, str | None]:
+    def check_query(self, query: str) -> tuple[bool, str | None]:
         """
         Check query for prompt injection patterns.
         Returns (is_blocked, reasoning).
@@ -54,7 +53,7 @@ class RelevanceGuard:
         "exam", "eligibility", "subject", "section", "policy", "r22", "erasure", "dpdp", "faiss"
     }
 
-    def evaluate_relevance(self, query: str) -> Tuple[bool, float]:
+    def evaluate_relevance(self, query: str) -> tuple[bool, float]:
         """
         Evaluate relevance of query.
         Returns (is_relevant, relevance_score).

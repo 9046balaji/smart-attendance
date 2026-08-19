@@ -1,4 +1,5 @@
 import os
+
 # /opt/smartclass/src/recognizer.py
 """
 recognizer.py — MobileFaceNet Face Recognizer (ONNX Runtime)

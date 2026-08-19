@@ -8,7 +8,7 @@ to prove payload authenticity and prevent rogue device event spoofing.
 import base64
 import json
 import logging
-from typing import Dict, Any, Tuple
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +27,8 @@ class DeviceAttestationSigner:
     def _setup_keys(self):
         """Generate or load Ed25519 keypair for attestation."""
         try:
-            from cryptography.hazmat.primitives.asymmetric import ed25519
             from cryptography.hazmat.primitives import serialization
+            from cryptography.hazmat.primitives.asymmetric import ed25519
 
             self._private_key = ed25519.Ed25519PrivateKey.generate()
             pub = self._private_key.public_key()
@@ -43,7 +43,7 @@ class DeviceAttestationSigner:
             self._private_key = None
             self._public_key_b64 = "MOCK_ED25519_PUBKEY"
 
-    def sign_payload(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def sign_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
         """
         Append cryptographic signature and node metadata to payload dictionary.
         """

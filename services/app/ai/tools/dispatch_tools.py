@@ -5,7 +5,6 @@ Provides OR-Tools constraint solving for substitute selection and multi-channel 
 """
 
 import logging
-from typing import Any
 
 logger = logging.getLogger(__name__)
 

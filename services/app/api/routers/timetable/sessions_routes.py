@@ -3,7 +3,7 @@ from uuid import UUID
 
 from app.core.database import get_db
 from app.core.runtime import get_redis
-from app.core.security import require_role, write_audit_log, derive_session_ble_key
+from app.core.security import derive_session_ble_key, require_role, write_audit_log
 from app.models.schemas import SessionCreateIn, SessionOut, SessionSubstituteIn
 from app.services.attendance.summary import compute_absent_insertions, invalidate_summary_cache
 from fastapi import APIRouter, Depends, HTTPException, Query, Request

@@ -14,6 +14,7 @@ import logging
 import os
 import sys
 import time
+
 try:
     import psutil
 except ImportError:
@@ -27,9 +28,9 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config.config_loader import load_config
+from hub.database_manager import DatabaseManager
 from pipeline.orchestrator import EnrollmentOrchestrator
 from utils.io_helpers import load_student_csv
-from hub.database_manager import DatabaseManager
 
 
 def main() -> None:
@@ -44,7 +45,7 @@ def main() -> None:
     logger = logging.getLogger("benchmark")
 
     logger.info("=== STARTING SMARTCLASS EAP HPC BENCHMARK ===")
-    
+
     students = list(load_student_csv(args.input))
     if args.limit > 0:
         students = students[:args.limit]

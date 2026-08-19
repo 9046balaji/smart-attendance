@@ -5,11 +5,11 @@ Unit Tests for Advanced Backend Services Features:
 - CSV Defaulter Report Bytes Exporter
 """
 
-import pytest
 from datetime import date
+
 from app.services.faiss.section_faiss import compute_bundle_sha256
-from app.services.timetable.holidays import is_exam_period
 from app.services.reporting.report_phase2 import generate_defaulters_csv_bytes
+from app.services.timetable.holidays import is_exam_period
 
 
 def test_compute_bundle_sha256():

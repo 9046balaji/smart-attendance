@@ -7,16 +7,14 @@ and synthesizes unified responses. Invokes native LangGraph `interrupt()` for hi
 """
 
 import logging
-from typing import Dict, List, Literal, TypedDict, Any
+from typing import Any, TypedDict
 
+from app.ai.agents.dispute_resolver import dispute_resolver_graph
+from app.ai.agents.od_verifier import od_verifier_graph
+from app.ai.agents.student_rag import student_rag_graph
+from app.ai.guardrails.relevance import PromptInjectionBlocker, RelevanceGuard
 from langgraph.graph import END, StateGraph
 from langgraph.types import interrupt
-
-from app.ai.guardrails.relevance import PromptInjectionBlocker, RelevanceGuard
-from app.ai.guardrails.rbac_guard import ToolRBACGuard, ToolRiskLevel
-from app.ai.agents.od_verifier import od_verifier_graph
-from app.ai.agents.dispute_resolver import dispute_resolver_graph
-from app.ai.agents.student_rag import student_rag_graph
 
 logger = logging.getLogger(__name__)
 
@@ -27,10 +25,10 @@ class SupervisorState(TypedDict):
     user_role: str
     raw_prompt: str
     sanitized_prompt: str
-    intent_targets: List[str]  # e.g. ["OD_VERIFY", "DISPUTE_RESOLVE", "STUDENT_RAG"]
-    od_result: Dict[str, Any] | None
-    dispute_result: Dict[str, Any] | None
-    rag_result: Dict[str, Any] | None
+    intent_targets: list[str]  # e.g. ["OD_VERIFY", "DISPUTE_RESOLVE", "STUDENT_RAG"]
+    od_result: dict[str, Any] | None
+    dispute_result: dict[str, Any] | None
+    rag_result: dict[str, Any] | None
     final_response: str
     blocked: bool
     block_reason: str | None

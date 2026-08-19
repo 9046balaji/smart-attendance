@@ -6,7 +6,7 @@ reference enrollment photos, and commits attendance or triggers Human-In-The-Loo
 """
 
 import logging
-from typing import Literal, TypedDict
+from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
 

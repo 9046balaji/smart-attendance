@@ -8,8 +8,8 @@ generates SHAP attribution heatmaps, and overrides attendance or rejects with vi
 import logging
 from typing import TypedDict
 
-from langgraph.graph import END, StateGraph
 from app.ai.tools.dispute_tools import RTSPFrameBufferRetrieverTool, SHAPAttributionVisualizerTool
+from langgraph.graph import END, StateGraph
 
 logger = logging.getLogger(__name__)
 

@@ -6,10 +6,10 @@ validates departmental OD limits, and auto-approves valid OD requests or flags f
 """
 
 import logging
-from typing import Literal, TypedDict
+from typing import TypedDict
 
-from langgraph.graph import END, StateGraph
 from app.ai.tools.od_tools import AcademicCalendarTool, PDFDocumentOCRTool
+from langgraph.graph import END, StateGraph
 
 logger = logging.getLogger(__name__)
 

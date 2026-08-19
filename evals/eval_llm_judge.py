@@ -13,23 +13,21 @@ Saves detailed JSON report to `evals/eval_results.json`.
 import asyncio
 import json
 import logging
-import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 # Ensure services root and project root in sys.path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent.parent / "services"))
 
-from app.ai.agents.vlm_judge import vlm_judge_graph
-
-from app.ai.agents.od_verifier import od_verifier_graph
-from app.ai.agents.substitute_dispatcher import substitute_dispatcher_graph
 from app.ai.agents.dispute_resolver import dispute_resolver_graph
 from app.ai.agents.dpdp_erasure import dpdp_erasure_graph
+from app.ai.agents.od_verifier import od_verifier_graph
 from app.ai.agents.student_rag import student_rag_graph
+from app.ai.agents.substitute_dispatcher import substitute_dispatcher_graph
 from app.ai.agents.supervisor import supervisor_graph
+from app.ai.agents.vlm_judge import vlm_judge_graph
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +42,7 @@ AGENT_MAP = {
 }
 
 
-def llm_judge_evaluate(user_goal: str, trajectory_trace: List[str], final_result: Any, ground_truth: str, expected_tools: List[str]) -> Dict[str, Any]:
+def llm_judge_evaluate(user_goal: str, trajectory_trace: list[str], final_result: Any, ground_truth: str, expected_tools: list[str]) -> dict[str, Any]:
     """
     Evaluates agent execution trajectory against ground truth using rubric scoring (1-5).
     """
@@ -89,7 +87,7 @@ def llm_judge_evaluate(user_goal: str, trajectory_trace: List[str], final_result
 
 
 
-async def run_golden_benchmark(dataset_path: str = "evals/golden_dataset.json", output_path: str = "evals/eval_results.json") -> Dict[str, Any]:
+async def run_golden_benchmark(dataset_path: str = "evals/golden_dataset.json", output_path: str = "evals/eval_results.json") -> dict[str, Any]:
     """
     Execute golden benchmark dataset evaluation harness.
     """
@@ -97,7 +95,7 @@ async def run_golden_benchmark(dataset_path: str = "evals/golden_dataset.json", 
     if not ds_file.exists():
         raise FileNotFoundError(f"Golden dataset file not found: {dataset_path}")
 
-    with open(ds_file, "r", encoding="utf-8") as f:
+    with open(ds_file, encoding="utf-8") as f:
         dataset = json.load(f)
 
     results = []

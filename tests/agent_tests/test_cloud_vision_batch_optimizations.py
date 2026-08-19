@@ -5,11 +5,10 @@ Unit Tests for High-Throughput Cloud Vision Batch Optimizations:
 - Batch Face Quality Assessor (`score_batch`)
 """
 
-import pytest
 import numpy as np
 
-from src.vision.detector import SCRFDDetector, DetectedFace
 from src.vision.alignment import align_faces_batch
+from src.vision.detector import DetectedFace
 from src.vision.quality import FaceQualityScorer
 
 

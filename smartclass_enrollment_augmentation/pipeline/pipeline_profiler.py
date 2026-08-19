@@ -5,11 +5,11 @@ Provides high-resolution microsecond/millisecond stage timers, model inference
 profiling, and throughput metrics collection for the Enrollment Augmentation Pipeline.
 """
 
-import time
 import json
 import logging
+import time
 from collections import defaultdict
-from typing import Dict, List, Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -36,10 +36,10 @@ class PipelineProfiler:
 
     def __init__(self, enabled: bool = True) -> None:
         self.enabled = enabled
-        self._stage_latencies: Dict[str, List[float]] = defaultdict(list)
-        self._model_latencies: Dict[str, List[float]] = defaultdict(list)
+        self._stage_latencies: dict[str, list[float]] = defaultdict(list)
+        self._model_latencies: dict[str, list[float]] = defaultdict(list)
         self._student_count: int = 0
-        self._batch_start_time: Optional[float] = None
+        self._batch_start_time: float | None = None
         self._batch_duration: float = 0.0
 
     def start_batch(self) -> None:
@@ -67,7 +67,7 @@ class PipelineProfiler:
         if self.enabled:
             self._model_latencies[model_name].append(duration_ms)
 
-    def get_stage_stats(self) -> Dict[str, Dict[str, float]]:
+    def get_stage_stats(self) -> dict[str, dict[str, float]]:
         """Compute min, max, mean, and p95 latency statistics per stage."""
         stats = {}
         for stage, latencies in self._stage_latencies.items():
@@ -86,7 +86,7 @@ class PipelineProfiler:
             }
         return stats
 
-    def get_model_stats(self) -> Dict[str, Dict[str, float]]:
+    def get_model_stats(self) -> dict[str, dict[str, float]]:
         """Compute statistics for individual ML models."""
         stats = {}
         for model, latencies in self._model_latencies.items():
@@ -105,7 +105,7 @@ class PipelineProfiler:
             }
         return stats
 
-    def get_summary_report(self) -> Dict[str, Any]:
+    def get_summary_report(self) -> dict[str, Any]:
         """Build structured summary telemetry dictionary."""
         stage_stats = self.get_stage_stats()
         model_stats = self.get_model_stats()

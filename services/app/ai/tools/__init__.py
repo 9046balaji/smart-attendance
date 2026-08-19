@@ -9,6 +9,9 @@ factory that does `from app.ai.tools import X` works correctly.
 """
 
 # ── Face processing tools ──────────────────────────────────────────────────────
+from app.ai.tools.dispatch_tools import NotificationDispatcherTool, ORToolsSolverTool
+from app.ai.tools.dispute_tools import RTSPFrameBufferRetrieverTool, SHAPAttributionVisualizerTool
+from app.ai.tools.dpdp_tools import FAISSErasureTool, PostgresDataPurgerTool, RedisCachePurgerTool
 from app.ai.tools.enrollment.macro_tools import ProcessSingleStudentTool
 from app.ai.tools.enrollment.tools_enrollment import (
     BatchEnrollStudentsTool,
@@ -49,6 +52,9 @@ from app.ai.tools.face.tools_face import (
     UploadPhotoTool,
 )
 
+# ── New Autonomous Agent Tools ──────────────────────────────────────────────
+from app.ai.tools.od_tools import AcademicCalendarTool, PDFDocumentOCRTool
+
 # ── Ops tools ──────────────────────────────────────────────────────────────────
 from app.ai.tools.ops.cicd_pipeline import CICDPipelineTool
 from app.ai.tools.ops.database import DatabaseMigrationTool
@@ -59,6 +65,7 @@ from app.ai.tools.ops.environment import EnvironmentConfigTool
 from app.ai.tools.ops.health_check import HealthCheckTool
 from app.ai.tools.ops.prometheus import PrometheusQueryTool
 from app.ai.tools.ops.troubleshooting import TroubleshootingTool
+from app.ai.tools.rag_tools import PIIGuardrailSanitizerTool, StudentAttendanceContextTool
 from app.ai.tools.reporting.macro_quality import RunAllQualityChecksTool
 
 # ── Photo quality tools ────────────────────────────────────────────────────────
@@ -77,14 +84,6 @@ from app.ai.tools.reporting.tools_validation import (
     ValidateCSVFormatTool,
     VerifyEnrollmentTool,
 )
-
-# ── New Autonomous Agent Tools ──────────────────────────────────────────────
-from app.ai.tools.od_tools import PDFDocumentOCRTool, AcademicCalendarTool
-from app.ai.tools.dispatch_tools import ORToolsSolverTool, NotificationDispatcherTool
-from app.ai.tools.dispute_tools import RTSPFrameBufferRetrieverTool, SHAPAttributionVisualizerTool
-from app.ai.tools.dpdp_tools import PostgresDataPurgerTool, FAISSErasureTool, RedisCachePurgerTool
-from app.ai.tools.rag_tools import PIIGuardrailSanitizerTool, StudentAttendanceContextTool
-
 
 __all__ = [
     # Face

@@ -9,11 +9,11 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    derive_session_ble_key,
     hash_password,
     is_token_blacklisted,
     oauth2_scheme,
     verify_password,
-    derive_session_ble_key,
 )
 from app.models.schemas_phase2 import (
     BleCheckInRequest,
@@ -21,7 +21,7 @@ from app.models.schemas_phase2 import (
     MOOCPlatform,
     StudentODRequestIn,
 )
-from fastapi import APIRouter, Depends, HTTPException, Request, Header
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -768,9 +768,10 @@ async def student_ble_check_in(
     # Decrypt and validate token
     import base64
     import time
-    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
     from cryptography.hazmat.backends import default_backend
     from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
     
     try:
         encrypted_data = base64.b64decode(body.encrypted_token)
@@ -789,7 +790,7 @@ async def student_ble_check_in(
         decrypted_bytes = unpadder.update(decrypted_padded) + unpadder.finalize()
         decrypted_str = decrypted_bytes.decode("utf-8")
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Token decryption failed: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Token decryption failed: {e!s}")
         
     try:
         token_session_id, token_window_str = decrypted_str.split("|", 1)

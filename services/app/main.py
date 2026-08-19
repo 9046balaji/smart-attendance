@@ -16,7 +16,6 @@ from app.api.routers.agents.diagnostics_agent_routes import router as diagnostic
 from app.api.routers.agents.enrollment_agent_routes import router as enrollment_agent_router
 from app.api.routers.agents.faiss_agent_routes import router as faiss_agent_router
 from app.api.routers.agents.langgraph_router import router as langgraph_router
-
 from app.api.routers.attendance.legacy_summary import router as legacy_summary_router
 from app.api.routers.attendance.phase2_routes import router as phase2_router
 from app.api.routers.attendance.section_attendance_routes import router as section_attendance_router
@@ -85,8 +84,8 @@ async def lifespan(app: FastAPI):
     
     # Initialize student portal database tables
     try:
-        from app.core.database import async_session_factory
         from app.api.routers.student_portal.student_portal_routes import init_student_portal_db
+        from app.core.database import async_session_factory
         async with async_session_factory() as db:
             await init_student_portal_db(db)
             logger.info("Student portal database tables initialized.")

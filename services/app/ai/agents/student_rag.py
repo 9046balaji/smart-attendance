@@ -8,8 +8,8 @@ timetable schedules, and exam eligibility using semantic vector search and DB co
 import logging
 from typing import TypedDict
 
-from langgraph.graph import END, StateGraph
 from app.ai.tools.rag_tools import PIIGuardrailSanitizerTool, StudentAttendanceContextTool
+from langgraph.graph import END, StateGraph
 
 logger = logging.getLogger(__name__)
 

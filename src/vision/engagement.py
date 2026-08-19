@@ -5,8 +5,9 @@ Parses 17 COCO body keypoints per student, estimates head pose angles (pitch, ya
 and classifies attentiveness state (ATTENTIVE vs DISTRACTED).
 """
 
-import numpy as np
 import logging
+
+import numpy as np
 
 logger = logging.getLogger(__name__)
 

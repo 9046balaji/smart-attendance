@@ -535,16 +535,16 @@ class CVLFaceValidator:
         """
         import sys
         old_path = sys.path.copy()
-        
+
         # Strip local folders from sys.path to bypass local 'models' import collision
         cwd_abs = os.path.abspath(os.getcwd())
         sys.path = [p for p in sys.path if p not in ("", ".", cwd_abs)]
-        
+
         if support_dir:
             support_dir = os.path.abspath(support_dir)
             if support_dir not in sys.path:
                 sys.path.insert(0, support_dir)
-                
+
         prev_cwd = os.getcwd()
         try:
             if support_dir:

@@ -5,9 +5,8 @@ Masks sensitive PII tokens (phone numbers, SSNs, credit cards, emails) before LL
 and unmasks them in final response generation.
 """
 
-import re
 import logging
-from typing import Dict, Tuple
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +23,7 @@ class PIIRedactionMiddleware:
         "SSN": r"\b\d{3}-\d{2}-\d{4}\b",
     }
 
-    def mask(self, text: str) -> Tuple[str, Dict[str, str]]:
+    def mask(self, text: str) -> tuple[str, dict[str, str]]:
         """
         Mask PII tokens in text and return (masked_text, pii_map).
         """
@@ -32,7 +31,7 @@ class PIIRedactionMiddleware:
             return text, {}
 
         masked_text = text
-        pii_map: Dict[str, str] = {}
+        pii_map: dict[str, str] = {}
         counter = 1
 
         for pii_type, pattern in self.PATTERNS.items():
@@ -51,7 +50,7 @@ class PIIRedactionMiddleware:
 
         return masked_text, pii_map
 
-    def unmask(self, text: str, pii_map: Dict[str, str]) -> str:
+    def unmask(self, text: str, pii_map: dict[str, str]) -> str:
         """
         Restore masked PII tokens from pii_map in text.
         """

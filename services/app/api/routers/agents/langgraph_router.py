@@ -7,10 +7,6 @@ and resuming Human-In-The-Loop (HITL) paused agent threads.
 
 import logging
 import uuid
-from typing import Any
-
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
 
 from app.ai.agents import (
     dispute_resolver_graph,
@@ -22,6 +18,8 @@ from app.ai.agents import (
 )
 from app.ai.checkpointing import get_postgres_saver
 from app.core.security import require_role
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 

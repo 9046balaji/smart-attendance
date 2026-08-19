@@ -6,9 +6,9 @@ Computes cosine feature similarity between active tracks from Camera 01 and Came
 fusing track histories into a unified global track ID to eliminate duplicate evidence logging.
 """
 
-import math
 import logging
-from typing import Dict, List, Optional, Any, Tuple
+import math
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -20,10 +20,10 @@ class CrossCameraTrackFusionEngine:
 
     def __init__(self, similarity_threshold: float = 0.82):
         self.similarity_threshold = similarity_threshold
-        self._global_tracks: Dict[str, Dict[str, Any]] = {}
+        self._global_tracks: dict[str, dict[str, Any]] = {}
         self._next_global_id = 1000
 
-    def _cosine_similarity(self, vec1: List[float], vec2: List[float]) -> float:
+    def _cosine_similarity(self, vec1: list[float], vec2: list[float]) -> float:
         """Compute cosine similarity between two float vectors."""
         if not vec1 or not vec2 or len(vec1) != len(vec2):
             return 0.0
@@ -36,7 +36,7 @@ class CrossCameraTrackFusionEngine:
         self,
         camera_id: str,
         local_track_id: int,
-        feature_vector: List[float],
+        feature_vector: list[float],
         timestamp: float
     ) -> str:
         """

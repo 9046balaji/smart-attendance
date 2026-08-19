@@ -4,9 +4,8 @@ Unit Tests for Bootstrap PostgreSQL Schema Synchronization & Common Utilities:
 - Verify smartclass_common.faiss_search compute_sha256 method
 """
 
-import pytest
-import os
 from pathlib import Path
+
 from smartclass_common.faiss_search import FAISSIndex
 
 

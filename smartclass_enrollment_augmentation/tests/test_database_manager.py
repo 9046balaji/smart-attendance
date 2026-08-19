@@ -11,7 +11,7 @@ def test_database_manager_init(mock_create_all, mock_create_engine):
     db = DatabaseManager("postgresql+psycopg://fake_user:fake_pass@localhost/smartclass")
     assert mock_create_engine.called
     assert mock_create_all.called
-    
+
     db.close()
     assert db._engine.dispose.called
 
@@ -21,14 +21,14 @@ def test_database_manager_init(mock_create_all, mock_create_engine):
 def test_upsert_student_hierarchy(mock_session, mock_create_all, mock_create_engine):
     """Verify upsert_student_hierarchy handles org nodes queries and inserts student."""
     db = DatabaseManager("postgresql+psycopg://fake_user:fake_pass@localhost/smartclass")
-    
+
     # Mock database session execution returning existing or new nodes
     session_instance = MagicMock()
     mock_session.return_value.__enter__.return_value = session_instance
 
     # Mock organization nodes query results to return None (i.e. not exists)
     session_instance.execute.return_value.scalar_one_or_none.return_value = None
-    
+
     student_data = {
         "student_id": "STU1",
         "name": "Alice",
@@ -52,13 +52,13 @@ def test_upsert_student_hierarchy(mock_session, mock_create_all, mock_create_eng
 def test_add_face_embeddings(mock_session, mock_create_all, mock_create_engine):
     """Verify add_face_embeddings inserts face vectors and links to student."""
     db = DatabaseManager("postgresql+psycopg://fake_user:fake_pass@localhost/smartclass")
-    
+
     session_instance = MagicMock()
     mock_session.return_value.__enter__.return_value = session_instance
 
     import numpy as np
     emb = np.random.randn(512).astype(np.float32)
-    
+
     count = db.add_face_embeddings(
         student_id="STU1",
         embeddings=[emb],

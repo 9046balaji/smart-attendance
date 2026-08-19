@@ -57,7 +57,7 @@ def download_file(url: str, dest: str) -> None:
 
 def get_models():
     print("Downloading models...")
-    
+
     # 1. Download via direct URLs
     for filename, url in DIRECT_URLS.items():
         dest = os.path.join(MODELS_DIR, filename)
@@ -76,11 +76,11 @@ def get_models():
         if os.path.isfile(dest_path):
             print(f"[SKIP] Already exists: {dest_path}")
             continue
-            
+
         print(f"[DL] Downloading {model['dest']} from HF ({model['repo_id']})...")
         try:
             downloaded_path = hf_hub_download(
-                repo_id=model['repo_id'], 
+                repo_id=model['repo_id'],
                 filename=model['filename'],
                 local_dir_use_symlinks=False
             )

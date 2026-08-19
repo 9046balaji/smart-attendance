@@ -74,7 +74,7 @@ class TestEmbeddingBackendABC:
         class TestBackend(EmbeddingBackend):
             def __init__(self, model_path: str = "", use_gpu: bool = False) -> None:
                 pass
-                
+
             @property
             def backend_name(self) -> str:
                 return "test"

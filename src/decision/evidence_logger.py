@@ -8,12 +8,11 @@ Uses a background worker queue to ensure RTSP frame processing stays strictly <3
 
 import json
 import logging
-import os
 import queue
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +25,7 @@ class EvidenceLogger:
 
     DEFAULT_LOG_PATH = "data/evidence_training.jsonl"
 
-    def __init__(self, log_path: Optional[str] = None, max_queue_size: int = 5000):
+    def __init__(self, log_path: str | None = None, max_queue_size: int = 5000):
         self.log_path = Path(log_path or self.DEFAULT_LOG_PATH)
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         
@@ -53,10 +52,10 @@ class EvidenceLogger:
         hsv_exposure: float,
         liveness_score: float,
         past_attendance_prob: float,
-        student_id: Optional[str] = None,
-        track_id: Optional[int] = None,
-        verdict: Optional[str] = None,
-        extra_metadata: Optional[Dict[str, Any]] = None,
+        student_id: str | None = None,
+        track_id: int | None = None,
+        verdict: str | None = None,
+        extra_metadata: dict[str, Any] | None = None,
     ) -> bool:
         """
         Enqueues an evidence record non-blockingly (<0.5ms execution latency).

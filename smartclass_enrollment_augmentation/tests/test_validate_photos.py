@@ -145,7 +145,7 @@ def test_validate_photos_main_cli(mock_run_val, mock_load_config, mock_preproc, 
         },
         "detector": {"mode": "scrfd"}
     }
-    
+
     mock_run_val.return_value = PhotoValidationResult(
         "STU10", "Dave", "R10", "dave.jpg", "PASS", confidence=0.92, face_ratio=0.6, blur_score=90.0
     )

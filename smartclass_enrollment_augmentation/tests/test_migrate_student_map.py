@@ -20,7 +20,7 @@ def test_migrate_student_map_dry_run(mock_parse_args, tmp_path, capsys):
             "enrollment_timestamp": "2026-03-26T00:00:00Z"
         }
     }
-    
+
     map_file = tmp_path / "student_map.json"
     with open(map_file, "w", encoding="utf-8") as f:
         json.dump(map_data, f)
@@ -39,7 +39,7 @@ def test_migrate_student_map_dry_run(mock_parse_args, tmp_path, capsys):
     # Capture output
     captured = capsys.readouterr()
     assert "[OK] migration preview successful" in captured.out
-    
+
     # Assert original file not changed
     with open(map_file, encoding="utf-8") as f:
         loaded = json.load(f)
@@ -60,7 +60,7 @@ def test_migrate_student_map_execute(mock_parse_args, tmp_path):
             "enrollment_timestamp": "2026-03-26T00:00:00Z"
         }
     }
-    
+
     map_file = tmp_path / "student_map.json"
     with open(map_file, "w", encoding="utf-8") as f:
         json.dump(map_data, f)

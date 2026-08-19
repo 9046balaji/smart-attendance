@@ -7,7 +7,7 @@ High-risk database mutations require admin/superadmin authorization or explicit 
 
 import logging
 from enum import Enum
-from typing import Dict, Set, Optional, Any
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +18,7 @@ class ToolRiskLevel(str, Enum):
     HIGH_MUTATE = "HIGH_MUTATE"      # DB writes, attendance overrides, data erasures
 
 
-TOOL_RISK_RATINGS: Dict[str, ToolRiskLevel] = {
+TOOL_RISK_RATINGS: dict[str, ToolRiskLevel] = {
     # Low Risk (Read-Only)
     "fetch_attendance_db": ToolRiskLevel.LOW_READ,
     "student_attendance_context": ToolRiskLevel.LOW_READ,
@@ -54,7 +54,7 @@ class ToolRBACGuard:
     Validates user role permissions and tool risk ratings before tool execution.
     """
 
-    ROLE_PERMISSIONS: Dict[str, Set[str]] = {
+    ROLE_PERMISSIONS: dict[str, set[str]] = {
         "superadmin": {"*"},
         "admin": {
             "validate_photo", "import_csv", "batch_enroll_students", "process_single_student",
@@ -87,7 +87,7 @@ class ToolRBACGuard:
         self,
         tool_name: str,
         user_role: str,
-        user_id: Optional[Any] = None,
+        user_id: Any | None = None,
         approval_token_provided: bool = False
     ) -> bool:
         """

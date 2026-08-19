@@ -6,18 +6,16 @@ Unit tests for core tool classes (`AssessPhotoQualityTool`, `AlignFaceTool`, `Ex
 and schema compliance using mocks.
 """
 
-import os
-import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
+from app.ai.tools.dispatch_tools import ORToolsSolverTool
 from app.ai.tools.face.tools_face import (
-    AssessPhotoQualityTool,
     AlignFaceTool,
-    ExtractEmbeddingTool,
+    AssessPhotoQualityTool,
     DetectEnrollmentFaceTool,
+    ExtractEmbeddingTool,
 )
 from app.ai.tools.od_tools import PDFDocumentOCRTool
-from app.ai.tools.dispatch_tools import ORToolsSolverTool
 
 
 def test_assess_photo_quality_tool_invalid_path():

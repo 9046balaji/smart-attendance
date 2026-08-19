@@ -11,7 +11,7 @@ def test_compile_edge_bundle_flat(tmp_path):
     """Verify compile_edge_bundle reads db records and creates Flat IP index bundle."""
     # Mock database
     db = MagicMock()
-    
+
     # Mock students
     student = MagicMock()
     student.student_id = "CS001"
@@ -29,7 +29,7 @@ def test_compile_edge_bundle_flat(tmp_path):
     db.get_active_embedding_rows_for_target.return_value = {"CS001": [emb_row]}
 
     output_dir = tmp_path / "bundle"
-    
+
     # Run compiler with flat IP index
     compile_edge_bundle(
         target_path="2026/CSE/A",

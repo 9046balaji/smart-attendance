@@ -1,10 +1,10 @@
+import csv
+import glob
+import json
 import os
 import sys
-import csv
-import json
+
 import cv2
-import glob
-import numpy as np
 
 if os.name == "nt":
     import torch
@@ -20,8 +20,9 @@ sys.path.insert(0, root_project_dir)
 sys.path.insert(0, os.path.abspath("."))
 
 from insightface.utils.face_align import norm_crop
-from src.vision.detector import SCRFDDetector
+
 from src.recognition.recognizer import InsightFaceRecognizer
+from src.vision.detector import SCRFDDetector
 from src.vision.faiss_search import FAISSIndex
 
 print("[MASTER TEST] Running Full Evaluation on All 20 Real Classroom Photos against Unified Master FAISS Bundle (All 5 Sections - 360 Students)...")
@@ -42,7 +43,7 @@ os.makedirs(visualizations_dir, exist_ok=True)
 # Build student lookup dict from Master Manifest
 student_info = {}
 if os.path.exists(manifest_master):
-    with open(manifest_master, "r", encoding="utf-8-sig") as f:
+    with open(manifest_master, encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             sid = row.get("student_id")
             if sid:
@@ -165,14 +166,14 @@ for img_path in test_images:
         "matches": img_matches
     })
 
-print(f"\n==================================================")
-print(f" Master 5-Section Real-World Evaluation Complete!")
+print("\n==================================================")
+print(" Master 5-Section Real-World Evaluation Complete!")
 print(f" Total Real Classroom Photos      : {len(test_images)}")
 print(f" Total Faces Detected on GPU      : {total_faces}")
 print(f" Recognized Faces (Score >= {STRICT_SCORE_THRESHOLD:.2f}): {matched_faces} (Green)")
 print(f" Unrecognized / Not Found Faces   : {not_found_faces} (Red)")
 print(f" Visualizations Saved to         : {visualizations_dir}")
-print(f"==================================================")
+print("==================================================")
 
 report_data = {
     "bundle": "master_5_sections",

@@ -8,13 +8,13 @@ Validates the full enterprise pipeline lifecycle:
 4. FastAPI `langgraph_router` HTTP trigger & HITL resume endpoints
 """
 
-import pytest
-import numpy as np
 from unittest.mock import patch
+
+import pytest
+from app.ai.agents.supervisor import supervisor_graph
+from app.main import app
 from fastapi.testclient import TestClient
 
-from app.main import app
-from app.ai.agents.supervisor import supervisor_graph
 from src.decision.evidence_logger import EvidenceLogger
 from src.tracking.multi_cam_fusion import CrossCameraTrackFusionEngine
 

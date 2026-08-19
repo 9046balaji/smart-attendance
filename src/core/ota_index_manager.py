@@ -6,12 +6,11 @@ Validates SHA-256 checksums, extracts new index files atomically, verifies struc
 with FAISS search tests, and automatically rolls back to `index.bin.bak` if update validation fails.
 """
 
-import os
-import shutil
 import hashlib
 import logging
+import os
+import shutil
 from pathlib import Path
-from typing import Dict, Any, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +36,7 @@ class OTAIndexManager:
                 sha256.update(chunk)
         return sha256.hexdigest()
 
-    def update_index_atomically(self, new_index_bytes: bytes, expected_sha256: str | None = None) -> Tuple[bool, str]:
+    def update_index_atomically(self, new_index_bytes: bytes, expected_sha256: str | None = None) -> tuple[bool, str]:
         """
         Write new index payload to stage, verify checksum and FAISS integrity,
         backup current index, and execute atomic replacement. Automatically rolls back if validation fails.

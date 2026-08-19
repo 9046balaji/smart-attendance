@@ -1,8 +1,9 @@
-import numpy as np
 import logging
 import time
 from collections import defaultdict
 from typing import Any
+
+import numpy as np
 
 from src.decision.evidence_logger import EvidenceLogger
 

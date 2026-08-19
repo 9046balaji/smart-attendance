@@ -4,9 +4,9 @@ Unit Tests for Central Backend Core, Services & Redis Worker Optimizations:
 - Redis Stream Consumer corrupt JSON payload parsing & error handling
 """
 
-import pytest
-from app.services.attendance.calculator import _ATTENDANCE_CACHE, clear_attendance_cache, _pct
 from decimal import Decimal
+
+from app.services.attendance.calculator import _ATTENDANCE_CACHE, _pct, clear_attendance_cache
 
 
 def test_attendance_calculator_helpers():

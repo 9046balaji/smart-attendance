@@ -8,8 +8,8 @@ using Google OR-Tools and dispatching notifications to designated substitutes.
 import logging
 from typing import TypedDict
 
-from langgraph.graph import END, StateGraph
 from app.ai.tools.dispatch_tools import NotificationDispatcherTool, ORToolsSolverTool
+from langgraph.graph import END, StateGraph
 
 logger = logging.getLogger(__name__)
 

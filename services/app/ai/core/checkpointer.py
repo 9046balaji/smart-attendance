@@ -7,8 +7,9 @@ Reusable across all state graphs in `services/app/ai/agents/`.
 """
 
 import logging
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator, Any
+from typing import Any
 
 from app.core.config import settings
 
@@ -38,9 +39,9 @@ async def get_checkpointer() -> AsyncGenerator[Any, None]:
         return
 
     try:
+        from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
         from psycopg.rows import dict_row
         from psycopg_pool import AsyncConnectionPool
-        from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
         conn_str = get_connection_string()
         _checkpointer_pool = AsyncConnectionPool(

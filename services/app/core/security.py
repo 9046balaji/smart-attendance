@@ -288,8 +288,8 @@ async def write_audit_log(
 
 def derive_session_ble_key(session_id: str) -> str:
     """Derive a 16-byte (32 hex characters) session-specific BLE encryption key."""
-    import hmac
     import hashlib
+    import hmac
     h = hmac.new(settings.JWT_SECRET_KEY.encode("utf-8"), session_id.encode("utf-8"), hashlib.sha256)
     return h.hexdigest()[:32]
 

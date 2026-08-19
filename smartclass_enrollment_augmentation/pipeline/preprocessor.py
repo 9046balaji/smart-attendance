@@ -1,4 +1,6 @@
-import os, site
+import os
+import site
+
 if os.name == "nt":
     try:
         for pkg_dir in site.getsitepackages():

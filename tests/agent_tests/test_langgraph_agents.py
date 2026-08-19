@@ -2,26 +2,24 @@
 Integration, Unit, and End-to-End (E2E) Tests for the LangGraph Multi-Agent Ecosystem.
 """
 
-import pytest
-import asyncio
-from fastapi.testclient import TestClient
 
+import pytest
 from app.ai.agents import (
-    vlm_judge_graph,
-    od_verifier_graph,
-    substitute_dispatcher_graph,
     dispute_resolver_graph,
     dpdp_erasure_graph,
     edge_daemon_graph,
+    od_verifier_graph,
     student_rag_graph,
+    substitute_dispatcher_graph,
+    vlm_judge_graph,
 )
-from app.ai.tools.od_tools import PDFDocumentOCRTool, AcademicCalendarTool
-from app.ai.tools.dispatch_tools import ORToolsSolverTool, NotificationDispatcherTool
+from app.ai.tools.dispatch_tools import NotificationDispatcherTool, ORToolsSolverTool
 from app.ai.tools.dispute_tools import RTSPFrameBufferRetrieverTool, SHAPAttributionVisualizerTool
-from app.ai.tools.dpdp_tools import PostgresDataPurgerTool, FAISSErasureTool, RedisCachePurgerTool
+from app.ai.tools.dpdp_tools import PostgresDataPurgerTool, RedisCachePurgerTool
+from app.ai.tools.od_tools import AcademicCalendarTool, PDFDocumentOCRTool
 from app.ai.tools.rag_tools import PIIGuardrailSanitizerTool, StudentAttendanceContextTool
-from src.core.edge_tools import SQLiteQueueRepairTool, RTSPStreamHealthCheckTool
 
+from src.core.edge_tools import RTSPStreamHealthCheckTool, SQLiteQueueRepairTool
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # 1. TOOL UNIT TESTS

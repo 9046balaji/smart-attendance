@@ -6,7 +6,7 @@ matching workload limits, time slot availability, and domain expertise.
 """
 
 import logging
-from typing import Dict, Any, List
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -21,11 +21,11 @@ class ORToolsTimetableSolver:
 
     def solve_substitution(
         self,
-        affected_slots: List[Dict[str, Any]],
-        candidate_faculty: List[Dict[str, Any]],
-        weekly_workloads: Dict[str, int],
-        domain_overlaps: Dict[str, Dict[str, float]]
-    ) -> Dict[str, Any]:
+        affected_slots: list[dict[str, Any]],
+        candidate_faculty: list[dict[str, Any]],
+        weekly_workloads: dict[str, int],
+        domain_overlaps: dict[str, dict[str, float]]
+    ) -> dict[str, Any]:
         """
         Solve faculty scheduling constraints to assign substitutes for affected slots.
 
@@ -129,11 +129,11 @@ class ORToolsTimetableSolver:
 
     def _solve_greedy_fallback(
         self,
-        affected_slots: List[Dict[str, Any]],
-        candidate_faculty: List[Dict[str, Any]],
-        weekly_workloads: Dict[str, int],
-        domain_overlaps: Dict[str, Dict[str, float]]
-    ) -> Dict[str, Any]:
+        affected_slots: list[dict[str, Any]],
+        candidate_faculty: list[dict[str, Any]],
+        weekly_workloads: dict[str, int],
+        domain_overlaps: dict[str, dict[str, float]]
+    ) -> dict[str, Any]:
         """Greedy heuristic fallback solver in the absence of Google OR-Tools."""
         assignments = {}
         # Simple greedy selection based on minimum workload + maximum overlap

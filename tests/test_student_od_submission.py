@@ -7,7 +7,6 @@ from app.main import app
 from fastapi.testclient import TestClient
 
 
-
 @pytest.fixture
 def override_get_db():
     mock_db = AsyncMock()

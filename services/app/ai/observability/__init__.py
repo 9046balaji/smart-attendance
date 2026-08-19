@@ -2,7 +2,7 @@
 app.ai.observability — Telemetry, tracing, and faithfulness evaluation package.
 """
 
-from .tracer import AgentExecutionTracer, TraceStep
 from .evaluator import FaithfulnessEvaluator
+from .tracer import AgentExecutionTracer, TraceStep
 
-__all__ = ["AgentExecutionTracer", "TraceStep", "FaithfulnessEvaluator"]
+__all__ = ["AgentExecutionTracer", "FaithfulnessEvaluator", "TraceStep"]

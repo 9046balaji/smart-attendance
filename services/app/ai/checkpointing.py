@@ -7,7 +7,8 @@ for stateful agent workflows. Delegates to app.ai.core.checkpointer.
 
 import logging
 from typing import Any
-from app.ai.core.checkpointer import get_checkpointer, get_connection_string
+
+from app.ai.core.checkpointer import get_checkpointer
 
 logger = logging.getLogger(__name__)
 

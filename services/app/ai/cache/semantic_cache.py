@@ -5,14 +5,14 @@ Intercepts incoming agent queries, computes embedding similarity against cached 
 and returns pre-computed responses for semantically equivalent queries (similarity >= 0.92).
 """
 
-import math
 import logging
-from typing import Dict, List, Optional, Tuple, Any
+import math
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
 
-def _mock_embedding(text: str) -> List[float]:
+def _mock_embedding(text: str) -> list[float]:
     """Generate a deterministic normalized embedding vector for query string."""
     hash_val = sum(ord(c) * (i + 1) for i, c in enumerate(text))
     vec = [math.sin(hash_val * (i + 1)) for i in range(128)]
@@ -20,7 +20,7 @@ def _mock_embedding(text: str) -> List[float]:
     return [v / norm for v in vec]
 
 
-def _cosine_similarity(vec1: List[float], vec2: List[float]) -> float:
+def _cosine_similarity(vec1: list[float], vec2: list[float]) -> float:
     """Compute cosine similarity between two normalized float vectors."""
     return sum(a * b for a, b in zip(vec1, vec2))
 
@@ -34,9 +34,9 @@ class SemanticCacheManager:
     def __init__(self, similarity_threshold: float = 0.92, max_entries: int = 1000):
         self.similarity_threshold = similarity_threshold
         self.max_entries = max_entries
-        self._cache: List[Dict[str, Any]] = []
+        self._cache: list[dict[str, Any]] = []
 
-    def get(self, query: str) -> Optional[Dict[str, Any]]:
+    def get(self, query: str) -> dict[str, Any] | None:
         """
         Check for semantically matching query in cache.
         Returns cached response dict if cosine similarity >= similarity_threshold.

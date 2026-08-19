@@ -6,10 +6,10 @@ When a tool call fails or returns low-confidence results, the Reflection Engine 
 and recommends corrective parameter adjustments or alternative tools.
 """
 
-import time
 import logging
+import time
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Any
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -20,11 +20,11 @@ class EpisodeTrace:
     step_num: int
     thought: str
     tool_name: str
-    tool_input: Dict[str, Any]
+    tool_input: dict[str, Any]
     tool_output: Any
     is_error: bool = False
-    error_message: Optional[str] = None
-    reflection: Optional[str] = None
+    error_message: str | None = None
+    reflection: str | None = None
     timestamp: float = field(default_factory=time.time)
 
 
@@ -35,7 +35,7 @@ class EpisodicMemoryStore:
 
     def __init__(self, max_episodes_per_session: int = 50):
         self.max_episodes = max_episodes_per_session
-        self._store: Dict[str, List[EpisodeTrace]] = {}
+        self._store: dict[str, list[EpisodeTrace]] = {}
 
     def log_episode(
         self,
@@ -43,10 +43,10 @@ class EpisodicMemoryStore:
         step_num: int,
         thought: str,
         tool_name: str,
-        tool_input: Dict[str, Any],
+        tool_input: dict[str, Any],
         tool_output: Any,
         is_error: bool = False,
-        error_message: Optional[str] = None,
+        error_message: str | None = None,
     ) -> EpisodeTrace:
         """
         Record a single execution episode in memory.
@@ -91,11 +91,11 @@ class EpisodicMemoryStore:
         else:
             return f"Reflection for '{tool_name}': Tool failed with '{error_message}'. Check input payload structure."
 
-    def get_session_history(self, session_id: str) -> List[EpisodeTrace]:
+    def get_session_history(self, session_id: str) -> list[EpisodeTrace]:
         """Retrieve execution traces for a session."""
         return self._store.get(session_id, [])
 
-    def get_recent_reflections(self, session_id: str) -> List[str]:
+    def get_recent_reflections(self, session_id: str) -> list[str]:
         """Get list of reflection notes generated in current session."""
         traces = self.get_session_history(session_id)
         return [t.reflection for t in traces if t.reflection]

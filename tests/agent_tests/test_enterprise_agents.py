@@ -8,13 +8,13 @@ Unit and Integration Tests for Enterprise AI Operational Stack:
 """
 
 import pytest
-from app.ai.observability.tracer import AgentExecutionTracer
-from app.ai.observability.evaluator import FaithfulnessEvaluator
+from app.ai.cache.semantic_cache import SemanticCacheManager
+from app.ai.evals.golden_set_runner import GoldenSetRunner
 from app.ai.guardrails.pii_redactor import PIIRedactionMiddleware
 from app.ai.guardrails.rbac_guard import ToolRBACGuard
-from app.ai.cache.semantic_cache import SemanticCacheManager
-from app.ai.mcp.mcp_adapter import MCPToolAdapter, MCPRegistry
-from app.ai.evals.golden_set_runner import GoldenSetRunner
+from app.ai.mcp.mcp_adapter import MCPRegistry
+from app.ai.observability.evaluator import FaithfulnessEvaluator
+from app.ai.observability.tracer import AgentExecutionTracer
 
 
 def test_agent_execution_tracer():

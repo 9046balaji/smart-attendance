@@ -6,18 +6,18 @@ Tests real-world physical degradations, vision pipeline edge cases, liveness tem
 Retinex lighting enhancement, vector margin separation, and encrypted FAISS search index reloads.
 """
 
-import os
 import json
-import pytest
-import numpy as np
-import cv2
+import os
 from pathlib import Path
 
-from src.vision.enhancement import enhance_face, msrcr, gray_world_white_balance
+import cv2
+import numpy as np
+import pytest
+
+from src.vision.enhancement import enhance_face, gray_world_white_balance
+from src.vision.faiss_search import FAISSIndex
 from src.vision.liveness import TemporalLivenessChecker
 from src.vision.quality import FaceQualityScorer
-from src.vision.faiss_search import FAISSIndex, SearchResult
-from src.decision.evidence import IdentityEvidenceEngine
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 E2E_RUNS_DIR = PROJECT_ROOT / "test_output" / "e2e_runs"
@@ -100,7 +100,7 @@ class TestFaissSearchAndMarginGate:
         faiss_engine = FAISSIndex(index_path, map_path)
         assert faiss_engine.total_enrolled == 10
         
-        with open(map_path, "r", encoding="utf-8") as f:
+        with open(map_path, encoding="utf-8") as f:
             envelope = json.load(f)
             st_map = envelope["students"]
             

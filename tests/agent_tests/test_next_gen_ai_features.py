@@ -5,18 +5,16 @@ Unit and Integration Tests for Next-Generation Non-Voice AI Features:
 - TenSEAL Homomorphic Encryption wrappers
 """
 
-import pytest
 import numpy as np
-
-from src.vision.engagement import ClassroomEngagementAnalyzer
 from app.services.timetable.solver import ORToolsTimetableSolver
-from smartclass_common.crypto import (
-    init_tenseal_context,
-    encrypt_vector_tenseal,
-    compute_encrypted_l2_distance,
-    SimulatedCKKSVector
-)
 
+from smartclass_common.crypto import (
+    SimulatedCKKSVector,
+    compute_encrypted_l2_distance,
+    encrypt_vector_tenseal,
+    init_tenseal_context,
+)
+from src.vision.engagement import ClassroomEngagementAnalyzer
 
 # =====================================================================
 # 1. RTMPose Engagement Analyzer Tests

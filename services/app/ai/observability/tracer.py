@@ -6,12 +6,11 @@ User Input -> Thought -> Tool Call -> Tool Result -> Final Output.
 Measures Time-to-First-Token (TTFT), token consumption, latency, and enforces runaway loop limits.
 """
 
-import time
-import json
 import logging
+import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
 from datetime import datetime, timezone
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -20,12 +19,12 @@ logger = logging.getLogger(__name__)
 class TraceStep:
     step_number: int
     step_type: str  # "THOUGHT", "TOOL_CALL", "TOOL_OUTPUT", "FINAL_ANSWER"
-    name: Optional[str] = None
-    input_payload: Optional[Any] = None
-    output_payload: Optional[Any] = None
+    name: str | None = None
+    input_payload: Any | None = None
+    output_payload: Any | None = None
     latency_ms: float = 0.0
     tokens_used: int = 0
-    error: Optional[str] = None
+    error: str | None = None
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -42,8 +41,8 @@ class AgentExecutionTracer:
         self.max_token_budget = max_token_budget
         
         self.start_time: float = time.perf_counter()
-        self.first_token_time: Optional[float] = None
-        self.steps: List[TraceStep] = []
+        self.first_token_time: float | None = None
+        self.steps: list[TraceStep] = []
         self.total_tokens: int = 0
         self.status: str = "IN_PROGRESS"
         self._current_step_num: int = 0
@@ -57,7 +56,7 @@ class AgentExecutionTracer:
             return ttft_ms
         return (self.first_token_time - self.start_time) * 1000.0
 
-    def start_step(self, step_type: str, name: Optional[str] = None, input_payload: Optional[Any] = None) -> TraceStep:
+    def start_step(self, step_type: str, name: str | None = None, input_payload: Any | None = None) -> TraceStep:
         """Start a new trace step."""
         self._current_step_num += 1
         if self._current_step_num > self.max_steps:
@@ -73,7 +72,7 @@ class AgentExecutionTracer:
         self.steps.append(step)
         return step
 
-    def complete_step(self, step: TraceStep, output_payload: Optional[Any] = None, tokens: int = 0, error: Optional[str] = None) -> None:
+    def complete_step(self, step: TraceStep, output_payload: Any | None = None, tokens: int = 0, error: str | None = None) -> None:
         """Complete an in-flight trace step."""
         step.output_payload = output_payload
         step.tokens_used = tokens
@@ -84,7 +83,7 @@ class AgentExecutionTracer:
             self.status = "TOKEN_BUDGET_EXCEEDED"
             raise RuntimeError(f"Agent exceeded token budget ({self.total_tokens}/{self.max_token_budget})")
 
-    def get_summary(self) -> Dict[str, Any]:
+    def get_summary(self) -> dict[str, Any]:
         """Generate full execution trace telemetry summary."""
         total_duration_ms = (time.perf_counter() - self.start_time) * 1000.0
         ttft_ms = ((self.first_token_time - self.start_time) * 1000.0) if self.first_token_time else None

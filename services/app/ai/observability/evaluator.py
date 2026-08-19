@@ -4,9 +4,9 @@ Faithfulness & Hallucination Evaluator — Faithfulness/hallucination checks and
 Evaluates generated response quality against retrieved ground truth vector contexts.
 """
 
-import re
 import logging
-from typing import Dict, List, Any
+import re
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +17,7 @@ class FaithfulnessEvaluator:
     Computes overlap ratio, claim verification, and goal completion scores.
     """
 
-    def evaluate(self, query: str, response: str, retrieved_context: List[str]) -> Dict[str, Any]:
+    def evaluate(self, query: str, response: str, retrieved_context: list[str]) -> dict[str, Any]:
         """
         Evaluate generated response against retrieved context.
         Returns score dictionary with faithfulness_score, hallucination_detected, and goal_completed.

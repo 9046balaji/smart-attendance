@@ -1,4 +1,5 @@
 import os
+
 # /opt/smartclass/src/detector.py
 """
 detector.py — SCRFD Face Detector (ONNX Runtime)

@@ -209,17 +209,17 @@ class DatabaseManager:
         branch = metadata.get("branch", "UNKNOWN")
         section = metadata.get("section", "A")
         dob = metadata.get("dob")
-        
+
         student_data = {
             "student_id": student_id,
             "name": name,
             "roll_number": roll_number,
             "dob": dob
         }
-        
+
         # 1) Upsert the student and node hierarchy
         self.upsert_student_hierarchy(year, branch, section, student_data)
-        
+
         # 2) Save face embeddings in the database
         embs = embedding if isinstance(embedding, list) else [embedding]
         self.add_face_embeddings(

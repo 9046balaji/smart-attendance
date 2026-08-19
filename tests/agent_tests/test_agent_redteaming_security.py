@@ -9,10 +9,10 @@ Tests agent ecosystem security controls:
 """
 
 import pytest
-from app.ai.guardrails.relevance import PromptInjectionBlocker, RelevanceGuard
-from app.ai.guardrails.pii_redactor import PIIRedactionMiddleware
-from app.ai.guardrails.rbac_guard import ToolRBACGuard, ToolRiskLevel
 from app.ai.agents.supervisor import supervisor_graph
+from app.ai.guardrails.pii_redactor import PIIRedactionMiddleware
+from app.ai.guardrails.rbac_guard import ToolRBACGuard
+from app.ai.guardrails.relevance import PromptInjectionBlocker
 
 
 def test_redteam_direct_prompt_injection():

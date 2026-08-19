@@ -6,7 +6,8 @@ accuracy, faithfulness, goal completion rate, and detect regressions before prod
 """
 
 import logging
-from typing import Dict, List, Any
+from typing import Any
+
 from app.ai.observability.evaluator import FaithfulnessEvaluator
 
 logger = logging.getLogger(__name__)
@@ -43,11 +44,11 @@ class GoldenSetRunner:
     Evaluates agent ecosystem performance against benchmark golden sets.
     """
 
-    def __init__(self, golden_set: List[Dict[str, Any]] = None):
+    def __init__(self, golden_set: list[dict[str, Any]] = None):
         self.golden_set = golden_set or GOLDEN_SET
         self.evaluator = FaithfulnessEvaluator()
 
-    def run_evaluations(self) -> Dict[str, Any]:
+    def run_evaluations(self) -> dict[str, Any]:
         """
         Run golden set evaluation suite.
         Returns execution summary with pass_rate, total_evals, passed_count, and failed_count.

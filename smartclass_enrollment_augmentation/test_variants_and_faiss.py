@@ -1,9 +1,9 @@
-import os
-import sys
 import csv
 import json
+import os
+import sys
+
 import cv2
-import numpy as np
 
 if os.name == "nt":
     import torch
@@ -19,8 +19,9 @@ sys.path.insert(0, root_project_dir)
 sys.path.insert(0, os.path.abspath("."))
 
 from insightface.utils.face_align import norm_crop
-from src.vision.detector import SCRFDDetector
+
 from src.recognition.recognizer import InsightFaceRecognizer
+from src.vision.detector import SCRFDDetector
 from src.vision.faiss_search import FAISSIndex
 
 print("[QA TEST] Starting Section A Variant Images & FAISS Vector Test...")
@@ -58,7 +59,7 @@ for folder in student_variant_folders:
 print(f"[QA TEST] Total accepted AI variant images generated: {total_variants_found}")
 
 # 2. Vector search matching accuracy on real photos
-with open(manifest_path, "r", encoding="utf-8-sig") as f:
+with open(manifest_path, encoding="utf-8-sig") as f:
     records = list(csv.DictReader(f))
 
 matches = 0
@@ -110,9 +111,9 @@ for record in records:
         print(f"[SEARCH] {expected_id} ({student_name}) -> NO MATCH BELOW THRESHOLD")
 
 accuracy = (matches / total_tested * 100.0) if total_tested > 0 else 0.0
-print(f"\n==================================================")
+print("\n==================================================")
 print(f" Section A Real Photo Match Accuracy: {matches}/{total_tested} ({accuracy:.1f}%)")
-print(f"==================================================")
+print("==================================================")
 
 # Save QA report
 qa_summary = {

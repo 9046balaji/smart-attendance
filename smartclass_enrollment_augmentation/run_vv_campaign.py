@@ -1,6 +1,7 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
-import sys, os
+import os
+import sys
+
 # Fix Windows console encoding to prevent cp1252 UnicodeEncodeError
 if sys.stdout and hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -26,19 +27,17 @@ Usage:
   C:\\ProgramData\\anaconda3\\envs\\attendance\\python.exe run_vv_campaign.py
 """
 
-import os
-import sys
-import csv
-import json
-import time
-import shutil
-import logging
-import traceback
 import contextlib
+import csv
 import io
+import json
+import os
+import shutil
+import sys
+import time
+import traceback
 from datetime import datetime
 from unittest.mock import patch
-from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -188,21 +187,21 @@ def write_log(run_dir, filename, result):
 def run_tc030_calibration(run_dir, snap_dir, section_a, section_b, project_root):
     """Calibrate threshold and verify FAR/FRR curve."""
     import json
+
     import cv2
-    import numpy as np
     import faiss
+    import numpy as np
     from config.config_loader import load_config
-    from pipeline.preprocessor import FacePreprocessor
     from pipeline.identity_validator import IdentityValidator
-    from utils.io_helpers import safe_imread
+    from pipeline.preprocessor import FacePreprocessor
 
     print("  Initializing preprocessor and identity validator for calibration...")
     config = load_config(os.path.join(project_root, "config", "eap_config.yaml"))
-    
+
     detector_path = config["models"]["detector"]
     if not os.path.isabs(detector_path):
         detector_path = os.path.join(project_root, detector_path)
-    
+
     recognizer_path = config["models"]["recognizer"]
     if not os.path.isabs(recognizer_path):
         recognizer_path = os.path.join(project_root, recognizer_path)
@@ -212,7 +211,7 @@ def run_tc030_calibration(run_dir, snap_dir, section_a, section_b, project_root)
         use_gpu=False, # Use CPU for simplicity in calibration process
         detector_mode=config["detector"]["mode"],
     )
-    
+
     validator = IdentityValidator(
         recognizer_model_path=recognizer_path,
         threshold=0.48,
@@ -222,7 +221,7 @@ def run_tc030_calibration(run_dir, snap_dir, section_a, section_b, project_root)
 
     faiss_index_path = os.path.join(snap_dir, "faiss_index.bin")
     student_map_path = os.path.join(snap_dir, "student_map.json")
-    
+
     if not os.path.isfile(faiss_index_path) or not os.path.isfile(student_map_path):
         return False, {}, "Missing FAISS snapshot files"
 
@@ -248,7 +247,7 @@ def run_tc030_calibration(run_dir, snap_dir, section_a, section_b, project_root)
         roll = s.get("roll_number", "")
         name = s.get("name", "")
         sid = s.get("id", "")
-        
+
         folder_name = f"{roll}_{name.replace(' ', '-')}"
         folder_path = os.path.join(project_root, "variants_output_local", folder_name, "accepted")
         if os.path.isdir(folder_path):
@@ -293,35 +292,35 @@ def run_tc030_calibration(run_dir, snap_dir, section_a, section_b, project_root)
 
     for thresh in thresholds:
         fa, fr = 0, 0
-        
+
         # Test Genuine Probes
         for gp in genuine_probes:
             emb = np.array([gp["embedding"]], dtype=np.float32)
             D, I = index.search(emb, k=1)
             score = float(D[0][0])
             match_idx = int(I[0][0])
-            
+
             matched_sid = None
             for sid, idxs in id_to_idx.items():
                 if match_idx in idxs:
                     matched_sid = sid
                     break
-            
+
             if matched_sid != gp["student_id"] or score < thresh:
                 fr += 1
-                
+
         # Test Impostor Probes
         for ip in impostor_probes:
             emb = np.array([ip["embedding"]], dtype=np.float32)
             D, I = index.search(emb, k=1)
             score = float(D[0][0])
-            
+
             if score >= thresh:
                 fa += 1
-                
+
         far = fa / len(impostor_probes)
         frr = fr / len(genuine_probes)
-        
+
         calibration_results[str(thresh)] = {
             "FAR": round(far, 4),
             "FRR": round(frr, 4),
@@ -336,7 +335,7 @@ def run_tc030_calibration(run_dir, snap_dir, section_a, section_b, project_root)
 
     far_at_048 = calibration_results.get("0.48", {}).get("FAR", 1.0)
     passed = far_at_048 <= 0.05  # Allow up to 5% FAR on our tiny local dataset
-    
+
     notes = f"FAR at 0.48: {far_at_048 * 100:.1f}%. FRR at 0.48: {calibration_results.get('0.48', {}).get('FRR', 1.0)*100:.1f}%"
     return passed, calibration_results, notes
 
@@ -384,7 +383,7 @@ def main():
     os.makedirs(os.path.join(run_dir, "validation_output"), exist_ok=True)
 
     print(f"\n{'='*70}")
-    print(f"  SmartClass EAP -- V&V Campaign")
+    print("  SmartClass EAP -- V&V Campaign")
     print(f"  Timestamp : {ts}")
     print(f"  Run folder: {run_dir}")
     print(f"{'='*70}\n")
@@ -1000,7 +999,7 @@ def main():
     ], perf)
     write_log(run_dir, "24_stress_full.txt", res)
     stress_throughput = round(len(all_students) / max(res["duration"], 0.001), 2)
-    
+
     # Calculate yield for TC-024
     stress_smap_path = os.path.join(stress_dir, "student_map.json")
     stress_yield_notes = ""
@@ -1090,7 +1089,7 @@ def main():
         # Verify it fails cleanly with exit code 1 and no Traceback
         has_tb_26 = "Traceback" in res["stderr"] or "Traceback" in res["exception"]
         tc026_status = "PASS" if res["exit_code"] != 0 and not has_tb_26 else "FAIL"
-    except Exception as e:
+    except Exception:
         tc026_status = "FAIL"
         res = {"duration": 0, "avg_cpu": 0, "max_ram": 0, "max_gpu": 0, "exit_code": 1}
     finally:
@@ -1161,7 +1160,7 @@ def main():
         write_log(run_dir, "28_cvlface_validation.txt", res)
         has_tb_28 = "Traceback" in res["stderr"] or "Traceback" in res["exception"]
         tc028_status = "PASS" if res["exit_code"] != 0 and not has_tb_28 else "FAIL"
-    except Exception as e:
+    except Exception:
         tc028_status = "FAIL"
         res = {"duration": 0, "avg_cpu": 0, "max_ram": 0, "max_gpu": 0, "exit_code": 1}
     finally:
@@ -1195,27 +1194,27 @@ def main():
             "docker", "exec", "eap-hub-db",
             "pg_dump", "-U", "eap_admin", "-d", "eap_hub", "-f", "/tmp/backup.sql"
         ], capture_output=True, text=True)
-        
+
         if res_dump.returncode == 0:
             # Copy backup to run_dir
             res_cp = subprocess.run([
                 "docker", "cp", "eap-hub-db:/tmp/backup.sql", backup_file
             ], capture_output=True, text=True)
-            
+
             if res_cp.returncode == 0 and os.path.isfile(backup_file):
                 tc029_notes += "Backup created and copied successfully. "
-                
+
                 # Step 2: Copy back for restore validation
                 res_cp_back = subprocess.run([
                     "docker", "cp", backup_file, "eap-hub-db:/tmp/backup_restore.sql"
                 ], capture_output=True, text=True)
-                
+
                 # Run restore using psql
                 res_restore = subprocess.run([
                     "docker", "exec", "eap-hub-db",
                     "psql", "-U", "eap_admin", "-d", "eap_hub", "-f", "/tmp/backup_restore.sql"
                 ], capture_output=True, text=True)
-                
+
                 if res_restore.returncode == 0:
                     tc029_notes += "Database restored successfully."
                     tc029_status = "PASS"
@@ -1227,7 +1226,7 @@ def main():
             tc029_notes += f"Backup failed: {res_dump.stderr[:60]}"
     except Exception as e:
         tc029_notes += f"Error: {e}"
-        
+
     test_matrix.append({
         "id": "TC-029", "priority": "P1", "module": "Resiliency",
         "scenario": "Database backup (pg_dump) & restore (psql) verification",
@@ -1257,7 +1256,7 @@ def main():
         tc030_status = "FAIL"
         calib_notes = f"Error: {e}"
     cal_duration = round(time.perf_counter() - t0_cal, 3)
-    
+
     test_matrix.append({
         "id": "TC-030", "priority": "P0", "module": "Validation",
         "scenario": "FAR/FRR Threshold Calibration curve matching",
@@ -1528,7 +1527,7 @@ Overall Test Coverage: **~84%** of pipeline execution paths.
         gpu_disp = t.get('max_gpu', '0.0')
         gpu_disp = gpu_disp if isinstance(gpu_disp, str) else f"{gpu_disp} MB"
         dur_disp = t['duration'] if isinstance(t['duration'], str) else f"{t['duration']}s"
-        
+
         report += f"| {t['id']} | {t.get('priority','--')} | {t['module']} | {t['scenario'][:50]} | {status_icon} {t['status']} | {dur_disp} | {cpu_disp} | {ram_disp} | {gpu_disp} | {t.get('notes','')[:60]} |\n"
 
     report += f"""

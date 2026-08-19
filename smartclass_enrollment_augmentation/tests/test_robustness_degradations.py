@@ -28,7 +28,7 @@ def test_robustness():
         detector_model_path="models/scrfd_2.5g_bnkps.onnx",
         use_gpu=False
     )
-    
+
     # Get a real photo from the section relative to this test file
     test_dir = os.path.dirname(os.path.abspath(__file__))
     photo_dir = os.path.join(test_dir, "..", "photos", "sec-a")
@@ -36,15 +36,15 @@ def test_robustness():
     if not files:
         print("No photos found for robustness testing.")
         return
-        
+
     test_file = os.path.join(photo_dir, files[0])
     print(f"Testing on {test_file}")
-    
+
     img = cv2.imread(test_file)
     if img is None:
         print("Could not read image.")
         return
-        
+
     degradations = [
         ("original", {}),
         ("mild_blur", {"blur_ksize": 7}),
@@ -54,11 +54,11 @@ def test_robustness():
         ("noisy", {"noise_sigma": 30}),
         ("heavy_noise", {"noise_sigma": 60})
     ]
-    
+
     for name, params in degradations:
         print(f"\n--- Testing Degradation: {name} ---")
         deg_img = degrade_image(img, **params)
-        
+
         try:
             result = preprocessor.preprocess(deg_img)
             print(f"Result: {result.quality.status}")
