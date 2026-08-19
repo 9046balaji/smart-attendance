@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
@@ -68,7 +68,7 @@ export default function TimetableAuthor() {
   // Local draft slots
   const [draftSlots, setDraftSlots] = useState<TimetableSlot[]>([]);
   
-  useMemo(() => {
+  useEffect(() => {
     if (serverSlots) {
       setDraftSlots(serverSlots);
     }
