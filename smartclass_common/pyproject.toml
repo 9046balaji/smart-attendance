@@ -33,9 +33,9 @@ dev = [
     "flake8>=6.0.0",
 ]
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["smartclass_common*"]
+[tool.setuptools]
+packages = ["smartclass_common"]
+package-dir = {"smartclass_common" = "."}
 
 [tool.black]
 line-length = 100

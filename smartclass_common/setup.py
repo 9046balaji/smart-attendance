@@ -15,7 +15,8 @@ setup(
     description="Shared utilities for SmartClass Attendance System agents",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    packages=find_packages(),
+    packages=["smartclass_common"],
+    package_dir={"smartclass_common": "."},
     classifiers=[
         "Development Status :: 4 - Beta",
         "Intended Audience :: Developers",
