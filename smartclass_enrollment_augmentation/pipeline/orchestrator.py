@@ -31,9 +31,9 @@ from hub.cvlface_validator import CVLFaceValidator
 from pipeline.checkpoint_manager import CheckpointManager
 from pipeline.embedding_aggregator import EmbeddingAggregator
 from pipeline.identity_validator import IdentityValidator
+from pipeline.pipeline_profiler import PipelineProfiler
 from pipeline.preprocessor import FacePreprocessor, SpoofReviewRequiredError
 from pipeline.restoration import FaceRestorer, RestoreFormerPlusPlusRestorer
-from pipeline.pipeline_profiler import PipelineProfiler
 from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
 from pipeline.tier2_pose import Tier2Config, Tier2PoseSynthesizer
 from tqdm import tqdm
@@ -594,12 +594,12 @@ class EnrollmentOrchestrator:
                 enrolled_ids = set(self._db.get_enrolled_student_ids())
             except Exception as e:
                 logger.warning("Failed to query enrolled student IDs from DB: %s", e)
-                
+
         if not enrolled_ids and self.aggregator.student_map:
             enrolled_ids = set(self.aggregator.student_map.keys())
 
         students = list(load_student_csv(csv_path))
-        
+
         seen_ids = set()
         filtered_students = []
         for s in students:
@@ -618,8 +618,8 @@ class EnrollmentOrchestrator:
             return self.aggregator.save_bundle(output_dir)
 
         # Dump filtered students to a temporary CSV file and run enroll_batch
-        import tempfile
         import csv
+        import tempfile
         with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, newline="", encoding="utf-8") as tmp:
             tmp_path = tmp.name
             writer = csv.DictWriter(tmp, fieldnames=filtered_students[0].keys())
@@ -660,7 +660,7 @@ class EnrollmentOrchestrator:
             )
         finally:
             review_queue.close()
-            
+
         self.aggregator.save_bundle(output_dir)
         # BUG-02 fix (audit §2.8): HNSW delete gap — after any update/move,
         # the stale vectors remain in edge FAISS bundles until recompiled.
@@ -873,7 +873,7 @@ class EnrollmentOrchestrator:
             # Stage 5 & 6: Aggregate & FAISS
             try:
                 with self.profiler.time_stage("subcenter_aggregate"):
-                    final_centroid = self.aggregator.add_student(
+                    self.aggregator.add_student(
                         student_id=student_id,
                         name=student.get("name", ""),
                         roll_number=student.get("roll_number", ""),
