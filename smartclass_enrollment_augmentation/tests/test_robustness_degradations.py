@@ -23,9 +23,14 @@ def degrade_image(img, blur_ksize=None, brightness_factor=None, noise_sigma=None
     return degraded
 
 def test_robustness():
+    import pytest
+    model_path = "models/scrfd_2.5g_bnkps.onnx"
+    if not os.path.exists(model_path):
+        pytest.skip(f"Detector model '{model_path}' not found, skipping robustness integration test.")
+
     # Initialize preprocessor (will load SCRFD and MiniFASNet)
     preprocessor = FacePreprocessor(
-        detector_model_path="models/scrfd_2.5g_bnkps.onnx",
+        detector_model_path=model_path,
         use_gpu=False
     )
 
