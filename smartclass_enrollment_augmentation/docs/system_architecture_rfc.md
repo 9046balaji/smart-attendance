@@ -82,10 +82,10 @@ graph TB
             Aggregator["Spherical K-Means Aggregator (k=3)"]
         end
         
-        ModelCache["eap-model-cache (Port 7000)<br/>ONNX Shared Model Weights"]
-        HubDB[("eap-hub-db (Port 5432)<br/>PostgreSQL 16 + pgvector")]
-        EdgeAPI["eap-edge-api (Port 8000)<br/>REST Bundle Compiler"]
-        Prometheus["eap-monitoring (Port 8001)<br/>Prometheus & Grafana"]
+        ModelCache["eap-model-cache (Port 7000) - ONNX Shared Model Weights"]
+        HubDB[("eap-hub-db (Port 5432) - PostgreSQL 16 + pgvector")]
+        EdgeAPI["eap-edge-api (Port 8000) - REST Bundle Compiler"]
+        Prometheus["eap-monitoring (Port 8001) - Prometheus & Grafana"]
     end
 
     subgraph Edge_Zone["Edge Deployment Hardware Layer"]
@@ -117,11 +117,11 @@ The processing core consists of 6 sequential, deterministic stages executed per 
 
 ```mermaid
 graph LR
-    S1["Stage 1: Preprocess & Align<br/>(SCRFD + 5 Landmarks)"] --> S2["Stage 2: Anti-Spoof Gate<br/>(MiniFASNet v2)"]
-    S2 --> S3["Stage 3: Multi-Tier Augmentation<br/>(23 Synthetic Variants)"]
-    S3 --> S4["Stage 4: Feature Embedding & Cosine Gate<br/>(MobileFaceNet 512-dim, Sim >= 0.48)"]
-    S4 --> S5["Stage 5: Sub-Center Aggregation<br/>(Spherical K-Means, k=3)"]
-    S6["Stage 6: Storage & Bundle Build<br/>(pgvector + FAISS SQ8)"]
+    S1["Stage 1: Preprocess & Align (SCRFD + 5 Landmarks)"] --> S2["Stage 2: Anti-Spoof Gate (MiniFASNet v2)"]
+    S2 --> S3["Stage 3: Multi-Tier Augmentation (23 Synthetic Variants)"]
+    S3 --> S4["Stage 4: Feature Embedding & Cosine Gate (MobileFaceNet 512-dim, Sim >= 0.48)"]
+    S4 --> S5["Stage 5: Sub-Center Aggregation (Spherical K-Means, k=3)"]
+    S6["Stage 6: Storage & Bundle Build (pgvector + FAISS SQ8)"]
     S5 --> S6
 ```
 
@@ -147,7 +147,7 @@ flowchart TD
     BBoxCheck -- Yes --> Align[Compute Affine Transform M to 112x112 Target]
     BBoxCheck2 -- Yes --> Align
     
-    Align --> DegenerateCheck{Pixel Mean in [5.0, 250.0]?}
+    Align --> DegenerateCheck{"Pixel Mean in range 5.0 to 250.0?"}
     DegenerateCheck -- No --> RejectDegenerate[Reject: Degenerate Crop]
     DegenerateCheck -- Yes --> PreprocessPass([PreprocessResult: 112x112 Aligned Crop])
 ```
@@ -207,14 +207,14 @@ flowchart TD
 ```mermaid
 flowchart TD
     CandidateList["23 Candidate Variant Images"] --> BatchEmbed[Extract Batch Embeddings via ONNX Engine]
-    BatchEmbed --> L2Norm[Apply L2 Normalization: v_hat = v / ||v||]
-    L2Norm --> DotProduct[Compute Cosine Similarity: S = v_source . v_cand]
-    DotProduct --> AdaptiveGate{S >= 0.48 Dynamic Threshold?}
+    BatchEmbed --> L2Norm["Apply L2 Normalization: v_hat = v / ||v||"]
+    L2Norm --> DotProduct["Compute Cosine Similarity: S = v_source . v_cand"]
+    DotProduct --> AdaptiveGate{"S >= 0.48 Dynamic Threshold?"}
     
     AdaptiveGate -- Yes --> AcceptList[Append to Accepted Variants List]
     AdaptiveGate -- No --> RejectList[Log Warning & Append to Rejected List]
     
-    AcceptList --> MinCheck{Accepted Count >= 5?}
+    AcceptList --> MinCheck{"Accepted Count >= 5?"}
     MinCheck -- Yes --> AggregatorStage[Proceed to Sub-Center Aggregation]
     MinCheck -- No --> AuditFail[Flag Student Enrollment Failure]
 ```
@@ -235,11 +235,11 @@ Where:
 flowchart TD
     InputVecs["N Accepted 512-dim Variant Vectors"] --> InitCentroids[Initialize 3 Spherical Centroids via K-Means++]
     InitCentroids --> LoopStart[Assign Vectors to Nearest Sub-Center via Max Cosine Sim]
-    LoopStart --> Recompute[Recompute Centroid Direction: mu_k = sum(v) / ||sum(v)||]
+    LoopStart --> Recompute["Recompute Centroid Direction: mu_k = sum(v) / ||sum(v)||"]
     Recompute --> Dispersion[Apply Angular Dispersion Penalty between Sub-Centers]
-    Dispersion --> Convergence{Delta Centroid Movement < 1e-4?}
+    Dispersion --> Convergence{"Delta Centroid Movement < 1e-4?"}
     Convergence -- No --> LoopStart
-    Convergence -- Yes --> OutputCentroids([Output 3 Sub-Center Embeddings: C_front, C_left, C_right])
+    Convergence -- Yes --> OutputCentroids(["Output 3 Sub-Center Embeddings: C_front, C_left, C_right"])
 ```
 
 ---
@@ -262,8 +262,8 @@ stateDiagram-v2
         [*] --> Slot4_Active
     }
     
-    DynamicSlots --> LRUEviction: New Edge Verification Event (Score >= 0.78) & Pool Full
-    LRUEviction --> UpdateSlot: Evict Oldest Slot (Lowest Last-Seen Timestamp)
+    DynamicSlots --> LRUEviction: New Edge Event Score >= 0.78 & Pool Full
+    LRUEviction --> UpdateSlot: Evict Oldest Slot (Lowest Timestamp)
     UpdateSlot --> DynamicSlots
 ```
 
