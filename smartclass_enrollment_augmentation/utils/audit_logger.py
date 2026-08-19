@@ -209,7 +209,7 @@ class AuditLogger:
             }
         )
 
-    def log_batch_summary(
+    def log_batch_summary(  # noqa: PLR0917
         self,
         total_students: int,
         enrolled: int,
