@@ -167,7 +167,11 @@ class LRUSubCenterPool:
 
     def _ensure_audit_dir(self) -> None:
         """Create audit directory if missing."""
-        os.makedirs(self._config.audit_dir, exist_ok=True)
+        try:
+            os.makedirs(self._config.audit_dir, exist_ok=True)
+        except PermissionError:
+            self._config.audit_dir = os.path.join("/tmp", os.path.basename(self._config.audit_dir))
+            os.makedirs(self._config.audit_dir, exist_ok=True)
 
     # ─────────────────────────────────────────────────────────────────────────
     # PUBLIC API
