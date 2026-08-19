@@ -1,5 +1,4 @@
 # Docker Compose orchestration for SmartClass EAP
-# ENTERPRISE GRADE - AWS/Netflix/Google best practices applied
 
 services:
   # ============================================================================
@@ -11,20 +10,12 @@ services:
       dockerfile: docker/Dockerfile.hub-db
       args:
         POSTGRES_VERSION: "16"
-        BUILD_DATE: ${BUILD_DATE:-2026-06-11}
-        VCS_REF: ${VCS_REF:-latest}
         VERSION: ${VERSION:-1.0.0}
     image: smartclass/eap-hub-db:${VERSION:-latest}
     container_name: eap-hub-db
     restart: unless-stopped
-    
-    # AWS: Security group rules
-    # Kubernetes: NetworkPolicy
     networks:
-      smartclass-network:
-
-    
-    # Resource limits (Netflix best practice)
+      - smartclass-network
     deploy:
       resources:
         limits:
@@ -33,45 +24,30 @@ services:
         reservations:
           cpus: '2'
           memory: 4G
-    
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-eap_hub}
       POSTGRES_USER: ${POSTGRES_USER:-eap_admin}
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?error: POSTGRES_PASSWORD not set}"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eap_password}
       POSTGRES_INITDB_ARGS: "-c max_connections=200 -c shared_buffers=256MB"
       TZ: UTC
-    
     ports:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
-    
-    # Persistent volumes with backup labels (AWS best practice)
     volumes:
       - hub-db-data:/var/lib/postgresql/data
       - hub-db-logs:/var/log/postgresql
       - ./docker/init-db:/docker-entrypoint-initdb.d:ro
-    
-    # Health check with startup probe (Kubernetes best practice)
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER:-eap_admin}", "-d", "${POSTGRES_DB:-eap_hub}"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 40s
-    
-    # Structured logging (Datadog/ELK standard)
     logging:
       driver: "json-file"
       options:
         max-size: "100m"
         max-file: "5"
-        labels: "service=hub-db,environment=${ENV:-development},version=${VERSION:-latest}"
-    
-    labels:
-      com.smartclass.service: "hub-db"
-      com.smartclass.monitoring: "true"
-      com.smartclass.backup: "true"
-      com.smartclass.cost-tag: "database"
-  
+
   # ============================================================================
   # Model Cache Server (Always-on, read-heavy)
   # ============================================================================
@@ -81,19 +57,12 @@ services:
       dockerfile: docker/Dockerfile.model-cache
       args:
         PYTHON_VERSION: "3.11"
-        BUILD_DATE: ${BUILD_DATE:-2026-06-11}
-        VCS_REF: ${VCS_REF:-latest}
         VERSION: ${VERSION:-1.0.0}
     image: smartclass/eap-model-cache:${VERSION:-latest}
     container_name: eap-model-cache
     restart: unless-stopped
-    
-    # Network isolation (OWASP best practice)
     networks:
-      smartclass-network:
-
-    
-    # Resource limits (cost optimization)
+      - smartclass-network
     deploy:
       resources:
         limits:
@@ -102,42 +71,29 @@ services:
         reservations:
           cpus: '1'
           memory: 2G
-    
     environment:
       MODEL_SERVER_PORT: 7000
       MODEL_SERVER_HOST: 0.0.0.0
       MODELS_DIR: /models
-      ONNX_MODELS_DIR: /models/onnx
-      HF_CACHE: /models/huggingface
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       PYTHONUNBUFFERED: "1"
       TZ: UTC
-    
     ports:
       - "127.0.0.1:${MODEL_CACHE_PORT:-7000}:7000"
-    
     volumes:
       - model-cache:/models
-    
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7000/health')"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:7000/health"]
       interval: 20s
       timeout: 10s
       retries: 3
-      start_period: 40s
-    
+      start_period: 30s
     logging:
       driver: "json-file"
       options:
         max-size: "100m"
         max-file: "5"
-        labels: "service=model-cache,environment=${ENV:-development}"
-    
-    labels:
-      com.smartclass.service: "model-cache"
-      com.smartclass.monitoring: "true"
-      com.smartclass.cost-tag: "cache"
-  
+
   # ============================================================================
   # Edge Bundle Server (Always-on, API-heavy)
   # ============================================================================
@@ -147,8 +103,6 @@ services:
       dockerfile: docker/Dockerfile.edge-bundle-server
       args:
         PYTHON_VERSION: "3.11"
-        BUILD_DATE: ${BUILD_DATE:-2026-06-11}
-        VCS_REF: ${VCS_REF:-latest}
         VERSION: ${VERSION:-1.0.0}
     image: smartclass/eap-edge-server:${VERSION:-latest}
     container_name: eap-edge-api
@@ -158,12 +112,8 @@ services:
         condition: service_healthy
       model-cache:
         condition: service_healthy
-    
     networks:
-      smartclass-network:
-
-    
-    # Resource limits with reservations (Kubernetes best practice)
+      - smartclass-network
     deploy:
       resources:
         limits:
@@ -172,9 +122,8 @@ services:
         reservations:
           cpus: '1'
           memory: 1G
-    
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:?error}@hub-db:5432/${POSTGRES_DB:-eap_hub}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:-eap_password}@hub-db:5432/${POSTGRES_DB:-eap_hub}
       API_PORT: 8000
       API_HOST: 0.0.0.0
       BUNDLE_CACHE_DIR: /cache/bundles
@@ -182,37 +131,26 @@ services:
       WORKERS: 4
       PYTHONUNBUFFERED: "1"
       TZ: UTC
-      # Rate limiting (OWASP best practice)
       RATE_LIMIT_ENABLED: "true"
       RATE_LIMIT_REQUESTS: "100"
       RATE_LIMIT_PERIOD: "60"
-    
     ports:
       - "127.0.0.1:${EDGE_API_PORT:-8000}:8000"
-    
     volumes:
       - edge-bundle-cache:/cache/bundles
       - faiss-bundles:/output/faiss_bundle:ro
-    
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/status')"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 30s
-    
     logging:
       driver: "json-file"
       options:
         max-size: "100m"
         max-file: "5"
-        labels: "service=edge-api,environment=${ENV:-development}"
-    
-    labels:
-      com.smartclass.service: "edge-api"
-      com.smartclass.monitoring: "true"
-      com.smartclass.cost-tag: "api"
-  
+
   # ============================================================================
   # Monitoring Dashboard (Always-on, analytics)
   # ============================================================================
@@ -222,8 +160,6 @@ services:
       dockerfile: docker/Dockerfile.monitoring-dashboard
       args:
         PYTHON_VERSION: "3.11"
-        BUILD_DATE: ${BUILD_DATE:-2026-06-11}
-        VCS_REF: ${VCS_REF:-latest}
         VERSION: ${VERSION:-1.0.0}
     image: smartclass/eap-monitoring:${VERSION:-latest}
     container_name: eap-monitoring
@@ -231,12 +167,8 @@ services:
     depends_on:
       edge-api:
         condition: service_healthy
-    
     networks:
-      smartclass-network:
-
-    
-    # Resource limits
+      - smartclass-network
     deploy:
       resources:
         limits:
@@ -245,7 +177,6 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
-    
     environment:
       DASHBOARD_PORT: 8001
       DASHBOARD_HOST: 0.0.0.0
@@ -255,33 +186,23 @@ services:
       WORKERS: 2
       PYTHONUNBUFFERED: "1"
       TZ: UTC
-    
     ports:
       - "127.0.0.1:${MONITORING_PORT:-8001}:8001"
-    
     volumes:
       - faiss-bundles:/data/metrics:ro
       - monitoring-logs:/app/logs
-    
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8001/health"]
       interval: 20s
       timeout: 5s
       retries: 3
       start_period: 30s
-    
     logging:
       driver: "json-file"
       options:
         max-size: "100m"
         max-file: "5"
-        labels: "service=monitoring,environment=${ENV:-development}"
-    
-    labels:
-      com.smartclass.service: "monitoring"
-      com.smartclass.monitoring: "true"
-      com.smartclass.cost-tag: "monitoring"
-  
+
   # ============================================================================
   # Enrollment Service (On-demand, batch processing)
   # ============================================================================
@@ -291,8 +212,6 @@ services:
       dockerfile: docker/Dockerfile.enrollment
       args:
         PYTHON_VERSION: "3.11"
-        BUILD_DATE: ${BUILD_DATE:-2026-06-11}
-        VCS_REF: ${VCS_REF:-latest}
         VERSION: ${VERSION:-1.0.0}
     image: smartclass/eap-enrollment:${VERSION:-latest}
     container_name: eap-enrollment
@@ -302,11 +221,8 @@ services:
         condition: service_healthy
       model-cache:
         condition: service_healthy
-    
     networks:
       - smartclass-network
-    
-    # High resource limits for batch processing
     deploy:
       resources:
         limits:
@@ -315,77 +231,49 @@ services:
         reservations:
           cpus: '4'
           memory: 8G
-    
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:?error}@hub-db:5432/${POSTGRES_DB:-eap_hub}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:-eap_password}@hub-db:5432/${POSTGRES_DB:-eap_hub}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       PYTHONUNBUFFERED: "1"
       TZ: UTC
-    
+    command: ["enroll.py", "--input", "/input/students_test.csv", "--output", "/output/faiss_bundle", "--no-tier2"]
     volumes:
+      - ./pipeline:/app/pipeline:ro
+      - ./utils:/app/utils:ro
+      - ./hub:/app/hub:ro
+      - ./tests:/app/tests:ro
+      - ./build_manifests.py:/app/build_manifests.py:ro
+      - ./enroll.py:/app/enroll.py:ro
+      - ./compile_edge.py:/app/compile_edge.py:ro
       - ./input:/input:ro
       - ./photos:/app/photos:ro
       - ./config:/config:ro
       - ./models:/app/models:ro
       - faiss-bundles:/output/faiss_bundle
       - enrollment-logs:/app/logs
-    
     logging:
       driver: "json-file"
       options:
         max-size: "100m"
         max-file: "10"
-        labels: "service=enrollment,environment=${ENV:-development}"
-    
-    labels:
-      com.smartclass.service: "enrollment"
-      com.smartclass.monitoring: "true"
-      com.smartclass.cost-tag: "batch-processing"
 
-# ============================================================================
-# Named Volumes (for persistent data) with backup labels
-# ============================================================================
 volumes:
   hub-db-data:
     driver: local
-    labels:
-      com.smartclass.backup: "true"
-      com.smartclass.retention-days: "30"
-  
   hub-db-logs:
     driver: local
-  
   model-cache:
     driver: local
-    labels:
-      com.smartclass.backup: "false"
-      com.smartclass.cost-optimization: "true"
-  
   edge-bundle-cache:
     driver: local
-    labels:
-      com.smartclass.backup: "false"
-      com.smartclass.cost-optimization: "true"
-  
   faiss-bundles:
     driver: local
-    labels:
-      com.smartclass.backup: "true"
-      com.smartclass.retention-days: "90"
-  
   enrollment-logs:
     driver: local
-  
   monitoring-logs:
     driver: local
 
-# ============================================================================
-# Networks (with security isolation)
-# ============================================================================
 networks:
   smartclass-network:
     driver: bridge
-    labels:
-      com.smartclass.network: "internal"
-      com.smartclass.security-level: "isolated"
