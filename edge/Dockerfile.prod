@@ -25,13 +25,16 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     git \
     pkg-config
 
+# Step 1: Copy ONLY requirements file & install PyPI dependencies (PERMANENTLY CACHED)
 COPY ${REQUIREMENTS_FILE} ./requirements.txt
-COPY smartclass_common/ ./smartclass_common/
-
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip setuptools wheel && \
-    pip install --target=/opt/smartclass/deps -r requirements.txt && \
-    if [ -d "./smartclass_common" ]; then pip install --target=/opt/smartclass/deps ./smartclass_common; fi
+    pip install --target=/opt/smartclass/deps -r requirements.txt
+
+# Step 2: Copy & install local smartclass_common package (fast 0.1s step)
+COPY smartclass_common/ ./smartclass_common/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    if [ -d "./smartclass_common" ]; then pip install --no-deps --target=/opt/smartclass/deps ./smartclass_common; fi
 
 # ============================================================================
 # Stage 2: Runtime — Production edge image
