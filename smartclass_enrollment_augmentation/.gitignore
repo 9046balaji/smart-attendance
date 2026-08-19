@@ -8,7 +8,6 @@
 *.out
 *.bbl
 *.blg
-!smartclass_enrollment_augmentation/docs/
 *.bak
 *.backup
 test_edge_compiler.py
