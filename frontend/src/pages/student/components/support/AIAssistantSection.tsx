@@ -90,19 +90,19 @@ export function AIAssistantSection({ cardToneClass, inputClass }: AIAssistantSec
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       {/* Header */}
       <GlassCard className={`p-6 ${cardToneClass}`}>
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500 to-violet-600 flex items-center justify-center text-white shadow-lg shadow-cyan-950/40">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#6366f1] to-[#0ea5e9] flex items-center justify-center text-white shadow-lg">
             <Bot className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-sora font-bold text-primary flex items-center gap-2">
+            <h2 className="text-xl font-sora font-bold text-slate-900 dark:text-white flex items-center gap-2">
               SmartClass AI Conversational Assistant
-              <Sparkles className="w-4 h-4 text-cyan-400" />
+              <Sparkles className="w-4 h-4 text-[#0ea5e9]" />
             </h2>
-            <p className="text-xs text-muted">
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
               Powered by RAG Intelligence & SmartClass Policy Engine (DPDP Compliant)
             </p>
           </div>
@@ -121,29 +121,29 @@ export function AIAssistantSection({ cardToneClass, inputClass }: AIAssistantSec
               }`}
             >
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
                   msg.sender === 'user'
-                    ? 'bg-cyan-500 text-slate-950'
-                    : 'bg-violet-600 text-white'
+                    ? 'bg-[#0ea5e9] text-white'
+                    : 'bg-[#6366f1] text-white'
                 }`}
               >
                 {msg.sender === 'user' ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
               </div>
 
               <div
-                className={`max-w-[80%] rounded-2xl p-4 text-sm leading-relaxed ${
+                className={`max-w-[80%] rounded-2xl p-4 text-xs leading-relaxed ${
                   msg.sender === 'user'
-                    ? 'bg-cyan-500/20 border border-cyan-500/30 text-slate-100 rounded-tr-none'
-                    : 'bg-slate-900/90 border border-white/10 text-slate-200 rounded-tl-none shadow-xl'
+                    ? 'bg-[#6366f1] text-white rounded-tr-none shadow-md'
+                    : 'bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 rounded-tl-none shadow-xs'
                 }`}
               >
                 <p className="whitespace-pre-wrap">{msg.text}</p>
                 {msg.piiFlagged && (
-                  <p className="text-[10px] text-amber-400 mt-2 flex items-center gap-1">
+                  <p className="text-[10px] text-amber-500 mt-2 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> PII masked for privacy compliance
                   </p>
                 )}
-                <span className="block text-[10px] text-slate-400 mt-1.5 font-mono text-right opacity-70">
+                <span className="block text-[10px] text-slate-400 mt-1.5 font-mono text-right opacity-75">
                   {msg.timestamp}
                 </span>
               </div>
@@ -152,11 +152,11 @@ export function AIAssistantSection({ cardToneClass, inputClass }: AIAssistantSec
 
           {isLoading && (
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center text-white">
+              <div className="w-8 h-8 rounded-full bg-[#6366f1] flex items-center justify-center text-white">
                 <Bot className="w-4 h-4" />
               </div>
-              <div className="rounded-2xl bg-slate-900 border border-white/10 p-3 text-xs text-slate-400 flex items-center gap-2">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400" />
+              <div className="rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-3 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#0ea5e9]" />
                 Thinking & Searching SmartClass Database...
               </div>
             </div>
@@ -165,13 +165,13 @@ export function AIAssistantSection({ cardToneClass, inputClass }: AIAssistantSec
         </div>
 
         {/* Quick Suggestion Chips */}
-        <div className="px-4 py-2 bg-white/5 border-t border-white/5 flex gap-2 overflow-x-auto scrollbar-hide">
+        <div className="px-4 py-2 bg-slate-100 dark:bg-white/5 border-t border-slate-200 dark:border-white/5 flex gap-2 overflow-x-auto scrollbar-hide">
           {quickPrompts.map((prompt, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => handleSendMessage(prompt)}
-              className="text-xs text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 border border-cyan-500/20 px-3 py-1.5 rounded-full whitespace-nowrap cursor-pointer hover:bg-cyan-500/20 transition-all flex-none"
+              className="text-xs text-[#0ea5e9] bg-[#0ea5e9]/10 border border-[#0ea5e9]/20 px-3 py-1.5 rounded-full whitespace-nowrap cursor-pointer hover:bg-[#0ea5e9]/20 transition-all shrink-0"
             >
               {prompt}
             </button>
@@ -179,7 +179,7 @@ export function AIAssistantSection({ cardToneClass, inputClass }: AIAssistantSec
         </div>
 
         {/* Input Bar */}
-        <div className="p-4 bg-slate-950/80 border-t border-white/10 flex items-center gap-3">
+        <div className="p-4 bg-slate-100 dark:bg-slate-950/80 border-t border-slate-200 dark:border-white/10 flex items-center gap-3">
           <input
             type="text"
             placeholder="Ask AI Assistant anything about attendance, exams, or fees..."
