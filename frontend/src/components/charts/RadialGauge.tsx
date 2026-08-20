@@ -36,7 +36,7 @@ export const RadialGauge = ({ value: rawValue, label, size = 200 }: RadialGaugeP
   const color = getColorByValue(value)
   const statusText = getStatusText(value)
   const statusColorClass = getStatusColor(value)
-  
+
   const data = [
     {
       name: 'Attendance',
