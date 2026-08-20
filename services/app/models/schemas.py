@@ -133,11 +133,11 @@ class TimetableSlotCreate(BaseModel):
     start_time: str  # "HH:MM"
     end_time: str  # "HH:MM"
     subject_code: str | None = None
-    subject_name: str
+    subject_name: str | None = None
     room_id: str | None = None
     faculty_name: str | None = None
     is_lab: bool = False
-    effective_from: date
+    effective_from: date | None = None
 
 
 class TimetableSlotOut(TimetableSlotCreate):
