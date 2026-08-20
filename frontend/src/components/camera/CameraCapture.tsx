@@ -114,21 +114,21 @@ export default function CameraCapture({
 
   if (error) {
     return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/90 backdrop-blur-md">
-        <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-2xl">
-          <div className="flex items-center gap-4 text-rose-600">
-            <div className="rounded-full bg-rose-100 p-3">
-              <AlertCircle className="h-8 w-8" />
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/90 backdrop-blur-md font-mono text-xs p-4">
+        <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-6 shadow-2xl text-slate-900 dark:text-white">
+          <div className="flex items-center gap-3 text-rose-500">
+            <div className="rounded-2xl bg-rose-500/15 p-2.5 border border-rose-500/30">
+              <AlertCircle className="h-6 w-6" />
             </div>
-            <h3 className="text-2xl font-bold">Camera Error</h3>
+            <h3 className="text-lg font-bold font-sora">Camera Sensor Error</h3>
           </div>
-          <p className="mt-4 text-slate-600 leading-relaxed">{error}</p>
+          <p className="mt-4 text-slate-600 dark:text-slate-300 leading-relaxed text-xs">{error}</p>
           <button
             type="button"
             onClick={onCancel}
-            className="mt-8 w-full rounded-2xl bg-slate-900 py-4 font-bold text-white transition-all hover:bg-slate-800 active:scale-[0.98]"
+            className="mt-6 w-full rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] py-3 font-sora font-semibold text-xs text-white transition-all hover:scale-[1.01] cursor-pointer shadow-md"
           >
-            Close
+            Close Scanner
           </button>
         </div>
       </div>
