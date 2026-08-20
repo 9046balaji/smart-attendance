@@ -55,14 +55,25 @@ import {
   ChevronRight,
   Sun,
   Moon,
+  RefreshCw,
+  Settings,
+  AlertTriangle,
+  Camera,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-// Page Views
+// Page Views & Modules
 import DashboardPage from './DashboardPage';
 import HistoryPage from './HistoryPage';
 import ProfilePage from './ProfilePage';
 import NotificationsPage from './NotificationsPage';
+import CoCurricularModule from './components/activities/CoCurricularModule';
+import ProgressAnalyticsModule from './components/analytics/ProgressAnalyticsModule';
+import AssignmentsTracker from './components/academics/AssignmentsTracker';
+import FaceRegistrationWizard from './components/onboarding/FaceRegistrationWizard';
+import DisputeTrackerModal from './components/attendance/DisputeTrackerModal';
+import SyncQueueDrawer, { OfflineBanner } from './components/offline/SyncQueueDrawer';
+import SettingsHelpModal from './components/settings/SettingsHelpModal';
 
 // Component Sections
 import {
@@ -78,10 +89,7 @@ import {
   BleCheckInModal,
 } from './components';
 
-import type {
-  UploadedCertificate,
-  PortalSection,
-} from './types';
+import type { UploadedCertificate, PortalSection } from './types';
 import { SECTION_LABELS } from './types';
 
 const SECTION_ICONS: Record<PortalSection, React.ReactNode> = {
@@ -110,6 +118,12 @@ export default function StudentPortal() {
 
   const [certificates, setCertificates] = useState<UploadedCertificate[]>([]);
   const [isBleModalOpen, setIsBleModalOpen] = useState<boolean>(false);
+
+  // Modals state
+  const [isWizardOpen, setIsWizardOpen] = useState<boolean>(false);
+  const [isDisputeOpen, setIsDisputeOpen] = useState<boolean>(false);
+  const [isSyncOpen, setIsSyncOpen] = useState<boolean>(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
   // Sync theme class on mount
   useEffect(() => {
@@ -311,6 +325,23 @@ export default function StudentPortal() {
         })}
       </nav>
 
+      {/* Quick Wizard Trigger */}
+      {!collapsed && (
+        <div className="p-3 rounded-2xl bg-gradient-to-r from-[#6366f1]/15 to-[#0ea5e9]/15 border border-[#0ea5e9]/30 text-xs font-mono space-y-2">
+          <div className="font-bold font-sora text-slate-900 dark:text-white flex items-center gap-1.5">
+            <Camera className="w-4 h-4 text-[#0ea5e9]" /> Face Onboarding
+          </div>
+          <p className="text-[11px] text-slate-500">5-Angle Face Registration Wizard</p>
+          <button
+            type="button"
+            onClick={() => setIsWizardOpen(true)}
+            className="w-full py-1.5 rounded-lg bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold text-[11px] cursor-pointer"
+          >
+            Start Wizard
+          </button>
+        </div>
+      )}
+
       {/* Student Profile Quick Tile */}
       {!collapsed && (
         <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80">
@@ -347,28 +378,48 @@ export default function StudentPortal() {
         );
 
       case 'attendance':
-        return <HistoryPage />;
+        return (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-sora font-bold">Attendance Log & Disputes</h2>
+              <button
+                type="button"
+                onClick={() => setIsDisputeOpen(true)}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold text-xs cursor-pointer shadow-md"
+              >
+                ⚖️ Raise Attendance Dispute
+              </button>
+            </div>
+            <HistoryPage />
+          </div>
+        );
 
       case 'performance':
         return (
-          <PerformanceSection
-            academicData={myAcademicData}
-            isLoading={academicDataQuery.isLoading}
-            cardToneClass={cardToneClass}
-          />
+          <div className="space-y-6">
+            <ProgressAnalyticsModule />
+            <PerformanceSection
+              academicData={myAcademicData}
+              isLoading={academicDataQuery.isLoading}
+              cardToneClass={cardToneClass}
+            />
+          </div>
         );
 
       case 'academics':
         return (
-          <AcademicsSection
-            internalMarks={marksQuery.data}
-            semesterResults={resultsQuery.data}
-            backlogs={backlogsQuery.data}
-            isLoading={marksQuery.isLoading}
-            cardToneClass={cardToneClass}
-            inputClass={inputClass}
-            removeActionClass={removeActionClass}
-          />
+          <div className="space-y-6">
+            <AssignmentsTracker />
+            <AcademicsSection
+              internalMarks={marksQuery.data}
+              semesterResults={resultsQuery.data}
+              backlogs={backlogsQuery.data}
+              isLoading={marksQuery.isLoading}
+              cardToneClass={cardToneClass}
+              inputClass={inputClass}
+              removeActionClass={removeActionClass}
+            />
+          </div>
         );
 
       case 'od-requests':
@@ -383,14 +434,17 @@ export default function StudentPortal() {
 
       case 'certificates':
         return (
-          <CertificatesSection
-            moocCourses={moocQuery.data}
-            certificates={certificates}
-            setCertificates={setCertificates}
-            isLoading={moocQuery.isLoading}
-            cardToneClass={cardToneClass}
-            removeActionClass={removeActionClass}
-          />
+          <div className="space-y-6">
+            <CoCurricularModule />
+            <CertificatesSection
+              moocCourses={moocQuery.data}
+              certificates={certificates}
+              setCertificates={setCertificates}
+              isLoading={moocQuery.isLoading}
+              cardToneClass={cardToneClass}
+              removeActionClass={removeActionClass}
+            />
+          </div>
         );
 
       case 'hall-ticket':
@@ -479,6 +533,9 @@ export default function StudentPortal() {
 
   return (
     <div className="bg-slate-50 dark:bg-[#070a14] text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans transition-colors duration-200">
+      {/* Offline Status Banner */}
+      <OfflineBanner />
+
       {/* Top Header Bar */}
       <header className="sticky top-0 z-40 bg-white/90 dark:bg-[#0a0f1e]/90 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800/80 px-4 py-3 shadow-xs dark:shadow-none">
         <div className="flex items-center justify-between gap-4 max-w-[1920px] mx-auto">
@@ -528,6 +585,26 @@ export default function StudentPortal() {
 
           {/* Right: Controls & Theme Toggle */}
           <div className="flex items-center gap-3">
+            {/* Sync Drawer Button */}
+            <button
+              type="button"
+              onClick={() => setIsSyncOpen(true)}
+              className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-all"
+              title="View Offline Sync Queue"
+            >
+              <RefreshCw className="w-4 h-4 text-[#0ea5e9]" />
+            </button>
+
+            {/* Settings Modal Button */}
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-all"
+              title="Settings & Support Desk"
+            >
+              <Settings className="w-4 h-4 text-indigo-500" />
+            </button>
+
             {/* Dark / Light Theme Toggle Button */}
             <button
               type="button"
@@ -626,6 +703,18 @@ export default function StudentPortal() {
 
       {/* Edge BLE Check-In Modal */}
       <BleCheckInModal isOpen={isBleModalOpen} onClose={() => setIsBleModalOpen(false)} />
+
+      {/* Face Registration Wizard Modal */}
+      <FaceRegistrationWizard isOpen={isWizardOpen} onClose={() => setIsWizardOpen(false)} />
+
+      {/* Attendance Dispute Modal */}
+      <DisputeTrackerModal isOpen={isDisputeOpen} onClose={() => setIsDisputeOpen(false)} />
+
+      {/* Offline Sync Queue Drawer */}
+      <SyncQueueDrawer isOpen={isSyncOpen} onClose={() => setIsSyncOpen(false)} />
+
+      {/* Settings & Help Modal */}
+      <SettingsHelpModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
     </div>
   );
 }
