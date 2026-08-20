@@ -12,10 +12,10 @@ import {
 import { toSafeNumber } from '@/utils/number'
 import { SkeletonCard } from '@/components/ui/Skeleton'
 
-interface SubjectBarData {
+export interface SubjectBarData {
   subject_name: string
   percentage: number
-  session_type: 'L' | 'T' | 'P'
+  session_type?: 'L' | 'T' | 'P'
 }
 
 interface SubjectBarProps {
@@ -37,6 +37,7 @@ const getBarColor = (percentage: number): string => {
 }
 
 const truncateText = (text: string, maxLength: number): string => {
+  if (!text) return ''
   if (text.length <= maxLength) return text
   return text.slice(0, maxLength) + '...'
 }
@@ -47,15 +48,16 @@ const CustomTooltip = ({ active, payload }: {
 }) => {
   if (active && payload && payload.length) {
     const data = payload[0].payload
-    const sessionType = SESSION_TYPE_BADGES[data.session_type]
+    const typeKey = data.session_type && SESSION_TYPE_BADGES[data.session_type] ? data.session_type : 'L'
+    const sessionType = SESSION_TYPE_BADGES[typeKey]
     const color = getBarColor(toSafeNumber(data.percentage))
     
     return (
-      <div className="glass p-3 rounded-xl border border-[#00d4ff]/30 backdrop-blur-xl min-w-[180px]">
-        <p className="text-[#f1f5f9] font-medium mb-2">{data.subject_name}</p>
+      <div className="glass p-3 rounded-xl border border-cyan-500/30 backdrop-blur-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xl min-w-[180px] font-mono text-xs">
+        <p className="text-slate-900 dark:text-white font-bold font-sora mb-2">{data.subject_name}</p>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[#94a3b8] text-sm">Attendance</span>
+            <span className="text-slate-500 dark:text-slate-400 text-xs">Attendance</span>
             <span
               className="font-bold"
               style={{ color }}
@@ -65,7 +67,7 @@ const CustomTooltip = ({ active, payload }: {
           </div>
           <div className="flex items-center gap-2">
             <span
-              className="px-2 py-0.5 rounded text-[10px] font-medium uppercase"
+              className="px-2 py-0.5 rounded text-[10px] font-bold uppercase"
               style={{
                 backgroundColor: `${sessionType.color}20`,
                 color: sessionType.color,
@@ -73,7 +75,7 @@ const CustomTooltip = ({ active, payload }: {
             >
               {sessionType.label}
             </span>
-            <span className="text-[#94a3b8] text-xs">({data.session_type})</span>
+            <span className="text-slate-500 dark:text-slate-400 text-xs">({typeKey})</span>
           </div>
         </div>
       </div>
@@ -87,10 +89,12 @@ export const SubjectBar = ({ data, loading }: SubjectBarProps): JSX.Element => {
     return <SkeletonCard height="300px" />
   }
 
-  const formattedData = data.map(item => ({
+  const safeData = data || []
+  const formattedData = safeData.map(item => ({
     ...item,
+    session_type: item.session_type || 'L',
     percentage: toSafeNumber(item.percentage),
-    displayName: truncateText(item.subject_name, 20),
+    displayName: truncateText(item.subject_name || 'Subject', 20),
   }))
 
   return (
@@ -103,7 +107,7 @@ export const SubjectBar = ({ data, loading }: SubjectBarProps): JSX.Element => {
         >
           <CartesianGrid
             strokeDasharray="3 3"
-            stroke="rgba(255,255,255,0.05)"
+            stroke="rgba(148,163,184,0.15)"
             horizontal={true}
             vertical={false}
           />
@@ -123,7 +127,7 @@ export const SubjectBar = ({ data, loading }: SubjectBarProps): JSX.Element => {
             axisLine={false}
             width={75}
           />
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
+          <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(148,163,184,0.08)' }} />
           <ReferenceLine
             x={75}
             stroke="#ef4444"
