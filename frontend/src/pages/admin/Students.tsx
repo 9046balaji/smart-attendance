@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import { useEnrollFace, useImportStudents, useStudents, useStudentStats } from '@/hooks/useStudents';
 import { useDebounce } from '@/hooks/useDebounce';
 import type { Student } from '@/types/api';
+import PageHeader from '@/components/ui/PageHeader';
+import GlassCard from '@/components/ui/GlassCard';
 
 type TabId = 'list' | 'import' | 'status';
 
@@ -277,25 +279,25 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0d1530] p-6">
-        <div className="flex items-center justify-between mb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 font-mono text-xs">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0d1424] p-6 shadow-2xl text-slate-900 dark:text-white">
+        <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-200 dark:border-white/10">
           <div>
-            <h2 className="text-lg font-semibold text-white">Enroll Face</h2>
-            <p className="text-sm text-slate-400">{student.name} ({student.id})</p>
+            <h2 className="text-base font-bold font-sora text-slate-900 dark:text-white">Enroll Facial Vector</h2>
+            <p className="text-xs text-slate-500 mt-0.5">{student.name} ({student.id})</p>
           </div>
           <button
             onClick={() => {
               stopCamera();
               onClose();
             }}
-            className="text-slate-400 hover:text-white"
+            className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="mb-4 grid grid-cols-3 gap-2 rounded-lg border border-white/10 bg-black/10 p-1">
+        <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 p-1 font-sora font-semibold">
           <button
             type="button"
             onClick={() => {
@@ -304,7 +306,7 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
               guidedAutoStopRef.current = true;
               setGuidedCountdown(null);
             }}
-            className={`rounded-md px-3 py-2 text-sm ${mode === 'file' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
+            className={`rounded-lg px-3 py-2 text-xs transition-all cursor-pointer ${mode === 'file' ? 'bg-[#0ea5e9] text-white shadow-xs' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}
           >
             Upload File
           </button>
@@ -317,9 +319,9 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
               guidedAutoStopRef.current = true;
               setGuidedCountdown(null);
             }}
-            className={`rounded-md px-3 py-2 text-sm ${mode === 'camera' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
+            className={`rounded-lg px-3 py-2 text-xs transition-all cursor-pointer ${mode === 'camera' ? 'bg-[#0ea5e9] text-white shadow-xs' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}
           >
-            Use Camera
+            Live Camera
           </button>
           <button
             type="button"
@@ -331,9 +333,9 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
               guidedAutoStopRef.current = true;
               setGuidedCountdown(null);
             }}
-            className={`rounded-md px-3 py-2 text-sm ${mode === 'guided' ? 'bg-cyan-500 text-slate-900 font-semibold' : 'text-slate-300'}`}
+            className={`rounded-lg px-3 py-2 text-xs transition-all cursor-pointer ${mode === 'guided' ? 'bg-[#0ea5e9] text-white shadow-xs' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}
           >
-            Guided
+            Guided 5-Pose
           </button>
         </div>
 
@@ -342,15 +344,15 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="w-full text-sm"
+            className="w-full text-xs font-mono text-slate-700 dark:text-slate-300"
           />
         ) : (
           <div className="space-y-3">
-            <div className="overflow-hidden rounded-lg border border-white/10 bg-black">
-              <video ref={videoRef} autoPlay playsInline muted className="w-full max-h-64 object-cover" />
+            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-white/10 bg-slate-950">
+              <video ref={videoRef} autoPlay playsInline muted className="w-full max-h-56 object-cover" />
               <canvas ref={canvasRef} className="hidden" />
             </div>
-            {cameraError ? <p className="text-sm text-red-300">{cameraError}</p> : null}
+            {cameraError ? <p className="text-xs text-rose-500 font-bold">{cameraError}</p> : null}
             {mode === 'camera' ? (
               <>
                 <button
@@ -364,56 +366,58 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
                     setCapturedFile(shot.file);
                     toast.success('Photo captured.');
                   }}
-                  className="inline-flex items-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-300"
+                  className="inline-flex items-center rounded-xl border border-[#0ea5e9]/30 bg-[#0ea5e9]/10 px-3 py-2 text-xs font-sora font-semibold text-[#0ea5e9] cursor-pointer"
                 >
                   <Camera className="mr-2 h-4 w-4" />
                   Capture Photo
                 </button>
-                <p className="text-xs text-slate-400">
+                <p className="text-[11px] text-slate-500">
                   {capturedFile ? `Captured: ${capturedFile.name}` : 'No photo captured yet.'}
                 </p>
               </>
             ) : (
               <>
-                <div className="rounded-lg border border-white/10 bg-white/5 p-3">
-                  <p className="text-sm text-slate-200">
+                <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 p-3">
+                  <p className="text-xs font-bold font-sora text-slate-900 dark:text-white">
                     Step {Math.min(guidedShots.length + 1, GUIDED_POSES.length)}/{GUIDED_POSES.length}: {GUIDED_POSES[Math.min(guidedStep, GUIDED_POSES.length - 1)]}
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Capture each pose for better enrollment quality. Enrollment uses the sharpest guided frame.
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Capture each pose for higher recognition accuracy. The system selects the sharpest frame.
                   </p>
                 </div>
                 {guidedCountdown !== null ? (
-                  <div className="rounded-lg border border-cyan-400/40 bg-cyan-500/10 p-3 text-center text-cyan-200">
+                  <div className="rounded-xl border border-[#0ea5e9]/30 bg-[#0ea5e9]/10 p-3 text-center text-[#0ea5e9] font-bold">
                     Auto-capturing in {guidedCountdown}...
                   </div>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={() => captureGuidedShot()}
-                  disabled={guidedShots.length >= GUIDED_POSES.length || isGuidedAutoCapturing}
-                  className="inline-flex items-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-300 disabled:opacity-50"
-                >
-                  <Camera className="mr-2 h-4 w-4" />
-                  Capture Guided Shot
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isGuidedAutoCapturing) {
-                      guidedAutoStopRef.current = true;
-                      setIsGuidedAutoCapturing(false);
-                      setGuidedCountdown(null);
-                      return;
-                    }
-                    void startGuidedAutoCapture();
-                  }}
-                  disabled={guidedShots.length >= GUIDED_POSES.length}
-                  className="inline-flex items-center rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-sm text-violet-300 disabled:opacity-50"
-                >
-                  {isGuidedAutoCapturing ? 'Stop Auto Capture' : 'Start Auto Capture'}
-                </button>
-                <div className="text-xs text-slate-400">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => captureGuidedShot()}
+                    disabled={guidedShots.length >= GUIDED_POSES.length || isGuidedAutoCapturing}
+                    className="inline-flex items-center rounded-xl border border-[#0ea5e9]/30 bg-[#0ea5e9]/10 px-3 py-2 text-xs font-sora font-semibold text-[#0ea5e9] cursor-pointer disabled:opacity-50"
+                  >
+                    <Camera className="mr-2 h-4 w-4" />
+                    Capture Shot
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isGuidedAutoCapturing) {
+                        guidedAutoStopRef.current = true;
+                        setIsGuidedAutoCapturing(false);
+                        setGuidedCountdown(null);
+                        return;
+                      }
+                      void startGuidedAutoCapture();
+                    }}
+                    disabled={guidedShots.length >= GUIDED_POSES.length}
+                    className="inline-flex items-center rounded-xl border border-[#6366f1]/30 bg-[#6366f1]/10 px-3 py-2 text-xs font-sora font-semibold text-[#6366f1] cursor-pointer disabled:opacity-50"
+                  >
+                    {isGuidedAutoCapturing ? 'Stop Auto' : 'Start 5-Pose Auto'}
+                  </button>
+                </div>
+                <div className="text-[11px] text-slate-500">
                   Captured {guidedShots.length}/{GUIDED_POSES.length}
                   {guidedShots.length > 0
                     ? ` • best sharpness: ${Math.max(...guidedShots.map((shot) => shot.sharpness)).toFixed(0)}`
@@ -424,34 +428,34 @@ function FaceEnrollmentModal({ student, onClose }: { student: Student; onClose: 
           </div>
         )}
 
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-6 flex justify-end gap-3 font-sora">
           <button
             onClick={() => {
               stopCamera();
               onClose();
             }}
-            className="px-4 py-2 rounded-lg bg-white/10 text-slate-300"
+            className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={submit}
             disabled={enrollFace.isPending}
-            className="px-4 py-2 rounded-lg bg-cyan-500 text-slate-900 font-semibold disabled:opacity-60"
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-semibold text-xs cursor-pointer shadow-md disabled:opacity-60"
           >
-            {enrollFace.isPending ? 'Uploading...' : 'Enroll'}
+            {enrollFace.isPending ? 'Uploading...' : 'Enroll Vector'}
           </button>
         </div>
 
         {enrollFace.isPending && (
           <div className="mt-4">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-white/10 border border-white/10">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
               <div
-                className="h-full bg-cyan-400 transition-all duration-200"
+                className="h-full bg-[#0ea5e9] transition-all duration-200"
                 style={{ width: `${enrollFace.uploadProgress}%` }}
               />
             </div>
-            <p className="mt-2 text-xs text-slate-400">Upload progress: {enrollFace.uploadProgress}%</p>
+            <p className="mt-2 text-[10px] text-slate-500">Upload progress: {enrollFace.uploadProgress}%</p>
           </div>
         )}
       </div>
@@ -527,138 +531,146 @@ export default function Students() {
   };
 
   const tabs: Array<{ id: TabId; label: string; icon: ReactNode }> = [
-    { id: 'list', label: 'Student List', icon: <Users className="w-4 h-4" /> },
-    { id: 'import', label: 'Import Students', icon: <UploadCloud className="w-4 h-4" /> },
-    { id: 'status', label: 'Enrollment Status', icon: <Camera className="w-4 h-4" /> },
+    { id: 'list', label: 'Student Directory', icon: <Users className="w-4 h-4" /> },
+    { id: 'import', label: 'Bulk Import', icon: <UploadCloud className="w-4 h-4" /> },
+    { id: 'status', label: 'Enrollment Health', icon: <Camera className="w-4 h-4" /> },
   ];
 
   return (
-    <div className="min-h-screen bg-white text-black p-6">
-      <div className="mb-8">
-        <h1 className="text-3xl font-semibold font-sora mb-6 text-black">Student Management</h1>
-        <div className="flex gap-2 border-b border-white/10">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-3 text-sm ${
-                activeTab === tab.id ? 'text-cyan-300 border-b-2 border-cyan-300' : 'text-slate-400'
-              }`}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
-        </div>
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <PageHeader
+        title="Student Directory & Biometric Enrollment"
+        subtitle="Manage student profiles, bulk CSV imports, and 512-D face vector registrations"
+      />
+
+      <div className="flex gap-1 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-1 rounded-xl w-fit">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-mono transition-all cursor-pointer ${
+              activeTab === tab.id
+                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold shadow-xs'
+                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            {tab.icon}
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {activeTab === 'list' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-              <p className="text-sm text-slate-400">Total Students</p>
-              <p className="text-2xl font-bold mt-1">{statCards.total}</p>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-              <p className="text-sm text-slate-400">Face Enrolled</p>
-              <p className="text-2xl font-bold text-emerald-400 mt-1">{statCards.faceEnrolled}</p>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-              <p className="text-sm text-slate-400">Pending Enrollment</p>
-              <p className="text-2xl font-bold text-amber-300 mt-1">{statCards.pendingEnrollment}</p>
-            </div>
+            <GlassCard className="p-4 text-center">
+              <p className="text-[11px] text-slate-500 uppercase tracking-wider">Total Enrolled Students</p>
+              <p className="text-2xl font-sora font-extrabold text-[#0ea5e9] mt-1">{statCards.total}</p>
+            </GlassCard>
+            <GlassCard className="p-4 text-center">
+              <p className="text-[11px] text-slate-500 uppercase tracking-wider">Vector Enrolled</p>
+              <p className="text-2xl font-sora font-extrabold text-emerald-600 dark:text-[#00E896] mt-1">{statCards.faceEnrolled}</p>
+            </GlassCard>
+            <GlassCard className="p-4 text-center">
+              <p className="text-[11px] text-slate-500 uppercase tracking-wider">Pending Enrollment</p>
+              <p className="text-2xl font-sora font-extrabold text-amber-500 mt-1">{statCards.pendingEnrollment}</p>
+            </GlassCard>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <input
-              value={search}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search student by ID/name"
-              className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-4 py-2"
-            />
-            <input
-              value={department}
-              onChange={(e) => {
-                setDepartment(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Department"
-              className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-4 py-2"
-            />
-            <input
-              value={year}
-              onChange={(e) => {
-                setYear(e.target.value.replace(/[^0-9]/g, ''));
-                setPage(1);
-              }}
-              placeholder="Year"
-              className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-4 py-2"
-            />
-            <input
-              value={section}
-              onChange={(e) => {
-                setSection(e.target.value.toUpperCase());
-                setPage(1);
-              }}
-              placeholder="Section"
-              className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-4 py-2"
-            />
-          </div>
+          <GlassCard className="p-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <input
+                value={search}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="Search student by ID/name"
+                className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2 text-slate-900 dark:text-white text-xs outline-none focus:border-[#0ea5e9]"
+              />
+              <input
+                value={department}
+                onChange={(e) => {
+                  setDepartment(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Filter Department (e.g. CSE)"
+                className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2 text-slate-900 dark:text-white text-xs outline-none focus:border-[#0ea5e9]"
+              />
+              <input
+                value={year}
+                onChange={(e) => {
+                  setYear(e.target.value.replace(/[^0-9]/g, ''));
+                  setPage(1);
+                }}
+                placeholder="Filter Year (e.g. 2)"
+                className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2 text-slate-900 dark:text-white text-xs outline-none focus:border-[#0ea5e9]"
+              />
+              <input
+                value={section}
+                onChange={(e) => {
+                  setSection(e.target.value.toUpperCase());
+                  setPage(1);
+                }}
+                placeholder="Filter Section (e.g. A)"
+                className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2 text-slate-900 dark:text-white text-xs outline-none focus:border-[#0ea5e9]"
+              />
+            </div>
+          </GlassCard>
 
-          {isLoading && <p className="text-slate-400">Loading students...</p>}
-          {isError && <p className="text-red-300">Failed to load students.</p>}
+          {isLoading && <p className="text-slate-500">Loading student directory...</p>}
+          {isError && <p className="text-rose-500">Failed to load student directory.</p>}
 
           {!isLoading && (
-            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/5">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-white/10 text-slate-400">
-                    <th className="p-3 text-left">Student</th>
-                    <th className="p-3 text-left">Department</th>
-                    <th className="p-3 text-left">Year/Section</th>
-                    <th className="p-3 text-left">Face</th>
-                    <th className="p-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {students.map((student) => (
-                    <tr key={student.id} className="border-b border-white/5">
-                      <td className="p-3">
-                        <div className="font-medium">{student.name}</div>
-                        <div className="text-xs text-slate-500">{student.roll_number ?? student.id}</div>
-                      </td>
-                      <td className="p-3">{student.department}</td>
-                      <td className="p-3">
-                        Y{student.year} / {student.section}
-                      </td>
-                      <td className="p-3">
-                        {student.face_enrolled ? (
-                          <span className="inline-flex items-center text-emerald-300 text-xs">
-                            <CheckCircle className="w-3 h-3 mr-1" /> Enrolled
-                          </span>
-                        ) : (
-                          <span className="text-amber-300 text-xs">Pending</span>
-                        )}
-                      </td>
-                      <td className="p-3 text-right">
-                        <button
-                          onClick={() => setSelectedStudent(student)}
-                          className="px-3 py-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
-                        >
-                          {student.face_enrolled ? 'Re-enroll' : 'Enroll Face'}
-                        </button>
-                      </td>
+            <GlassCard className="p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs font-mono text-left">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-500 uppercase">
+                      <th className="p-3">Student Name & Roll</th>
+                      <th className="p-3">Department</th>
+                      <th className="p-3">Year / Section</th>
+                      <th className="p-3">Vector Status</th>
+                      <th className="p-3 text-right">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                    {students.map((student) => (
+                      <tr key={student.id} className="hover:bg-slate-100/50 dark:hover:bg-white/5 transition-colors">
+                        <td className="p-3">
+                          <div className="font-bold font-sora text-slate-900 dark:text-white">{student.name}</div>
+                          <div className="text-[11px] text-slate-500">{student.roll_number ?? student.id}</div>
+                        </td>
+                        <td className="p-3 text-slate-600 dark:text-slate-300 font-bold">{student.department}</td>
+                        <td className="p-3 text-slate-500">
+                          Y{student.year} / Sec {student.section}
+                        </td>
+                        <td className="p-3">
+                          {student.face_enrolled ? (
+                            <span className="inline-flex items-center text-emerald-600 dark:text-[#00E896] text-[10px] font-bold">
+                              <CheckCircle className="w-3.5 h-3.5 mr-1" /> Vector Registered
+                            </span>
+                          ) : (
+                            <span className="text-amber-500 text-[10px] font-bold">Pending Vector</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right">
+                          <button
+                            onClick={() => setSelectedStudent(student)}
+                            className="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-xs font-sora font-semibold text-[#0ea5e9] hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                          >
+                            {student.face_enrolled ? 'Re-enroll Face' : 'Enroll Face Vector'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </GlassCard>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm text-slate-400">
+            <div className="text-xs text-slate-500">
               Page {studentsPage?.page ?? page} of {totalPages}
-              {studentsPage ? ` - ${studentsPage.total} total students` : ''}
+              {studentsPage ? ` • ${studentsPage.total} total students` : ''}
             </div>
             <div className="flex items-center gap-2">
               <select
@@ -667,24 +679,24 @@ export default function Students() {
                   setPerPage(Number(e.target.value));
                   setPage(1);
                 }}
-                className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm"
+                className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-white cursor-pointer"
               >
-                <option value={10}>10 / page</option>
-                <option value={25}>25 / page</option>
-                <option value={50}>50 / page</option>
-                <option value={100}>100 / page</option>
+                <option value={10} className="bg-white dark:bg-slate-900">10 / page</option>
+                <option value={25} className="bg-white dark:bg-slate-900">25 / page</option>
+                <option value={50} className="bg-white dark:bg-slate-900">50 / page</option>
+                <option value={100} className="bg-white dark:bg-slate-900">100 / page</option>
               </select>
               <button
                 onClick={() => setPage((prev) => Math.max(1, prev - 1))}
                 disabled={page <= 1 || isLoading}
-                className="px-3 py-2 rounded-lg border border-white/10 bg-white/5 disabled:opacity-50"
+                className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 disabled:opacity-50 cursor-pointer font-sora text-xs font-semibold"
               >
                 Previous
               </button>
               <button
                 onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
                 disabled={page >= totalPages || isLoading}
-                className="px-3 py-2 rounded-lg border border-white/10 bg-white/5 disabled:opacity-50"
+                className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 disabled:opacity-50 cursor-pointer font-sora text-xs font-semibold"
               >
                 Next
               </button>
@@ -694,41 +706,41 @@ export default function Students() {
       )}
 
       {activeTab === 'import' && (
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-6 max-w-2xl">
-          <div className="flex items-center gap-2 mb-4">
-            <FileSpreadsheet className="w-5 h-5 text-cyan-300" />
-            <h2 className="text-lg font-semibold">Bulk Import Students</h2>
+        <GlassCard className="p-6 max-w-2xl space-y-4">
+          <div className="flex items-center gap-2">
+            <FileSpreadsheet className="w-5 h-5 text-[#0ea5e9]" />
+            <h2 className="text-base font-bold font-sora text-slate-900 dark:text-white">Bulk Student CSV Import</h2>
           </div>
           <input
             type="file"
             accept=".csv,.xlsx"
             onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
-            className="w-full mb-4"
+            className="w-full text-xs font-mono text-slate-700 dark:text-slate-300"
           />
           <button
             onClick={handleImport}
             disabled={importStudents.isPending}
-            className="px-4 py-2 rounded-lg bg-violet-500 text-white font-semibold disabled:opacity-60"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold text-xs disabled:opacity-60 shadow-md cursor-pointer"
           >
-            {importStudents.isPending ? 'Importing...' : 'Import'}
+            {importStudents.isPending ? 'Importing Batch...' : 'Start Batch Import'}
           </button>
-        </div>
+        </GlassCard>
       )}
 
       {activeTab === 'status' && (
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-6 max-w-2xl">
-          <h2 className="text-lg font-semibold mb-4">Enrollment Status</h2>
-          <p className="text-sm text-slate-400 mb-3">Live counts from students API</p>
-          <div className="w-full h-3 bg-[#111827] rounded-full overflow-hidden border border-white/10">
+        <GlassCard className="p-6 max-w-2xl space-y-4">
+          <h2 className="text-base font-bold font-sora text-slate-900 dark:text-white">Vector Enrollment Progress</h2>
+          <p className="text-xs text-slate-500">Live vector enrollment metric breakdown from students database</p>
+          <div className="w-full h-3 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden border border-slate-200 dark:border-white/10">
             <div
-              className="h-full bg-gradient-to-r from-cyan-400 to-violet-500"
+              className="h-full bg-gradient-to-r from-[#0ea5e9] to-[#6366f1]"
               style={{ width: `${statCards.total ? Math.round((statCards.faceEnrolled / statCards.total) * 100) : 0}%` }}
             />
           </div>
-          <p className="text-sm text-slate-300 mt-2">
-            {statCards.faceEnrolled}/{statCards.total} enrolled ({statCards.total ? Math.round((statCards.faceEnrolled / statCards.total) * 100) : 0}%)
+          <p className="text-xs font-bold text-slate-900 dark:text-white">
+            {statCards.faceEnrolled}/{statCards.total} students enrolled ({statCards.total ? Math.round((statCards.faceEnrolled / statCards.total) * 100) : 0}%)
           </p>
-        </div>
+        </GlassCard>
       )}
 
       {selectedStudent && <FaceEnrollmentModal student={selectedStudent} onClose={() => setSelectedStudent(null)} />}
