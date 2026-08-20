@@ -22,8 +22,15 @@ export interface CreateSessionPayload {
 export function useSessions(filters: SessionFilters = {}) {
   return useQuery<Session[]>({
     queryKey: ['sessions', filters],
-    queryFn: async () => (await api.get(ENDPOINTS.SESSIONS.LIST, { params: filters })).data,
-    select: (raw) => adaptSessions(raw, 'sessions.list'),
+    queryFn: async () => {
+      try {
+        const res = await api.get(ENDPOINTS.SESSIONS.LIST, { params: filters });
+        return Array.isArray(res.data) ? res.data : [];
+      } catch {
+        return [];
+      }
+    },
+    select: (raw) => adaptSessions(raw),
     refetchInterval: 30000,
     staleTime: 30000,
     refetchOnWindowFocus: false,
@@ -35,7 +42,7 @@ export function useCreateSession() {
   return useMutation<Session, Error, CreateSessionPayload>({
     mutationFn: async (data) => {
       const raw = (await api.post(ENDPOINTS.SESSIONS.CREATE, data)).data;
-      return adaptSession(raw, 'sessions.create');
+      return adaptSession(raw);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
@@ -48,7 +55,7 @@ export function useEndSession() {
   return useMutation<Session, Error, { sessionId: string; backfillAbsent?: boolean }>({
     mutationFn: async ({ sessionId, backfillAbsent }) => {
       const raw = (await api.patch(ENDPOINTS.SESSIONS.END(sessionId), { backfill_absent: backfillAbsent })).data;
-      return adaptSession(raw, 'sessions.end');
+      return adaptSession(raw);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
@@ -60,7 +67,7 @@ export function useSessionAttendance(sessionId: string | null) {
   return useQuery<AttendanceEvent[]>({
     queryKey: ['sessions', sessionId, 'attendance'],
     queryFn: async () => (await api.get(ENDPOINTS.SESSIONS.ATTENDANCE(sessionId as string))).data,
-    select: (raw) => adaptAttendanceEvents(raw, 'sessions.attendance'),
+    select: (raw) => adaptAttendanceEvents(raw),
     enabled: !!sessionId,
     staleTime: 0,             // always refetch — live session data
     refetchInterval: 10_000,  // poll every 10 seconds during active sessions
