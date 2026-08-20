@@ -55,10 +55,10 @@ const SessionRow = ({
   const status = getStatusByPercentage(data.percentage)
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#0a0f1e]/60 px-3 py-2">
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#0a0f1e]/60 px-3 py-2 font-mono text-xs">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-xs font-semibold text-cyan w-5">{label}</span>
-        <span className="text-xs text-slate-300 truncate">
+        <span className="text-xs font-bold text-[#0ea5e9] w-5">{label}</span>
+        <span className="text-xs text-slate-700 dark:text-slate-300 truncate">
           {toSafeNumber(data.attended)}/{toSafeNumber(data.total)} classes ({toSafeNumber(data.percentage).toFixed(1)}%)
           {data.pendingApiField ? ' (pending API field)' : ''}
         </span>
@@ -80,20 +80,20 @@ export const LTPBreakdown = ({
 
   if (!subjects.length) {
     return (
-      <div className="glass rounded-2xl border border-white/10 p-4 text-sm text-slate-400">
+      <div className="glass rounded-2xl border border-slate-200 dark:border-white/10 p-4 text-xs font-mono text-slate-500 dark:text-slate-400">
         {emptyMessage}
       </div>
     )
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 font-mono text-xs">
       {subjects.map((subject) => (
-        <div key={subject.subject} className="glass rounded-2xl border border-white/10 p-4">
+        <div key={subject.subject} className="glass rounded-2xl border border-slate-200 dark:border-white/10 p-4">
           <div className="flex items-center justify-between gap-3 mb-3">
-            <h4 className="text-sm font-semibold text-primary truncate">{subject.subject}</h4>
+            <h4 className="text-xs font-bold font-sora text-slate-900 dark:text-white truncate">{subject.subject}</h4>
             {subject.pendingApiField ? (
-              <span className="text-[11px] px-2 py-1 rounded border border-amber-300/40 bg-amber-500/10 text-amber-200">
+              <span className="text-[10px] px-2 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-500 font-bold">
                 pending API field
               </span>
             ) : null}
@@ -142,16 +142,16 @@ const ChartTooltip = ({ active, payload, label }: {
     }
 
     return (
-      <div className="glass p-3 rounded-xl border border-[#00d4ff]/30 backdrop-blur-xl min-w-[160px]">
-        <p className="text-[#f1f5f9] font-medium mb-2">{label}</p>
+      <div className="glass p-3 rounded-xl border border-cyan-500/30 backdrop-blur-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xl min-w-[160px] font-mono text-xs">
+        <p className="text-slate-900 dark:text-white font-bold font-sora mb-2">{label}</p>
         <div className="space-y-1.5">
           {payload.map((entry, index) => (
             <div key={index} className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
-                <span className="text-[#94a3b8] text-sm">{sessionTypes[entry.dataKey]}</span>
+                <span className="text-slate-500 dark:text-slate-400 text-xs">{sessionTypes[entry.dataKey]}</span>
               </div>
-              <span className="font-medium text-sm" style={{ color: entry.color }}>
+              <span className="font-bold text-xs" style={{ color: entry.color }}>
                 {entry.value}%
               </span>
             </div>
