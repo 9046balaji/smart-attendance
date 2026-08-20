@@ -88,27 +88,27 @@ export default function HeatmapCalendar() {
   const absentDays = calendarData.filter((d) => d.status === 'absent').length;
 
   return (
-    <GlassCard className="p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-white/10">
+    <GlassCard className="p-6 text-slate-900 dark:text-white font-mono text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-200 dark:border-white/10">
         <div>
           <div className="flex items-center gap-2">
-            <CalendarIcon className="w-5 h-5 text-[#00D4FF]" />
-            <h3 className="text-lg font-sora font-semibold text-white">Attendance Activity Heatmap</h3>
+            <CalendarIcon className="w-5 h-5 text-[#0ea5e9]" />
+            <h3 className="text-base font-sora font-bold text-slate-900 dark:text-white">Attendance Activity Heatmap</h3>
           </div>
-          <p className="text-xs text-slate-400 mt-1">3-Month daily classroom attendance log (GitHub-style matrix)</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">3-Month daily classroom attendance log (GitHub-style matrix)</p>
         </div>
 
-        <div className="flex items-center gap-3 text-xs font-mono text-slate-300">
+        <div className="flex items-center gap-3 text-xs font-mono text-slate-700 dark:text-slate-300">
           <div className="flex items-center gap-1.5">
             <span className="w-3 h-3 rounded bg-[#00E896]/80 border border-[#00E896]" />
             <span>Present ({presentDays})</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-[#00D4FF]/50 border border-[#00D4FF]" />
+            <span className="w-3 h-3 rounded bg-[#0ea5e9]/50 border border-[#0ea5e9]" />
             <span>OD ({odDays})</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-[#FF6B6B]/50 border border-[#FF6B6B]" />
+            <span className="w-3 h-3 rounded bg-rose-500/50 border border-rose-500" />
             <span>Absent ({absentDays})</span>
           </div>
         </div>
@@ -129,9 +129,9 @@ export default function HeatmapCalendar() {
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between text-xs text-slate-400 border-t border-white/5 pt-3">
+      <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-white/5 pt-3">
         <span className="font-mono">Showing 90 Days • Last updated Today</span>
-        <span className="text-[#00E896] font-semibold flex items-center gap-1">
+        <span className="text-emerald-600 dark:text-[#00E896] font-bold flex items-center gap-1">
           <CheckCircle2 className="w-3.5 h-3.5" /> 92.4% Semester Consistency Rate
         </span>
       </div>
