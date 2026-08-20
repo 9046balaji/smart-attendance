@@ -8,5 +8,7 @@ export const useAudit = (searchTerm: string) => {
     queryKey: ['audit', searchTerm],
     queryFn: async () =>
       (await api.get<AuditLog[]>(ENDPOINTS.AUDIT, { params: { search: searchTerm } })).data,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
   });
 };
