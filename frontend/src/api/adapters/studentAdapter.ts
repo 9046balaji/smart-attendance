@@ -20,6 +20,9 @@ export interface StudentODRequest {
   event_name: string;
   status: 'pending' | 'approved' | 'rejected';
   requested_at: string;
+  event_date?: string;
+  reason?: string;
+  duration?: string;
 }
 
 export interface StudentEligibility {
