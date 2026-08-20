@@ -19,7 +19,7 @@ export default function PageHeader({ title, subtitle, breadcrumb, actions, badge
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: 'easeOut' }}
-      className="flex flex-col gap-4 mb-8 pb-4 border-b border-white/8"
+      className="flex flex-col gap-4"
     >
       {breadcrumb && (
         <motion.nav
