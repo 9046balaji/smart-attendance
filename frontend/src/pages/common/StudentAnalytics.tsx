@@ -54,13 +54,13 @@ const ChartTooltip = ({ active, payload, label }: ChartTooltipProps) => {
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-      {label ? <p className="mb-2 text-xs font-semibold text-black">{label}</p> : null}
+    <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 p-3 shadow-xl text-xs font-mono text-slate-900 dark:text-white">
+      {label ? <p className="mb-2 font-bold font-sora">{label}</p> : null}
       {payload.map((entry, index) => (
-        <div key={`${entry.name}-${index}`} className="flex items-center gap-2 text-xs text-slate-700">
+        <div key={`${entry.name}-${index}`} className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
-          <span>{entry.name}:</span>
-          <span className="font-semibold text-black">{entry.value}</span>
+          <span className="text-slate-500 dark:text-slate-400">{entry.name}:</span>
+          <span className="font-bold">{entry.value}</span>
         </div>
       ))}
     </div>
@@ -68,8 +68,8 @@ const ChartTooltip = ({ active, payload, label }: ChartTooltipProps) => {
 };
 
 const getRiskLevel = (student: StudentAcademicRecord): StudentRiskLevel => {
-  const attendance = student.overallAttendance ?? 100;
-  const marks = student.averageMarks ?? 100;
+  const attendance = toSafeNumber(student.overallAttendance);
+  const marks = toSafeNumber(student.averageMarks);
 
   if (attendance < 65 || marks < 50) {
     return 'critical';
@@ -90,11 +90,11 @@ const riskBadgeVariant = (risk: StudentRiskLevel): 'eligible' | 'conditional' | 
   return 'eligible';
 };
 
-const formatPercent = (value: number | null): string => {
-  if (value === null || Number.isNaN(value)) {
+const formatPercent = (value: number | null | undefined): string => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
     return '-';
   }
-  return `${value.toFixed(1)}%`;
+  return `${Number(value).toFixed(1)}%`;
 };
 
 export default function StudentAnalytics() {
@@ -164,11 +164,11 @@ export default function StudentAnalytics() {
     }
 
     const attendanceValues = filteredStudents
-      .map((student) => student.overallAttendance)
-      .filter((value): value is number => value !== null);
+      .map((student) => toSafeNumber(student.overallAttendance))
+      .filter((value): value is number => value > 0);
     const marksValues = filteredStudents
-      .map((student) => student.averageMarks)
-      .filter((value): value is number => value !== null);
+      .map((student) => toSafeNumber(student.averageMarks))
+      .filter((value): value is number => value > 0);
 
     return {
       total: filteredStudents.length,
@@ -211,233 +211,225 @@ export default function StudentAnalytics() {
   const yearOptions = datasetQuery.data?.meta.years ?? [];
 
   return (
-    <div className="min-h-screen bg-slate-50/50 text-black">
-      <div className="container mx-auto space-y-6 px-4 py-6 md:px-6">
-        <PageHeader
-          title="Student Performance Analytics"
-          subtitle="Comprehensive view of student academic standing and attendance trends"
-        />
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <PageHeader
+        title="Student Performance Analytics & Risk Engine"
+        subtitle="Individual student academic standing, attendance metrics, and risk tiering"
+      />
 
-        <FilterBar
-          onReset={() => {
-            setDepartment('');
-            setYear('');
-            setSection('');
-            setQuery('');
-            setSelectedRoll('');
-          }}
-        >
-          <div className="flex flex-wrap items-center gap-4 w-full md:w-auto">
-            <select
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:ring-2 focus:ring-cyan-500/20 outline-none transition-all"
-              value={department}
-              onChange={(event) => setDepartment(event.target.value)}
-            >
-              <option value="">All Departments</option>
-              {departmentOptions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
+      <FilterBar
+        onReset={() => {
+          setDepartment('');
+          setYear('');
+          setSection('');
+          setQuery('');
+          setSelectedRoll('');
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          <select
+            className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer"
+            value={department}
+            onChange={(event) => setDepartment(event.target.value)}
+          >
+            <option value="" className="bg-white dark:bg-slate-900">All Departments</option>
+            {departmentOptions.map((item) => (
+              <option key={item} value={item} className="bg-white dark:bg-slate-900">
+                {item}
+              </option>
+            ))}
+          </select>
 
-            <select
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:ring-2 focus:ring-cyan-500/20 outline-none transition-all"
-              value={year}
-              onChange={(event) => setYear(event.target.value)}
-            >
-              <option value="">All Years</option>
-              {yearOptions.map((item) => (
-                <option key={item} value={String(item)}>
-                  Year {item}
-                </option>
-              ))}
-            </select>
+          <select
+            className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer"
+            value={year}
+            onChange={(event) => setYear(event.target.value)}
+          >
+            <option value="" className="bg-white dark:bg-slate-900">All Academic Years</option>
+            {yearOptions.map((item) => (
+              <option key={item} value={String(item)} className="bg-white dark:bg-slate-900">
+                Year {item}
+              </option>
+            ))}
+          </select>
 
-            <select
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:ring-2 focus:ring-cyan-500/20 outline-none transition-all"
-              value={section}
-              onChange={(event) => setSection(event.target.value)}
-            >
-              <option value="">All Sections</option>
-              {sectionOptions.map((item) => (
-                <option key={item} value={item}>
-                  Section {item}
-                </option>
-              ))}
-            </select>
+          <select
+            className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer"
+            value={section}
+            onChange={(event) => setSection(event.target.value)}
+          >
+            <option value="" className="bg-white dark:bg-slate-900">All Sections</option>
+            {sectionOptions.map((item) => (
+              <option key={item} value={item} className="bg-white dark:bg-slate-900">
+                Section {item}
+              </option>
+            ))}
+          </select>
 
-            <div className="relative flex-1 min-w-[300px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <input
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm shadow-sm focus:ring-2 focus:ring-cyan-500/20 outline-none transition-all"
-                placeholder="Search by roll no, name, section..."
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
+          <div className="relative flex-1 min-w-[260px]">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 py-2 pl-9 pr-3 text-slate-900 dark:text-white outline-none focus:border-[#0ea5e9]"
+              placeholder="Search by roll no, name, section..."
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
           </div>
-        </FilterBar>
+        </div>
+      </FilterBar>
 
-        {datasetQuery.isLoading ? (
-          <GlassCard>
-            <div className="flex flex-col items-center justify-center py-20 gap-4">
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                className="h-8 w-8 border-4 border-cyan-500/30 border-t-cyan-500 rounded-full"
-              />
-              <p className="text-sm text-slate-600 font-medium">Crunching academic data...</p>
-            </div>
-          </GlassCard>
-        ) : null}
+      {datasetQuery.isLoading ? (
+        <GlassCard className="p-12 text-center text-slate-500">
+          <div className="flex flex-col items-center justify-center gap-3">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+              className="h-8 w-8 border-4 border-[#0ea5e9]/30 border-t-[#0ea5e9] rounded-full"
+            />
+            <p className="font-semibold font-sora text-slate-700 dark:text-slate-300">Crunching student analytics data...</p>
+          </div>
+        </GlassCard>
+      ) : null}
 
-        {datasetQuery.error ? (
-          <GlassCard>
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <AlertTriangle className="h-10 w-10 text-red-500 mb-4" />
-              <h3 className="text-lg font-semibold text-slate-900">Dataset Error</h3>
-              <p className="text-sm text-slate-600 max-w-md mt-2">
-                We encountered an issue building the analytics dataset from the uploaded workbooks. Please verify the file formats.
-              </p>
-            </div>
-          </GlassCard>
-        ) : null}
+      {datasetQuery.error ? (
+        <GlassCard className="p-12 text-center text-rose-500">
+          <AlertTriangle className="h-10 w-10 mx-auto mb-3 opacity-70" />
+          <h3 className="text-base font-bold font-sora">Dataset Processing Error</h3>
+          <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
+            Failed to build analytics dataset from backend. Please retry or check server logs.
+          </p>
+        </GlassCard>
+      ) : null}
 
-        {!datasetQuery.isLoading && !datasetQuery.error ? (
-          <>
-            <motion.section 
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4"
-            >
-              <MetricCard title="Total Students" value={summary.total} icon={<Users className="h-5 w-5" />} glow="cyan" />
-              <MetricCard title="Avg Attendance" value={summary.avgAttendance} unit="%" icon={<GraduationCap className="h-5 w-5" />} glow="green" />
-              <MetricCard title="Avg Marks" value={summary.avgMarks} unit="%" icon={<BookOpen className="h-5 w-5" />} glow="violet" />
-              <MetricCard title="Students At Risk" value={summary.atRiskCount} icon={<AlertTriangle className="h-5 w-5" />} glow="red" />
-            </motion.section>
+      {!datasetQuery.isLoading && !datasetQuery.error ? (
+        <>
+          <motion.section 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4"
+          >
+            <MetricCard title="Total Enrolled Students" value={summary.total} icon={<Users className="h-5 w-5" />} glow="cyan" />
+            <MetricCard title="Avg Attendance Rate" value={summary.avgAttendance} unit="%" icon={<GraduationCap className="h-5 w-5" />} glow="green" />
+            <MetricCard title="Avg Academic Score" value={summary.avgMarks} unit="%" icon={<BookOpen className="h-5 w-5" />} glow="violet" />
+            <MetricCard title="Students At Risk" value={summary.atRiskCount} icon={<AlertTriangle className="h-5 w-5" />} glow="red" />
+          </motion.section>
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-              <GlassCard>
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="font-sora text-sm font-semibold text-slate-900 uppercase tracking-wider">Section Distribution</h3>
-                  <LayoutGrid className="h-4 w-4 text-slate-400" />
-                </div>
-                <div className="h-[280px] flex items-center justify-center">
-                  {!sectionDistribution.length ? (
-                    <div className="text-center">
-                      <div className="w-32 h-32 rounded-full border-4 border-dashed border-slate-100 flex items-center justify-center mx-auto mb-3">
-                        <span className="text-xs text-slate-400 font-medium text-center px-4">No students matching filters</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie data={sectionDistribution} dataKey="value" nameKey="name" outerRadius={100} innerRadius={60} paddingAngle={5}>
-                          {sectionDistribution.map((item, index) => (
-                            <Cell key={item.name} fill={COLORS[index % COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Legend verticalAlign="bottom" align="center" iconType="circle" />
-                        <RechartsTooltip content={<ChartTooltip />} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-              </GlassCard>
-
-              <GlassCard>
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="font-sora text-sm font-semibold text-slate-900 uppercase tracking-wider">Risk Profile Breakdown</h3>
-                  <AlertTriangle className="h-4 w-4 text-slate-400" />
-                </div>
-                <div className="h-[280px]">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <GlassCard className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-sora text-base font-bold text-slate-900 dark:text-white uppercase tracking-wider">Section Distribution</h3>
+                <LayoutGrid className="h-4 w-4 text-[#0ea5e9]" />
+              </div>
+              <div className="h-[280px] flex items-center justify-center">
+                {!sectionDistribution.length ? (
+                  <div className="text-center text-slate-500">
+                    <p className="text-xs">No student data matching filters</p>
+                  </div>
+                ) : (
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={riskDistribution} margin={{ top: 12, right: 12, left: 0, bottom: 24 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                      <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
-                      <RechartsTooltip content={<ChartTooltip />} />
-                      <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={40}>
-                        {riskDistribution.map((item, index) => (
+                    <PieChart>
+                      <Pie data={sectionDistribution} dataKey="value" nameKey="name" outerRadius={95} innerRadius={55} paddingAngle={4}>
+                        {sectionDistribution.map((item, index) => (
                           <Cell key={item.name} fill={COLORS[index % COLORS.length]} />
                         ))}
-                      </Bar>
-                    </BarChart>
+                      </Pie>
+                      <Legend verticalAlign="bottom" align="center" iconType="circle" wrapperStyle={{ fontSize: '11px' }} formatter={(v) => <span className="text-slate-600 dark:text-slate-300 font-semibold">{v}</span>} />
+                      <RechartsTooltip content={<ChartTooltip />} />
+                    </PieChart>
                   </ResponsiveContainer>
-                </div>
-              </GlassCard>
-            </div>
-
-            <GlassCard>
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="font-sora text-sm font-semibold text-slate-900 uppercase tracking-wider">Filtered Student Roster</h3>
-                <span className="text-xs text-slate-500 font-medium">{filteredStudents.length} results found</span>
-              </div>
-              <div className="overflow-hidden rounded-xl border border-slate-200">
-                <div className="max-h-[640px] overflow-auto">
-                  <table className="w-full text-sm">
-                    <thead className="sticky top-0 bg-slate-50 z-10 box-decoration-clone border-b border-slate-200">
-                      <tr>
-                        <th className="px-4 py-3 text-left font-semibold text-slate-600 uppercase text-[10px]">Roll No</th>
-                        <th className="px-4 py-3 text-left font-semibold text-slate-600 uppercase text-[10px]">Student Name</th>
-                        <th className="px-4 py-3 text-center font-semibold text-slate-600 uppercase text-[10px]">Dept</th>
-                        <th className="px-4 py-3 text-center font-semibold text-slate-600 uppercase text-[10px]">Year</th>
-                        <th className="px-4 py-3 text-center font-semibold text-slate-600 uppercase text-[10px]">Sec</th>
-                        <th className="px-4 py-3 text-right font-semibold text-slate-600 uppercase text-[10px]">Attendance</th>
-                        <th className="px-4 py-3 text-right font-semibold text-slate-600 uppercase text-[10px]">Avg Marks</th>
-                        <th className="px-4 py-3 text-center font-semibold text-slate-600 uppercase text-[10px]">Risk Level</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
-                      <AnimatePresence mode="popLayout">
-                        {filteredStudents.map((student) => {
-                          const risk = getRiskLevel(student);
-                          const isSelected = selectedRoll === student.rollNumber;
-
-                          return (
-                            <motion.tr
-                              layout
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              key={student.rollNumber}
-                              className={`group cursor-pointer transition-colors hover:bg-cyan-50/50 ${
-                                isSelected ? 'bg-cyan-50' : ''
-                              }`}
-                              onClick={() => {
-                                setSelectedRoll(student.rollNumber);
-                                setIsModalOpen(true);
-                              }}
-                            >
-                              <td className="px-4 py-3 font-mono text-xs font-medium text-slate-900 group-hover:text-cyan-600">{student.rollNumber}</td>
-                              <td className="px-4 py-4 font-semibold text-slate-900 tracking-tight">{student.studentName}</td>
-                              <td className="px-4 py-4 text-center text-slate-500">{student.department}</td>
-                              <td className="px-4 py-4 text-center font-medium text-slate-700">{student.year ?? '-'}</td>
-                              <td className="px-4 py-4 text-center text-slate-500">{student.section}</td>
-                              <td className="px-4 py-4 text-right font-mono font-bold text-cyan-700">{formatPercent(student.overallAttendance)}</td>
-                              <td className="px-4 py-4 text-right font-mono font-bold text-green-700">{formatPercent(student.averageMarks)}</td>
-                              <td className="px-4 py-4 text-center">
-                                <Badge variant={riskBadgeVariant(risk)} label={risk.toUpperCase()} />
-                              </td>
-                            </motion.tr>
-                          );
-                        })}
-                      </AnimatePresence>
-                    </tbody>
-                  </table>
-                  {filteredStudents.length === 0 && (
-                    <div className="py-20 text-center">
-                      <Search className="h-10 w-10 text-slate-300 mx-auto mb-4" />
-                      <p className="text-slate-500 font-medium">No students found matching your criteria.</p>
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
             </GlassCard>
-          </>
-        ) : null}
-      </div>
+
+            <GlassCard className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-sora text-base font-bold text-slate-900 dark:text-white uppercase tracking-wider">Risk Profile Breakdown</h3>
+                <AlertTriangle className="h-4 w-4 text-amber-500" />
+              </div>
+              <div className="h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={riskDistribution} margin={{ top: 12, right: 12, left: 0, bottom: 24 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148, 163, 184, 0.2)" />
+                    <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <RechartsTooltip content={<ChartTooltip />} />
+                    <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={40}>
+                      {riskDistribution.map((item, index) => (
+                        <Cell key={item.name} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </GlassCard>
+          </div>
+
+          <GlassCard className="p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+              <h3 className="font-sora text-base font-bold text-slate-900 dark:text-white uppercase tracking-wider">Filtered Student Roster</h3>
+              <span className="text-xs text-slate-500">{filteredStudents.length} students listed</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs font-mono text-left">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-500 uppercase">
+                    <th className="px-4 py-3">Roll No</th>
+                    <th className="px-4 py-3">Student Name</th>
+                    <th className="px-4 py-3 text-center">Dept</th>
+                    <th className="px-4 py-3 text-center">Year</th>
+                    <th className="px-4 py-3 text-center">Sec</th>
+                    <th className="px-4 py-3 text-right">Attendance</th>
+                    <th className="px-4 py-3 text-right">Avg Marks</th>
+                    <th className="px-4 py-3 text-center">Risk Level</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                  <AnimatePresence mode="popLayout">
+                    {filteredStudents.map((student) => {
+                      const risk = getRiskLevel(student);
+                      const isSelected = selectedRoll === student.rollNumber;
+
+                      return (
+                        <motion.tr
+                          layout
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          key={student.rollNumber}
+                          className={`group cursor-pointer transition-colors hover:bg-slate-100/50 dark:hover:bg-white/5 ${
+                            isSelected ? 'bg-indigo-500/10' : ''
+                          }`}
+                          onClick={() => {
+                            setSelectedRoll(student.rollNumber);
+                            setIsModalOpen(true);
+                          }}
+                        >
+                          <td className="px-4 py-3 font-bold text-[#0ea5e9] group-hover:underline">{student.rollNumber}</td>
+                          <td className="px-4 py-3 font-bold font-sora text-slate-900 dark:text-white">{student.studentName}</td>
+                          <td className="px-4 py-3 text-center text-slate-500">{student.department}</td>
+                          <td className="px-4 py-3 text-center text-slate-600 dark:text-slate-300 font-bold">{student.year ?? '-'}</td>
+                          <td className="px-4 py-3 text-center text-slate-500">{student.section}</td>
+                          <td className="px-4 py-3 text-right font-bold text-[#0ea5e9]">{formatPercent(student.overallAttendance)}</td>
+                          <td className="px-4 py-3 text-right font-bold text-emerald-600 dark:text-[#00E896]">{formatPercent(student.averageMarks)}</td>
+                          <td className="px-4 py-3 text-center">
+                            <Badge variant={riskBadgeVariant(risk)} label={risk.toUpperCase()} />
+                          </td>
+                        </motion.tr>
+                      );
+                    })}
+                  </AnimatePresence>
+                </tbody>
+              </table>
+              {filteredStudents.length === 0 && (
+                <div className="py-16 text-center text-slate-500">
+                  <Search className="h-10 w-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-xs">No students found matching current criteria.</p>
+                </div>
+              )}
+            </div>
+          </GlassCard>
+        </>
+      ) : null}
 
       <StudentDetailModal
         isOpen={isModalOpen}
@@ -447,4 +439,3 @@ export default function StudentAnalytics() {
     </div>
   );
 }
-
