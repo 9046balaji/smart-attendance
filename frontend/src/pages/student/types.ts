@@ -8,7 +8,18 @@ export type SubjectBarRow = {
   session_type: 'L' | 'T' | 'P';
 };
 
-export type PortalSection = 'overview' | 'attendance' | 'performance' | 'academics' | 'od-requests' | 'certificates';
+export type PortalSection =
+  | 'overview'
+  | 'attendance'
+  | 'performance'
+  | 'academics'
+  | 'od-requests'
+  | 'certificates'
+  | 'hall-ticket'
+  | 'fees'
+  | 'mentor'
+  | 'circulars'
+  | 'ai-assistant';
 
 export type DailyAttendanceRow = {
   date: string;
@@ -33,12 +44,17 @@ export type UploadedCertificate = {
 };
 
 export const SECTION_LABELS: Record<PortalSection, string> = {
-  overview: 'Overview',
-  attendance: 'Attendance Details',
+  overview: 'Dashboard Overview',
+  attendance: 'Attendance & Daily Logs',
   performance: 'Academic Performance',
-  academics: 'Academics & CGPA',
-  'od-requests': 'OD Requests',
-  certificates: 'Certificates',
+  academics: 'Marks & Grade Sheets',
+  'od-requests': 'On-Duty (OD) Requests',
+  certificates: 'MOOCs & Certificates',
+  'hall-ticket': 'Exam Hall Ticket',
+  fees: 'Fees & Payments',
+  mentor: 'Faculty Mentor',
+  circulars: 'Notices & Circulars',
+  'ai-assistant': 'Smart AI Assistant',
 };
 
 export const GRADE_POINTS: Record<string, number> = {
