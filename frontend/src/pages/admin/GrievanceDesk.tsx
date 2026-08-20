@@ -23,7 +23,7 @@ interface GrievanceTicket {
   resolved_at?: string;
   assigned_staff_name?: string;
   resolution_remarks?: string;
-  sla_days_deadline: number; // e.g. 7 days
+  sla_days_deadline: number;
 }
 
 export default function GrievanceDesk() {
@@ -40,7 +40,6 @@ export default function GrievanceDesk() {
         const res = await api.get(ENDPOINTS.GRIEVANCES.LIST);
         return res.data;
       } catch {
-        // Fallback for visual mock
         return [
           { id: 'GRV-9821', student_id: '221FA04001', student_name: 'D. Ananya', category: 'attendance_correction', title: 'Camera missed recognition on July 10', description: 'I attended DBMS class at period 3 but was marked absent. The logs say face recognition failed due to lighting issues.', status: 'open', created_at: '2026-07-11T10:00:00Z', sla_days_deadline: 7 },
           { id: 'GRV-9784', student_id: '221FA04015', student_name: 'G. Vignesh', category: 'medical_rejection', title: 'Medical condonation certificate pending re-review', description: 'Submitted medical certificate for sick leave but got rejected by HOD. Requesting VC committee intervention.', status: 'resolved', created_at: '2026-07-08T09:00:00Z', resolved_at: '2026-07-10T15:00:00Z', assigned_staff_name: 'Dr. A. Srinivas', resolution_remarks: 'Reviewed and forwarded to the VC Condonation Committee for final decision.', sla_days_deadline: 7 }
@@ -77,9 +76,9 @@ export default function GrievanceDesk() {
     const daysLeft = differenceInDays(deadline, new Date());
     
     if (daysLeft < 0) {
-      return { text: `Overdue by ${Math.abs(daysLeft)} days`, color: 'text-rose-400 bg-rose-500/10 border-rose-500/25' };
+      return { text: `Overdue by ${Math.abs(daysLeft)} days`, color: 'text-rose-500 bg-rose-500/10 border-rose-500/30' };
     }
-    return { text: `${daysLeft} days remaining`, color: 'text-amber-400 bg-amber-500/10 border-amber-500/25' };
+    return { text: `${daysLeft} days remaining`, color: 'text-amber-500 bg-amber-500/10 border-amber-500/30' };
   };
 
   const getCategoryLabel = (cat: string) => {
@@ -87,26 +86,26 @@ export default function GrievanceDesk() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
         title="Student Grievance & SLA Support Desk"
-        subtitle="Manage student attendance complaints, log biometric failures, and monitor SLA compliance (P3-22)"
+        subtitle="Manage student attendance complaints, log biometric failures, and monitor SLA compliance"
       />
 
       {/* Tabs bar */}
-      <div className="flex gap-1 bg-white/5 border border-white/10 p-1 rounded-xl w-fit">
+      <div className="flex gap-1 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-1 rounded-xl w-fit">
         <button
           onClick={() => { setActiveTab('open'); setSelectedTicket(null); }}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-            activeTab === 'open' ? 'bg-white/10 text-slate-100 border border-white/10' : 'text-slate-400 hover:text-slate-200'
+          className={`px-4 py-2 rounded-lg text-xs font-mono transition-all cursor-pointer ${
+            activeTab === 'open' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold shadow-xs' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           Open Tickets ({openTickets.length})
         </button>
         <button
           onClick={() => { setActiveTab('resolved'); setSelectedTicket(null); }}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-            activeTab === 'resolved' ? 'bg-white/10 text-slate-100 border border-white/10' : 'text-slate-400 hover:text-slate-200'
+          className={`px-4 py-2 rounded-lg text-xs font-mono transition-all cursor-pointer ${
+            activeTab === 'resolved' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold shadow-xs' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           Resolved Archive ({resolvedTickets.length})
@@ -114,61 +113,61 @@ export default function GrievanceDesk() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Ticket log list */}
         <GlassCard className="xl:col-span-2 p-0 overflow-hidden">
-          <div className="px-5 py-4 border-b border-white/10 flex justify-between items-center">
-            <h3 className="font-semibold text-slate-200">Grievance Register</h3>
+          <div className="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex justify-between items-center bg-slate-100 dark:bg-white/5">
+            <h3 className="font-sora font-bold text-sm text-slate-900 dark:text-white">Grievance Register</h3>
             <button
               onClick={() => queryClient.invalidateQueries({ queryKey: ['grievances-tickets'] })}
               disabled={isFetching}
-              className="p-1.5 hover:bg-white/5 text-slate-400 rounded-lg transition-colors border border-white/10"
+              className="p-1.5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 rounded-xl transition-colors border border-slate-300 dark:border-white/10 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
             </button>
           </div>
 
           {isLoading ? (
-            <div className="py-16 flex justify-center text-slate-400">
-              <Loader2 className="w-6 h-6 animate-spin mr-2" /> Loading grievances...
+            <div className="py-16 flex justify-center text-slate-500 font-mono text-xs">
+              <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Loading grievances...
             </div>
           ) : visibleTickets.length === 0 ? (
-            <div className="py-16 text-center text-slate-500">
+            <div className="py-16 text-center text-slate-500 font-mono text-xs">
               <MessageSquare className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">No grievances in this view.</p>
+              <p>No grievances recorded in current filter view.</p>
             </div>
           ) : (
-            <div className="divide-y divide-white/5">
+            <div className="divide-y divide-slate-100 dark:divide-white/5">
               {visibleTickets.map((ticket) => {
                 const sla = getSlaTimer(ticket);
+                const isSelected = selectedTicket?.id === ticket.id;
                 return (
                   <div
                     key={ticket.id}
                     onClick={() => setSelectedTicket(ticket)}
-                    className={`p-5 hover:bg-white/2 cursor-pointer transition-all flex items-start justify-between gap-4 ${
-                      selectedTicket?.id === ticket.id ? 'bg-white/4 border-l-2 border-cyan-500' : ''
+                    className={`p-5 cursor-pointer transition-all flex items-start justify-between gap-4 ${
+                      isSelected ? 'bg-indigo-500/10 border-l-4 border-[#0ea5e9]' : 'hover:bg-slate-100/50 dark:hover:bg-white/5'
                     }`}
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded font-mono font-bold">
+                        <span className="text-[10px] bg-[#0ea5e9]/15 text-[#0ea5e9] border border-[#0ea5e9]/30 px-2 py-0.5 rounded-full font-mono font-bold">
                           {ticket.id}
                         </span>
-                        <h4 className="font-semibold text-slate-200 text-sm">{ticket.title}</h4>
+                        <h4 className="font-sora font-bold text-slate-900 dark:text-white text-sm">{ticket.title}</h4>
                       </div>
                       
-                      <p className="text-xs text-slate-500">
-                        Submitted by: <strong className="text-slate-400">{ticket.student_name}</strong> ({ticket.student_id}) · {formatDistanceToNow(parseISO(ticket.created_at), { addSuffix: true })}
+                      <p className="text-[11px] text-slate-500">
+                        Submitted by: <strong className="text-slate-900 dark:text-white">{ticket.student_name}</strong> ({ticket.student_id}) • {formatDistanceToNow(parseISO(ticket.created_at), { addSuffix: true })}
                       </p>
                       
-                      <p className="text-xs text-slate-400 line-clamp-1 mt-1">{ticket.description}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1 mt-1">{ticket.description}</p>
                     </div>
 
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
-                      <span className="text-[9px] font-bold uppercase tracking-wider bg-slate-500/10 text-slate-400 border border-slate-500/20 px-2 py-0.5 rounded">
+                      <span className="text-[9px] font-bold uppercase tracking-wider bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-white/10 px-2 py-0.5 rounded-full">
                         {getCategoryLabel(ticket.category)}
                       </span>
                       {ticket.status !== 'resolved' && ticket.status !== 'closed' && (
-                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${sla.color}`}>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${sla.color}`}>
                           {sla.text}
                         </span>
                       )}
@@ -184,62 +183,62 @@ export default function GrievanceDesk() {
         <div>
           {selectedTicket ? (
             <GlassCard className="p-5 space-y-4">
-              <div className="border-b border-white/10 pb-3">
-                <span className="text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded font-mono font-bold">
+              <div className="border-b border-slate-200 dark:border-white/10 pb-3">
+                <span className="text-[10px] bg-[#0ea5e9]/15 text-[#0ea5e9] border border-[#0ea5e9]/30 px-2 py-0.5 rounded-full font-mono font-bold">
                   {selectedTicket.id}
                 </span>
-                <h4 className="font-bold text-slate-100 mt-2 text-sm">{selectedTicket.title}</h4>
+                <h4 className="font-sora font-bold text-slate-900 dark:text-white mt-2 text-sm">{selectedTicket.title}</h4>
                 <p className="text-[11px] text-slate-500 mt-1">Submitted on {new Date(selectedTicket.created_at).toLocaleString()}</p>
               </div>
 
-              <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-                <div className="flex gap-2">
-                  <User className="w-4 h-4 text-slate-500 shrink-0" />
+              <div className="space-y-3 text-xs leading-relaxed font-mono">
+                <div className="flex gap-2 items-center">
+                  <User className="w-4 h-4 text-[#0ea5e9] shrink-0" />
                   <div>
-                    <p className="font-bold text-slate-200">{selectedTicket.student_name}</p>
-                    <p className="text-slate-500">Roll: {selectedTicket.student_id}</p>
+                    <p className="font-bold text-slate-900 dark:text-white">{selectedTicket.student_name}</p>
+                    <p className="text-[11px] text-slate-500">Roll No: {selectedTicket.student_id}</p>
                   </div>
                 </div>
 
-                <div className="bg-white/2 p-3 rounded-lg border border-white/5">
-                  <span className="text-[9px] font-semibold uppercase text-slate-400 block mb-1">Grievance Description</span>
-                  <p className="text-slate-300">{selectedTicket.description}</p>
+                <div className="bg-slate-100 dark:bg-white/5 p-3 rounded-xl border border-slate-200 dark:border-white/10">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Grievance Description</span>
+                  <p className="text-slate-700 dark:text-slate-300">{selectedTicket.description}</p>
                 </div>
 
                 {selectedTicket.resolution_remarks && (
-                  <div className="bg-emerald-500/5 p-3 rounded-lg border border-emerald-500/25">
-                    <span className="text-[9px] font-semibold uppercase text-emerald-400 block mb-1">Resolution Details</span>
-                    <p className="text-slate-300">{selectedTicket.resolution_remarks}</p>
+                  <div className="bg-emerald-500/10 p-3 rounded-xl border border-emerald-500/30">
+                    <span className="text-[10px] font-bold uppercase text-emerald-600 dark:text-[#00E896] block mb-1">Resolution Audit Details</span>
+                    <p className="text-slate-700 dark:text-slate-300">{selectedTicket.resolution_remarks}</p>
                     <p className="text-[10px] text-slate-500 mt-2">Resolved by: {selectedTicket.assigned_staff_name}</p>
                   </div>
                 )}
               </div>
 
               {(selectedTicket.status === 'open' || selectedTicket.status === 'assigned') && (
-                <div className="space-y-3 border-t border-white/10 pt-4">
-                  <span className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Write Resolution Remarks</span>
+                <div className="space-y-3 border-t border-slate-200 dark:border-white/10 pt-4 font-mono">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Write Resolution Remarks</span>
                   <textarea
                     rows={3}
                     value={resolutionRemarks}
                     onChange={(e) => setResolutionRemarks(e.target.value)}
-                    placeholder="Enter evaluation remarks to communicate back to the student..."
-                    className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:ring-1 focus:ring-cyan-500 focus:outline-none resize-none"
+                    placeholder="Enter official evaluation remarks to respond to student..."
+                    className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl p-3 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#0ea5e9] resize-none"
                   />
                   <button
                     onClick={() => resolveMutation.mutate(selectedTicket.id)}
                     disabled={resolveMutation.isPending || !resolutionRemarks.trim()}
-                    className="w-full py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold text-xs disabled:opacity-50 cursor-pointer shadow-md flex items-center justify-center gap-2"
                   >
                     {resolveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                    Resolve grievance
+                    {resolveMutation.isPending ? 'Resolving…' : 'Resolve Grievance'}
                   </button>
                 </div>
               )}
             </GlassCard>
           ) : (
-            <GlassCard className="p-6 text-center text-slate-500">
+            <GlassCard className="p-6 text-center text-slate-500 font-mono text-xs">
               <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">Select a ticket to review description and resolve.</p>
+              <p>Select a ticket to review grievance details and enter resolution.</p>
             </GlassCard>
           )}
         </div>
