@@ -65,8 +65,8 @@ The SmartClass architecture is split into five primary components:
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/your-org/smartclass.git
-   cd smartclass
+   git clone https://github.com/9046balaji/smart-attendance
+   cd smart-attendance
    ```
 
 2. **Set up environment variables:**
