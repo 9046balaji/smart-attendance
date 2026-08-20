@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
-import { Button } from '@/components/ui/Button';
+import GlassCard from '@/components/ui/GlassCard';
 import { Plus, Search, Shield, UserCog, UserCheck, MoreVertical, RefreshCw } from 'lucide-react';
 import { useUsers } from '@/hooks/useUsers';
 
@@ -17,85 +17,109 @@ export const Users = () => {
   }) || [];
 
   return (
-    <div className="space-y-6">
-    <PageHeader
-      title="User Management"
-      subtitle="Superadmin & Admin access: Manage portal access and roles (faculty, admin, viewer)"
-      actions={<Button><Plus className="mr-2 h-4 w-4"/> Add User</Button>}
-    />
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <PageHeader
+        title="User & Access Management"
+        subtitle="Superadmin & Admin portal access: Manage user accounts and role permissions"
+        actions={[
+          <button
+            key="add-user"
+            className="px-4 py-2 text-xs font-sora font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white hover:scale-[1.02] shadow-md cursor-pointer transition-all flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" /> Add System User
+          </button>
+        ]}
+      />
       
-      <div className="flex gap-4">
-        <div className="relative flex-1 max-w-sm">
-           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-           <input type="text" placeholder="Search users by name or email..." value={search} onChange={e => setSearch(e.target.value)} className="w-full bg-slate border border-white/10 rounded-xl pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-cyan text-white" />
+      <GlassCard className="p-4">
+        <div className="flex gap-4 flex-wrap">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search users by name or email..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl pl-9 pr-4 py-2 text-slate-900 dark:text-white text-xs outline-none focus:border-[#0ea5e9]"
+            />
+          </div>
+          <select
+            value={roleFilter}
+            onChange={e => setRoleFilter(e.target.value)}
+            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-4 py-2 text-slate-900 dark:text-white text-xs outline-none cursor-pointer"
+          >
+            <option value="" className="bg-white dark:bg-slate-900">All System Roles</option>
+            <option value="admin" className="bg-white dark:bg-slate-900">Administrator</option>
+            <option value="faculty" className="bg-white dark:bg-slate-900">Faculty</option>
+            <option value="viewer" className="bg-white dark:bg-slate-900">Read-only Viewer</option>
+          </select>
         </div>
-        <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} className="bg-slate border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-cyan">
-           <option value="">All Roles</option>
-           <option value="admin">Admin</option>
-           <option value="faculty">Faculty</option>
-           <option value="viewer">Viewer</option>
-        </select>
-      </div>
+      </GlassCard>
 
-      <div className="glass overflow-hidden relative">
+      <GlassCard className="p-0 overflow-hidden relative">
         {isLoading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-navy/50 backdrop-blur-sm z-10 min-h-[300px]">
-            <RefreshCw className="animate-spin text-cyan w-8 h-8 mb-4"/>
-            <span className="text-muted">Loading users...</span>
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/40 backdrop-blur-xs z-10 min-h-[300px] text-xs font-mono text-slate-300">
+            <RefreshCw className="animate-spin text-[#0ea5e9] w-8 h-8 mb-3"/>
+            <span>Loading user accounts...</span>
           </div>
         )}
         
         <div className="overflow-x-auto min-h-[300px]">
-          <table className="w-full text-left border-collapse min-w-[600px]">
+          <table className="w-full text-xs font-mono text-left">
             <thead>
-              <tr className="border-b border-white/10 bg-white/5 text-xs text-muted uppercase tracking-wider">
-                <th className="p-4 font-medium">User Details</th>
-                <th className="p-4 font-medium">Role</th>
-                <th className="p-4 font-medium">Branch</th>
-                <th className="p-4 font-medium">Status</th>
-                <th className="p-4 font-medium text-right">Actions</th>
+              <tr className="border-b border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-500 uppercase">
+                <th className="p-4 font-semibold">User Details</th>
+                <th className="p-4 font-semibold">Role</th>
+                <th className="p-4 font-semibold">Department</th>
+                <th className="p-4 font-semibold">Status</th>
+                <th className="p-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {!isLoading && filteredUsers.map((u) => (
-                <tr key={u.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
+                <tr key={u.id} className="hover:bg-slate-100/50 dark:hover:bg-white/5 transition-colors">
                   <td className="p-4">
-                    <div className="font-semibold text-primary">{u.displayName}</div>
-                    <div className="text-sm text-muted">{u.email}</div>
+                    <div className="font-bold font-sora text-slate-900 dark:text-white">{u.displayName}</div>
+                    <div className="text-[11px] text-slate-500">{u.email}</div>
                   </td>
                   <td className="p-4">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold
-                       ${u.role === 'admin' ? 'bg-danger/10 text-danger border border-danger/20' : 
-                         u.role === 'faculty' ? 'bg-cyan/10 text-cyan border border-cyan/20' : 
-                         'bg-muted/10 text-muted border border-muted/20'}
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase
+                       ${u.role === 'admin' ? 'bg-rose-500/20 text-rose-500 border border-rose-500/30' : 
+                         u.role === 'faculty' ? 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30' : 
+                         'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-white/10'}
                     `}>
                       {u.role === 'admin' ? <Shield size={12}/> : <UserCog size={12}/>}
                       {u.role.charAt(0).toUpperCase() + u.role.slice(1)}
                     </span>
                   </td>
-                  <td className="p-4 text-sm text-muted">{u.department || 'All'}</td>
+                  <td className="p-4 text-slate-600 dark:text-slate-300 font-bold">{u.department || 'All Departments'}</td>
                   <td className="p-4">
-                    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold
-                       ${u.is_active ? 'text-success' : 'text-muted'}
+                    <span className={`inline-flex items-center gap-1.5 text-xs font-bold
+                       ${u.is_active ? 'text-emerald-600 dark:text-[#00E896]' : 'text-slate-500'}
                     `}>
                       {u.is_active ? <UserCheck size={14}/> : <UserCog size={14}/>}
                       {u.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
                   <td className="p-4 text-right">
-                    <button className="text-muted hover:text-white transition-colors p-2"><MoreVertical size={16} /></button>
+                    <button className="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors p-2 cursor-pointer">
+                      <MoreVertical size={16} />
+                    </button>
                   </td>
                 </tr>
               ))}
               {!isLoading && filteredUsers.length === 0 && (
-                 <tr>
-                   <td colSpan={5} className="p-8 text-center text-muted">No users found</td>
-                 </tr>
+                <tr>
+                  <td colSpan={5} className="p-12 text-center text-slate-500">
+                    No users found matching current filters.
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      </GlassCard>
     </div>
   )
 }
+export default Users;
