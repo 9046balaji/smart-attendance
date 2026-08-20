@@ -12,7 +12,7 @@ import toast from 'react-hot-toast';
 
 interface CurriculumVersion {
   id: string;
-  regulation_name: string; // e.g. R18, R22
+  regulation_name: string;
   batch_start_year: number;
   batch_end_year: number;
   total_credits_required: number;
@@ -42,7 +42,6 @@ export default function CurriculumRegistry() {
         const res = await api.get(ENDPOINTS.CURRICULUM.VERSIONS);
         return res.data;
       } catch {
-        // Fallback for visual mock
         return [
           { id: '1', regulation_name: 'R18 Regulation', batch_start_year: 2018, batch_end_year: 2022, total_credits_required: 160, applicable_departments: ['CS', 'EC', 'ME', 'EE'], min_attendance_threshold: 75, status: 'archived', regulation_pdf_url: '#' },
           { id: '2', regulation_name: 'R22 Regulation', batch_start_year: 2022, batch_end_year: 2026, total_credits_required: 160, applicable_departments: ['CS', 'AI', 'CY', 'DS', 'CB', 'EC', 'BM'], min_attendance_threshold: 75, status: 'active', regulation_pdf_url: '#' }
@@ -80,75 +79,75 @@ export default function CurriculumRegistry() {
   const rows = versions ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
         title="Curriculum & Regulations Registry"
         subtitle="Define course credit compliance rules, regulations schemas, and active batch structures"
-        actions={
+        actions={[
           <button
+            key="register"
             onClick={() => setShowAddForm(true)}
-            className="px-4 py-2 text-sm rounded-lg bg-cyan-600 text-white hover:bg-cyan-500 flex items-center gap-2"
+            className="px-4 py-2 text-xs font-sora font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white hover:scale-[1.02] shadow-md cursor-pointer transition-all flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
-            Register Regulation
+            Register Regulation Schema
           </button>
-        }
+        ]}
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Regulation list */}
         <div className="xl:col-span-2 space-y-6">
           <GlassCard className="p-0 overflow-hidden">
-            <div className="px-5 py-4 border-b border-white/10 flex justify-between items-center">
-              <h3 className="font-semibold text-slate-200">Regulation Schemas</h3>
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex justify-between items-center bg-slate-100 dark:bg-white/5">
+              <h3 className="font-sora font-bold text-sm text-slate-900 dark:text-white">Active Regulation Schemas</h3>
               <button
                 onClick={() => queryClient.invalidateQueries({ queryKey: ['curriculum-versions'] })}
                 disabled={isFetching}
-                className="p-1.5 hover:bg-white/5 text-slate-400 rounded-lg transition-colors border border-white/10"
+                className="p-1.5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 rounded-xl transition-colors border border-slate-300 dark:border-white/10 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
               </button>
             </div>
 
             {isLoading ? (
-              <div className="py-16 flex justify-center text-slate-400">
-                <Loader2 className="w-6 h-6 animate-spin mr-2" /> Auditing regulations...
+              <div className="py-16 flex justify-center text-slate-500 font-mono text-xs">
+                <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Auditing regulations...
               </div>
             ) : (
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-slate-100 dark:divide-white/5">
                 {rows.map((row) => (
-                  <div key={row.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-white/2 transition-all">
+                  <div key={row.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-100/50 dark:hover:bg-white/5 transition-all">
                     <div className="space-y-2">
                       <div className="flex items-center gap-3">
-                        <BookOpen className="w-5 h-5 text-cyan-400" />
-                        <h4 className="font-semibold text-slate-100">{row.regulation_name}</h4>
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded tracking-wider ${
-                          row.status === 'active' ? 'bg-emerald-500/10 text-emerald-400' :
-                          row.status === 'draft' ? 'bg-amber-500/10 text-amber-400' :
-                          'bg-slate-500/10 text-slate-400'
+                        <BookOpen className="w-5 h-5 text-[#0ea5e9]" />
+                        <h4 className="font-sora font-bold text-base text-slate-900 dark:text-white">{row.regulation_name}</h4>
+                        <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
+                          row.status === 'active' ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]' :
+                          row.status === 'draft' ? 'bg-amber-500/20 text-amber-500' :
+                          'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300'
                         }`}>
                           {row.status}
                         </span>
                       </div>
                       
-                      <div className="flex flex-wrap gap-4 text-xs text-slate-400">
+                      <div className="flex flex-wrap gap-4 text-xs font-mono text-slate-500">
                         <span className="flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                          <Calendar className="w-3.5 h-3.5 text-[#6366f1]" />
                           Batch: {row.batch_start_year} – {row.batch_end_year}
                         </span>
                         <span className="flex items-center gap-1">
-                          <Award className="w-3.5 h-3.5 text-slate-500" />
-                          {row.total_credits_required} Credit Schema
+                          <Award className="w-3.5 h-3.5 text-amber-500" />
+                          {row.total_credits_required} Credits Schema
                         </span>
                         <span className="flex items-center gap-1">
-                          <Settings className="w-3.5 h-3.5 text-slate-500" />
+                          <Settings className="w-3.5 h-3.5 text-emerald-500" />
                           Attendance threshold: {row.min_attendance_threshold}%
                         </span>
                       </div>
 
                       <div className="flex flex-wrap gap-1 mt-2">
                         {row.applicable_departments.map(dept => (
-                          <span key={dept} className="text-[10px] bg-white/5 border border-white/10 px-1.5 py-0.5 rounded text-slate-400 font-semibold font-mono">
+                          <span key={dept} className="text-[10px] bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 px-2 py-0.5 rounded-full font-bold">
                             {dept}
                           </span>
                         ))}
@@ -160,9 +159,9 @@ export default function CurriculumRegistry() {
                         href={row.regulation_pdf_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-3 py-1.5 rounded-lg border border-white/10 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-1.5 self-start md:self-center"
+                        className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-xs font-sora font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 flex items-center gap-1.5 self-start md:self-center transition-colors"
                       >
-                        <FileText className="w-3.5 h-3.5" />
+                        <FileText className="w-3.5 h-3.5 text-[#0ea5e9]" />
                         Regulation PDF
                       </a>
                     )}
@@ -173,88 +172,87 @@ export default function CurriculumRegistry() {
           </GlassCard>
         </div>
 
-        {/* Add Form */}
         {showAddForm && (
           <GlassCard className="p-5 space-y-4 h-fit">
-            <h3 className="font-semibold text-primary">Register New Schema</h3>
+            <h3 className="font-sora font-bold text-sm text-slate-900 dark:text-white">Register New Regulation Schema</h3>
             
-            <div className="space-y-3">
+            <div className="space-y-3 font-mono text-xs">
               <div>
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Regulation Name</label>
+                <label className="text-[11px] font-bold text-slate-500 uppercase">Regulation Name</label>
                 <input
                   type="text"
                   value={newReg.regulation_name}
                   onChange={(e) => setNewReg({ ...newReg, regulation_name: e.target.value })}
                   placeholder="e.g. R25 Regulation"
-                  className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:ring-1 focus:ring-cyan-500 focus:outline-none"
+                  className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide font-mono">Start Year</label>
+                  <label className="text-[11px] font-bold text-slate-500 uppercase">Start Year</label>
                   <input
                     type="number"
                     value={newReg.batch_start_year}
                     onChange={(e) => setNewReg({ ...newReg, batch_start_year: Number(e.target.value) })}
-                    className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:outline-none"
+                    className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide font-mono">End Year</label>
+                  <label className="text-[11px] font-bold text-slate-500 uppercase">End Year</label>
                   <input
                     type="number"
                     value={newReg.batch_end_year}
                     onChange={(e) => setNewReg({ ...newReg, batch_end_year: Number(e.target.value) })}
-                    className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:outline-none"
+                    className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Credits Required</label>
+                  <label className="text-[11px] font-bold text-slate-500 uppercase">Credits Required</label>
                   <input
                     type="number"
                     value={newReg.total_credits_required}
                     onChange={(e) => setNewReg({ ...newReg, total_credits_required: Number(e.target.value) })}
-                    className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:outline-none"
+                    className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Min Attendance %</label>
+                  <label className="text-[11px] font-bold text-slate-500 uppercase">Min Attendance %</label>
                   <input
                     type="number"
                     value={newReg.min_attendance_threshold}
                     onChange={(e) => setNewReg({ ...newReg, min_attendance_threshold: Number(e.target.value) })}
-                    className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:outline-none"
+                    className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Applicable Departments</label>
+                <label className="text-[11px] font-bold text-slate-500 uppercase">Applicable Departments</label>
                 <input
                   type="text"
                   value={newReg.applicable_departments}
                   onChange={(e) => setNewReg({ ...newReg, applicable_departments: e.target.value })}
                   placeholder="e.g. CS,AI,EC,EE"
-                  className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:ring-1 focus:ring-cyan-500 focus:outline-none"
+                  className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
                 />
                 <span className="text-[10px] text-slate-500 mt-1 block">Comma-separated uppercase codes</span>
               </div>
 
-              <div className="flex gap-3 pt-3">
+              <div className="flex gap-3 pt-2">
                 <button
                   onClick={() => setShowAddForm(false)}
-                  className="flex-1 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-slate-300 hover:bg-white/10 transition-colors"
+                  className="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-xs font-sora text-slate-700 dark:text-slate-300 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={() => createMutation.mutate()}
                   disabled={createMutation.isPending || !newReg.regulation_name.trim()}
-                  className="flex-1 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-sm font-semibold text-white disabled:opacity-50 transition-colors"
+                  className="flex-1 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50"
                 >
                   {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Register'}
                 </button>
