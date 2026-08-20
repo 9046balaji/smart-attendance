@@ -8,7 +8,7 @@ import type {
 const ROLE_VALUES = ['superadmin', 'admin', 'faculty', 'viewer', 'student'] as const;
 
 const UserSchema = z.object({
-  id: z.string().or(z.object({ id: z.string() }).transform(v => v.id)).or(z.object({ student_id: z.string() }).transform(v => v.student_id)).or(z.object({ user_id: z.string() }).transform(v => v.user_id)),
+  id: z.string().or(z.object({ id: z.string() }).transform(v => v.id)).or(z.object({ student_id: z.string() }).transform(v => v.student_id)).or(z.object({ user_id: z.string() }).transform(v => v.user_id)).catch(() => String(Math.random())),
   username: z.string().optional(),
   email: z.string().optional().nullable().transform(v => v || undefined),
   displayName: z.string().optional(),
@@ -20,7 +20,7 @@ const UserSchema = z.object({
   permissions: z.array(z.string()).optional(),
 }).transform((data) => {
   const displayName = data.displayName ?? data.full_name ?? data.name ?? data.username ?? 'User';
-  const roleValue = data.role ? String(data.role) : '';
+  const roleValue = data.role ? String(data.role).toLowerCase() : '';
   const role: Role = ROLE_VALUES.includes(roleValue as Role) ? (roleValue as Role) : 'viewer';
 
   return {
@@ -31,7 +31,7 @@ const UserSchema = z.object({
     role,
     is_active: data.is_active,
     department: data.department,
-    permissions: data.permissions,
+    permissions: data.permissions ?? [],
   } as User;
 });
 
@@ -40,7 +40,7 @@ export function adaptUser(raw: unknown): User {
 }
 
 export function adaptUsers(raw: unknown): User[] {
-  return z.array(UserSchema).parse(raw);
+  return z.array(UserSchema).catch([]).parse(raw);
 }
 
 export function adaptAuthUser(raw: unknown): AuthUser {
@@ -63,8 +63,7 @@ export function adaptStudentAuthUser(raw: unknown): AuthUser {
     is_active: z.boolean().optional().default(true),
     department: z.string().optional().nullable().transform(v => v || undefined),
   }).transform((data) => {
-    const id = data.student_id ?? data.id;
-    if (!id) throw new Error("student_id or id is required");
+    const id = data.student_id ?? data.id ?? 'STU-UNKNOWN';
     const name = data.name ?? data.full_name ?? data.displayName ?? 'Student';
     return {
       id,
