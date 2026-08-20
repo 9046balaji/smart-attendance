@@ -412,7 +412,7 @@ export default function SectionAttendanceScannerPage() {
   // No section parameter provided
   if (!sectionParam) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
         <PageHeader
           title="Section Attendance Scanner"
           subtitle="Face recognition attendance for specific sections"
@@ -421,19 +421,19 @@ export default function SectionAttendanceScannerPage() {
               key="back"
               type="button"
               onClick={goBack}
-              className="flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50"
+              className="flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 px-4 py-2 text-xs font-sora font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4 text-[#0ea5e9]" />
               Back
             </button>,
           ]}
         />
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <div className="rounded-xl border border-rose-300 bg-rose-50 px-6 py-8 text-center">
-            <h2 className="text-lg font-bold text-rose-800 mb-2">No Section Selected</h2>
-            <p className="text-sm text-rose-700">
+        <div className="mx-auto max-w-7xl">
+          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-6 py-8 text-center text-rose-500 font-mono text-xs">
+            <h2 className="text-base font-bold font-sora mb-2">No Section Selected</h2>
+            <p className="leading-relaxed">
               Navigate to this page from the Attendance page by selecting a section first, or provide a{' '}
-              <code className="font-mono bg-rose-100 px-1 rounded">?section=</code> query parameter.
+              <code className="font-mono bg-rose-500/20 px-1.5 py-0.5 rounded text-rose-400">?section=</code> query parameter.
             </p>
           </div>
         </div>
@@ -444,7 +444,7 @@ export default function SectionAttendanceScannerPage() {
   const showFallback = fallbackForced || (!sessionLoading && !hasActiveSession && !sessionError);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
         title="Section Attendance Scanner"
         subtitle="Face recognition attendance for specific sections"
