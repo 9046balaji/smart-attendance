@@ -1,6 +1,7 @@
-import type { Config } from 'tailwindcss'
+import type { Config } from 'tailwindcss';
 
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -8,35 +9,52 @@ export default {
   theme: {
     extend: {
       colors: {
-        navy: '#ffffff',
-        slate: '#f8fafc',
-        cyan: '#00d4ff',
-        violet: '#7c3aed',
+        bgSpace: '#0A0E1A',
+        violetPrimary: '#6C63FF',
+        cyanGlow: '#00D4FF',
+        coralAlert: '#FF6B6B',
+        mintSuccess: '#00E896',
+        navy: '#0A0E1A',
+        slate: '#0f172a',
+        cyan: '#00D4FF',
+        violet: '#6C63FF',
         'vignan-blue': '#003087',
-        success: '#10b981',
+        success: '#00E896',
         warning: '#f59e0b',
-        danger: '#ef4444',
-        muted: '#475569',
-        primary: '#000000',
+        danger: '#FF6B6B',
+        muted: '#64748b',
+        primary: '#6C63FF',
       },
       fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
         sora: ['Sora', 'sans-serif'],
         dmsans: ['DM Sans', 'sans-serif'],
       },
+      borderRadius: {
+        'card': '16px',
+        'modal': '24px',
+      },
       animation: {
         'glow-pulse': 'glow-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-        'fade-in': 'fadeIn 0.5s ease-out',
+        'pulse-red': 'pulseRed 2s infinite',
+        'fade-in': 'fadeIn 0.4s ease-out',
         float: 'float 3s ease-in-out infinite',
         shimmer: 'shimmer 1.5s ease-in-out infinite',
+        'ring-pulse': 'ringPulse 2s cubic-bezier(0, 0, 0.2, 1) infinite',
       },
       keyframes: {
         'glow-pulse': {
           '0%, 100%': { opacity: '0.6' },
           '50%': { opacity: '1' },
         },
+        pulseRed: {
+          '0%, 100%': { borderColor: 'rgba(255, 107, 107, 0.8)', boxShadow: '0 0 20px rgba(255, 107, 107, 0.4)' },
+          '50%': { borderColor: 'rgba(255, 107, 107, 0.2)', boxShadow: '0 0 5px rgba(255, 107, 107, 0.1)' },
+        },
         fadeIn: {
-          '0%': { opacity: '0' },
-          '100%': { opacity: '1' },
+          '0%': { opacity: '0', transform: 'translateY(8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
         },
         float: {
           '0%, 100%': { transform: 'translateY(0)' },
@@ -46,48 +64,48 @@ export default {
           '0%': { transform: 'translateX(-100%)' },
           '100%': { transform: 'translateX(100%)' },
         },
+        ringPulse: {
+          '0%': { transform: 'scale(0.95)', boxShadow: '0 0 0 0 rgba(108, 99, 255, 0.7)' },
+          '70%': { transform: 'scale(1)', boxShadow: '0 0 0 15px rgba(108, 99, 255, 0)' },
+          '100%': { transform: 'scale(0.95)', boxShadow: '0 0 0 0 rgba(108, 99, 255, 0)' },
+        },
       },
     },
   },
   plugins: [
     function({ addUtilities }: { addUtilities: (utilities: Record<string, Record<string, string>>, variants?: string[]) => void }) {
       const newUtilities = {
-        '.glass': {
-          background: 'rgba(255,255,255,0.95)',
+        '.glass-card': {
+          background: 'rgba(255, 255, 255, 0.05)',
           'backdrop-filter': 'blur(20px)',
-          border: '1px solid rgba(0,0,0,0.1)',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
           'border-radius': '16px',
-          'box-shadow': '0 4px 6px rgba(0,0,0,0.05)',
+          'box-shadow': '0 20px 40px rgba(0, 0, 0, 0.3)',
         },
-        '.glass-hover': {
-          transition: 'all 0.2s',
+        '.glass-card-hover': {
+          transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
         },
-        '.glass-hover:hover': {
-          background: 'rgba(248,250,252,1)',
-          'box-shadow': '0 6px 12px rgba(0,0,0,0.08)',
+        '.glass-card-hover:hover': {
+          background: 'rgba(255, 255, 255, 0.08)',
+          'border-color': 'rgba(108, 99, 255, 0.4)',
+          'box-shadow': '0 0 25px rgba(108, 99, 255, 0.25)',
+          transform: 'translateY(-2px)',
         },
-        '.glow-cyan': {
-          'box-shadow': '0 0 20px rgba(0,212,255,0.3)',
+        '.glow-violet-btn': {
+          background: 'linear-gradient(135deg, #6C63FF 0%, #00D4FF 100%)',
+          transition: 'all 0.3s ease',
         },
-        '.glow-violet': {
-          'box-shadow': '0 0 20px rgba(124,58,237,0.3)',
+        '.glow-violet-btn:hover': {
+          'box-shadow': '0 0 25px rgba(108, 99, 255, 0.6)',
+          transform: 'translateY(-1px)',
         },
-        '.glow-green': {
-          'box-shadow': '0 0 20px rgba(16,185,129,0.3)',
-        },
-        '.glow-red': {
-          'box-shadow': '0 0 20px rgba(239,68,68,0.3)',
-        },
-        '.text-gradient': {
-          background: 'linear-gradient(135deg, #00d4ff, #7c3aed)',
+        '.text-gradient-hero': {
+          background: 'linear-gradient(135deg, #6C63FF 0%, #00D4FF 100%)',
           '-webkit-background-clip': 'text',
           '-webkit-text-fill-color': 'transparent',
         },
-        '.bg-mesh': {
-          background: 'radial-gradient(ellipse at 20% 50%, rgba(0,212,255,0.05) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, rgba(124,58,237,0.05) 0%, transparent 50%), #ffffff',
-        },
-      }
-      addUtilities(newUtilities, ['responsive'])
+      };
+      addUtilities(newUtilities, ['responsive']);
     },
   ],
-} as Config
+} as Config;
