@@ -83,31 +83,28 @@ export const RadialGauge = ({ value: rawValue, label, size = 200 }: RadialGaugeP
       </ResponsiveContainer>
 
       {/* Center Content */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none font-mono">
         <span
-          className="font-bold text-[#f1f5f9]"
+          className="font-extrabold font-sora text-slate-900 dark:text-white"
           style={{
             fontSize: `${fontSize}px`,
-            fontFamily: 'Sora, sans-serif',
             lineHeight: 1,
           }}
         >
           {value}%
         </span>
         <span
-          className="text-[#94a3b8] mt-1"
+          className="text-slate-500 dark:text-slate-400 mt-1 font-bold"
           style={{
             fontSize: `${labelFontSize}px`,
-            fontFamily: 'DM Sans, sans-serif',
           }}
         >
           {label}
         </span>
         <span
-          className={`mt-1 font-medium ${statusColorClass}`}
+          className={`mt-1 font-bold ${statusColorClass}`}
           style={{
             fontSize: `${labelFontSize * 0.9}px`,
-            fontFamily: 'DM Sans, sans-serif',
           }}
         >
           {statusText}
@@ -116,20 +113,20 @@ export const RadialGauge = ({ value: rawValue, label, size = 200 }: RadialGaugeP
 
       {/* R22 Legend */}
       <div
-        className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-3"
+        className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-3 font-mono"
         style={{ whiteSpace: 'nowrap' }}
       >
         <div className="flex items-center gap-1">
           <div className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
-          <span className="text-[10px] text-[#94a3b8]">≥75%</span>
+          <span className="text-[10px] text-slate-500 dark:text-slate-400">≥75%</span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
-          <span className="text-[10px] text-[#94a3b8]">65-74%</span>
+          <span className="text-[10px] text-slate-500 dark:text-slate-400">65-74%</span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-1.5 h-1.5 rounded-full bg-[#ef4444]" />
-          <span className="text-[10px] text-[#94a3b8]">&lt;65%</span>
+          <span className="text-[10px] text-slate-500 dark:text-slate-400">&lt;65%</span>
         </div>
       </div>
     </div>
