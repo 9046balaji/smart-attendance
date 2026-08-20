@@ -1,35 +1,53 @@
-import { ButtonHTMLAttributes, forwardRef } from 'react'
-import clsx from 'clsx'
+import { ButtonHTMLAttributes, forwardRef } from 'react';
+import clsx from 'clsx';
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'gradient' | 'outline';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = 'primary', size = 'md', isLoading, children, ...props }, ref) => {
-    const base = "inline-flex items-center justify-center rounded-lg font-medium transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#0a0f1e]"
-    
+  ({ className, variant = 'primary', size = 'md', isLoading, children, disabled, ...props }, ref) => {
+    const base =
+      'inline-flex items-center justify-center font-semibold transition-all duration-300 rounded-xl cursor-pointer active:scale-95 disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus:ring-2 focus:ring-[#6C63FF]/50';
+
     const variants = {
-      primary: "bg-gradient-to-r from-accent-cyan to-blue-600 text-white hover:shadow-[0_0_15px_rgba(0,212,255,0.4)] border border-accent-cyan/50",
-      secondary: "glass text-white hover:bg-white/10",
-      danger: "bg-red-500/20 text-red-400 border border-red-500/50 hover:bg-red-500/30 hover:shadow-[0_0_15px_rgba(248,113,113,0.3)]",
-      ghost: "text-gray-400 hover:text-white hover:bg-white/5",
-    }
-    
+      primary:
+        'bg-gradient-to-r from-[#6C63FF] to-[#00D4FF] text-white shadow-lg shadow-[#6C63FF]/20 hover:shadow-[0_0_20px_rgba(108,99,255,0.5)] border border-white/10 btn-shimmer',
+      gradient:
+        'bg-gradient-to-r from-[#6C63FF] via-[#8B5CF6] to-[#00D4FF] text-white shadow-xl hover:shadow-[0_0_25px_rgba(0,212,255,0.5)] border border-white/20 btn-shimmer',
+      secondary:
+        'bg-white/5 backdrop-blur-md text-slate-200 border border-white/10 hover:bg-white/10 hover:border-white/20 hover:text-white',
+      danger:
+        'bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 hover:border-rose-500/60 hover:shadow-[0_0_20px_rgba(255,107,107,0.4)]',
+      outline:
+        'bg-transparent text-[#00D4FF] border border-[#00D4FF]/40 hover:bg-[#00D4FF]/10 hover:border-[#00D4FF]',
+      ghost:
+        'text-slate-400 hover:text-slate-100 hover:bg-white/5',
+    };
+
     const sizes = {
-      sm: "h-8 px-3 text-xs",
-      md: "h-10 px-4 text-sm",
-      lg: "h-12 px-6 text-base",
-    }
+      sm: 'h-8 px-3 text-xs gap-1.5',
+      md: 'h-10 px-4 text-sm gap-2',
+      lg: 'h-12 px-6 text-base gap-2.5',
+    };
 
     return (
-      <button ref={ref} className={clsx(base, variants[variant], sizes[size], className)} disabled={isLoading || props.disabled} {...props}>
-        {isLoading ? <span className="mr-2 inline-block w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : null}
+      <button
+        ref={ref}
+        className={clsx(base, variants[variant], sizes[size], className)}
+        disabled={isLoading || disabled}
+        {...props}
+      >
+        {isLoading ? (
+          <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin shrink-0" />
+        ) : null}
         {children}
       </button>
-    )
+    );
   }
-)
-Button.displayName = 'Button'
+);
+
+Button.displayName = 'Button';
+export default Button;
