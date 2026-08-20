@@ -21,7 +21,7 @@ export function CircularsSection({ circulars, isLoading, cardToneClass, inputCla
       id: 1,
       title: 'End-Semester Examination Schedule & Regulations 2026',
       description:
-        'The mid-semester and end-semester theory & practical examinations for VI Semester students are scheduled to begin from September 10, 2026. Hall tickets will be issued to all students satisfying 75% minimum attendance requirement.',
+        'The mid-semester and end-semester theory & practical examinations for IV Semester students are scheduled to begin from September 02, 2026. Hall tickets will be issued to all students satisfying 75% minimum attendance requirement.',
       publish_date: '2026-08-15',
       category: 'Exam',
     },
@@ -65,11 +65,11 @@ export function CircularsSection({ circulars, isLoading, cardToneClass, inputCla
   }, [list, search, categoryFilter]);
 
   if (isLoading) {
-    return <div className="h-64 rounded-2xl bg-white/5 animate-pulse" />;
+    return <div className="h-64 rounded-2xl bg-slate-200 dark:bg-white/5 animate-pulse" />;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       {/* Search & Filter Header */}
       <GlassCard className={`p-4 ${cardToneClass}`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -90,10 +90,10 @@ export function CircularsSection({ circulars, isLoading, cardToneClass, inputCla
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-full font-sora font-semibold text-xs whitespace-nowrap transition-all cursor-pointer ${
                   categoryFilter === cat
-                    ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40'
-                    : 'bg-white/5 text-slate-400 border border-white/10 hover:text-white'
+                    ? 'bg-[#6366f1] text-white shadow-md'
+                    : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/10 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {cat === 'all' ? 'All Notices' : cat}
@@ -104,34 +104,34 @@ export function CircularsSection({ circulars, isLoading, cardToneClass, inputCla
       </GlassCard>
 
       {/* Circulars List */}
-      <div className="space-y-4">
+      <div className="space-y-4 font-mono">
         {filtered.length === 0 ? (
-          <GlassCard className={`p-8 text-center text-slate-400 ${cardToneClass}`}>
-            <Bell className="w-10 h-10 mx-auto mb-2 opacity-40" />
-            <p className="text-sm font-medium">No circulars match your query</p>
+          <GlassCard className={`p-8 text-center text-slate-500 ${cardToneClass}`}>
+            <Bell className="w-10 h-10 mx-auto mb-2 opacity-40 text-slate-400" />
+            <p className="text-xs font-medium">No official circulars match your query</p>
           </GlassCard>
         ) : (
           filtered.map((item) => (
             <GlassCard
               key={item.id}
-              className={`p-5 hover:border-cyan-500/30 transition-all cursor-pointer ${cardToneClass}`}
+              className={`p-5 hover:border-[#0ea5e9]/40 transition-all cursor-pointer ${cardToneClass}`}
               onClick={() => setSelectedCircular(item)}
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-2 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Badge variant="info" label={item.category} />
-                    <span className="text-xs text-muted flex items-center gap-1 font-mono">
-                      <Calendar className="w-3.5 h-3.5 text-cyan-400" />
+                    <span className="text-xs text-slate-500 flex items-center gap-1 font-mono">
+                      <Calendar className="w-3.5 h-3.5 text-[#0ea5e9]" />
                       {item.publish_date}
                     </span>
                   </div>
-                  <h3 className="font-sora font-bold text-slate-100 text-base hover:text-cyan-400 transition-colors">
+                  <h3 className="font-sora font-bold text-slate-900 dark:text-white text-base hover:text-[#0ea5e9] transition-colors">
                     {item.title}
                   </h3>
-                  <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">{item.description}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">{item.description}</p>
                 </div>
-                <ChevronRight className="w-5 h-5 text-slate-400 flex-shrink-0 self-center" />
+                <ChevronRight className="w-5 h-5 text-slate-400 shrink-0 self-center" />
               </div>
             </GlassCard>
           ))
@@ -141,27 +141,27 @@ export function CircularsSection({ circulars, isLoading, cardToneClass, inputCla
       {/* Modal Detail View */}
       {selectedCircular && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-white/10 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-6 shadow-2xl space-y-4 text-slate-900 dark:text-white">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
               <div className="flex items-center gap-2">
                 <Badge variant="info" label={selectedCircular.category} />
-                <span className="text-xs text-slate-400 font-mono">{selectedCircular.publish_date}</span>
+                <span className="text-xs text-slate-500 font-mono">{selectedCircular.publish_date}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedCircular(null)}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 ✕
               </button>
             </div>
-            <h3 className="font-sora font-bold text-lg text-slate-100">{selectedCircular.title}</h3>
-            <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap">{selectedCircular.description}</p>
-            <div className="flex justify-end pt-3 border-t border-white/10">
+            <h3 className="font-sora font-bold text-lg text-slate-900 dark:text-white">{selectedCircular.title}</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-mono whitespace-pre-wrap">{selectedCircular.description}</p>
+            <div className="flex justify-end pt-3 border-t border-slate-200 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setSelectedCircular(null)}
-                className="px-4 py-2 rounded-lg bg-white/10 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-white/10 text-xs font-semibold text-slate-800 dark:text-white hover:bg-slate-200 cursor-pointer"
               >
                 Close
               </button>
