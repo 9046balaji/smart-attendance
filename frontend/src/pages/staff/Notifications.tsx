@@ -40,7 +40,7 @@ const TAB_CONFIG: Array<{ key: NotificationTab; label: string }> = [
 ]
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-black placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200'
+  'w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-100 dark:bg-white/5 px-3.5 py-2.5 text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#0ea5e9] focus:outline-none transition-all'
 
 function isTab(value: string | null): value is NotificationTab {
   return value === 'log' || value === 'guardians' || value === 'send'
