@@ -8,6 +8,8 @@ export const useUsers = () => {
   return useQuery<User[]>({
     queryKey: ['users'],
     queryFn: async () => (await api.get(ENDPOINTS.AUTH.USERS)).data,
-    select: (raw) => adaptUsers(raw, 'auth.users'),
+    select: (raw) => adaptUsers(raw),
+    staleTime: 60000,
+    refetchOnWindowFocus: false,
   });
 };
