@@ -663,52 +663,52 @@ export default function MOOC() {
           </div>
 
           <select
-            className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-primary focus:outline-none focus:border-cyan/50"
+            className="px-3 py-2 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-xs text-slate-900 dark:text-white outline-none cursor-pointer"
             value={filters.platform}
             onChange={(e) => setFilters({ ...filters, platform: e.target.value })}
           >
-            <option value="">All Platforms</option>
-            <option value="swayam">Swayam</option>
-            <option value="nptel">NPTEL</option>
-            <option value="coursera">Coursera</option>
-            <option value="other">Other</option>
+            <option value="" className="bg-white dark:bg-slate-900">All Platforms</option>
+            <option value="swayam" className="bg-white dark:bg-slate-900">Swayam</option>
+            <option value="nptel" className="bg-white dark:bg-slate-900">NPTEL</option>
+            <option value="coursera" className="bg-white dark:bg-slate-900">Coursera</option>
+            <option value="other" className="bg-white dark:bg-slate-900">Other</option>
           </select>
 
           <select
-            className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-primary focus:outline-none focus:border-cyan/50"
+            className="px-3 py-2 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-xs text-slate-900 dark:text-white outline-none cursor-pointer"
             value={filters.status}
             onChange={(e) => setFilters({ ...filters, status: e.target.value })}
           >
-            <option value="">All Status</option>
-            <option value="enrolled">Enrolled</option>
-            <option value="completed">Completed</option>
-            <option value="dropped">Dropped</option>
+            <option value="" className="bg-white dark:bg-slate-900">All Status</option>
+            <option value="enrolled" className="bg-white dark:bg-slate-900">Enrolled</option>
+            <option value="completed" className="bg-white dark:bg-slate-900">Completed</option>
+            <option value="dropped" className="bg-white dark:bg-slate-900">Dropped</option>
           </select>
 
           <select
-            className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-primary focus:outline-none focus:border-cyan/50"
+            className="px-3 py-2 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-xs text-slate-900 dark:text-white outline-none cursor-pointer"
             value={filters.department}
             onChange={(e) => setFilters({ ...filters, department: e.target.value })}
           >
-            <option value="">All Departments</option>
-            <option value="CS">CS</option>
-            <option value="AI">AI</option>
-            <option value="IT">IT</option>
-            <option value="EC">EC</option>
-            <option value="EE">EE</option>
-            <option value="ME">ME</option>
+            <option value="" className="bg-white dark:bg-slate-900">All Departments</option>
+            <option value="CS" className="bg-white dark:bg-slate-900">CS</option>
+            <option value="AI" className="bg-white dark:bg-slate-900">AI</option>
+            <option value="IT" className="bg-white dark:bg-slate-900">IT</option>
+            <option value="EC" className="bg-white dark:bg-slate-900">EC</option>
+            <option value="EE" className="bg-white dark:bg-slate-900">EE</option>
+            <option value="ME" className="bg-white dark:bg-slate-900">ME</option>
           </select>
 
           <select
-            className="px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-primary focus:outline-none focus:border-cyan/50"
+            className="px-3 py-2 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-xs text-slate-900 dark:text-white outline-none cursor-pointer"
             value={filters.year}
             onChange={(e) => setFilters({ ...filters, year: e.target.value })}
           >
-            <option value="">All Years</option>
-            <option value="1">Year 1</option>
-            <option value="2">Year 2</option>
-            <option value="3">Year 3</option>
-            <option value="4">Year 4</option>
+            <option value="" className="bg-white dark:bg-slate-900">All Years</option>
+            <option value="1" className="bg-white dark:bg-slate-900">Year 1</option>
+            <option value="2" className="bg-white dark:bg-slate-900">Year 2</option>
+            <option value="3" className="bg-white dark:bg-slate-900">Year 3</option>
+            <option value="4" className="bg-white dark:bg-slate-900">Year 4</option>
           </select>
 
           <Button variant="ghost" size="sm" onClick={handleResetFilters}>
