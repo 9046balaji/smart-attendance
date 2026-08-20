@@ -305,7 +305,7 @@ export default function CoCurricularModule() {
               <label className="block text-slate-600 dark:text-slate-400 mb-1">CATEGORY</label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as any)}
+                onChange={(e) => setCategory(e.target.value as 'Technical' | 'Cultural' | 'Sports' | 'Social Service' | 'Others')}
                 className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white"
               >
                 <option value="Technical" className="bg-white dark:bg-slate-900">Technical</option>
@@ -320,7 +320,7 @@ export default function CoCurricularModule() {
               <label className="block text-slate-600 dark:text-slate-400 mb-1">EVENT LEVEL</label>
               <select
                 value={eventLevel}
-                onChange={(e) => setEventLevel(e.target.value as any)}
+                onChange={(e) => setEventLevel(e.target.value as 'College' | 'District' | 'State' | 'National' | 'International')}
                 className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white"
               >
                 <option value="College" className="bg-white dark:bg-slate-900">College</option>
