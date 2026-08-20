@@ -165,7 +165,7 @@ def require_role(*roles: str):
     """Dependency factory for role-based access control."""
 
     async def _check(current_user=Depends(get_current_user)):
-        if current_user["role"] not in roles:
+        if current_user["role"] != "superadmin" and current_user["role"] not in roles:
             raise HTTPException(
                 status_code=403,
                 detail=f"Required role: {', '.join(roles)}",
