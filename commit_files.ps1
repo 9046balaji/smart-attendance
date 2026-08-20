@@ -143,38 +143,16 @@ $commits = [ordered]@{
     }
 }
 
-Write-Host "Starting individual multi-line file commits..." -ForegroundColor Cyan
+Write-Host "Starting individual multi-line file commits..."
 
 foreach ($filePath in $commits.Keys) {
-    if (Test-Path $filePath -PathType Leaf -ErrorAction SilentlyContinue -or (git status --porcelain | Select-String -Pattern [regex]::Escape($filePath))) {
-        Write-Host "Processing: $filePath" -ForegroundColor Yellow
-        git add $filePath
-        $entry = $commits[$filePath]
-        $title = $entry.Title
-        $body = $entry.Body
-        
-        git commit -m "$title" -m "$body"
-        Write-Host "✓ Committed $filePath" -ForegroundColor Green
-    }
+    Write-Host "Processing file: $filePath"
+    git add $filePath 2>$null
+    $entry = $commits[$filePath]
+    $title = $entry.Title
+    $body = $entry.Body
+    
+    git commit -m "$title" -m "$body"
 }
 
-# Catch any remaining modified or untracked files dynamic check
-$remaining = git status -uall --porcelain
-if ($remaining) {
-    Write-Host "Checking remaining files..." -ForegroundColor Yellow
-    foreach ($line in $remaining) {
-        $status = $line.Substring(0,2).Trim()
-        $file = $line.Substring(3).Trim()
-        if ($file -and (Test-Path $file -PathType Leaf -ErrorAction SilentlyContinue)) {
-            Write-Host "Committing remaining file: $file" -ForegroundColor Yellow
-            git add $file
-            $leaf = Split-Path $file -Leaf
-            $t = "update: commit changes to $leaf"
-            $b = "Updates $file to synchronize application state."
-            git commit -m "$t" -m "$b"
-            Write-Host "✓ Committed $file" -ForegroundColor Green
-        }
-    }
-}
-
-Write-Host "All files committed successfully!" -ForegroundColor Green
+Write-Host "All specified files committed successfully!"
