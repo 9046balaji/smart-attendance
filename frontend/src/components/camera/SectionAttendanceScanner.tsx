@@ -11,6 +11,8 @@ import {
   distanceToNearestCampusAnchor,
   GEOFENCE_RADIUS_METERS,
 } from '@/utils/geofence';
+import GlassCard from '@/components/ui/GlassCard';
+import PageHeader from '@/components/ui/PageHeader';
 
 interface ScanResultItem {
   status: string;
@@ -88,30 +90,25 @@ export default function SectionAttendanceScanner({
     );
   }, []);
 
-  // Check location on mount
   useEffect(() => {
     checkGeolocation();
   }, [checkGeolocation]);
 
-  // Cleanup all scheduled timers on unmount
   useEffect(() => {
     const currentTimers = timerRef.current;
     return () => { currentTimers.forEach(clearTimeout); };
   }, []);
 
-  // Helper: schedule a state reset and track it for cleanup
   const scheduleReset = useCallback((ms: number, fn: () => void) => {
     const id = setTimeout(fn, ms);
     timerRef.current.push(id);
   }, []);
 
-  // A camera click first re-verifies location, then opens camera
   const handleStartCamera = useCallback(() => {
     if (geoStatus === 'allowed' && geoCoords) {
       setShowCamera(true);
       return;
     }
-    // Re-check location before proceeding
     if (!navigator.geolocation) {
       setGeoStatus('unavailable');
       return;
@@ -139,7 +136,6 @@ export default function SectionAttendanceScanner({
     );
   }, [geoStatus, geoCoords]);
 
-  // Get section students for validation
   const { data: sectionStudents, isLoading: loadingStudents } = useQuery({
     queryKey: ['section-students', sectionId],
     queryFn: async () => {
@@ -149,7 +145,7 @@ export default function SectionAttendanceScanner({
       return response.data;
     },
     enabled: !!sectionId,
-    staleTime: 5 * 60 * 1000, // 5 minutes — enrollment list changes rarely during a session
+    staleTime: 5 * 60 * 1000,
   });
 
   const queryClient = useQueryClient();
@@ -191,7 +187,7 @@ export default function SectionAttendanceScanner({
         if (result.marked_count > 1) {
           toast.success(`Attendance marked for ${result.marked_count} students!`);
         } else {
-          toast.success(`Attendance marked for ${result.student_name}`);
+          toast.success(`Attendance marked for ${result.student_name || 'Student'}`);
         }
         
         if (onAttendanceMarked) {
@@ -203,7 +199,6 @@ export default function SectionAttendanceScanner({
         toast.error(result.message || 'No matching students found');
       }
 
-      // Auto-reset the result after 4 seconds to allow for continuous scanning
       scheduleReset(4000, () => {
         setScanResult(null);
       });
@@ -227,24 +222,20 @@ export default function SectionAttendanceScanner({
     setError(null);
   }, []);
 
-  // ── Image Upload Handler for Group Photo Recognition ─────────────────────
   const handleImageUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     if (!file.type.startsWith('image/')) {
       toast.error('Please select an image file');
       return;
     }
 
-    // Validate file size (max 10MB)
     if (file.size > 10 * 1024 * 1024) {
       toast.error('Image size must be less than 10MB');
       return;
     }
 
-    // Geofence gate: upload path must also pass location check
     if (geoStatus !== 'allowed') {
       toast.error(
         geoStatus === 'out_of_range'
@@ -262,7 +253,6 @@ export default function SectionAttendanceScanner({
     setScanResult(null);
 
     try {
-      // Convert image to base64
       const reader = new FileReader();
       reader.onload = async (e) => {
         const imageData = e.target?.result as string;
@@ -306,7 +296,6 @@ export default function SectionAttendanceScanner({
             toast.error(result.message || 'Recognition failed. Please try again.');
           }
 
-          // Auto-reset the result after 6 seconds to allow for continuous scanning
           scheduleReset(6000, () => {
             setScanResult(null);
           });
@@ -357,7 +346,6 @@ export default function SectionAttendanceScanner({
       if (onAttendanceMarked) {
         onAttendanceMarked(response.data);
       }
-      // Signal ManualEntryForm to clear only on success
       return true;
     } catch (err) {
       console.error('Manual entry error:', err);
@@ -416,7 +404,7 @@ export default function SectionAttendanceScanner({
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         toast.success('Roster file downloaded successfully. Upload this when network is restored!');
-      } catch (err) {
+      } catch {
         toast.error('Failed to export roster');
       }
     }
@@ -447,421 +435,356 @@ export default function SectionAttendanceScanner({
     );
   }
 
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 md:p-8">
-      <div className="mx-auto max-w-4xl space-y-6">
-        {/* Header */}
-        <div className="rounded-2xl bg-white/10 p-6 backdrop-blur-xl border border-white/10">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-white">
-                Section Attendance Scanner
-              </h1>
-              <p className="text-slate-300">
-                Section: <span className="text-cyan-400 font-semibold">{sectionId}</span>
-              </p>
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs max-w-5xl mx-auto px-4 py-4">
+      <PageHeader
+        title="Edge Vision Attendance Scanner"
+        subtitle={`Section: ${sectionId} • ${loadingStudents ? 'Loading...' : `${sectionStudents?.students?.length || 0} enrolled students`}`}
+        actions={[
+          <div key="actions" className="flex items-center gap-2 flex-wrap font-sora">
+            <button
+              type="button"
+              onClick={() => syncMutation.mutate()}
+              disabled={syncMutation.isPending}
+              className="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 flex items-center gap-2 text-xs font-semibold cursor-pointer transition-all"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-[#0ea5e9] ${syncMutation.isPending ? 'animate-spin' : ''}`} />
+              {syncMutation.isPending ? 'Syncing...' : 'Sync FAISS Index'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOfflineMode(prev => !prev)}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all flex items-center gap-1.5 ${
+                offlineMode
+                  ? 'bg-rose-500 text-white shadow-md'
+                  : 'border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <XCircle className="w-3.5 h-3.5" />
+              {offlineMode ? 'Exit Offline' : 'Offline Roster'}
+            </button>
+            <div
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 ${
+                geoStatus === 'allowed'
+                  ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896] border border-emerald-500/30'
+                  : geoStatus === 'checking' || geoStatus === 'idle'
+                  ? 'bg-amber-500/20 text-amber-500 border border-amber-500/30'
+                  : 'bg-rose-500/20 text-rose-500 border border-rose-500/30'
+              }`}
+            >
+              {geoStatus === 'allowed' ? (
+                <><MapPin className="w-3.5 h-3.5" /> On Campus</>
+              ) : geoStatus === 'checking' || geoStatus === 'idle' ? (
+                <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Locating...</>
+              ) : (
+                <><MapPinOff className="w-3.5 h-3.5" /> Off Campus{geoDistance ? ` (${Math.round(geoDistance)}m)` : ''}</>
+              )}
             </div>
-            <div className="flex flex-col items-end gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2 rounded-full bg-cyan-600/20 px-4 py-2">
-                  <CheckCircle2 className="h-5 w-5 text-cyan-400" />
-                  <span className="text-sm font-semibold text-cyan-300">
-                    {loadingStudents ? 'Loading...' : `${sectionStudents?.students?.length || 0} students`}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => syncMutation.mutate()}
-                  disabled={syncMutation.isPending}
-                  title="Rebuild FAISS section index from master"
-                  className="flex items-center gap-2 rounded-full bg-slate-600/40 px-4 py-2 text-sm text-slate-300 hover:bg-slate-50/10 disabled:opacity-50 transition-colors"
-                >
-                  <RefreshCw className={`h-4 w-4 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
-                  {syncMutation.isPending ? 'Syncing…' : 'Sync Index'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOfflineMode(prev => !prev)}
-                  className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                    offlineMode
-                      ? 'bg-rose-600 text-white hover:bg-rose-700'
-                      : 'bg-slate-600/40 text-slate-300 hover:bg-slate-50/10'
-                  }`}
-                >
-                  <XCircle className="h-4 w-4" />
-                  {offlineMode ? 'Exit Offline' : 'Offline Fallback'}
-                </button>
-              </div>
-              {/* Geolocation status badge */}
-              <div
-                className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${
-                  geoStatus === 'allowed'
-                    ? 'bg-emerald-600/20 text-emerald-300'
-                    : geoStatus === 'checking' || geoStatus === 'idle'
-                    ? 'bg-yellow-600/20 text-yellow-300'
-                    : 'bg-rose-600/20 text-rose-300'
-                }`}
+          </div>
+        ]}
+      />
+
+      {/* Scanner Card */}
+      <GlassCard className="p-6">
+        <h2 className="text-base font-sora font-bold text-slate-900 dark:text-white mb-4">
+          {offlineMode ? 'Offline Attendance Checklist' : 'Biometric AI Vision Stream & Recognition'}
+        </h2>
+
+        {offlineMode ? (
+          <div className="space-y-4 font-mono text-xs">
+            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+              Mark students present by selecting them from the roster checklist below.
+              {!sessionId && (
+                <span className="text-amber-500 font-bold block mt-1">
+                  ⚠️ No active session. Submitting will download a signed attendance roster JSON file.
+                </span>
+              )}
+            </p>
+            <div className="flex flex-wrap gap-3 font-sora">
+              <button
+                type="button"
+                onClick={handleSubmitOfflineChecklist}
+                disabled={Object.values(selectedStudentIds).filter(Boolean).length === 0 || scanning}
+                className="rounded-xl bg-gradient-to-r from-emerald-500 to-[#0ea5e9] px-6 py-2.5 font-semibold text-xs text-white disabled:opacity-50 cursor-pointer shadow-md"
               >
-                {geoStatus === 'allowed' ? (
-                  <><MapPin className="h-4 w-4" /> On campus</>
-                ) : geoStatus === 'checking' || geoStatus === 'idle' ? (
-                  <><Loader2 className="h-4 w-4 animate-spin" /> Locating…</>
-                ) : geoStatus === 'out_of_range' ? (
-                  <><MapPinOff className="h-4 w-4" /> Off campus{geoDistance ? ` – ${Math.round(geoDistance)} m` : ''}</>
-                ) : geoStatus === 'denied' ? (
-                  <><MapPinOff className="h-4 w-4" /> Location denied</>
-                ) : (
-                  <><MapPinOff className="h-4 w-4" /> Location unavailable</>
-                )}
+                {scanning ? 'Submitting...' : sessionId ? 'Submit Checklist Attendance' : 'Download signed attendance JSON'} ({Object.values(selectedStudentIds).filter(Boolean).length} selected)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const all: Record<string, boolean> = {};
+                  sectionStudents?.students?.forEach((s: { id: string }) => {
+                    all[s.id] = true;
+                  });
+                  setSelectedStudentIds(all);
+                }}
+                className="rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 px-4 py-2.5 text-xs text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
+              >
+                Select All
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedStudentIds({})}
+                className="rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 px-4 py-2.5 text-xs text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
+              >
+                Clear Selection
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-3 font-mono text-xs">
+            <button
+              type="button"
+              onClick={handleStartCamera}
+              disabled={scanning || geoStatus === 'checking' || uploadingImage}
+              className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#6366f1] to-[#0ea5e9] p-5 text-left text-white shadow-md hover:scale-[1.02] cursor-pointer transition-all disabled:opacity-50"
+            >
+              <div className="relative z-10">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 border border-white/20">
+                  {geoStatus === 'checking' ? (
+                    <Loader2 className="h-6 w-6 text-white animate-spin" />
+                  ) : geoStatus === 'out_of_range' || geoStatus === 'denied' || geoStatus === 'unavailable' ? (
+                    <MapPinOff className="h-6 w-6 text-rose-200" />
+                  ) : (
+                    <Camera className="h-6 w-6 text-white" />
+                  )}
+                </div>
+                <h3 className="text-sm font-sora font-bold text-white">Live Camera Recognition</h3>
+                <p className="mt-1 text-[11px] text-cyan-100 leading-relaxed font-mono">
+                  {geoStatus === 'checking'
+                    ? 'Verifying location…'
+                    : geoStatus === 'out_of_range'
+                    ? `Outside campus (${geoDistance ? Math.round(geoDistance) + ' m away' : 'unknown'})`
+                    : 'Capture face video stream for real-time identification'}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={scanning || uploadingImage || geoStatus !== 'allowed'}
+              aria-label="Upload a group photo for attendance recognition"
+              className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 p-5 text-left text-white shadow-md hover:scale-[1.02] cursor-pointer transition-all disabled:opacity-50"
+            >
+              <div className="relative z-10">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 border border-white/20">
+                  {uploadingImage ? (
+                    <Loader2 className="h-6 w-6 text-white animate-spin" />
+                  ) : (
+                    <Upload className="h-6 w-6 text-white" />
+                  )}
+                </div>
+                <h3 className="text-sm font-sora font-bold text-white">Group Photo Upload</h3>
+                <p className="mt-1 text-[11px] text-violet-100 leading-relaxed font-mono">
+                  {uploadingImage
+                    ? (uploadProgress || 'Processing...')
+                    : 'Upload multi-student classroom group photo for automated batch detection'}
+                </p>
+              </div>
+            </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              className="hidden"
+              aria-label="Select image file for attendance recognition"
+            />
+
+            <div className="rounded-2xl bg-slate-100 dark:bg-white/5 p-5 border border-slate-200 dark:border-white/10">
+              <div className="flex items-center gap-2 mb-3">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/20 text-amber-500 border border-amber-500/30">
+                  <User className="h-4 w-4" />
+                </div>
+                <h3 className="text-sm font-sora font-bold text-slate-900 dark:text-white">
+                  Manual Student Override
+                </h3>
+              </div>
+              <ManualEntryForm
+                onEnter={async (id) => {
+                  const ok = await handleManualEntry(id);
+                  return ok ?? false;
+                }}
+                disabled={scanning || uploadingImage}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Status Display */}
+        {error && (
+          <div className="mt-4 flex items-center gap-3 rounded-xl bg-rose-500/10 p-4 border border-rose-500/30 text-rose-500 font-mono text-xs">
+            <AlertCircle className="h-5 w-5 shrink-0" />
+            <p>{error}</p>
+          </div>
+        )}
+
+        {scanResult && scanResult.status === 'wrong_section' ? (
+          <div className="mt-4 rounded-xl bg-amber-500/10 p-5 border border-amber-500/30 font-mono text-xs">
+            <div className="flex items-center gap-3">
+              <XCircle className="h-7 w-7 text-amber-500 shrink-0" />
+              <div>
+                <h3 className="text-sm font-sora font-bold text-amber-500">Section Mismatch Detected</h3>
+                <p className="text-slate-700 dark:text-slate-200 mt-0.5">
+                  Student: <span className="font-bold">{scanResult.student_name}</span>
+                </p>
+                <p className="text-xs text-amber-500 mt-0.5">
+                  Enrolled in Section: {scanResult.student_section} (NOT marked for current section)
+                </p>
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Scanner Card */}
-        <div className="rounded-2xl bg-white/5 p-6 backdrop-blur-xl border border-white/10">
-          <h2 className="mb-4 text-lg font-semibold text-white">
-            {offlineMode ? 'Offline Attendance Roster' : 'Attendance Scanner'}
-          </h2>
-
-          {offlineMode ? (
-            <div className="space-y-4">
-              <p className="text-slate-300 text-sm">
-                Mark students present by selecting them from the checklist below.
-                {!sessionId && (
-                  <span className="text-amber-400 block mt-1">
-                    ⚠️ No active session. Submitting will download a signed attendance roster JSON file.
-                  </span>
-                )}
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={handleSubmitOfflineChecklist}
-                  disabled={Object.values(selectedStudentIds).filter(Boolean).length === 0 || scanning}
-                  className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-3 font-semibold text-white transition-all hover:scale-[1.02] hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {scanning ? 'Submitting...' : sessionId ? 'Submit Checklist Attendance' : 'Download signed attendance JSON'} ({Object.values(selectedStudentIds).filter(Boolean).length} selected)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const all: Record<string, boolean> = {};
-                    sectionStudents?.students?.forEach((s: { id: string }) => {
-                      all[s.id] = true;
-                    });
-                    setSelectedStudentIds(all);
-                  }}
-                  className="rounded-xl bg-slate-700/50 px-4 py-3 text-sm text-slate-300 hover:bg-slate-700 transition-colors"
-                >
-                  Select All
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedStudentIds({})}
-                  className="rounded-xl bg-slate-700/50 px-4 py-3 text-sm text-slate-300 hover:bg-slate-700 transition-colors"
-                >
-                  Clear Selection
-                </button>
+        ) : scanResult && ((scanResult.marked_count ?? 0) > 1 || (scanResult.results && scanResult.results.length > 1)) ? (
+          <div className="mt-4 rounded-xl bg-emerald-500/10 p-5 border border-emerald-500/30 font-mono text-xs">
+            <div className="flex items-center gap-3 mb-4">
+              <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-[#00E896] shrink-0" />
+              <div>
+                <h3 className="text-sm font-sora font-bold text-emerald-600 dark:text-[#00E896]">
+                  Group Photo Attendance Verified
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {scanResult.marked_count || 0} students marked present
+                </p>
               </div>
             </div>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-3">
-              {/* Camera Button */}
-              <button
-                type="button"
-                onClick={handleStartCamera}
-                disabled={scanning || geoStatus === 'checking' || uploadingImage}
-                className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-cyan-600 to-blue-600 p-6 text-left transition-all hover:scale-[1.02] hover:shadow-xl hover:shadow-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <div className="absolute inset-0 bg-gradient-to-br from-cyan-600/20 to-blue-600/20 opacity-0 transition-opacity group-hover:opacity-100" />
-                <div className="relative">
-                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
-                    {geoStatus === 'checking' ? (
-                      <Loader2 className="h-7 w-7 text-white animate-spin" />
-                    ) : geoStatus === 'out_of_range' || geoStatus === 'denied' || geoStatus === 'unavailable' ? (
-                      <MapPinOff className="h-7 w-7 text-rose-300" />
-                    ) : (
-                      <Camera className="h-7 w-7 text-white" />
+            
+            <div className="grid grid-cols-3 gap-2 mb-3">
+              <div className="rounded-xl bg-emerald-500/20 border border-emerald-500/30 p-2 text-center">
+                <p className="text-lg font-bold text-emerald-600 dark:text-[#00E896] font-sora">{scanResult.marked_count || 0}</p>
+                <p className="text-[10px] text-slate-500 uppercase font-bold">Marked</p>
+              </div>
+              <div className="rounded-xl bg-amber-500/20 border border-amber-500/30 p-2 text-center">
+                <p className="text-lg font-bold text-amber-500 font-sora">
+                  {(scanResult.results || []).filter((r) => r.status === 'wrong_section').length}
+                </p>
+                <p className="text-[10px] text-slate-500 uppercase font-bold">Other Sec</p>
+              </div>
+              <div className="rounded-xl bg-slate-200 dark:bg-slate-800 p-2 text-center">
+                <p className="text-lg font-bold text-slate-600 dark:text-slate-400 font-sora">
+                  {(scanResult.results || []).filter((r) =>
+                    r.status === 'not_recognized' || r.status === 'low_confidence').length}
+                </p>
+                <p className="text-[10px] text-slate-500 uppercase font-bold">Unrecognized</p>
+              </div>
+            </div>
+
+            {scanResult.results && scanResult.results.length > 0 && (
+              <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                {scanResult.results.filter((r) => r.status === 'marked').map((r, i: number) => (
+                  <div key={i} className="flex items-center justify-between bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2 px-3">
+                    <span className="font-bold text-slate-900 dark:text-white">{r.student_name || r.studentName || r.name}</span>
+                    {r.confidence && (
+                      <span className="text-[10px] font-bold text-emerald-600 dark:text-[#00E896]">
+                        {(r.confidence * 100).toFixed(0)}% Match
+                      </span>
                     )}
                   </div>
-                  <h3 className="text-lg font-bold text-white">Start Camera</h3>
-                  <p className="mt-1.5 text-sm text-cyan-100 leading-relaxed">
-                    {geoStatus === 'checking'
-                      ? 'Verifying location…'
-                      : geoStatus === 'out_of_range'
-                      ? `Outside campus (${geoDistance ? Math.round(geoDistance) + ' m away' : 'unknown'})`
-                      : geoStatus === 'denied'
-                      ? 'Location permission denied'
-                      : geoStatus === 'unavailable'
-                      ? 'Geolocation not available'
-                      : 'Capture face from camera for automatic attendance'}
-                  </p>
-                </div>
-              </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : scanResult ? (
+          <div className="mt-4 rounded-xl bg-emerald-500/10 p-5 border border-emerald-500/30 font-mono text-xs">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-[#00E896] shrink-0" />
+              <div>
+                <h3 className="text-sm font-sora font-bold text-emerald-600 dark:text-[#00E896]">
+                  Attendance Verified
+                </h3>
+                <p className="text-slate-900 dark:text-white font-bold mt-0.5">
+                  Student: {scanResult.student_name}
+                </p>
+                <p className="text-xs text-slate-500">
+                  Section: {scanResult.student_section}
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </GlassCard>
 
-              {/* Upload Image Button */}
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={scanning || uploadingImage || geoStatus !== 'allowed'}
-                aria-label="Upload a group photo for attendance recognition"
-                className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-600 p-6 text-left transition-all hover:scale-[1.02] hover:shadow-xl hover:shadow-violet-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <div className="absolute inset-0 bg-gradient-to-br from-violet-600/20 to-purple-600/20 opacity-0 transition-opacity group-hover:opacity-100" />
-                <div className="relative">
-                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
-                    {uploadingImage ? (
-                      <Loader2 className="h-7 w-7 text-white animate-spin" />
+      {/* Section Students List */}
+      <GlassCard className="p-6">
+        <h2 className="mb-4 text-base font-sora font-bold text-slate-900 dark:text-white">
+          Enrolled Section Directory ({sectionStudents?.students?.length || 0} students)
+        </h2>
+
+        {loadingStudents ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-[#0ea5e9]" />
+          </div>
+        ) : (
+          <div className="max-h-96 overflow-y-auto rounded-xl">
+            {sectionStudents?.students && sectionStudents.students.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-1">
+                {sectionStudents.students.map((student: { id: string; name: string }) => (
+                  <button
+                    key={student.id}
+                    type="button"
+                    onClick={() => {
+                      if (offlineMode) {
+                        setSelectedStudentIds(prev => ({
+                          ...prev,
+                          [student.id]: !prev[student.id]
+                        }));
+                      } else {
+                        if (pendingManualStudentId === student.id) {
+                          handleManualEntry(student.id);
+                        } else {
+                          setPendingManualStudentId(student.id);
+                          scheduleReset(3000, () => setPendingManualStudentId((prev) => prev === student.id ? null : prev));
+                        }
+                      }
+                    }}
+                    disabled={scanning && !offlineMode}
+                    aria-label={offlineMode ? `Toggle attendance selection for ${student.name}` : `Mark attendance for ${student.name} (${student.id})`}
+                    className={`flex items-center gap-3 rounded-xl p-3 text-left transition-all cursor-pointer border ${
+                      offlineMode
+                        ? selectedStudentIds[student.id]
+                          ? 'bg-emerald-500/20 border-emerald-500/40'
+                          : 'bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5'
+                        : pendingManualStudentId === student.id
+                        ? 'bg-amber-500/20 border-amber-500/40'
+                        : 'bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 hover:border-[#0ea5e9]'
+                    }`}
+                  >
+                    {offlineMode ? (
+                      <input
+                        type="checkbox"
+                        checked={!!selectedStudentIds[student.id]}
+                        onChange={() => {}}
+                        className="h-4 w-4 shrink-0 rounded text-emerald-600 focus:ring-emerald-500"
+                      />
                     ) : (
-                      <Upload className="h-7 w-7 text-white" />
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#6366f1]/30 to-[#0ea5e9]/30 text-[#0ea5e9] font-bold font-sora">
+                        {student.name?.charAt(0).toUpperCase() || 'S'}
+                      </div>
                     )}
-                  </div>
-                  <h3 className="text-lg font-bold text-white">Upload Photo</h3>
-                  <p className="mt-1.5 text-sm text-violet-100 leading-relaxed">
-                    {uploadingImage
-                      ? (uploadProgress || 'Processing...')
-                      : 'Upload a group photo to mark attendance for multiple students'}
-                  </p>
-                </div>
-              </button>
-
-              {/* Hidden file input */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                className="hidden"
-                aria-label="Select image file for attendance recognition"
-              />
-
-              {/* Manual Entry */}
-              <div className="rounded-2xl bg-white/5 p-6 border border-white/10">
-                <div className="flex items-center gap-2 mb-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20">
-                    <User className="h-5 w-5 text-amber-400" />
-                  </div>
-                  <h3 className="text-lg font-semibold text-white">
-                    Manual Entry
-                  </h3>
-                </div>
-                <ManualEntryForm
-                  onEnter={async (id) => {
-                    const ok = await handleManualEntry(id);
-                    return ok ?? false;
-                  }}
-                  disabled={scanning || uploadingImage}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Status Display */}
-          {error && (
-            <div className="mt-4 flex items-center gap-3 rounded-xl bg-rose-500/10 p-4 border border-rose-500/20">
-              <AlertCircle className="h-6 w-6 text-rose-400" />
-              <p className="text-rose-300">{error}</p>
-            </div>
-          )}
-
-          {scanResult && scanResult.status === 'wrong_section' ? (
-            <div className="mt-4 rounded-xl bg-amber-500/10 p-6 border border-amber-500/20">
-              <div className="flex items-center gap-3">
-                <XCircle className="h-8 w-8 text-amber-400" />
-                <div>
-                  <h3 className="text-lg font-bold text-amber-300">Wrong Section</h3>
-                  <p className="text-amber-200">
-                    Student: <span className="font-semibold">{scanResult.student_name}</span>
-                  </p>
-                  <p className="text-sm text-amber-400">
-                    Enrolled in: {scanResult.student_section}
-                  </p>
-                  <p className="text-sm text-amber-400">Attendance NOT marked.</p>
-                </div>
-              </div>
-            </div>
-          ) : scanResult && ((scanResult.marked_count ?? 0) > 1 || (scanResult.results && scanResult.results.length > 1)) ? (
-            // Multiple students recognized (from group photo upload)
-            <div className="mt-4 rounded-xl bg-emerald-500/10 p-6 border border-emerald-500/20">
-              <div className="flex items-center gap-3 mb-4">
-                <CheckCircle2 className="h-8 w-8 text-emerald-400" />
-                <div>
-                  <h3 className="text-lg font-bold text-emerald-300">
-                    Group Attendance Marked
-                  </h3>
-                  <p className="text-sm text-emerald-400">
-                    {scanResult.marked_count || 0} students marked present
-                  </p>
-                </div>
-              </div>
-              {/* Summary counts grid */}
-              <div className="grid grid-cols-3 gap-2 mb-3">
-                <div className="rounded-lg bg-emerald-500/20 border border-emerald-500/20 p-2 text-center">
-                  <p className="text-xl font-bold text-emerald-400">{scanResult.marked_count || 0}</p>
-                  <p className="text-xs text-emerald-300">Marked</p>
-                </div>
-                <div className="rounded-lg bg-amber-500/20 border border-amber-500/20 p-2 text-center">
-                  <p className="text-xl font-bold text-amber-400">
-                    {(scanResult.results || []).filter((r) => r.status === 'wrong_section').length}
-                  </p>
-                  <p className="text-xs text-amber-300">Other Section</p>
-                </div>
-                <div className="rounded-lg bg-slate-500/20 border border-slate-500/20 p-2 text-center">
-                  <p className="text-xl font-bold text-slate-400">
-                    {(scanResult.results || []).filter((r) =>
-                      r.status === 'not_recognized' || r.status === 'low_confidence').length}
-                  </p>
-                  <p className="text-xs text-slate-300">Unrecognized</p>
-                </div>
-              </div>
-              {/* List of recognized students */}
-              {scanResult.results && scanResult.results.length > 0 && (
-                <div className="max-h-48 overflow-y-auto space-y-2">
-                  {scanResult.results.filter((r) => r.status === 'marked').map((r, i: number) => (
-                    <div key={i} className="flex items-center justify-between bg-emerald-500/20 border border-emerald-500/30 rounded-lg py-2 px-4">
-                      <span className="text-white font-medium">{r.student_name || r.studentName || r.name}</span>
-                      {r.confidence && (
-                        <span className="text-xs text-emerald-300">
-                          {(r.confidence * 100).toFixed(0)}%
-                        </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold font-sora text-slate-900 dark:text-white">
+                        {student.name}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500 font-mono">
+                        {student.id}
+                      </p>
+                      {!offlineMode && pendingManualStudentId === student.id && (
+                        <p className="text-[10px] text-amber-500 font-bold mt-0.5">Tap again to confirm</p>
                       )}
                     </div>
-                  ))}
-                </div>
-              )}
-              {/* Wrong-section students — detected but NOT marked */}
-              {scanResult.results && scanResult.results.filter((r) => r.status === 'wrong_section').length > 0 && (
-                <div className="mt-3 border-t border-amber-500/30 pt-3">
-                  <p className="text-xs font-semibold text-amber-400 mb-2 uppercase tracking-wide">
-                    Detected from other sections — NOT marked:
-                  </p>
-                  <div className="space-y-1.5">
-                    {scanResult.results
-                      .filter((r) => r.status === 'wrong_section')
-                      .map((r, i: number) => (
-                        <div key={i} className="flex items-center justify-between rounded-lg bg-amber-500/10 border border-amber-500/20 py-1.5 px-3">
-                          <span className="text-amber-200 text-sm font-medium">
-                            {r.student_name || r.studentName}
-                          </span>
-                          <span className="text-amber-400 text-xs font-mono">
-                            {r.student_section}
-                          </span>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : scanResult ? (
-            <div className="mt-4 rounded-xl bg-emerald-500/10 p-6 border border-emerald-500/20">
-              <div className="flex items-center gap-3">
-                <CheckCircle2 className="h-8 w-8 text-emerald-400" />
-                <div>
-                  <h3 className="text-lg font-bold text-emerald-300">
-                    Attendance Verified
-                  </h3>
-                  <p className="text-emerald-200">
-                    Student: <span className="font-semibold">{scanResult.student_name}</span>
-                  </p>
-                  <p className="text-sm text-emerald-400">
-                    Section: {scanResult.student_section}
-                  </p>
-                  {scanResult.confidence && (
-                    <p className="text-sm text-emerald-400">
-                      Confidence: {(scanResult.confidence * 100).toFixed(1)}%
-                    </p>
-                  )}
-                </div>
+                  </button>
+                ))}
               </div>
-            </div>
-          ) : null}
-        </div>
-
-        {/* Section Students List */}
-        <div className="rounded-2xl bg-white/5 p-6 backdrop-blur-xl border border-white/10">
-          <h2 className="mb-4 text-lg font-semibold text-white">
-            Section Students ({sectionStudents?.students?.length || 0} enrolled)
-          </h2>
-
-          {loadingStudents ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
-            </div>
-          ) : (
-            <div className="max-h-96 overflow-y-auto rounded-xl bg-white/5">
-              {sectionStudents?.students && sectionStudents.students.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
-                  {sectionStudents.students.map((student: { id: string; name: string }) => (
-                    <button
-                      key={student.id}
-                      type="button"
-                      onClick={() => {
-                        if (offlineMode) {
-                          setSelectedStudentIds(prev => ({
-                            ...prev,
-                            [student.id]: !prev[student.id]
-                          }));
-                        } else {
-                          if (pendingManualStudentId === student.id) {
-                            handleManualEntry(student.id);
-                          } else {
-                            setPendingManualStudentId(student.id);
-                            // Auto-dismiss the pending state after 3 seconds
-                            scheduleReset(3000, () => setPendingManualStudentId((prev) => prev === student.id ? null : prev));
-                          }
-                        }
-                      }}
-                      disabled={scanning && !offlineMode}
-                      aria-label={offlineMode ? `Toggle attendance selection for ${student.name}` : `Mark attendance for ${student.name} (${student.id})`}
-                      className={`flex items-center gap-3 rounded-lg p-3 text-left transition-all hover:scale-[1.02] disabled:opacity-50 border ${
-                        offlineMode
-                          ? selectedStudentIds[student.id]
-                            ? 'bg-emerald-500/20 border-emerald-500/40 hover:bg-emerald-500/30'
-                            : 'bg-white/5 border-white/5 hover:bg-white/10 hover:border-emerald-500/30'
-                          : pendingManualStudentId === student.id
-                          ? 'bg-amber-500/20 border-amber-500/40 hover:bg-amber-500/30'
-                          : 'bg-white/5 border-white/5 hover:bg-white/10 hover:border-cyan-500/30'
-                      }`}
-                    >
-                      {offlineMode ? (
-                        <input
-                          type="checkbox"
-                          checked={!!selectedStudentIds[student.id]}
-                          onChange={() => {}}
-                          className="h-5 w-5 shrink-0 rounded border-white/20 bg-white/5 text-emerald-600 focus:ring-emerald-500 focus:ring-offset-slate-900"
-                        />
-                      ) : (
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500/30 to-blue-500/30 text-cyan-300 font-bold">
-                          {student.name?.charAt(0).toUpperCase() || 'S'}
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-white">
-                          {student.name}
-                        </p>
-                        <p className="truncate text-xs text-slate-400 font-mono">
-                          {student.id}
-                        </p>
-                        {!offlineMode && pendingManualStudentId === student.id && (
-                          <p className="text-xs text-amber-400 font-semibold mt-0.5">Tap again to confirm</p>
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="py-12 text-center">
-                  <User className="mx-auto h-12 w-12 text-slate-600 mb-3" />
-                  <p className="text-slate-400">No students found in this section</p>
-                  <p className="text-sm text-slate-500 mt-1">Sync the index to load students</p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+            ) : (
+              <div className="py-12 text-center text-slate-500 font-mono">
+                <User className="mx-auto h-10 w-10 text-slate-400 mb-2" />
+                <p>No students found in this section roster.</p>
+              </div>
+            )}
+          </div>
+        )}
+      </GlassCard>
     </div>
   );
 }
@@ -872,29 +795,26 @@ function ManualEntryForm({ onEnter, disabled }: { onEnter: (id: string) => Promi
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const success = await onEnter(studentId);
-    // Only clear the input on success — user can retry on failure
     if (success) {
       setStudentId('');
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="relative">
-        <input
-          type="text"
-          value={studentId}
-          onChange={(e) => setStudentId(e.target.value)}
-          placeholder="Enter student ID"
-          disabled={disabled}
-          aria-label="Student ID for manual attendance entry"
-          className="w-full rounded-xl bg-white/10 border border-white/10 px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all disabled:opacity-50"
-        />
-      </div>
+    <form onSubmit={handleSubmit} className="space-y-3 font-mono text-xs">
+      <input
+        type="text"
+        value={studentId}
+        onChange={(e) => setStudentId(e.target.value)}
+        placeholder="Enter student ID"
+        disabled={disabled}
+        aria-label="Student ID for manual attendance entry"
+        className="w-full rounded-xl bg-white dark:bg-white/5 border border-slate-300 dark:border-white/10 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0ea5e9]"
+      />
       <button
         type="submit"
         disabled={disabled || !studentId.trim()}
-        className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 font-semibold text-white transition-all hover:from-amber-600 hover:to-orange-600 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-2.5 font-sora font-semibold text-xs text-white cursor-pointer shadow-md disabled:opacity-50"
       >
         Mark Attendance
       </button>
