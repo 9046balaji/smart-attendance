@@ -46,11 +46,8 @@ export default function TimetableAuthor() {
   const [year, setYear] = useState(3);
   const [section, setSection] = useState('A');
   const [editingSlot, setEditingSlot] = useState<TimetableSlot | null>(null);
-  
-  // Drag state
   const [draggedSlot, setDraggedSlot] = useState<{ day: string; period: number } | null>(null);
 
-  // Fetch actual slots
   const { data: serverSlots } = useQuery<TimetableSlot[]>({
     queryKey: ['timetable-author-slots', dept, year, section],
     queryFn: async () => {
@@ -65,7 +62,6 @@ export default function TimetableAuthor() {
     }
   });
 
-  // Local draft slots
   const [draftSlots, setDraftSlots] = useState<TimetableSlot[]>([]);
   
   useEffect(() => {
@@ -74,7 +70,6 @@ export default function TimetableAuthor() {
     }
   }, [serverSlots]);
 
-  // Fetch filter dropdown options
   const { data: facultyList } = useQuery<Array<{ id: string; name: string }>>({
     queryKey: ['filters-faculty'],
     queryFn: async () => {
@@ -139,12 +134,10 @@ export default function TimetableAuthor() {
     }
   });
 
-  // Helper to find slot in cell
   const getSlot = (day: string, period: number) => {
     return draftSlots.find(s => s.day_code === day && s.period === period);
   };
 
-  // Cell editing triggers
   const handleCellClick = (day: 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat', period: number) => {
     const existing = getSlot(day, period);
     const times = DEFAULT_PERIOD_TIMES[period];
@@ -164,7 +157,6 @@ export default function TimetableAuthor() {
     });
   };
 
-  // Drag-and-drop
   const handleDragStart = (day: string, period: number) => {
     setDraggedSlot({ day, period });
   };
@@ -187,7 +179,6 @@ export default function TimetableAuthor() {
     };
 
     setDraftSlots(prev => {
-      // Remove source slot, remove any existing target slot, and insert new target slot
       const filtered = prev.filter(s => !(s.day_code === sourceDay && s.period === sourcePeriod) && !(s.day_code === targetDay && s.period === targetPeriod));
       return [...filtered, newSlot];
     });
@@ -210,82 +201,79 @@ export default function TimetableAuthor() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
         title="Visual Timetable Authoring Console"
         subtitle="Manage slots, map teachers, and coordinate class schedules with drag-and-drop capability"
-        actions={
-          <div className="flex gap-2">
+        actions={[
+          <div key="actions" className="flex gap-2 font-sora">
             <button
               onClick={() => saveMutation.mutate()}
               disabled={saveMutation.isPending}
-              className="px-4 py-2 text-sm rounded-lg bg-slate-800 text-slate-100 hover:bg-slate-700 flex items-center gap-2 border border-slate-700"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 flex items-center gap-2 cursor-pointer transition-colors"
             >
-              {saveMutation.isPending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {saveMutation.isPending ? <RefreshCw className="w-4 h-4 animate-spin text-[#0ea5e9]" /> : <Save className="w-4 h-4 text-[#0ea5e9]" />}
               Save Draft
             </button>
             <button
               onClick={() => publishMutation.mutate()}
               disabled={publishMutation.isPending}
-              className="px-4 py-2 text-sm rounded-lg bg-cyan-600 text-white hover:bg-cyan-500 flex items-center gap-2"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white hover:scale-[1.02] shadow-md flex items-center gap-2 cursor-pointer transition-all"
             >
               {publishMutation.isPending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               Publish Live
             </button>
           </div>
-        }
+        ]}
       />
 
-      {/* Target filters */}
-      <GlassCard className="p-4 flex gap-4 flex-wrap items-center">
+      <GlassCard className="p-4 flex gap-4 flex-wrap items-center font-mono text-xs">
         <div className="flex flex-col">
-          <span className="text-xs text-slate-400 font-semibold mb-1">DEPARTMENT</span>
-          <select value={dept} onChange={(e) => setDept(e.target.value)} className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none">
-            {VFSTR_BRANCHES.map(b => <option key={b.code} value={b.code}>{b.name}</option>)}
+          <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Department</span>
+          <select value={dept} onChange={(e) => setDept(e.target.value)} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer">
+            {VFSTR_BRANCHES.map(b => <option key={b.code} value={b.code} className="bg-white dark:bg-slate-900">{b.name}</option>)}
           </select>
         </div>
         <div className="flex flex-col">
-          <span className="text-xs text-slate-400 font-semibold mb-1">YEAR</span>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none">
-            {YEARS.map(y => <option key={y} value={y}>Year {y}</option>)}
+          <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Year</span>
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer">
+            {YEARS.map(y => <option key={y} value={y} className="bg-white dark:bg-slate-900">Year {y}</option>)}
           </select>
         </div>
         <div className="flex flex-col">
-          <span className="text-xs text-slate-400 font-semibold mb-1">SECTION</span>
-          <select value={section} onChange={(e) => setSection(e.target.value)} className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none">
-            <option value="A">Section A</option>
-            <option value="B">Section B</option>
-            <option value="C">Section C</option>
+          <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Section</span>
+          <select value={section} onChange={(e) => setSection(e.target.value)} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer">
+            <option value="A" className="bg-white dark:bg-slate-900">Section A</option>
+            <option value="B" className="bg-white dark:bg-slate-900">Section B</option>
+            <option value="C" className="bg-white dark:bg-slate-900">Section C</option>
           </select>
         </div>
       </GlassCard>
 
-      {/* Guide Banner */}
-      <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-blue-500/20 bg-blue-500/5">
-        <HelpCircle className="w-5 h-5 text-blue-400 shrink-0" />
-        <p className="text-sm text-slate-300">
-          <strong>Tip:</strong> You can drag any assigned subject block to another slot to move it. Click on empty slots to assign a subject, faculty, and room.
+      <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+        <HelpCircle className="w-5 h-5 shrink-0" />
+        <p className="text-xs font-mono">
+          Tip: Drag any assigned subject block to another slot to move it. Click on empty slots to assign a subject, faculty, and room.
         </p>
       </div>
 
-      {/* Grid container */}
       <GlassCard className="p-6 overflow-x-auto">
-        <table className="w-full min-w-[800px] border-collapse text-sm">
+        <table className="w-full min-w-[800px] border-collapse text-xs font-mono">
           <thead>
             <tr>
-              <th className="border-b border-white/15 pb-3 text-left font-bold text-slate-200 w-24">Day</th>
+              <th className="border-b border-slate-200 dark:border-white/10 pb-3 text-left font-bold text-slate-900 dark:text-white w-24">Day</th>
               {PERIODS.map(p => (
-                <th key={p} className="border-b border-white/15 pb-3 text-center w-36">
-                  <div className="text-slate-200 font-bold">Period {p}</div>
-                  <div className="text-xs text-slate-400 font-normal mt-0.5">{DEFAULT_PERIOD_TIMES[p].start.slice(0,5)}-{DEFAULT_PERIOD_TIMES[p].end.slice(0,5)}</div>
+                <th key={p} className="border-b border-slate-200 dark:border-white/10 pb-3 text-center w-36">
+                  <div className="text-slate-900 dark:text-white font-sora font-bold">Period {p}</div>
+                  <div className="text-[10px] text-slate-500 font-normal mt-0.5">{DEFAULT_PERIOD_TIMES[p].start.slice(0,5)}-{DEFAULT_PERIOD_TIMES[p].end.slice(0,5)}</div>
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100 dark:divide-white/5">
             {DAY_CODES.map(day => (
-              <tr key={day} className="border-b border-white/5 last:border-0">
-                <td className="py-4 font-bold text-slate-300">{day}</td>
+              <tr key={day}>
+                <td className="py-4 font-bold font-sora text-slate-900 dark:text-white">{day}</td>
                 {PERIODS.map(period => {
                   const slot = getSlot(day, period);
                   return (
@@ -300,22 +288,22 @@ export default function TimetableAuthor() {
                           draggable
                           onDragStart={() => handleDragStart(day, period)}
                           onClick={() => handleCellClick(day, period)}
-                          className="bg-cyan-500/10 border border-cyan-500/30 rounded-xl p-3 cursor-pointer hover:bg-cyan-500/25 transition-all text-left group relative shadow-md"
+                          className="bg-cyan-500/15 border border-cyan-500/30 rounded-xl p-3 cursor-pointer hover:bg-cyan-500/25 transition-all text-left group relative shadow-xs"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-cyan-400 font-mono tracking-wider">{slot.subject_code}</span>
-                            <Move className="w-3.5 h-3.5 text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            <span className="text-[11px] font-bold text-cyan-600 dark:text-cyan-400 font-mono">{slot.subject_code}</span>
+                            <Move className="w-3.5 h-3.5 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                           </div>
-                          <p className="text-xs font-semibold text-slate-200 mt-1 line-clamp-1">{slot.subject_name}</p>
-                          <p className="text-[11px] text-slate-400 mt-0.5 truncate">{slot.faculty_name}</p>
-                          <p className="text-[10px] text-slate-500 font-mono mt-1">Room {slot.room}</p>
+                          <p className="text-xs font-bold font-sora text-slate-900 dark:text-white mt-1 line-clamp-1">{slot.subject_name}</p>
+                          <p className="text-[10px] text-slate-500 mt-0.5 truncate">{slot.faculty_name}</p>
+                          <p className="text-[10px] text-[#0ea5e9] font-mono mt-1">Room {slot.room}</p>
                         </div>
                       ) : (
                         <div
                           onClick={() => handleCellClick(day, period)}
-                          className="border border-dashed border-white/10 hover:border-white/30 rounded-xl p-4 cursor-pointer hover:bg-white/5 transition-all flex items-center justify-center h-20 group"
+                          className="border border-dashed border-slate-300 dark:border-white/10 hover:border-[#0ea5e9] rounded-xl p-4 cursor-pointer hover:bg-slate-100/50 dark:hover:bg-white/5 transition-all flex items-center justify-center h-20 group"
                         >
-                          <Plus className="w-5 h-5 text-slate-600 group-hover:text-slate-400 transition-colors" />
+                          <Plus className="w-5 h-5 text-slate-400 group-hover:text-[#0ea5e9] transition-colors" />
                         </div>
                       )}
                     </td>
@@ -327,20 +315,18 @@ export default function TimetableAuthor() {
         </table>
       </GlassCard>
 
-      {/* Edit Slot Modal */}
       {editingSlot && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setEditingSlot(null)} />
-          <div className="relative bg-[#0d1424] border border-white/10 rounded-2xl shadow-2xl w-full max-w-md mx-4">
-            <div className="px-6 py-4 border-b border-white/10 flex justify-between items-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 font-mono text-xs">
+          <div className="bg-white dark:bg-[#0d1424] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl w-full max-w-md text-slate-900 dark:text-white">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-white/10 flex justify-between items-center bg-slate-100 dark:bg-white/5">
               <div>
-                <h3 className="font-semibold text-slate-100">Configure Class Slot</h3>
-                <p className="text-xs text-slate-400 mt-0.5">{editingSlot.day_code} · Period {editingSlot.period}</p>
+                <h3 className="font-sora font-bold text-sm text-slate-900 dark:text-white">Configure Class Slot</h3>
+                <p className="text-xs text-slate-500 mt-0.5">{editingSlot.day_code} · Period {editingSlot.period}</p>
               </div>
               {editingSlot.subject_code && (
                 <button
                   onClick={() => handleDeleteSlot(editingSlot.day_code, editingSlot.period)}
-                  className="p-2 hover:bg-rose-500/10 text-rose-400 rounded-lg transition-colors border border-rose-500/20"
+                  className="p-2 hover:bg-rose-500/20 text-rose-500 rounded-xl transition-colors border border-rose-500/30 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -349,7 +335,7 @@ export default function TimetableAuthor() {
             
             <div className="px-6 py-5 space-y-4">
               <div>
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Subject Mapping</label>
+                <label className="text-[11px] font-bold text-slate-500 uppercase">Subject Mapping</label>
                 <select
                   value={editingSlot.subject_code}
                   onChange={(e) => {
@@ -360,15 +346,15 @@ export default function TimetableAuthor() {
                       subject_name: matched ? matched.name : ''
                     } : null);
                   }}
-                  className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:ring-1 focus:ring-cyan-500 focus:outline-none"
+                  className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white text-xs outline-none cursor-pointer"
                 >
-                  <option value="">Select Subject</option>
-                  {subjectOptions.map(s => <option key={s.code} value={s.code}>{s.code} - {s.name}</option>)}
+                  <option value="" className="bg-white dark:bg-slate-900">Select Subject</option>
+                  {subjectOptions.map(s => <option key={s.code} value={s.code} className="bg-white dark:bg-slate-900">{s.code} - {s.name}</option>)}
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Assign Faculty</label>
+                <label className="text-[11px] font-bold text-slate-500 uppercase">Assign Faculty</label>
                 <select
                   value={editingSlot.faculty_id}
                   onChange={(e) => {
@@ -379,47 +365,47 @@ export default function TimetableAuthor() {
                       faculty_name: matched ? matched.name : ''
                     } : null);
                   }}
-                  className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:ring-1 focus:ring-cyan-500 focus:outline-none"
+                  className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white text-xs outline-none cursor-pointer"
                 >
-                  <option value="">Select Teacher</option>
-                  {facultyOptions.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  <option value="" className="bg-white dark:bg-slate-900">Select Teacher</option>
+                  {facultyOptions.map(f => <option key={f.id} value={f.id} className="bg-white dark:bg-slate-900">{f.name}</option>)}
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Room/Location</label>
+                <label className="text-[11px] font-bold text-slate-500 uppercase">Room / Location</label>
                 <input
                   type="text"
                   value={editingSlot.room}
                   onChange={(e) => setEditingSlot(prev => prev ? { ...prev, room: e.target.value } : null)}
                   placeholder="e.g. SF-03, CSE Lab-1"
-                  className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:ring-1 focus:ring-cyan-500 focus:outline-none"
+                  className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white text-xs outline-none focus:border-[#0ea5e9]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="grid grid-cols-2 gap-3 pt-1">
                 <div>
-                  <span className="text-[10px] text-slate-400 block font-semibold uppercase">Start Time</span>
-                  <span className="text-xs text-slate-300 mt-0.5 block font-mono">{editingSlot.start_time}</span>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase">Start Time</span>
+                  <span className="text-xs text-slate-900 dark:text-white font-bold block">{editingSlot.start_time}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 block font-semibold uppercase">End Time</span>
-                  <span className="text-xs text-slate-300 mt-0.5 block font-mono">{editingSlot.end_time}</span>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase">End Time</span>
+                  <span className="text-xs text-slate-900 dark:text-white font-bold block">{editingSlot.end_time}</span>
                 </div>
               </div>
             </div>
 
-            <div className="flex gap-3 px-6 py-4 border-t border-white/10">
+            <div className="flex gap-3 px-6 py-4 border-t border-slate-200 dark:border-white/10 font-sora">
               <button
                 onClick={() => setEditingSlot(null)}
-                className="flex-1 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-slate-300 hover:bg-white/10 transition-colors"
+                className="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
               >
                 Close
               </button>
               <button
                 onClick={() => handleSaveModal(editingSlot)}
                 disabled={!editingSlot.subject_code || !editingSlot.faculty_id || !editingSlot.room.trim()}
-                className="flex-1 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-sm font-semibold text-white disabled:opacity-50 transition-colors"
+                className="flex-1 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-semibold text-xs disabled:opacity-50 cursor-pointer shadow-md"
               >
                 Save Slot
               </button>
