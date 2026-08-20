@@ -8,9 +8,25 @@ import {
   adaptStudentODRequests,
   adaptStudentPortalAttendanceRows,
   adaptStudentProfile,
+  adaptStudentInternalMarks,
+  adaptStudentSemesterResults,
+  adaptStudentBacklogs,
+  adaptStudentMentor,
+  adaptStudentHallTicket,
+  adaptStudentFeeDues,
+  adaptStudentCirculars,
+  adaptStudentMOOCs,
   type StudentEligibility,
   type StudentODRequest,
   type StudentProfile,
+  type StudentInternalMarks,
+  type StudentSemesterResult,
+  type StudentBacklog,
+  type StudentMentor,
+  type StudentHallTicket,
+  type StudentFeeDues,
+  type StudentCircular,
+  type StudentMOOC,
 } from '@/api/adapters';
 import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
@@ -20,12 +36,36 @@ import type { StudentPortalAttendanceRow } from '@/types/api';
 import type { LTPSubjectBreakdown } from '@/components/charts/LTPBreakdown';
 import { toSafeNumber } from '@/utils/number';
 import {
+  LayoutDashboard,
+  CalendarCheck,
+  BarChart3,
+  BookOpenCheck,
+  FileText,
+  Award,
+  CreditCard,
+  UserCheck,
+  Bell,
+  Bot,
+  Radio,
+  Menu,
+  X,
+  Sun,
+  Moon,
+  LogOut,
+} from 'lucide-react';
+import {
   OverviewSection,
   AttendanceSection,
   PerformanceSection,
   AcademicsSection,
   ODRequestsSection,
   CertificatesSection,
+  HallTicketSection,
+  FeesSection,
+  MentorSection,
+  CircularsSection,
+  AIAssistantSection,
+  BleCheckInModal,
 } from './components';
 import type {
   AttendanceTableRow,
@@ -38,7 +78,6 @@ import type {
 import { SECTION_LABELS } from './types';
 import { normalizeDailyAttendance } from './utils';
 
-
 function QueryError({ message }: { message: string }) {
   return (
     <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-6 text-center text-sm text-red-300">
@@ -47,6 +86,20 @@ function QueryError({ message }: { message: string }) {
     </div>
   );
 }
+
+const SECTION_ICONS: Record<PortalSection, React.ReactNode> = {
+  overview: <LayoutDashboard className="w-4 h-4" />,
+  attendance: <CalendarCheck className="w-4 h-4" />,
+  performance: <BarChart3 className="w-4 h-4" />,
+  academics: <BookOpenCheck className="w-4 h-4" />,
+  'od-requests': <FileText className="w-4 h-4" />,
+  certificates: <Award className="w-4 h-4" />,
+  'hall-ticket': <FileText className="w-4 h-4 text-cyan-400" />,
+  fees: <CreditCard className="w-4 h-4 text-emerald-400" />,
+  mentor: <UserCheck className="w-4 h-4 text-violet-400" />,
+  circulars: <Bell className="w-4 h-4 text-amber-400" />,
+  'ai-assistant': <Bot className="w-4 h-4 text-cyan-400" />,
+};
 
 export default function StudentPortal() {
   const [activeSection, setActiveSection] = useState<PortalSection>('overview');
@@ -58,6 +111,7 @@ export default function StudentPortal() {
   const [cgpa, setCgpa] = useState<number>(0);
   const [lastYearSubjects, setLastYearSubjects] = useState<LastYearSubject[]>([]);
   const [certificates, setCertificates] = useState<UploadedCertificate[]>([]);
+  const [isBleModalOpen, setIsBleModalOpen] = useState<boolean>(false);
 
   // API Queries
   const meQuery = useQuery<StudentProfile>({
@@ -100,10 +154,73 @@ export default function StudentPortal() {
     refetchOnWindowFocus: false,
   });
 
-  // Fetch academic analytics data
+  const marksQuery = useQuery<StudentInternalMarks[]>({
+    queryKey: ['student', 'marks'],
+    queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.MARKS)).data,
+    select: (raw) => adaptStudentInternalMarks(raw),
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+
+  const resultsQuery = useQuery<StudentSemesterResult[]>({
+    queryKey: ['student', 'results'],
+    queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.RESULTS)).data,
+    select: (raw) => adaptStudentSemesterResults(raw),
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+
+  const backlogsQuery = useQuery<StudentBacklog[]>({
+    queryKey: ['student', 'backlogs'],
+    queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.BACKLOGS)).data,
+    select: (raw) => adaptStudentBacklogs(raw),
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+
+  const mentorQuery = useQuery<StudentMentor>({
+    queryKey: ['student', 'mentor'],
+    queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.MENTOR)).data,
+    select: (raw) => adaptStudentMentor(raw),
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+
+  const hallTicketQuery = useQuery<StudentHallTicket>({
+    queryKey: ['student', 'hall-ticket'],
+    queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.HALL_TICKET)).data,
+    select: (raw) => adaptStudentHallTicket(raw),
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+
+  const feesQuery = useQuery<StudentFeeDues>({
+    queryKey: ['student', 'fees'],
+    queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.FEES)).data,
+    select: (raw) => adaptStudentFeeDues(raw),
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+
+  const circularsQuery = useQuery<StudentCircular[]>({
+    queryKey: ['student', 'circulars'],
+    queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.CIRCULARS)).data,
+    select: (raw) => adaptStudentCirculars(raw),
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+
+  const moocQuery = useQuery<StudentMOOC[]>({
+    queryKey: ['student', 'mooc'],
+    queryFn: async () => (await api.get(ENDPOINTS.STUDENT_PORTAL.MOOC)).data,
+    select: (raw) => adaptStudentMOOCs(raw),
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+
+  // Academic analytics
   const academicDataQuery = useStudentAcademicAnalytics();
 
-  // Find current student's academic data
   const myAcademicData = useMemo<StudentAcademicRecord | null>(() => {
     if (!meQuery.data?.roll_number || !academicDataQuery.data?.students) return null;
 
@@ -115,7 +232,7 @@ export default function StudentPortal() {
     );
   }, [meQuery.data, academicDataQuery.data]);
 
-  // Load saved data from localStorage
+  // Load saved local items
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 1280) {
       setIsMenuOpen(false);
@@ -139,7 +256,7 @@ export default function StudentPortal() {
         const parsed = JSON.parse(savedSubjects) as LastYearSubject[];
         if (Array.isArray(parsed)) setLastYearSubjects(parsed);
       } catch {
-        // Keep defaults if parse fails
+        // Fallback
       }
     }
 
@@ -148,12 +265,12 @@ export default function StudentPortal() {
         const parsed = JSON.parse(savedCertificates) as UploadedCertificate[];
         if (Array.isArray(parsed)) setCertificates(parsed);
       } catch {
-        // Keep defaults if parse fails
+        // Fallback
       }
     }
   }, []);
 
-  // Handle responsive layout
+  // Responsive layout listener
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -176,7 +293,7 @@ export default function StudentPortal() {
     };
   }, []);
 
-  // Save to localStorage
+  // Save changes to localStorage
   useEffect(() => {
     localStorage.setItem('student-portal-cgpa', String(cgpa));
   }, [cgpa]);
@@ -193,27 +310,35 @@ export default function StudentPortal() {
     localStorage.setItem('student-portal-theme', isLightMode ? 'light' : 'dark');
   }, [isLightMode]);
 
-  // Styling classes
-  const cardToneClass = isLightMode ? '!bg-white/95 !border-slate-200/80 !shadow-sm' : '';
+  // Auth guard check
+  useEffect(() => {
+    const { token, role, checkAuth } = useAuthStore.getState();
+    if (token && (role === 'student' || !role)) {
+      checkAuth().catch(() => { });
+    }
+  }, []);
+
+  // Styles
+  const cardToneClass = isLightMode ? '!bg-white/95 !border-slate-200/80 !shadow-sm text-slate-900' : '';
 
   const inputClass = isLightMode
-    ? 'bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500'
-    : 'bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm text-primary';
+    ? 'bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:ring-2 focus:ring-cyan-500 focus:outline-none'
+    : 'bg-[#0a0f1e]/80 border border-white/10 rounded-lg px-3 py-2 text-sm text-primary placeholder:text-slate-500 focus:ring-2 focus:ring-cyan-500 focus:outline-none';
 
   const removeActionClass = isLightMode
-    ? 'text-xs text-rose-700 hover:text-rose-600'
-    : 'text-xs text-rose-300 hover:text-rose-200';
+    ? 'text-xs text-rose-700 hover:text-rose-600 font-semibold cursor-pointer'
+    : 'text-xs text-rose-300 hover:text-rose-200 font-semibold cursor-pointer';
 
   const sectionButtonClass = (active: boolean): string => {
     if (active) {
       return isLightMode
-        ? 'w-full text-left rounded-lg border px-3 py-2.5 text-sm transition-all border-cyan-500/60 bg-cyan-50 text-cyan-700'
-        : 'w-full text-left rounded-lg border px-3 py-2.5 text-sm transition-all border-cyan/50 bg-cyan/20 text-cyan';
+        ? 'w-full flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-xs font-sora font-semibold transition-all border-cyan-500/60 bg-cyan-50 text-cyan-700 shadow-sm cursor-pointer'
+        : 'w-full flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-xs font-sora font-semibold transition-all border-cyan-500/40 bg-cyan-500/20 text-cyan-400 shadow-lg shadow-cyan-950/20 cursor-pointer';
     }
 
     return isLightMode
-      ? 'w-full text-left rounded-lg border px-3 py-2.5 text-sm transition-all border-slate-200 bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100'
-      : 'w-full text-left rounded-lg border px-3 py-2.5 text-sm transition-all border-white/10 bg-white/5 text-muted hover:text-primary hover:bg-white/10';
+      ? 'w-full flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-xs font-sora font-medium transition-all border-slate-200 bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 cursor-pointer'
+      : 'w-full flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-xs font-sora font-medium transition-all border-white/5 bg-white/5 text-slate-400 hover:text-slate-100 hover:bg-white/10 cursor-pointer';
   };
 
   const handleSectionSelect = (section: PortalSection) => {
@@ -223,7 +348,7 @@ export default function StudentPortal() {
     }
   };
 
-  // Computed values
+  // Computations
   const sessionStats = useMemo(() => {
     const rows = attendanceQuery.data ?? [];
     const totalSessions = rows.reduce((sum, row) => sum + toSafeNumber(row.total), 0);
@@ -286,26 +411,22 @@ export default function StudentPortal() {
         const practicalTotal = toSafeNumber(row.practical_count);
         const practicalAttended = toSafeNumber(row.practical_attended);
 
-        const lecturePercentage = lectureTotal > 0 ? toSafeNumber((lectureAttended / lectureTotal) * 100) : 0;
-        const tutorialPercentage = tutorialTotal > 0 ? toSafeNumber((tutorialAttended / tutorialTotal) * 100) : 0;
-        const practicalPercentage = practicalTotal > 0 ? toSafeNumber((practicalAttended / practicalTotal) * 100) : 0;
-
         return {
           subject: row.subject_name,
           lecture: {
             attended: lectureAttended,
             total: lectureTotal,
-            percentage: lecturePercentage,
+            percentage: lectureTotal > 0 ? toSafeNumber((lectureAttended / lectureTotal) * 100) : 0,
           },
           tutorial: {
             attended: tutorialAttended,
             total: tutorialTotal,
-            percentage: tutorialPercentage,
+            percentage: tutorialTotal > 0 ? toSafeNumber((tutorialAttended / tutorialTotal) * 100) : 0,
           },
           practical: {
             attended: practicalAttended,
             total: practicalTotal,
-            percentage: practicalPercentage,
+            percentage: practicalTotal > 0 ? toSafeNumber((practicalAttended / practicalTotal) * 100) : 0,
           },
         };
       }
@@ -313,24 +434,9 @@ export default function StudentPortal() {
       return {
         subject: row.subject_name,
         pendingApiField: true,
-        lecture: {
-          attended: row.attended,
-          total: row.total,
-          percentage: row.percentage,
-          pendingApiField: true,
-        },
-        tutorial: {
-          attended: row.attended,
-          total: row.total,
-          percentage: row.percentage,
-          pendingApiField: true,
-        },
-        practical: {
-          attended: row.attended,
-          total: row.total,
-          percentage: row.percentage,
-          pendingApiField: true,
-        },
+        lecture: { attended: row.attended, total: row.total, percentage: row.percentage },
+        tutorial: { attended: row.attended, total: row.total, percentage: row.percentage },
+        practical: { attended: row.attended, total: row.total, percentage: row.percentage },
       };
     });
   }, [attendanceQuery.data]);
@@ -342,24 +448,23 @@ export default function StudentPortal() {
     };
   }, [sessionStats]);
 
-  // Render section menu
+  // Sidebar section menu
   const renderSectionMenu = () => (
-    <GlassCard className={`p-3 ${isDesktopLayout ? 'sticky top-20' : ''} ${cardToneClass}`}>
-      <div className="flex items-center justify-between px-1 pb-2">
-        <p className="px-1 text-xs uppercase tracking-wide text-muted">Sections</p>
-        <button
-          type="button"
-          onClick={() => setIsMenuOpen(false)}
-          className={
-            isLightMode
-              ? 'rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100'
-              : 'rounded-md border border-white/15 px-2 py-1 text-xs text-primary hover:bg-white/10'
-          }
-        >
-          Close
-        </button>
+    <GlassCard className={`p-3 space-y-2 ${isDesktopLayout ? 'sticky top-20' : ''} ${cardToneClass}`}>
+      <div className="flex items-center justify-between px-2 pb-2 border-b border-white/10">
+        <p className="text-[10px] uppercase font-sora font-bold tracking-wider text-muted">Portal Navigation</p>
+        {!isDesktopLayout && (
+          <button
+            type="button"
+            onClick={() => setIsMenuOpen(false)}
+            className="text-slate-400 hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
-      <nav className="space-y-2">
+
+      <nav className="space-y-1.5">
         {(Object.keys(SECTION_LABELS) as PortalSection[]).map((section) => (
           <button
             key={section}
@@ -367,37 +472,19 @@ export default function StudentPortal() {
             onClick={() => handleSectionSelect(section)}
             className={sectionButtonClass(activeSection === section)}
           >
-            {SECTION_LABELS[section]}
+            {SECTION_ICONS[section]}
+            <span className="truncate">{SECTION_LABELS[section]}</span>
           </button>
         ))}
       </nav>
     </GlassCard>
   );
 
-  // ── Auth guard: Student Portal bypasses AppLayout, so call checkAuth here ──
-  useEffect(() => {
-    const { token, role, checkAuth } = useAuthStore.getState();
-    if (token && (role === 'student' || !role)) {
-      checkAuth().catch(() => {
-        // AuthListener will handle redirect
-      });
-    }
-  }, []);
-
-  // Render active section
+  // Render active section component
   const renderSection = () => {
     switch (activeSection) {
       case 'overview':
-        if (meQuery.isError) return <QueryError message="Unable to load your profile. Please refresh the page." />;
-        if (meQuery.isLoading || attendanceQuery.isLoading) {
-          return (
-            <div className="space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-20 rounded-xl bg-white/5 animate-pulse" />
-              ))}
-            </div>
-          );
-        }
+        if (meQuery.isError) return <QueryError message="Unable to load profile. Please refresh." />;
         return (
           <OverviewSection
             meData={meQuery.data}
@@ -408,20 +495,12 @@ export default function StudentPortal() {
             attendanceBreakdown={attendanceBreakdown}
             isLoading={attendanceQuery.isLoading}
             cardToneClass={cardToneClass}
+            onNavigateSection={setActiveSection}
+            onOpenBleCheckIn={() => setIsBleModalOpen(true)}
           />
         );
 
       case 'attendance':
-        if (attendanceQuery.isError) return <QueryError message="Attendance data unavailable. Please try again later." />;
-        if (attendanceQuery.isLoading) {
-          return (
-            <div className="space-y-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-14 rounded-xl bg-white/5 animate-pulse" />
-              ))}
-            </div>
-          );
-        }
         return (
           <AttendanceSection
             attendanceData={(attendanceQuery.data ?? []) as AttendanceTableRow[]}
@@ -436,16 +515,6 @@ export default function StudentPortal() {
         );
 
       case 'performance':
-        if (academicDataQuery.isError) return <QueryError message="Performance data could not be loaded." />;
-        if (academicDataQuery.isLoading) {
-          return (
-            <div className="space-y-3">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-16 rounded-xl bg-white/5 animate-pulse" />
-              ))}
-            </div>
-          );
-        }
         return (
           <PerformanceSection
             academicData={myAcademicData}
@@ -457,10 +526,10 @@ export default function StudentPortal() {
       case 'academics':
         return (
           <AcademicsSection
-            cgpa={cgpa}
-            setCgpa={setCgpa}
-            lastYearSubjects={lastYearSubjects}
-            setLastYearSubjects={setLastYearSubjects}
+            internalMarks={marksQuery.data}
+            semesterResults={resultsQuery.data}
+            backlogs={backlogsQuery.data}
+            isLoading={marksQuery.isLoading}
             cardToneClass={cardToneClass}
             inputClass={inputClass}
             removeActionClass={removeActionClass}
@@ -468,16 +537,6 @@ export default function StudentPortal() {
         );
 
       case 'od-requests':
-        if (odQuery.isError) return <QueryError message="OD request data unavailable. Please try again." />;
-        if (odQuery.isLoading) {
-          return (
-            <div className="space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-14 rounded-xl bg-white/5 animate-pulse" />
-              ))}
-            </div>
-          );
-        }
         return (
           <ODRequestsSection
             odRequests={odQuery.data ?? []}
@@ -490,12 +549,57 @@ export default function StudentPortal() {
       case 'certificates':
         return (
           <CertificatesSection
+            moocCourses={moocQuery.data}
             certificates={certificates}
             setCertificates={setCertificates}
+            isLoading={moocQuery.isLoading}
             cardToneClass={cardToneClass}
             removeActionClass={removeActionClass}
           />
         );
+
+      case 'hall-ticket':
+        return (
+          <HallTicketSection
+            hallTicket={hallTicketQuery.data}
+            isLoading={hallTicketQuery.isLoading}
+            cardToneClass={cardToneClass}
+          />
+        );
+
+      case 'fees':
+        return (
+          <FeesSection
+            feeData={feesQuery.data}
+            isLoading={feesQuery.isLoading}
+            cardToneClass={cardToneClass}
+            inputClass={inputClass}
+            refetchFees={feesQuery.refetch}
+          />
+        );
+
+      case 'mentor':
+        return (
+          <MentorSection
+            mentorData={mentorQuery.data}
+            isLoading={mentorQuery.isLoading}
+            cardToneClass={cardToneClass}
+            inputClass={inputClass}
+          />
+        );
+
+      case 'circulars':
+        return (
+          <CircularsSection
+            circulars={circularsQuery.data}
+            isLoading={circularsQuery.isLoading}
+            cardToneClass={cardToneClass}
+            inputClass={inputClass}
+          />
+        );
+
+      case 'ai-assistant':
+        return <AIAssistantSection cardToneClass={cardToneClass} inputClass={inputClass} />;
 
       default:
         return null;
@@ -504,86 +608,127 @@ export default function StudentPortal() {
 
   return (
     <div
-      className={`space-y-6 rounded-2xl p-3 md:p-4 ${
-        isLightMode ? 'student-portal-light bg-gradient-to-b from-slate-100 to-slate-50' : ''
-      }`}
+      className={`space-y-6 rounded-2xl p-3 md:p-6 transition-colors duration-300 min-h-screen ${isLightMode
+          ? 'student-portal-light bg-gradient-to-b from-slate-100 via-slate-50 to-slate-100 text-slate-900'
+          : 'bg-[#0a0f1e] text-slate-100'
+        }`}
     >
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <PageHeader title="Student Portal" subtitle="Attendance, eligibility, and academic performance tracking" />
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Top Header Bar */}
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 border-b border-white/10 pb-6">
+        <div className="flex-1">
+          <PageHeader
+            title="SmartClass Student Portal"
+            subtitle="Real-time attendance, internal marks, hall tickets, fees, and AI assistant"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* BLE Live Check-In Launcher */}
           <button
             type="button"
-            onClick={() => setIsMenuOpen((prev) => !prev)}
-            className={
-              isLightMode
-                ? 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100'
-                : 'rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-primary hover:bg-white/10'
-            }
+            onClick={() => setIsBleModalOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-xs font-sora font-semibold text-cyan-400 hover:bg-cyan-500/20 cursor-pointer transition-all"
           >
-            {isMenuOpen ? 'Close Menu' : 'Open Menu'}
+            <Radio className="w-4 h-4 animate-pulse" />
+            <span>BLE Check-In</span>
           </button>
+
+          {/* Theme Toggle Button */}
           <button
             type="button"
             onClick={() => setIsLightMode((prev) => !prev)}
             className={
               isLightMode
-                ? 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-100'
-                : 'rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-primary hover:bg-white/10'
+                ? 'flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer transition-all'
+                : 'flex items-center gap-1.5 rounded-xl border-2 border-amber-500 bg-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/30 cursor-pointer transition-all shadow-lg'
             }
           >
-            {isLightMode ? 'Dark Mode' : 'Light Mode'}
+            {isLightMode ? (
+              <>
+                <Moon className="w-4 h-4 text-violet-600" /> Dark Mode
+              </>
+            ) : (
+              <>
+                <Sun className="w-4 h-4 text-amber-400" /> Light Mode
+              </>
+            )}
+          </button>
+
+          {/* Mobile Drawer Trigger */}
+          {!isDesktopLayout && (
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+              className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-cyan-400 hover:bg-white/10 cursor-pointer"
+            >
+              <Menu className="w-4 h-4" />
+              <span>Menu</span>
+            </button>
+          )}
+
+          {/* Logout */}
+          <button
+            type="button"
+            onClick={() => useAuthStore.getState().logout()}
+            className="flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-500/20 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Logout</span>
           </button>
         </div>
       </div>
 
+      {/* Off-canvas mobile menu drawer overlay */}
       {!isDesktopLayout && (
         <>
           <div
-            className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-200 ${
-              isMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-            }`}
+            className={`fixed inset-0 z-40 bg-black/60 backdrop-blur-md transition-opacity duration-200 ${isMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+              }`}
             onClick={() => setIsMenuOpen(false)}
             aria-hidden="true"
           />
           <aside
-            className={`fixed left-3 top-3 bottom-3 z-50 w-[min(21rem,calc(100vw-1.5rem))] transition-transform duration-250 ease-out ${
-              isMenuOpen ? 'translate-x-0' : '-translate-x-[110%]'
-            }`}
+            className={`fixed left-3 top-3 bottom-3 z-50 w-[min(21rem,calc(100vw-1.5rem))] transition-transform duration-250 ease-out ${isMenuOpen ? 'translate-x-0' : '-translate-x-[110%]'
+              }`}
           >
             {renderSectionMenu()}
           </aside>
         </>
       )}
 
-      {/* UI-03: Sticky mobile tab bar — always visible on small screens */}
+      {/* Mobile Sticky Horizontal Pill Slider */}
       {!isDesktopLayout && (
-        <nav className="flex gap-2 overflow-x-auto pb-2 sticky top-0 z-30 bg-[#0a0f1e]/80 backdrop-blur-sm -mx-3 px-3 scrollbar-hide">
+        <nav className="flex gap-2 overflow-x-auto pb-2 sticky top-0 z-30 bg-[#0a0f1e]/90 backdrop-blur-md -mx-3 px-3 scrollbar-hide border-b border-white/10">
           {(Object.keys(SECTION_LABELS) as PortalSection[]).map((section) => (
             <button
               key={section}
               type="button"
               onClick={() => setActiveSection(section)}
-              className={`flex-none px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all
-                ${activeSection === section
-                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40'
+              className={`flex items-center gap-1.5 flex-none px-3.5 py-2 rounded-full text-xs font-sora font-semibold whitespace-nowrap transition-all cursor-pointer ${activeSection === section
+                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 shadow-lg shadow-cyan-950/30'
                   : isLightMode
                     ? 'text-slate-600 border border-slate-300 bg-white'
                     : 'text-slate-400 border border-white/10 bg-white/5'
                 }`}
             >
-              {SECTION_LABELS[section]}
+              {SECTION_ICONS[section]}
+              <span>{SECTION_LABELS[section]}</span>
             </button>
           ))}
         </nav>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      {/* Main Grid Layout */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {isDesktopLayout && isMenuOpen && <aside className="xl:col-span-3">{renderSectionMenu()}</aside>}
 
         <section className={`min-w-0 ${isDesktopLayout && isMenuOpen ? 'xl:col-span-9' : 'xl:col-span-12'}`}>
           {renderSection()}
         </section>
       </div>
+
+      {/* Edge BLE Check-In Modal */}
+      <BleCheckInModal isOpen={isBleModalOpen} onClose={() => setIsBleModalOpen(false)} />
     </div>
   );
 }
