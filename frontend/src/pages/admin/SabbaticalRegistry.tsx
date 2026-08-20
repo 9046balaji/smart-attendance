@@ -15,7 +15,7 @@ interface StudentSabbatical {
   student_name: string;
   department: string;
   year: number;
-  dropped_semester: string; // e.g. ODD 2023
+  dropped_semester: string;
   reason: string;
   approved_by: string;
   effective_date: string;
@@ -29,7 +29,7 @@ interface StudentCreditLedger {
   credits_vfstr: number;
   credits_transferred: number;
   institutes_transferred_from?: string;
-  credit_compliance_check: boolean; // >= 50% must be from VFSTR
+  credit_compliance_check: boolean;
 }
 
 export default function SabbaticalRegistry() {
@@ -43,7 +43,6 @@ export default function SabbaticalRegistry() {
     status: 'active' as const
   });
 
-  // Query credit compliance list
   const { data: ledger, isLoading: ledgerLoading, isFetching: ledgerFetching } = useQuery<StudentCreditLedger[]>({
     queryKey: ['student-credit-compliance', searchId],
     queryFn: async () => {
@@ -51,7 +50,6 @@ export default function SabbaticalRegistry() {
         const res = await api.get(ENDPOINTS.SABBATICAL.CREDIT_LEDGER(searchId || 'all'));
         return res.data;
       } catch {
-        // Fallback for visual mock
         return [
           { student_id: '221FA04001', student_name: 'D. Ananya', total_credits_earned: 110, credits_vfstr: 80, credits_transferred: 30, credit_compliance_check: true },
           { student_id: '221FA04015', student_name: 'G. Vignesh', total_credits_earned: 122, credits_vfstr: 60, credits_transferred: 62, institutes_transferred_from: 'JNTU Hyderabad', credit_compliance_check: false }
@@ -60,7 +58,6 @@ export default function SabbaticalRegistry() {
     }
   });
 
-  // Query drops list
   const { data: drops, isLoading: dropsLoading } = useQuery<StudentSabbatical[]>({
     queryKey: ['student-sabbaticals'],
     queryFn: async () => {
@@ -103,43 +100,43 @@ export default function SabbaticalRegistry() {
   const dropRows = drops ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
         title="Sabbatical & Semester-DROP Registry"
-        subtitle="Manage academic suspensions, semester drops, and audit credit transfers compliance rules (P2-20)"
-        actions={
+        subtitle="Manage academic suspensions, semester drops, and audit credit transfers compliance rules"
+        actions={[
           <button
+            key="add-drop"
             onClick={() => setShowAddForm(true)}
-            className="px-4 py-2 text-sm rounded-lg bg-cyan-600 text-white hover:bg-cyan-500 flex items-center gap-2"
+            className="px-4 py-2 text-xs font-sora font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white hover:scale-[1.02] shadow-md cursor-pointer transition-all flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
             Register Semester DROP
           </button>
-        }
+        ]}
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Main ledger */}
         <div className="xl:col-span-2 space-y-6">
           <GlassCard className="p-0 overflow-hidden">
-            <div className="px-5 py-4 border-b border-white/10 flex justify-between items-center flex-wrap gap-3">
-              <h3 className="font-semibold text-slate-200">VFSTR Credit Compliance Audit Ledger</h3>
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex justify-between items-center flex-wrap gap-3 bg-slate-100 dark:bg-white/5">
+              <h3 className="font-sora font-bold text-sm text-slate-900 dark:text-white">VFSTR Credit Compliance Audit Ledger</h3>
               
               <div className="flex items-center gap-2">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchId}
                     onChange={(e) => setSearchId(e.target.value)}
                     placeholder="Search roll number..."
-                    className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none"
+                    className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0ea5e9]"
                   />
                 </div>
                 <button
                   onClick={() => queryClient.invalidateQueries({ queryKey: ['student-credit-compliance'] })}
                   disabled={ledgerFetching}
-                  className="p-1.5 hover:bg-white/5 text-slate-400 rounded-lg transition-colors border border-white/10"
+                  className="p-1.5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 rounded-xl transition-colors border border-slate-300 dark:border-white/10 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${ledgerFetching ? 'animate-spin' : ''}`} />
                 </button>
@@ -147,39 +144,39 @@ export default function SabbaticalRegistry() {
             </div>
 
             {ledgerLoading ? (
-              <div className="py-16 flex justify-center text-slate-400">
-                <Loader2 className="w-6 h-6 animate-spin mr-2" /> Auditing credits...
+              <div className="py-16 flex justify-center text-slate-500">
+                <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Auditing credits...
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
+                <table className="w-full text-xs font-mono text-left">
                   <thead>
-                    <tr className="border-b border-white/10 text-slate-400">
-                      <th className="px-5 py-3">Student</th>
-                      <th className="px-5 py-3 text-center">Total Credits</th>
-                      <th className="px-5 py-3 text-center">VFSTR Credits</th>
-                      <th className="px-5 py-3 text-center">Transferred Credits</th>
-                      <th className="px-5 py-3 text-center">Compliance Status</th>
+                    <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500 bg-slate-100 dark:bg-white/5 uppercase">
+                      <th className="px-5 py-3 font-semibold">Student</th>
+                      <th className="px-5 py-3 text-center font-semibold">Total Credits</th>
+                      <th className="px-5 py-3 text-center font-semibold">VFSTR Credits</th>
+                      <th className="px-5 py-3 text-center font-semibold">Transferred Credits</th>
+                      <th className="px-5 py-3 text-center font-semibold">Compliance Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                     {creditRows.map((row) => (
-                      <tr key={row.student_id} className="hover:bg-white/4 transition-colors">
+                      <tr key={row.student_id} className="hover:bg-slate-100/50 dark:hover:bg-white/5 transition-colors">
                         <td className="px-5 py-3">
-                          <p className="font-semibold text-slate-200">{row.student_name}</p>
-                          <p className="text-xs text-slate-500">{row.student_id} {row.institutes_transferred_from ? `· Transferred from ${row.institutes_transferred_from}` : ''}</p>
+                          <p className="font-bold font-sora text-slate-900 dark:text-white text-xs">{row.student_name}</p>
+                          <p className="text-[11px] text-slate-500">{row.student_id} {row.institutes_transferred_from ? `· Transferred from ${row.institutes_transferred_from}` : ''}</p>
                         </td>
-                        <td className="px-5 py-3 text-center font-mono text-slate-300 font-bold">{row.total_credits_earned}</td>
-                        <td className="px-5 py-3 text-center font-mono text-slate-400">{row.credits_vfstr}</td>
-                        <td className="px-5 py-3 text-center font-mono text-slate-400">{row.credits_transferred}</td>
+                        <td className="px-5 py-3 text-center font-bold text-slate-900 dark:text-white">{row.total_credits_earned}</td>
+                        <td className="px-5 py-3 text-center text-slate-500">{row.credits_vfstr}</td>
+                        <td className="px-5 py-3 text-center text-slate-500">{row.credits_transferred}</td>
                         <td className="px-5 py-3 text-center">
                           {row.credit_compliance_check ? (
-                            <span className="inline-flex items-center gap-1 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full font-semibold">
+                            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-[#00E896] bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-bold">
                               <CheckCircle2 className="w-3.5 h-3.5" /> Approved (&gt;=50% VFSTR)
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2.5 py-0.5 rounded-full font-semibold">
-                              <ShieldAlert className="w-3.5 h-3.5" /> High Transfer Audit Risk
+                            <span className="inline-flex items-center gap-1 text-[10px] text-rose-500 bg-rose-500/20 border border-rose-500/30 px-2.5 py-0.5 rounded-full font-bold">
+                              <ShieldAlert className="w-3.5 h-3.5" /> High Transfer Risk
                             </span>
                           )}
                         </td>
@@ -191,47 +188,46 @@ export default function SabbaticalRegistry() {
             )}
           </GlassCard>
 
-          {/* Sabbatical history drops */}
           <GlassCard className="p-0 overflow-hidden">
-            <div className="px-5 py-4 border-b border-white/10">
-              <h3 className="font-semibold text-slate-200">Registered Semester DROP & Suspensions Log</h3>
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5">
+              <h3 className="font-sora font-bold text-sm text-slate-900 dark:text-white">Registered Semester DROP & Suspensions Log</h3>
             </div>
 
             {dropsLoading ? (
-              <div className="py-8 flex justify-center text-slate-400">
-                <Loader2 className="w-5 h-5 animate-spin mr-2" /> Loading drops ledger...
+              <div className="py-8 flex justify-center text-slate-500">
+                <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Loading drops ledger...
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
+                <table className="w-full text-xs font-mono text-left">
                   <thead>
-                    <tr className="border-b border-white/10 text-slate-400">
-                      <th className="px-5 py-3">Student</th>
-                      <th className="px-5 py-3">Suspended Semester</th>
-                      <th className="px-5 py-3">Reason / Details</th>
-                      <th className="px-5 py-3">Status</th>
+                    <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500 bg-slate-100 dark:bg-white/5 uppercase">
+                      <th className="px-5 py-3 font-semibold">Student</th>
+                      <th className="px-5 py-3 font-semibold">Suspended Semester</th>
+                      <th className="px-5 py-3 font-semibold">Reason / Details</th>
+                      <th className="px-5 py-3 font-semibold">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                     {dropRows.map((row) => (
-                      <tr key={row.id} className="hover:bg-white/4 transition-colors">
+                      <tr key={row.id} className="hover:bg-slate-100/50 dark:hover:bg-white/5 transition-colors">
                         <td className="px-5 py-3">
-                          <p className="font-bold text-slate-200 text-xs">{row.student_name}</p>
-                          <p className="text-[10px] text-slate-500">{row.student_id} · {row.department} Y{row.year}</p>
+                          <p className="font-bold font-sora text-slate-900 dark:text-white text-xs">{row.student_name}</p>
+                          <p className="text-[11px] text-slate-500">{row.student_id} · {row.department} Y{row.year}</p>
                         </td>
                         <td className="px-5 py-3">
-                          <p className="text-slate-300 font-semibold font-mono text-xs">{row.dropped_semester}</p>
-                          <p className="text-[10px] text-slate-500 font-mono">Date: {row.effective_date}</p>
+                          <p className="text-slate-900 dark:text-white font-bold">{row.dropped_semester}</p>
+                          <p className="text-[10px] text-slate-500">Date: {row.effective_date}</p>
                         </td>
                         <td className="px-5 py-3">
-                          <p className="text-slate-200 text-xs font-semibold">{row.reason}</p>
-                          <p className="text-[10px] text-slate-400">Approved by: {row.approved_by}</p>
+                          <p className="text-slate-900 dark:text-white font-semibold">{row.reason}</p>
+                          <p className="text-[10px] text-slate-500">Approved by: {row.approved_by}</p>
                         </td>
                         <td className="px-5 py-3">
-                          <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded ${
-                            row.status === 'active' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
-                            row.status === 'completed' ? 'bg-emerald-500/10 text-emerald-400' :
-                            'bg-slate-500/10 text-slate-400'
+                          <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${
+                            row.status === 'active' ? 'bg-amber-500/20 text-amber-500 border border-amber-500/30' :
+                            row.status === 'completed' ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]' :
+                            'bg-slate-200 dark:bg-white/10 text-slate-500'
                           }`}>
                             {row.status}
                           </span>
@@ -245,59 +241,58 @@ export default function SabbaticalRegistry() {
           </GlassCard>
         </div>
 
-        {/* Register Drop form */}
         {showAddForm && (
-          <GlassCard className="p-5 space-y-4 h-fit">
-            <h3 className="font-semibold text-primary">Register Semester DROP</h3>
+          <GlassCard className="p-5 space-y-4 font-mono text-xs h-fit">
+            <h3 className="font-sora font-bold text-sm text-slate-900 dark:text-white">Register Semester DROP</h3>
             
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Student Roll Number</label>
+                <label className="text-[11px] font-bold text-slate-500 uppercase">Student Roll Number</label>
                 <input
                   type="text"
                   value={newSabbatical.student_id}
                   onChange={(e) => setNewSabbatical({ ...newSabbatical, student_id: e.target.value })}
                   placeholder="e.g. 221FA04001"
-                  className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:ring-1 focus:ring-cyan-500 focus:outline-none"
+                  className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Target DROP Semester</label>
+                <label className="text-[11px] font-bold text-slate-500 uppercase">Target DROP Semester</label>
                 <select
                   value={newSabbatical.dropped_semester}
                   onChange={(e) => setNewSabbatical({ ...newSabbatical, dropped_semester: e.target.value })}
-                  className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:outline-none"
+                  className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none cursor-pointer"
                 >
-                  <option value="ODD 2024">Odd Semester 2024</option>
-                  <option value="EVEN 2024">Even Semester 2024</option>
-                  <option value="ODD 2025">Odd Semester 2025</option>
-                  <option value="EVEN 2025">Even Semester 2025</option>
+                  <option value="ODD 2024" className="bg-white dark:bg-slate-900">Odd Semester 2024</option>
+                  <option value="EVEN 2024" className="bg-white dark:bg-slate-900">Even Semester 2024</option>
+                  <option value="ODD 2025" className="bg-white dark:bg-slate-900">Odd Semester 2025</option>
+                  <option value="EVEN 2025" className="bg-white dark:bg-slate-900">Even Semester 2025</option>
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Reason / Rationale</label>
+                <label className="text-[11px] font-bold text-slate-500 uppercase">Reason / Rationale</label>
                 <textarea
                   rows={3}
                   value={newSabbatical.reason}
                   onChange={(e) => setNewSabbatical({ ...newSabbatical, reason: e.target.value })}
                   placeholder="e.g. Health suspension / medical leave..."
-                  className="w-full mt-1.5 bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-slate-200 text-sm focus:ring-1 focus:ring-cyan-500 focus:outline-none resize-none"
+                  className="w-full mt-1 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9] resize-none"
                 />
               </div>
 
-              <div className="flex gap-3 pt-3">
+              <div className="flex gap-3 pt-2 font-sora">
                 <button
                   onClick={() => setShowAddForm(false)}
-                  className="flex-1 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-slate-300 hover:bg-white/10 transition-colors"
+                  className="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={() => dropMutation.mutate()}
                   disabled={dropMutation.isPending || !newSabbatical.student_id.trim()}
-                  className="flex-1 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-sm font-semibold text-white disabled:opacity-50 transition-colors"
+                  className="flex-1 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-semibold text-xs disabled:opacity-50 cursor-pointer shadow-md"
                 >
                   {dropMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Register DROP'}
                 </button>
