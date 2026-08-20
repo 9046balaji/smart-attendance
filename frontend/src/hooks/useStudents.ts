@@ -20,10 +20,18 @@ export interface EnrollFacePayload {
 }
 
 export function useStudents(filters: StudentFilters) {
+  const cleanParams: Record<string, unknown> = {};
+  if (filters.page) cleanParams.page = filters.page;
+  if (filters.per_page) cleanParams.per_page = filters.per_page;
+  if (filters.department) cleanParams.department = filters.department;
+  if (filters.year && filters.year > 0) cleanParams.year = filters.year;
+  if (filters.section) cleanParams.section = filters.section;
+  if (filters.search) cleanParams.search = filters.search;
+
   return useQuery<PaginatedResponse<Student>>({
-    queryKey: ['students', filters],
-    queryFn: async () => (await api.get(ENDPOINTS.STUDENTS.LIST, { params: filters })).data,
-    select: (raw) => adaptPaginatedStudents(raw, 'students.list'),
+    queryKey: ['students', cleanParams],
+    queryFn: async () => (await api.get(ENDPOINTS.STUDENTS.LIST, { params: cleanParams })).data,
+    select: (raw) => adaptPaginatedStudents(raw),
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
@@ -33,7 +41,7 @@ export function useStudentStats() {
   return useQuery<StudentStats>({
     queryKey: ['students', 'stats'],
     queryFn: async () => (await api.get(ENDPOINTS.STUDENTS.STATS)).data,
-    select: (raw) => adaptStudentStats(raw, 'students.stats'),
+    select: (raw) => adaptStudentStats(raw),
     staleTime: 60000,
     refetchOnWindowFocus: false,
   });
