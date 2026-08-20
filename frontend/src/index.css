@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=DM+Sans:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -9,57 +9,38 @@
   box-sizing: border-box;
 }
 
-body {
-  font-family: 'DM Sans', sans-serif;
-  background: #0a0f1e;
-  color: #f1f5f9;
+html, body {
+  font-family: 'Inter', sans-serif;
+  background-color: #070a14;
+  color: #F1F5F9;
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html.light, body.light, .light body {
+  background-color: #f8fafc;
+  color: #0f172a;
 }
 
 #root {
   background: transparent;
-  min-h-screen: 100vh;
+  min-height: 100vh;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Sora', sans-serif;
-  color: #f1f5f9;
+  font-family: 'Inter', sans-serif;
+  color: inherit;
 }
 
-/* Placeholder text */
-::placeholder,
-::-webkit-input-placeholder,
-::-moz-placeholder,
-:-ms-input-placeholder {
-  color: #64748b !important;
-  opacity: 1;
+.font-data {
+  font-family: 'JetBrains Mono', monospace;
 }
 
-/* Date Input Calendar Icon */
-input[type="date"]::-webkit-calendar-picker-indicator {
-  cursor: pointer;
-  filter: invert(1);
-}
-
-/* Select dropdown arrow */
-select {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  padding-right: 36px;
-}
-
-select::-ms-expand {
-  display: none;
-}
-
-/* Scrollbar Styles */
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -70,108 +51,71 @@ select::-ms-expand {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: #6366f1;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(6, 182, 212, 0.5);
+  background: #0ea5e9;
 }
 
 /* Selection */
 ::selection {
-  background: rgba(6, 182, 212, 0.3);
-  color: #ffffff;
+  background: rgba(99, 102, 241, 0.3);
+  color: inherit;
 }
 
-/* Shimmer Animation */
-.shimmer {
+/* Pulse Red Border for Attendance < 75% */
+.risk-pulse-red {
+  animation: pulseRedBorder 2s infinite;
+}
+
+@keyframes pulseRedBorder {
+  0%, 100% {
+    border-color: rgba(244, 63, 94, 0.9);
+    box-shadow: 0 0 15px rgba(244, 63, 94, 0.3);
+  }
+  50% {
+    border-color: rgba(244, 63, 94, 0.3);
+    box-shadow: 0 0 5px rgba(244, 63, 94, 0.1);
+  }
+}
+
+/* Button Shimmer */
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shimmer::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
   background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.03) 25%,
-    rgba(255, 255, 255, 0.08) 50%,
-    rgba(255, 255, 255, 0.03) 75%
+    60deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.25) 50%,
+    transparent 70%
   );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+  transform: rotate(30deg);
+  transition: all 0.6s ease;
+  opacity: 0;
 }
 
-@keyframes shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
+.btn-shimmer:hover::after {
+  animation: shimmerMove 1.2s ease-out;
+  opacity: 1;
 }
 
-/* Glass Effect */
-.glass {
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+@keyframes shimmerMove {
+  0% { transform: translateX(-100%) rotate(30deg); }
+  100% { transform: translateX(100%) rotate(30deg); }
 }
 
-.glass-hover {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.glass-hover:hover {
-  border-color: rgba(6, 182, 212, 0.4);
-  box-shadow: 0 0 25px rgba(6, 182, 212, 0.2);
-  transform: translateY(-2px);
-}
-
-/* Text Gradient */
-.text-gradient {
-  background: linear-gradient(135deg, #06b6d4, #8b5cf6);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Glow Effects */
-.glow-cyan {
-  box-shadow: 0 0 25px rgba(6, 182, 212, 0.25);
-}
-
-.glow-violet {
-  box-shadow: 0 0 25px rgba(139, 92, 246, 0.25);
-}
-
-.glow-green {
-  box-shadow: 0 0 25px rgba(16, 185, 129, 0.25);
-}
-
-.glow-red {
-  box-shadow: 0 0 25px rgba(239, 68, 68, 0.25);
-}
-
-.glow-amber {
-  box-shadow: 0 0 25px rgba(245, 158, 11, 0.25);
-}
-
-/* Scoped light mode overrides for Student Portal optional toggle */
-.student-portal-light {
-  background: #f8fafc !important;
-  color: #0f172a !important;
-}
-
-.student-portal-light h1,
-.student-portal-light h2,
-.student-portal-light h3,
-.student-portal-light h4 {
-  color: #0f172a !important;
-}
-
-.student-portal-light .glass {
-  background: rgba(255, 255, 255, 0.95) !important;
-  border-color: rgba(226, 232, 240, 0.8) !important;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
-}
-
-/* Hide scrollbar for sticky mobile tab bar */
+/* Hide scrollbar for tab sliders */
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
