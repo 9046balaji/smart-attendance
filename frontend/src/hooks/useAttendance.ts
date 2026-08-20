@@ -24,7 +24,7 @@ export function useAttendanceEvents(filters: AttendanceFilters) {
   return useQuery<PaginatedResponse<AttendanceEvent>>({
     queryKey: ['attendance', 'events', filters],
     queryFn: async () => (await api.get(ENDPOINTS.ATTENDANCE.EVENTS, { params: filters })).data,
-    select: (raw) => adaptPaginatedAttendanceEvents(raw, 'attendance.events'),
+    select: (raw) => adaptPaginatedAttendanceEvents(raw),
     refetchInterval: 30000,
     staleTime: 20000,
     refetchOnWindowFocus: false,
@@ -35,7 +35,7 @@ export function useAttendanceSummary(params: Record<string, unknown>) {
   return useQuery<AttendanceSummaryRow[]>({
     queryKey: ['attendance', 'summary', params],
     queryFn: async () => (await api.get(ENDPOINTS.ATTENDANCE.SUMMARY, { params })).data,
-    select: (raw) => adaptAttendanceSummaryRows(raw, 'attendance.summary'),
+    select: (raw) => adaptAttendanceSummaryRows(raw),
     enabled: Object.keys(params).length > 0,
     staleTime: 30000,
     refetchOnWindowFocus: false,
@@ -46,7 +46,7 @@ export function useAttendanceAlerts(params: Record<string, unknown>) {
   return useQuery<AttendanceAlert[]>({
     queryKey: ['attendance', 'alerts', params],
     queryFn: async () => (await api.get(ENDPOINTS.ATTENDANCE.ALERTS, { params })).data,
-    select: (raw) => adaptAttendanceAlerts(raw, 'attendance.alerts'),
+    select: (raw) => adaptAttendanceAlerts(raw),
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
