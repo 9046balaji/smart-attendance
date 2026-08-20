@@ -11,6 +11,9 @@ import { useSessions } from '@/hooks/useSessions';
 import { useStudents } from '@/hooks/useStudents';
 import { useDebounce } from '@/hooks/useDebounce';
 import { track, toOpaqueId } from '@/utils/telemetry';
+import PageHeader from '@/components/ui/PageHeader';
+import GlassCard from '@/components/ui/GlassCard';
+import Modal from '@/components/ui/Modal';
 
 const overrideSchema = z.object({
   studentId: z.string().min(1, 'Please select a student'),
@@ -99,186 +102,177 @@ export default function Override() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-black p-8 pb-20 font-sans" data-testid="override-page">
-      <div className="max-w-5xl mx-auto space-y-8">
-        <div>
-          <h1 className="text-3xl font-bold font-sora text-black mb-2">Manual Attendance Override</h1>
-          <p className="text-[#f59e0b] bg-[#f59e0b]/10 inline-flex px-3 py-1 rounded-full text-sm border border-[#f59e0b]/20">
-            <AlertCircle className="w-4 h-4 mr-2" /> HOD/Admin authorized overrides only
-          </p>
-        </div>
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <PageHeader
+        title="Manual Attendance Override"
+        subtitle="HOD/Admin authorized attendance state override tool"
+      />
 
-        <div className="bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl p-8 max-w-2xl mx-auto shadow-2xl">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-            <div>
-              <label className="text-sm text-slate-300 mb-2 block">Find Student</label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by ID or name"
-                  data-testid="override-student-search"
-                  className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg py-3 pl-10 pr-4"
+      <div className="flex items-center gap-2 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-mono text-xs">
+        <AlertCircle className="w-4 h-4 shrink-0" />
+        <span>HOD/Admin authorized overrides only. Every transaction is cryptographically logged for audit compliance.</span>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Form Column */}
+        <div className="lg:col-span-7 space-y-6">
+          <GlassCard className="p-6">
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <div>
+                <label className="block text-slate-600 dark:text-slate-300 mb-1">SEARCH & SELECT STUDENT</label>
+                <div className="relative mb-2">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search by student name or roll number..."
+                    className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
+                  />
+                </div>
+                <Controller
+                  name="studentId"
+                  control={control}
+                  render={({ field }) => (
+                    <select {...field} className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl p-2.5 text-slate-900 dark:text-white cursor-pointer">
+                      <option value="" className="bg-white dark:bg-slate-900">Select student from list</option>
+                      {students.map((student) => (
+                        <option key={student.id} value={student.id} className="bg-white dark:bg-slate-900">
+                          {student.name ?? student.id} ({student.roll_number ?? student.id})
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 />
+                {errors.studentId && <p className="text-rose-500 text-xs mt-1">{errors.studentId.message}</p>}
               </div>
-              <Controller
-                name="studentId"
-                control={control}
-                render={({ field }) => (
-                  <select {...field} data-testid="override-student-select" className="mt-3 w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg py-3 px-3">
-                    <option value="">Select student</option>
-                    {students.map((student) => (
-                      <option key={student.id} value={student.id}>
-                        {student.name ?? student.id} ({student.roll_number ?? student.id})
-                      </option>
-                    ))}
-                  </select>
-                )}
-              />
-              {errors.studentId && <p className="text-red-400 text-xs mt-1">{errors.studentId.message}</p>}
-              {studentsQuery.isLoading && <p className="text-xs text-slate-400 mt-2">Loading students...</p>}
-            </div>
 
-            <div>
-              <label className="text-sm text-slate-300 mb-2 block">Select Session</label>
-              <Controller
-                name="sessionId"
-                control={control}
-                render={({ field }) => (
-                  <select {...field} data-testid="override-session-select" className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg py-3 px-3">
-                    <option value="">Select session</option>
-                    {sessions.map((session) => (
-                      <option key={session.id} value={session.id}>
-                        {(session.subject_name ?? session.subject_code ?? session.id) + ' - ' + (session.room_name ?? session.room_id)}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              />
-              {errors.sessionId && <p className="text-red-400 text-xs mt-1">{errors.sessionId.message}</p>}
-              {sessionsQuery.isLoading && <p className="text-xs text-slate-400 mt-2">Loading sessions...</p>}
-            </div>
-
-            <div>
-              <label className="text-sm text-slate-300 mb-2 block">Override Status</label>
-              <div className="flex gap-3">
-                {[
-                  { value: 'present', icon: CheckCircle, label: 'Present' },
-                  { value: 'absent', icon: XCircle, label: 'Absent' },
-                ].map((status) => {
-                  const Icon = status.icon;
-                  const selected = watch('newStatus') === status.value;
-                  return (
-                    <button
-                      key={status.value}
-                      type="button"
-                      data-testid={`override-status-${status.value}`}
-                      onClick={() => setValue('newStatus', status.value as 'present' | 'absent', { shouldValidate: true })}
-                      className={`flex-1 py-3 rounded-lg border flex items-center justify-center gap-2 ${
-                        selected ? 'border-cyan-400 bg-cyan-400/15 text-cyan-300' : 'border-white/10 text-slate-300'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      {status.label}
-                    </button>
-                  );
-                })}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-300 mb-1">SELECT CLASSROOM SESSION</label>
+                <Controller
+                  name="sessionId"
+                  control={control}
+                  render={({ field }) => (
+                    <select {...field} className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl p-2.5 text-slate-900 dark:text-white cursor-pointer">
+                      <option value="" className="bg-white dark:bg-slate-900">Select session</option>
+                      {sessions.map((session) => (
+                        <option key={session.id} value={session.id} className="bg-white dark:bg-slate-900">
+                          {(session.subject_name ?? session.subject_code ?? session.id) + ' - ' + (session.room_name ?? session.room_id)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                />
+                {errors.sessionId && <p className="text-rose-500 text-xs mt-1">{errors.sessionId.message}</p>}
               </div>
-              {errors.newStatus && <p className="text-red-400 text-xs mt-1">{errors.newStatus.message}</p>}
-            </div>
 
-            <div>
-              <label className="text-sm text-slate-300 mb-2 block">Reason</label>
-              <textarea
-                {...register('reason')}
-                placeholder="Enter reason for manual override"
-                data-testid="override-reason-input"
-                className="w-full min-h-[100px] bg-[#0a0f1e]/60 border border-white/10 rounded-lg p-3"
-              />
-              {errors.reason ? (
-                <p className="text-red-400 text-xs mt-1">{errors.reason.message}</p>
-              ) : (
-                <p className="text-xs text-slate-500 mt-1">This action is audit logged.</p>
-              )}
-            </div>
+              <div>
+                <label className="block text-slate-600 dark:text-slate-300 mb-1">NEW OVERRIDE STATUS</label>
+                <div className="flex gap-3">
+                  {[
+                    { value: 'present', icon: CheckCircle, label: 'Present' },
+                    { value: 'absent', icon: XCircle, label: 'Absent' },
+                  ].map((status) => {
+                    const Icon = status.icon;
+                    const selected = watch('newStatus') === status.value;
+                    return (
+                      <button
+                        key={status.value}
+                        type="button"
+                        onClick={() => setValue('newStatus', status.value as 'present' | 'absent', { shouldValidate: true })}
+                        className={`flex-1 py-3 rounded-xl border flex items-center justify-center gap-2 cursor-pointer font-sora font-semibold transition-all ${
+                          selected
+                            ? 'border-[#0ea5e9] bg-[#0ea5e9]/15 text-[#0ea5e9]'
+                            : 'border-slate-300 dark:border-white/10 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                        {status.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-            <button
-              type="submit"
-              disabled={createOverride.isPending}
-              data-testid="override-submit-button"
-              className="w-full bg-gradient-to-r from-[#00d4ff] to-[#7c3aed] hover:opacity-90 text-white font-bold py-3 rounded-lg disabled:opacity-50"
-            >
-              {createOverride.isPending ? 'Submitting...' : 'Review & Submit Override'}
-            </button>
-          </form>
+              <div>
+                <label className="block text-slate-600 dark:text-slate-300 mb-1">JUSTIFICATION REASON</label>
+                <textarea
+                  {...register('reason')}
+                  rows={3}
+                  placeholder="Enter official reason for manual attendance override (min 10 chars)..."
+                  className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl p-3 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
+                />
+                {errors.reason && <p className="text-rose-500 text-xs mt-1">{errors.reason.message}</p>}
+              </div>
+
+              <button
+                type="submit"
+                disabled={createOverride.isPending}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50"
+              >
+                {createOverride.isPending ? 'Submitting...' : 'Review & Submit Override'}
+              </button>
+            </form>
+          </GlassCard>
         </div>
 
-        <div className="bg-white/5 border border-white/10 backdrop-blur-xl rounded-2xl p-6 shadow-xl overflow-hidden">
-          <h3 className="text-lg font-bold font-sora mb-4">Recent Overrides</h3>
-          {historyQuery.isLoading && <p className="text-slate-400">Loading override history...</p>}
-          {historyQuery.error && <p className="text-red-300">Failed to load override history.</p>}
-          {!historyQuery.isLoading && !historyRows.length && <p className="text-slate-400">No override records found.</p>}
-          {!!historyRows.length && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-white/10 text-slate-400">
-                    <th className="pb-2">Student</th>
-                    <th className="pb-2">Session</th>
-                    <th className="pb-2">Status</th>
-                    <th className="pb-2">Time</th>
-                  </tr>
-                </thead>
-                <tbody className="text-slate-700">
-                  {historyRows.map((row) => (
-                    <tr key={row.id} className="border-b border-white/5">
-                      <td className="py-3">{row.student_name ?? row.student_id}</td>
-                      <td className="py-3">{row.session_id}</td>
-                      <td className="py-3 capitalize">{row.status}</td>
-                      <td className="py-3">
-                        <span className="inline-flex items-center text-slate-400">
-                          <Clock className="w-3 h-3 mr-1" />
-                          {new Date(row.timestamp).toLocaleString()}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+        {/* History Column */}
+        <div className="lg:col-span-5 space-y-6">
+          <GlassCard className="p-6">
+            <h3 className="text-base font-sora font-bold text-slate-900 dark:text-white mb-4 pb-3 border-b border-slate-200 dark:border-white/10">
+              Recent Override Audit Ledger
+            </h3>
+
+            {historyQuery.isLoading && <p className="text-slate-500">Loading audit log...</p>}
+            {historyQuery.error && <p className="text-rose-500">Failed to load override audit history.</p>}
+            {!historyQuery.isLoading && !historyRows.length && <p className="text-slate-500">No override audit records found.</p>}
+
+            {!!historyRows.length && (
+              <div className="space-y-3">
+                {historyRows.map((row) => (
+                  <div key={row.id} className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-1">
+                    <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                      <span>{row.student_name ?? row.student_id}</span>
+                      <span className={`capitalize text-[11px] px-2 py-0.5 rounded-full ${row.status === 'present' ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]' : 'bg-rose-500/20 text-rose-500'}`}>
+                        {row.status}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">Session: {row.session_id}</div>
+                    <div className="text-[10px] text-slate-400 flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-[#0ea5e9]" />
+                      {new Date(row.timestamp).toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </GlassCard>
         </div>
       </div>
 
-      {showConfirm && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-semibold text-black">Confirm Override</h2>
-            <p className="text-sm text-slate-600 mt-2">
-              Apply override for <span className="text-black font-semibold">{selectedStudent?.name ?? selectedStudent?.id ?? 'student'}</span> in{' '}
-              <span className="text-black font-semibold">{selectedSession?.subject_name ?? selectedSession?.subject_code ?? selectedSession?.id ?? 'session'}</span>?
-            </p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                onClick={() => setShowConfirm(false)}
-                className="px-4 py-2 rounded-lg bg-white/10 text-slate-300"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmOverride}
-                disabled={createOverride.isPending}
-                data-testid="override-confirm-button"
-                className="px-4 py-2 rounded-lg bg-cyan-500 text-slate-900 font-semibold disabled:opacity-60"
-              >
-                {createOverride.isPending ? 'Saving...' : 'Confirm Override'}
-              </button>
-            </div>
+      {/* Confirmation Modal */}
+      <Modal isOpen={showConfirm} onClose={() => setShowConfirm(false)} title="Confirm Manual Override">
+        <div className="space-y-4 font-mono text-xs">
+          <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+            Apply override state to <strong className="text-[#0ea5e9]">{selectedStudent?.name ?? selectedStudent?.id ?? 'Student'}</strong> for session <strong className="text-[#6366f1]">{selectedSession?.subject_name ?? selectedSession?.id ?? 'Session'}</strong>?
+          </p>
+          <div className="flex justify-end gap-3 pt-2 font-sora">
+            <button
+              onClick={() => setShowConfirm(false)}
+              className="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={confirmOverride}
+              disabled={createOverride.isPending}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-semibold cursor-pointer shadow-md"
+            >
+              {createOverride.isPending ? 'Saving...' : 'Confirm Override'}
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }
