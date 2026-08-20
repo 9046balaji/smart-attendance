@@ -1,18 +1,5 @@
 /**
- * Sessions.tsx — Fixed and extended
- *
- * Bugs fixed vs original:
- * 1. Per-student live roster was completely missing — useSessionAttendance was
- *    defined in the hook file but never used. Added SessionRosterDrawer.
- * 2. "Start Session" on a scheduled card called handleCreateSession() which reads
- *    from the top form inputs and creates a NEW session. Fixed to start the
- *    scheduled session by its existing ID via a dedicated mutation.
- * 3. totalStudents showed 0 when the API omits the field. Fixed by falling back
- *    to the enrolled students count fetched from /students with section filters.
- * 4. Absent students were invisible during live sessions (backfill only runs at
- *    end). Fixed by cross-referencing enrolled roster with attendance events.
- * 5. Tick / absent indicator: present students show ✓ (green), absent show ○
- *    (red hollow circle), giving an at-a-glance class status.
+ * Sessions.tsx — Ultra-Premium Staff Session Management & Live Attendance Roster
  */
 
 import { useMemo, useState, useEffect } from 'react';
@@ -30,6 +17,8 @@ import { useStudents } from '@/hooks/useStudents';
 import { useHolidays } from '@/hooks/useHolidays';
 import { useAuthStore } from '@/store/authStore';
 import type { Session } from '@/types/api';
+import PageHeader from '@/components/ui/PageHeader';
+import GlassCard from '@/components/ui/GlassCard';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -72,14 +61,14 @@ interface SubstituteBadgeProps {
 function SubstituteBadge({ substituteName, substituteId, reason }: SubstituteBadgeProps) {
   if (!substituteId && !substituteName) return null;
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-purple-500/10 border border-purple-500/25">
-      <UserCheck className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+    <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-500/15 border border-purple-500/30 text-xs">
+      <UserCheck className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
       <div className="min-w-0">
-        <p className="text-xs font-semibold text-purple-300 truncate">
+        <p className="font-semibold text-purple-700 dark:text-purple-300 truncate">
           Sub: {substituteName ?? substituteId}
         </p>
         {reason && (
-          <p className="text-xs text-purple-400/70 truncate">{reason}</p>
+          <p className="text-[11px] text-purple-600/80 dark:text-purple-400/70 truncate">{reason}</p>
         )}
       </div>
     </div>
@@ -138,114 +127,105 @@ function SubstituteAssignmentModal({ session, faculties, onClose, onAssigned }: 
   const selectedFacultyName = faculties.find((f) => f.id === selectedFacultyId)?.name;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" aria-modal="true" role="dialog">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" aria-modal="true" role="dialog">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
-      {/* Panel */}
-      <div className="relative bg-[#0d1424] border border-white/10 rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
+      <div className="relative bg-white dark:bg-[#0d1424] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden text-slate-900 dark:text-white">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/10">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-purple-500/15 rounded-lg border border-purple-500/20">
-              <UserCog className="w-5 h-5 text-purple-400" />
+            <div className="p-2 bg-purple-500/15 rounded-xl border border-purple-500/20">
+              <UserCog className="w-5 h-5 text-purple-600 dark:text-purple-400" />
             </div>
             <div>
-              <h2 className="font-semibold text-slate-100">Assign Substitute Faculty</h2>
-              <p className="text-xs text-slate-400 mt-0.5">{session.displayTitle} · {session.department} Y{session.year} {session.section}</p>
+              <h2 className="font-sora font-semibold text-base">Assign Substitute Faculty</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{session.displayTitle} · {session.department} Y{session.year} {session.section}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 transition-colors">
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="px-6 py-5 space-y-5">
-          {/* Faculty selector */}
+        <div className="px-6 py-5 space-y-4 font-mono text-xs">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Substitute Faculty</label>
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Substitute Faculty</label>
             <select
               value={selectedFacultyId}
               onChange={(e) => setSelectedFacultyId(e.target.value)}
-              className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-purple-500 focus:outline-none"
+              className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 cursor-pointer"
             >
-              <option value="">— Remove substitute —</option>
+              <option value="" className="bg-white dark:bg-slate-900">— Remove substitute —</option>
               {faculties.map((f) => (
-                <option key={f.id} value={f.id}>{f.name}</option>
+                <option key={f.id} value={f.id} className="bg-white dark:bg-slate-900">{f.name}</option>
               ))}
             </select>
           </div>
 
-          {/* Reason selector */}
           {selectedFacultyId && (
             <>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Reason for Substitution</label>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Reason for Substitution</label>
                 <select
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-purple-500 focus:outline-none"
+                  className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 cursor-pointer"
                 >
                   {SUBSTITUTE_REASONS.map((r) => (
-                    <option key={r} value={r}>{r}</option>
+                    <option key={r} value={r} className="bg-white dark:bg-slate-900">{r}</option>
                   ))}
                 </select>
               </div>
 
               {reason === 'Other' && (
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Custom Reason</label>
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Custom Reason</label>
                   <input
                     type="text"
                     value={customReason}
                     onChange={(e) => setCustomReason(e.target.value)}
                     placeholder="Describe the reason…"
-                    className="w-full bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:ring-1 focus:ring-purple-500 focus:outline-none"
+                    className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-purple-500"
                   />
                 </div>
               )}
 
-              {/* Notify toggle */}
               <label className="flex items-center gap-3 cursor-pointer">
                 <div
                   onClick={() => setNotify((v) => !v)}
-                  className={`w-10 h-6 rounded-full transition-colors flex items-center px-1 ${notify ? 'bg-purple-500' : 'bg-slate-700'}`}
+                  className={`w-10 h-6 rounded-full transition-colors flex items-center px-1 ${notify ? 'bg-purple-500' : 'bg-slate-300 dark:bg-slate-700'}`}
                 >
                   <div className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${notify ? 'translate-x-4' : 'translate-x-0'}`} />
                 </div>
                 <div>
-                  <p className="text-sm text-slate-200">Notify substitute</p>
-                  <p className="text-xs text-slate-500">Send an alert to {selectedFacultyName ?? 'selected faculty'}</p>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white">Notify substitute</p>
+                  <p className="text-[11px] text-slate-500">Send an alert to {selectedFacultyName ?? 'selected faculty'}</p>
                 </div>
               </label>
             </>
           )}
 
-          {/* Current substitute info */}
           {session.substitute_faculty_id && (
-            <div className="rounded-lg bg-purple-500/10 border border-purple-500/20 px-4 py-3">
-              <p className="text-xs text-purple-300 font-semibold mb-0.5">Currently assigned</p>
-              <p className="text-sm text-slate-200">{session.substitute_faculty_name ?? session.substitute_faculty_id}</p>
+            <div className="rounded-xl bg-purple-500/10 border border-purple-500/20 px-4 py-3">
+              <p className="text-xs text-purple-600 dark:text-purple-300 font-semibold mb-0.5">Currently assigned</p>
+              <p className="text-sm font-bold text-slate-900 dark:text-white">{session.substitute_faculty_name ?? session.substitute_faculty_id}</p>
               {session.substitute_reason && (
-                <p className="text-xs text-slate-400 mt-0.5">{session.substitute_reason}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{session.substitute_reason}</p>
               )}
             </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-white/10">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200 dark:border-white/10">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-slate-300 hover:bg-white/10 transition-colors"
+            className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-xs font-sora text-slate-700 dark:text-slate-300 cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-500/20 border border-purple-500/30 text-sm font-semibold text-purple-300 hover:bg-purple-500/30 disabled:opacity-50 transition-colors"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-600 text-white font-sora font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50"
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
             {saving ? 'Saving…' : selectedFacultyId ? 'Assign Substitute' : 'Clear Substitute'}
@@ -257,10 +237,6 @@ function SubstituteAssignmentModal({ session, faculties, onClose, onAssigned }: 
 }
 
 // ─── SessionRosterDrawer ──────────────────────────────────────────────────────
-// BUG FIX #1 — useSessionAttendance existed but was never called anywhere.
-// This drawer fetches the session's attendance events AND the full enrolled
-// student list for that section, then cross-references them so absent students
-// are visible during a live session (not just after end/backfill).
 
 interface NormalizedSession extends Session {
   startTime: Date | null;
@@ -279,7 +255,6 @@ interface RosterDrawerProps {
 }
 
 function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
-  // Fetch attendance events for this session (who was scanned)
   const {
     data: events = [],
     isLoading: eventsLoading,
@@ -287,8 +262,6 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
     dataUpdatedAt,
   } = useSessionAttendance(session?.id ?? null);
 
-  // BUG FIX #3 + #4 — Fetch the enrolled student roster for this section so we
-  // can show absent students (not just events) and get a reliable total count.
   const {
     data: enrolledData,
     isLoading: enrolledLoading,
@@ -302,17 +275,13 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
 
   const enrolledStudents = useMemo(() => enrolledData?.items ?? [], [enrolledData]);
 
-  // Build a set of present student IDs from events
   const presentIds = useMemo(
     () => new Set(events.filter((e) => e.status === 'present' || e.status === 'od_present').map((e) => e.student_id)),
     [events]
   );
 
-  // Cross-reference: every enrolled student gets a present/absent flag
-  // This makes absent students visible DURING the session, not only after end.
   const roster = useMemo(() => {
     if (enrolledStudents.length === 0) {
-      // Fallback: show only event rows if enrolled list unavailable
       return events.map((e) => ({
         id: e.student_id,
         name: e.student_name ?? e.student_id,
@@ -345,7 +314,6 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
   const totalCount = roster.length;
   const percentage = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0;
 
-  // Auto-refresh every 10 seconds during active sessions
   useEffect(() => {
     if (session?.status !== 'active') return;
     const interval = setInterval(() => void refetchEvents(), 10_000);
@@ -359,50 +327,48 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex" aria-modal="true" role="dialog">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
-      {/* Panel */}
-      <div className="relative ml-auto w-full max-w-xl h-full bg-[#0d1424] border-l border-white/10 flex flex-col overflow-hidden shadow-2xl">
+      <div className="relative ml-auto w-full max-w-xl h-full bg-white dark:bg-[#0d1424] border-l border-slate-200 dark:border-white/10 flex flex-col overflow-hidden shadow-2xl text-slate-900 dark:text-white font-mono">
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 p-6 border-b border-white/10 shrink-0">
+        <div className="flex items-start justify-between gap-4 p-6 border-b border-slate-200 dark:border-white/10 shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1">
               <span
-                className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                   session.status === 'active'
-                    ? 'bg-emerald-500/20 text-emerald-400'
+                    ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]'
                     : session.status === 'ended'
-                    ? 'bg-white/10 text-slate-300'
-                    : 'bg-amber-500/20 text-amber-400'
+                    ? 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                    : 'bg-amber-500/20 text-amber-500'
                 }`}
               >
                 {session.status}
               </span>
               {session.status === 'active' && (
-                <span className="flex items-center gap-1 text-xs text-slate-400">
+                <span className="flex items-center gap-1 text-xs text-slate-500">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Live · refresh {lastRefresh}
+                  Live • refreshed {lastRefresh}
                 </span>
               )}
             </div>
-            <h2 className="text-xl font-bold text-black truncate">{session.displayTitle}</h2>
-            <p className="text-sm text-slate-600 mt-0.5">
-              {session.displayRoom} · {session.department} Y{session.year} {session.section} · {session.startLabel}
+            <h2 className="text-xl font-bold font-sora text-slate-900 dark:text-white truncate">{session.displayTitle}</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {session.displayRoom} • {session.department} Y{session.year} {session.section} • {session.startLabel}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => void refetchEvents()}
-              className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-black transition-colors"
+              className="p-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer"
               title="Refresh now"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-black transition-colors"
+              className="p-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -410,30 +376,30 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
         </div>
 
         {/* Stats bar */}
-        <div className="grid grid-cols-4 divide-x divide-slate-200 border-b border-slate-200 shrink-0">
+        <div className="grid grid-cols-4 divide-x divide-slate-200 dark:divide-white/10 border-b border-slate-200 dark:border-white/10 shrink-0">
           {[
-            { label: 'Enrolled', value: totalCount, color: 'text-black' },
-            { label: 'Present', value: presentCount, color: 'text-emerald-600' },
-            { label: 'Absent', value: absentCount, color: 'text-red-600' },
-            { label: 'Rate', value: `${percentage}%`, color: percentage >= 75 ? 'text-emerald-400' : percentage >= 65 ? 'text-amber-400' : 'text-red-400' },
+            { label: 'Enrolled', value: totalCount, color: 'text-slate-900 dark:text-white' },
+            { label: 'Present', value: presentCount, color: 'text-emerald-600 dark:text-[#00E896]' },
+            { label: 'Absent', value: absentCount, color: 'text-rose-500' },
+            { label: 'Rate', value: `${percentage}%`, color: percentage >= 75 ? 'text-emerald-500' : percentage >= 65 ? 'text-amber-500' : 'text-rose-500' },
           ].map((stat) => (
             <div key={stat.label} className="px-4 py-3 text-center">
-              <p className={`text-2xl font-bold font-mono ${stat.color}`}>{isLoading ? '–' : stat.value}</p>
-              <p className="text-xs text-slate-400 mt-0.5">{stat.label}</p>
+              <p className={`text-xl font-extrabold font-sora ${stat.color}`}>{isLoading ? '–' : stat.value}</p>
+              <p className="text-[10px] text-slate-500 uppercase mt-0.5">{stat.label}</p>
             </div>
           ))}
         </div>
 
         {/* Attendance progress bar */}
-        <div className="px-6 py-3 border-b border-white/10 shrink-0">
-          <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
+        <div className="px-6 py-3 border-b border-slate-200 dark:border-white/10 shrink-0 text-xs">
+          <div className="flex items-center justify-between text-slate-500 mb-1.5">
             <span>Attendance progress</span>
             <span>{presentCount} / {totalCount}</span>
           </div>
-          <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+          <div className="h-2 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
-                percentage >= 75 ? 'bg-emerald-400' : percentage >= 65 ? 'bg-amber-400' : 'bg-red-400'
+                percentage >= 75 ? 'bg-emerald-500' : percentage >= 65 ? 'bg-amber-500' : 'bg-rose-500'
               }`}
               style={{ width: `${totalCount > 0 ? percentage : 0}%` }}
             />
@@ -443,14 +409,14 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
         {/* Roster list */}
         <div className="flex-1 overflow-y-auto">
           {isLoading && (
-            <div className="flex items-center justify-center py-16 text-slate-400">
-              <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-              Loading roster…
+            <div className="flex items-center justify-center py-16 text-slate-500 text-xs">
+              <Loader2 className="w-5 h-5 mr-2 animate-spin text-[#0ea5e9]" />
+              Loading student roster…
             </div>
           )}
 
           {!isLoading && roster.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
+            <div className="flex flex-col items-center justify-center py-16 text-slate-500 text-xs">
               <Users className="w-10 h-10 mb-3 opacity-30" />
               <p className="text-sm">No students found for this section.</p>
               <p className="text-xs mt-1 opacity-60">Check department / year / section on the session.</p>
@@ -458,65 +424,60 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
           )}
 
           {!isLoading && roster.length > 0 && (
-            <ul className="divide-y divide-white/5">
-              {/* Present students first, then absent */}
+            <ul className="divide-y divide-slate-100 dark:divide-white/5 text-xs">
               {[...roster].sort((a, b) => (b.isPresent ? 1 : 0) - (a.isPresent ? 1 : 0)).map((student) => (
                 <li
                   key={student.id}
                   className={`flex items-center gap-3 px-6 py-3.5 transition-colors ${
-                    student.isPresent ? 'hover:bg-emerald-500/5' : 'hover:bg-red-500/5'
+                    student.isPresent ? 'hover:bg-emerald-500/5' : 'hover:bg-rose-500/5'
                   }`}
                 >
-                  {/* Tick / circle indicator — the core feature */}
                   <div className="shrink-0">
                     {student.isPresent ? (
-                      <CheckCircle className="w-6 h-6 text-emerald-400" strokeWidth={2.5} />
+                      <CheckCircle className="w-5 h-5 text-emerald-500" strokeWidth={2.5} />
                     ) : (
-                      <Circle className="w-6 h-6 text-red-400/60" strokeWidth={1.5} />
+                      <Circle className="w-5 h-5 text-rose-400/60" strokeWidth={1.5} />
                     )}
                   </div>
 
-                  {/* Avatar initials */}
                   <div
                     className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-xs font-bold ${
                       student.isPresent
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'bg-red-500/10 text-red-300/60'
+                        ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]'
+                        : 'bg-rose-500/10 text-rose-500'
                     }`}
                   >
                     {student.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
                   </div>
 
-                  {/* Name + roll */}
                   <div className="flex-1 min-w-0">
-                    <p className={`text-sm font-medium truncate ${student.isPresent ? 'text-slate-100' : 'text-slate-400'}`}>
+                    <p className={`text-xs font-semibold truncate ${student.isPresent ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>
                       {student.name}
                     </p>
-                    <p className="text-xs text-slate-500 truncate">
+                    <p className="text-[11px] text-slate-400 truncate">
                       {student.roll_number ?? student.id}
                     </p>
                   </div>
 
-                  {/* Right side: status / time / confidence */}
                   <div className="shrink-0 text-right">
                     {student.isPresent ? (
                       <>
-                        <span className="text-xs font-semibold text-emerald-400">
+                        <span className="text-xs font-bold text-emerald-600 dark:text-[#00E896]">
                           {student.isOD ? 'OD' : student.isOverride ? 'Override' : 'Present'}
                         </span>
                         {student.time && (
-                          <p className="text-xs text-slate-500 mt-0.5">
+                          <p className="text-[11px] text-slate-500 mt-0.5">
                             {format(new Date(student.time), 'HH:mm:ss')}
                           </p>
                         )}
                         {student.confidence != null && (
-                          <p className="text-xs text-slate-600">
+                          <p className="text-[10px] text-slate-400">
                             {(student.confidence * 100).toFixed(0)}% conf
                           </p>
                         )}
                       </>
                     ) : (
-                      <span className="text-xs font-semibold text-red-400/70">Absent</span>
+                      <span className="text-xs font-semibold text-rose-500">Absent</span>
                     )}
                   </div>
                 </li>
@@ -526,15 +487,15 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
         </div>
 
         {/* Footer legend */}
-        <div className="px-6 py-3 border-t border-white/10 flex items-center gap-6 text-xs text-slate-500 shrink-0">
+        <div className="px-6 py-3 border-t border-slate-200 dark:border-white/10 flex items-center gap-6 text-[11px] text-slate-500 shrink-0">
           <span className="flex items-center gap-1.5">
-            <CheckCircle className="w-3.5 h-3.5 text-emerald-400" /> Present (face scan)
+            <CheckCircle className="w-3.5 h-3.5 text-emerald-500" /> Present (face scan)
           </span>
           <span className="flex items-center gap-1.5">
-            <Circle className="w-3.5 h-3.5 text-red-400/60" /> Absent / not yet scanned
+            <Circle className="w-3.5 h-3.5 text-rose-400/60" /> Absent / not scanned
           </span>
           {session.status === 'active' && (
-            <span className="ml-auto text-slate-600">Auto-refreshes every 10s</span>
+            <span className="ml-auto text-slate-400">Auto-refreshes every 10s</span>
           )}
         </div>
       </div>
@@ -551,16 +512,13 @@ export default function Sessions() {
   const [newClassId, setNewClassId] = useState('AIML-Y2-A');
   const [newSubject, setNewSubject] = useState('Data Structures');
 
-  // Roster drawer state — null means closed
   const [activeRosterSession, setActiveRosterSession] = useState<NormalizedSession | null>(null);
-  // Substitute modal state
   const [substituteModalSession, setSubstituteModalSession] = useState<NormalizedSession | null>(null);
 
   const { data: sessions = [], isLoading, isError, refetch } = useSessions();
   const { getHolidaysOnDate, isExamPeriod } = useHolidays();
   const createSession = useCreateSession();
   const endSession = useEndSession();
-  // BUG FIX #2 — dedicated mutation for starting a scheduled session
   const startScheduled = useStartScheduledSession();
 
   const { data: faculties = [] } = useQuery<Array<{ id: string; name: string }>>({
@@ -605,7 +563,6 @@ export default function Sessions() {
     });
   }, [sessions]);
 
-  // Sessions where the current user IS the substitute
   const mySubstituteSessions = useMemo(
     () => normalizedSessions.filter((s) => s.substitute_faculty_id === user?.id),
     [normalizedSessions, user?.id]
@@ -640,14 +597,12 @@ export default function Sessions() {
     try {
       await endSession.mutateAsync({ sessionId, backfillAbsent: true });
       toast.success('Session ended. Absent records backfilled.');
-      // Close roster if it was open for this session
       if (activeRosterSession?.id === sessionId) setActiveRosterSession(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to end session.');
     }
   };
 
-  // BUG FIX #2 — start a scheduled session properly (PATCH /sessions/{id}/start)
   const handleStartScheduled = async (session: NormalizedSession) => {
     if (blockSessionCreation) {
       toast.error(`Session creation is disabled — ${blockReason}.`);
@@ -662,328 +617,289 @@ export default function Sessions() {
   };
 
   return (
-    <div
-      className="min-h-screen bg-white text-black p-8 pb-20 font-sans"
-      data-testid="sessions-page"
-    >
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="space-y-6 text-slate-900 dark:text-white">
+      <PageHeader
+        title="Session Management"
+        subtitle="Start and end live sessions · click a card to view live attendance roster"
+      />
 
-        {/* Page header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h1 className="text-3xl font-bold font-sora text-black">Session Management</h1>
-            <p className="text-slate-600 mt-1">
-              Start and end live sessions · click a card to see live attendance roster.
-            </p>
+      {/* My Substitute Sessions section */}
+      {mySubstituteSessions.length > 0 && (
+        <div className="rounded-2xl border border-purple-500/30 bg-purple-500/10 p-5 space-y-3 font-mono text-xs">
+          <div className="flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-purple-400" />
+            <h2 className="text-sm font-semibold text-purple-300">You are covering {mySubstituteSessions.length} session{mySubstituteSessions.length > 1 ? 's' : ''} as substitute</h2>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {mySubstituteSessions.map((s) => (
+              <div key={s.id} className="px-3 py-1.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-300">
+                <span className="font-semibold">{s.displayTitle}</span>
+                <span className="text-purple-400/80 ml-2">{s.department} Y{s.year} {s.section}</span>
+                {s.substitute_reason && (
+                  <span className="ml-2 text-purple-400/60">({s.substitute_reason})</span>
+                )}
+              </div>
+            ))}
           </div>
         </div>
+      )}
 
-        {/* My Substitute Sessions section */}
-        {mySubstituteSessions.length > 0 && (
-          <div className="rounded-2xl border border-purple-500/25 bg-purple-500/5 p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-purple-400" />
-              <h2 className="text-sm font-semibold text-purple-300">You are covering {mySubstituteSessions.length} session{mySubstituteSessions.length > 1 ? 's' : ''} as substitute</h2>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {mySubstituteSessions.map((s) => (
-                <div key={s.id} className="px-3 py-1.5 rounded-lg bg-purple-500/10 border border-purple-500/20 text-xs text-purple-300">
-                  <span className="font-semibold">{s.displayTitle}</span>
-                  <span className="text-purple-400/60 ml-2">{s.department} Y{s.year} {s.section}</span>
-                  {s.substitute_reason && (
-                    <span className="ml-2 text-purple-400/50">({s.substitute_reason})</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Holiday / exam freeze banner */}
-        {todayIsBlocked && (
-          <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-4 text-amber-100">
-            <p className="font-medium">
-              Session creation is disabled — {blockReason}.
-              {canOverrideCalendarBlock ? ' Override is enabled for your role/permissions.' : ''}
-            </p>
-          </div>
-        )}
-
-        {/* New session form */}
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-xl space-y-3">
-          <h2 className="text-sm font-semibold text-slate-300">Start New Session</h2>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <input
-              id="session-room-id"
-              name="room_id"
-              value={newRoomId}
-              onChange={(e) => setNewRoomId(e.target.value)}
-              placeholder="Room ID"
-              data-testid="session-room-input"
-              className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm"
-            />
-            <input
-              id="session-class-id"
-              name="class_id"
-              value={newClassId}
-              onChange={(e) => setNewClassId(e.target.value)}
-              placeholder="Class ID"
-              data-testid="session-class-input"
-              className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm"
-            />
-            <input
-              id="session-subject"
-              name="subject"
-              value={newSubject}
-              onChange={(e) => setNewSubject(e.target.value)}
-              placeholder="Subject"
-              data-testid="session-subject-input"
-              className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2 text-sm"
-            />
-            <button
-              onClick={handleCreateSession}
-              disabled={createSession.isPending || blockSessionCreation}
-              title={blockSessionCreation ? `Disabled: ${blockReason}` : undefined}
-              data-testid="session-start-button"
-              className="flex items-center justify-center rounded-lg bg-[#00d4ff] text-[#0a0f1e] font-semibold px-3 py-2 disabled:opacity-60"
-            >
-              {createSession.isPending ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Plus className="w-4 h-4 mr-2" />
-              )}
-              {createSession.isPending ? 'Starting…' : 'Start'}
-            </button>
-          </div>
+      {/* Holiday / exam freeze banner */}
+      {todayIsBlocked && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-mono text-amber-500">
+          <p className="font-medium">
+            Session creation is disabled — {blockReason}.
+            {canOverrideCalendarBlock ? ' Override is enabled for your role/permissions.' : ''}
+          </p>
         </div>
+      )}
 
-        {/* Filter tabs */}
-        <div className="flex flex-wrap items-center gap-2">
+      {/* New session form */}
+      <GlassCard className="p-6">
+        <h2 className="text-sm font-sora font-bold text-slate-900 dark:text-white mb-3">Start New Classroom Session</h2>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 font-mono text-xs">
+          <input
+            id="session-room-id"
+            name="room_id"
+            value={newRoomId}
+            onChange={(e) => setNewRoomId(e.target.value)}
+            placeholder="Room ID (e.g. A101)"
+            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
+          />
+          <input
+            id="session-class-id"
+            name="class_id"
+            value={newClassId}
+            onChange={(e) => setNewClassId(e.target.value)}
+            placeholder="Class ID (e.g. AIML-Y2-A)"
+            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
+          />
+          <input
+            id="session-subject"
+            name="subject"
+            value={newSubject}
+            onChange={(e) => setNewSubject(e.target.value)}
+            placeholder="Subject Name"
+            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-[#0ea5e9]"
+          />
+          <button
+            onClick={handleCreateSession}
+            disabled={createSession.isPending || blockSessionCreation}
+            className="flex items-center justify-center rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold px-4 py-2.5 disabled:opacity-50 cursor-pointer shadow-md"
+          >
+            {createSession.isPending ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Plus className="w-4 h-4 mr-2" />
+            )}
+            {createSession.isPending ? 'Starting…' : 'Start Session'}
+          </button>
+        </div>
+      </GlassCard>
+
+      {/* Filter tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10">
           {(['all', 'active', 'ended', 'scheduled'] as SessionFilter[]).map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
-              data-testid={`sessions-filter-${f}`}
-              className={`px-3 py-2 text-sm rounded-lg capitalize ${
+              className={`px-3 py-1.5 text-xs font-mono capitalize transition-all cursor-pointer rounded-lg ${
                 filter === f
-                  ? 'bg-slate-200 text-black font-semibold'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {f}
               {f !== 'all' && (
-                <span className="ml-1.5 text-xs opacity-60">
+                <span className="ml-1 opacity-70">
                   ({normalizedSessions.filter((s) => s.status === f).length})
                 </span>
               )}
             </button>
           ))}
-          {/* BUG FIX #4 — show real total across all statuses */}
-          <span className="ml-auto text-xs text-slate-500">
-            {normalizedSessions.length} session{normalizedSessions.length !== 1 ? 's' : ''} total
-          </span>
         </div>
 
-        {isLoading && <div className="text-slate-300">Loading sessions…</div>}
-        {isError && (
-          <div className="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-300 flex items-center justify-between gap-3">
-            <span>Failed to load sessions.</span>
-            <button
-              onClick={() => void refetch()}
-              className="rounded-md border border-red-300/40 px-3 py-1 text-xs font-semibold text-red-200 hover:bg-red-500/15"
+        <span className="text-xs font-mono text-slate-500">
+          {normalizedSessions.length} total sessions
+        </span>
+      </div>
+
+      {isLoading && <div className="text-slate-500 font-mono text-xs">Loading sessions…</div>}
+      {isError && (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-mono text-rose-500 flex items-center justify-between gap-3">
+          <span>Failed to load sessions.</span>
+          <button
+            onClick={() => void refetch()}
+            className="rounded-xl border border-rose-500/40 px-3 py-1 font-semibold hover:bg-rose-500/20 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Session cards grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+        {filteredSessions.map((session) => {
+          const pct =
+            session.totalStudents > 0
+              ? Math.round((session.attendanceCount / session.totalStudents) * 100)
+              : null;
+
+          return (
+            <GlassCard
+              key={session.id}
+              onClick={() => setActiveRosterSession(session)}
+              className="p-6 space-y-4 cursor-pointer hover:-translate-y-0.5 transition-all group"
             >
-              Retry
-            </button>
-          </div>
-        )}
+              {/* Card header */}
+              <div className="flex items-center justify-between">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-mono text-slate-500 truncate">{session.id}</p>
+                  <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white truncate">
+                    {session.displayTitle}
+                  </h3>
+                  <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                    {session.department} • Y{session.year} • {session.section}
+                  </p>
+                </div>
+                <span
+                  className={`ml-2 shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono uppercase ${
+                    session.status === 'active'
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-[#00E896] border border-emerald-500/30'
+                      : session.status === 'ended'
+                      ? 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                  }`}
+                >
+                  {session.status === 'active' && (
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse mr-1" />
+                  )}
+                  {session.status}
+                </span>
+              </div>
 
-        {/* Session cards grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-          {filteredSessions.map((session) => {
-            const pct =
-              session.totalStudents > 0
-                ? Math.round((session.attendanceCount / session.totalStudents) * 100)
-                : null;
-
-            return (
-              <div
-                key={session.id}
-                data-testid="session-card"
-                onClick={() => setActiveRosterSession(session)}
-                className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl p-6 space-y-4 cursor-pointer hover:border-white/20 hover:bg-white/8 transition-all group"
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => e.key === 'Enter' && setActiveRosterSession(session)}
-                aria-label={`Open roster for ${session.displayTitle}`}
-              >
-                {/* Card header */}
+              {/* Metadata */}
+              <div className="space-y-2 text-xs font-mono text-slate-600 dark:text-slate-300">
                 <div className="flex items-center justify-between">
-                  <div className="min-w-0">
-                    <p className="text-xs text-slate-500 truncate">{session.id}</p>
-                    <h3 className="text-lg font-semibold text-black truncate">
-                      {session.displayTitle}
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {session.department} · Y{session.year} · {session.section}
-                    </p>
-                  </div>
-                  <span
-                    className={`ml-2 shrink-0 px-2 py-1 rounded text-xs font-semibold ${
-                      session.status === 'active'
-                        ? 'bg-emerald-500/20 text-emerald-400'
-                        : session.status === 'ended'
-                        ? 'bg-white/10 text-slate-300'
-                        : 'bg-amber-500/20 text-amber-400'
-                    }`}
-                  >
-                    {session.status === 'active' && (
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1.5" />
+                  <span className="flex items-center gap-1.5 text-slate-500">
+                    <Calendar className="w-3.5 h-3.5 text-[#0ea5e9]" /> Room
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white">{session.displayRoom}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-slate-500">
+                    <Clock className="w-3.5 h-3.5 text-[#6366f1]" /> Start
+                  </span>
+                  <span>{session.startLabel}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-slate-500">
+                    <Users className="w-3.5 h-3.5 text-emerald-500" /> Attendance
+                  </span>
+                  <span className="font-mono">
+                    <strong className="text-slate-900 dark:text-white">{session.attendanceCount}</strong>
+                    {session.totalStudents > 0 && (
+                      <span className="text-slate-500"> / {session.totalStudents}</span>
                     )}
-                    {session.status}
+                    {pct !== null && (
+                      <span
+                        className={`ml-2 text-xs font-bold ${
+                          pct >= 75
+                            ? 'text-emerald-600 dark:text-[#00E896]'
+                            : pct >= 65
+                            ? 'text-amber-500'
+                            : 'text-rose-500'
+                        }`}
+                      >
+                        {pct}%
+                      </span>
+                    )}
                   </span>
                 </div>
-
-                {/* Metadata */}
-                <div className="space-y-2 text-sm text-slate-300">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center">
-                      <Calendar className="w-4 h-4 mr-2" /> Room
-                    </span>
-                    <span>{session.displayRoom}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center">
-                      <Clock className="w-4 h-4 mr-2" /> Start
-                    </span>
-                    <span>{session.startLabel}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center">
-                      <Users className="w-4 h-4 mr-2" /> Attendance
-                    </span>
-                    {/* BUG FIX #4 — show denominator only if we have it */}
-                    <span className="font-mono">
-                      {session.attendanceCount}
-                      {session.totalStudents > 0 && (
-                        <span className="text-slate-400"> / {session.totalStudents}</span>
-                      )}
-                      {pct !== null && (
-                        <span
-                          className={`ml-2 text-xs font-semibold ${
-                            pct >= 75
-                              ? 'text-emerald-400'
-                              : pct >= 65
-                              ? 'text-amber-400'
-                              : 'text-red-400'
-                          }`}
-                        >
-                          {pct}%
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Mini progress bar */}
-                {session.totalStudents > 0 && (
-                  <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all ${
-                        (pct ?? 0) >= 75
-                          ? 'bg-emerald-400'
-                          : (pct ?? 0) >= 65
-                          ? 'bg-amber-400'
-                          : 'bg-red-400'
-                      }`}
-                      style={{ width: `${pct ?? 0}%` }}
-                    />
-                  </div>
-                )}
-
-                {/* Substitute Faculty — replace bare dropdown with modal trigger */}
-                {(hasRoleOverride || user?.id === session.faculty_id) && (
-                  <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
-                    <SubstituteBadge
-                      substituteId={session.substitute_faculty_id}
-                      substituteName={session.substitute_faculty_name}
-                      reason={session.substitute_reason}
-                    />
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setSubstituteModalSession(session); }}
-                      className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-purple-500/10 border border-purple-500/20 text-xs font-semibold text-purple-400 hover:bg-purple-500/20 transition-colors"
-                    >
-                      <UserCog className="w-3.5 h-3.5" />
-                      {session.substitute_faculty_id ? 'Change Substitute' : 'Assign Substitute'}
-                    </button>
-                  </div>
-                )}
-
-                {/* Hint to open roster */}
-                <p className="text-xs text-slate-500 group-hover:text-slate-300 transition-colors text-center">
-                  Click to view live roster →
-                </p>
-
-                {/* Action buttons — stop propagation so they don't open the drawer */}
-                {session.status === 'active' && (
-                  <button
-                    onClick={(e) => { e.stopPropagation(); void handleEndSession(session.id); }}
-                    disabled={endSession.isPending}
-                    data-testid="session-end-button"
-                    className="w-full py-2 rounded-lg bg-red-400/10 text-red-400 border border-red-400/25 font-semibold hover:bg-red-400/20 transition-colors"
-                  >
-                    {endSession.isPending ? (
-                      <Loader2 className="w-4 h-4 inline mr-2 animate-spin" />
-                    ) : (
-                      <Square className="w-4 h-4 inline mr-2" />
-                    )}
-                    {endSession.isPending ? 'Ending…' : 'End Session'}
-                  </button>
-                )}
-
-                {/* BUG FIX #2 — start scheduled uses session.id, not the form */}
-                {session.status === 'scheduled' && (
-                  <button
-                    onClick={(e) => { e.stopPropagation(); void handleStartScheduled(session); }}
-                    disabled={startScheduled.isPending || blockSessionCreation}
-                    title={blockSessionCreation ? `Disabled: ${blockReason}` : undefined}
-                    className="w-full py-2 rounded-lg bg-[#00d4ff]/15 text-[#00d4ff] border border-[#00d4ff]/30 font-semibold hover:bg-[#00d4ff]/25 transition-colors"
-                  >
-                    {startScheduled.isPending ? (
-                      <Loader2 className="w-4 h-4 inline mr-2 animate-spin" />
-                    ) : (
-                      <Play className="w-4 h-4 inline mr-2" />
-                    )}
-                    {startScheduled.isPending ? 'Starting…' : 'Start Session'}
-                  </button>
-                )}
               </div>
-            );
-          })}
-        </div>
 
-        {/* Empty state */}
-        {!isLoading && filteredSessions.length === 0 && (
-          <div className="text-center py-16 bg-white/5 border border-white/10 rounded-2xl text-slate-400">
-            <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p>No {filter !== 'all' ? filter : ''} sessions found.</p>
-            {filter === 'all' && (
-              <button
-                onClick={handleCreateSession}
-                disabled={createSession.isPending || blockSessionCreation}
-                title={blockSessionCreation ? `Disabled: ${blockReason}` : undefined}
-                className="mt-4 inline-flex items-center rounded-lg bg-[#00d4ff]/15 text-[#00d4ff] border border-[#00d4ff]/30 font-semibold px-4 py-2 disabled:opacity-60"
-              >
-                {createSession.isPending ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <Plus className="w-4 h-4 mr-2" />
-                )}
-                {createSession.isPending ? 'Starting…' : 'Create Session'}
-              </button>
-            )}
-          </div>
-        )}
+              {/* Mini progress bar */}
+              {session.totalStudents > 0 && (
+                <div className="h-1.5 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      (pct ?? 0) >= 75
+                        ? 'bg-emerald-500'
+                        : (pct ?? 0) >= 65
+                        ? 'bg-amber-500'
+                        : 'bg-rose-500'
+                    }`}
+                    style={{ width: `${pct ?? 0}%` }}
+                  />
+                </div>
+              )}
+
+              {/* Substitute Faculty */}
+              {(hasRoleOverride || user?.id === session.faculty_id) && (
+                <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
+                  <SubstituteBadge
+                    substituteId={session.substitute_faculty_id}
+                    substituteName={session.substitute_faculty_name}
+                    reason={session.substitute_reason}
+                  />
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setSubstituteModalSession(session); }}
+                    className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs font-mono font-semibold text-purple-600 dark:text-purple-400 hover:bg-purple-500/20 cursor-pointer transition-colors"
+                  >
+                    <UserCog className="w-3.5 h-3.5" />
+                    {session.substitute_faculty_id ? 'Change Substitute' : 'Assign Substitute'}
+                  </button>
+                </div>
+              )}
+
+              {/* Hint to open roster */}
+              <p className="text-[11px] font-mono text-slate-400 group-hover:text-[#0ea5e9] transition-colors text-center">
+                Click card to view live attendance roster →
+              </p>
+
+              {/* Action buttons */}
+              {session.status === 'active' && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); void handleEndSession(session.id); }}
+                  disabled={endSession.isPending}
+                  className="w-full py-2 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 font-sora font-semibold text-xs hover:bg-rose-500/25 cursor-pointer transition-all flex items-center justify-center gap-2"
+                >
+                  {endSession.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Square className="w-4 h-4" />
+                  )}
+                  {endSession.isPending ? 'Ending…' : 'End Session'}
+                </button>
+              )}
+
+              {session.status === 'scheduled' && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); void handleStartScheduled(session); }}
+                  disabled={startScheduled.isPending || blockSessionCreation}
+                  className="w-full py-2 rounded-xl bg-[#0ea5e9]/15 text-[#0ea5e9] border border-[#0ea5e9]/30 font-sora font-semibold text-xs hover:bg-[#0ea5e9]/25 cursor-pointer transition-all flex items-center justify-center gap-2"
+                >
+                  {startScheduled.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Play className="w-4 h-4" />
+                  )}
+                  {startScheduled.isPending ? 'Starting…' : 'Start Scheduled Session'}
+                </button>
+              )}
+            </GlassCard>
+          );
+        })}
       </div>
+
+      {/* Empty state */}
+      {!isLoading && filteredSessions.length === 0 && (
+        <GlassCard className="text-center py-16">
+          <Users className="w-12 h-12 mx-auto mb-3 opacity-30 text-slate-400" />
+          <p className="text-sm font-mono text-slate-500">No {filter !== 'all' ? filter : ''} sessions found.</p>
+        </GlassCard>
+      )}
 
       {/* Live roster drawer */}
       {activeRosterSession && (
