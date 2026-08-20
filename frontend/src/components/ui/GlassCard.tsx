@@ -9,6 +9,7 @@ interface GlassCardProps {
   hover?: boolean
   padding?: 'sm' | 'md' | 'lg' | 'none'
   animate?: boolean
+  onClick?: React.MouseEventHandler<HTMLDivElement>
 }
 
 export default function GlassCard({
@@ -18,6 +19,7 @@ export default function GlassCard({
   hover = false,
   padding = 'md',
   animate = false,
+  onClick,
 }: GlassCardProps) {
   const paddingClasses = {
     sm: 'p-4',
@@ -45,7 +47,7 @@ export default function GlassCard({
     : {}
 
   return (
-    <Component className={baseClass} {...motionProps}>
+    <Component className={baseClass} onClick={onClick} {...motionProps}>
       {children}
     </Component>
   )
