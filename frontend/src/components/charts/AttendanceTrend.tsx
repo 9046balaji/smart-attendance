@@ -37,18 +37,18 @@ const CustomTooltip = ({ active, payload, label }: {
 }) => {
   if (active && payload && payload.length) {
     return (
-      <div className="glass p-3 rounded-xl border border-[#00d4ff]/30 backdrop-blur-xl">
-        <p className="text-[#f1f5f9] font-medium mb-2">
+      <div className="glass p-3 rounded-xl border border-cyan-500/30 backdrop-blur-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xl text-xs font-mono">
+        <p className="font-bold text-slate-900 dark:text-white font-sora mb-2">
           {label && format(parseISO(label), 'MMM d, yyyy')}
         </p>
         {payload.map((entry, index) => (
-          <div key={index} className="flex items-center gap-2 text-sm">
+          <div key={index} className="flex items-center gap-2 text-xs">
             <div
               className="w-2 h-2 rounded-full"
               style={{ backgroundColor: entry.color }}
             />
-            <span className="text-[#94a3b8] capitalize">{entry.name}:</span>
-            <span className="text-[#f1f5f9] font-medium">{entry.value}%</span>
+            <span className="text-slate-500 capitalize">{entry.name}:</span>
+            <span className="text-slate-900 dark:text-white font-bold">{entry.value}%</span>
           </div>
         ))}
       </div>
@@ -59,14 +59,14 @@ const CustomTooltip = ({ active, payload, label }: {
 
 const CustomLegend = ({ payload }: { payload?: Array<{ color: string; value: string }> }) => {
   return (
-    <div className="flex items-center justify-center gap-4 mt-4">
+    <div className="flex items-center justify-center gap-4 mt-4 font-mono">
       {payload?.map((entry, index) => (
         <div key={index} className="flex items-center gap-2">
           <div
             className="w-2 h-2 rounded-full"
             style={{ backgroundColor: entry.color }}
           />
-          <span className="text-xs text-[#94a3b8] capitalize">{entry.value}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-400 capitalize font-medium">{entry.value}</span>
         </div>
       ))}
     </div>
