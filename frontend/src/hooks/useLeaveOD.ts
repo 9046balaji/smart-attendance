@@ -6,8 +6,20 @@ import type { CondonationRequest, Holiday, ODRequest, PaginatedResponse } from '
 export function useODRequests(params: Record<string, unknown>) {
   return useQuery<PaginatedResponse<ODRequest>>({
     queryKey: ['od', 'requests', params],
-    queryFn: async () =>
-      (await api.get<PaginatedResponse<ODRequest>>(ENDPOINTS.LEAVE_OD.OD_LIST, { params })).data,
+    queryFn: async () => {
+      const res = await api.get(ENDPOINTS.LEAVE_OD.OD_LIST, { params });
+      const raw = res.data;
+      if (Array.isArray(raw)) {
+        return {
+          items: raw as ODRequest[],
+          total: raw.length,
+          page: 1,
+          page_size: Math.max(raw.length, 10),
+          total_pages: 1,
+        };
+      }
+      return raw as PaginatedResponse<ODRequest>;
+    },
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
@@ -54,8 +66,20 @@ export function useReviewODRequest() {
 export function useCondonationRequests(params: Record<string, unknown>) {
   return useQuery<PaginatedResponse<CondonationRequest>>({
     queryKey: ['condonation', params],
-    queryFn: async () =>
-      (await api.get<PaginatedResponse<CondonationRequest>>(ENDPOINTS.LEAVE_OD.CONDONATION_LIST, { params })).data,
+    queryFn: async () => {
+      const res = await api.get(ENDPOINTS.LEAVE_OD.CONDONATION_LIST, { params });
+      const raw = res.data;
+      if (Array.isArray(raw)) {
+        return {
+          items: raw as CondonationRequest[],
+          total: raw.length,
+          page: 1,
+          page_size: Math.max(raw.length, 10),
+          total_pages: 1,
+        };
+      }
+      return raw as PaginatedResponse<CondonationRequest>;
+    },
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
