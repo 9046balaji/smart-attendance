@@ -109,6 +109,16 @@ export function adaptStudent(raw: unknown): Student {
 }
 
 export function adaptPaginatedStudents(raw: unknown): PaginatedResponse<Student> {
+  if (Array.isArray(raw)) {
+    const items = z.array(StudentSchema).catch([]).parse(raw);
+    return {
+      items,
+      total: items.length,
+      page: 1,
+      page_size: Math.max(items.length, 10),
+      total_pages: 1,
+    };
+  }
   return PaginatedStudentsSchema.parse(raw);
 }
 
