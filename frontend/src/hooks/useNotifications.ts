@@ -31,31 +31,54 @@ export const useNotifications = (filters: NotificationFilters) => {
   return useQuery({
     queryKey: ['notifications', filters],
     queryFn: async () => {
-      const params = new URLSearchParams()
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined) params.append(key, String(value))
-      })
-      
+      const cleanParams: Record<string, unknown> = {};
+      if (filters.page) cleanParams.page = filters.page;
+      if (filters.page_size) cleanParams.page_size = filters.page_size;
+      if (filters.student_id) cleanParams.student_id = filters.student_id;
+      if (filters.search) cleanParams.search = filters.search;
+      if (filters.channel) cleanParams.channel = filters.channel;
+      if (filters.message_type) cleanParams.message_type = filters.message_type;
+      if (filters.status) cleanParams.status = filters.status;
+      if (filters.start_date) cleanParams.start_date = filters.start_date;
+      if (filters.end_date) cleanParams.end_date = filters.end_date;
+
       const response = await api.get<PaginatedResponse<NotificationLog>>(
-        `${ENDPOINTS.NOTIFICATIONS.LIST}?${params}`
-      )
-      return response.data
+        ENDPOINTS.NOTIFICATIONS.LIST,
+        { params: cleanParams }
+      );
+      const raw = response.data;
+      if (Array.isArray(raw)) {
+        return {
+          data: raw,
+          items: raw,
+          total: raw.length,
+          page: 1,
+          page_size: Math.max(raw.length, 10),
+          total_pages: 1,
+        } as unknown as PaginatedResponse<NotificationLog>;
+      }
+      return raw;
     },
-    refetchInterval: 30000, // 30 seconds
-  })
-}
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+  });
+};
 
 export const useGuardians = (studentId: string) => {
   return useQuery({
     queryKey: ['guardians', studentId],
     queryFn: async () => {
-      if (!studentId) return []
-      const response = await api.get<Guardian[]>(ENDPOINTS.NOTIFICATIONS.GUARDIANS(studentId))
-      return response.data
+      if (!studentId) return [];
+      try {
+        const response = await api.get<Guardian[]>(ENDPOINTS.NOTIFICATIONS.GUARDIANS(studentId));
+        return Array.isArray(response.data) ? response.data : [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!studentId,
-  })
-}
+  });
+};
 
 export const useSendNotification = () => {
   const queryClient = useQueryClient()
