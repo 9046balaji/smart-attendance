@@ -222,7 +222,8 @@ async def list_devices(
 ):
     result = await db.execute(
         text(
-            "SELECT device_id, room_id, building, floor, last_seen, is_active FROM edge_nodes ORDER BY room_id"
+            "SELECT device_id, room_id, NULL AS building, NULL AS floor, last_seen, is_active FROM edge_nodes ORDER BY room_id"
         )
     )
     return [DeviceOut(**dict(r)) for r in result.mappings().all()]
+
