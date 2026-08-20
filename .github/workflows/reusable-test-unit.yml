@@ -24,6 +24,10 @@ jobs:
         with:
           python-version: "${{ inputs.python-version }}"
           cache: "pip"
+          cache-dependency-path: |
+            services/requirements.txt
+            requirements.docker.txt
+            smartclass_enrollment_augmentation/requirements.txt
 
       - name: Install Test Dependencies
         run: |

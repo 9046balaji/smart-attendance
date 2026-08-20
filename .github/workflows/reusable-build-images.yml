@@ -52,6 +52,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Free Disk Space on Runner
+        if: matrix.image == 'edge' || matrix.image == 'api'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /usr/local/share/powershell "$AGENT_TOOLSDIRECTORY"
           docker system prune -af || true
