@@ -1,5 +1,5 @@
 from app.core.database import get_db
-from app.core.security import require_role, write_audit_log
+from app.core.security import get_current_user, require_role, write_audit_log
 from app.models.schemas import (
     FaceEnrollResponse,
     StudentImportResponse,
@@ -192,7 +192,7 @@ async def enroll_face_batch(
 
 @router.get("/api/v1/students/stats", response_model=StudentStats)
 async def student_stats(
-    current_user=Depends(require_role("superadmin", "admin")),
+    current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Return aggregate enrollment statistics."""
