@@ -4,10 +4,6 @@ import { api } from '@/api/client'
 import { ENDPOINTS } from '@/api/endpoints'
 import { adaptPaginatedAttendanceEvents } from '@/api/adapters'
 
-/**
- * Dashboard stats via React Query — replaces the previous raw useEffect + setInterval
- * implementation that bypassed the query cache and duplicated requests.
- */
 export function useRealtimeStats() {
   return useQuery<DashboardStats>({
     queryKey: ['dashboard', 'realtime', 'stats'],
@@ -18,15 +14,12 @@ export function useRealtimeStats() {
   })
 }
 
-/**
- * Recent attendance events via React Query.
- */
 export function useRealtimeEvents() {
   return useQuery<AttendanceEvent[]>({
     queryKey: ['dashboard', 'realtime', 'events'],
     queryFn: async () => (await api.get(ENDPOINTS.ATTENDANCE.EVENTS, { params: { limit: 10 } })).data,
     select: (raw) => {
-      const normalized = adaptPaginatedAttendanceEvents(raw, 'dashboard.realtime.events')
+      const normalized = adaptPaginatedAttendanceEvents(raw)
       return normalized.items
     },
     refetchInterval: 15_000,
@@ -35,10 +28,6 @@ export function useRealtimeEvents() {
   })
 }
 
-/**
- * Combined hook for backwards compatibility with consumers that
- * previously used `useRealtime()`. Falls back to sensible defaults.
- */
 export function useRealtime() {
   const statsQuery = useRealtimeStats()
   const eventsQuery = useRealtimeEvents()
