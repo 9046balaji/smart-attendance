@@ -30,35 +30,37 @@ export function AcademicsSection({
 
   // Internal Marks fallback defaults
   const marksList = internalMarks && internalMarks.length > 0 ? internalMarks : [
-    { subject_code: 'CS601', subject_name: 'Machine Learning & AI', semester: 'Sem VI', mid1: 13.5, mid2: 14.0, assignment: 4.5, attendance: 5.0, total_obtained: 37.0, total_max: 40 },
-    { subject_code: 'CS602', subject_name: 'Distributed Systems & Cloud', semester: 'Sem VI', mid1: 12.0, mid2: 13.0, assignment: 4.0, attendance: 4.5, total_obtained: 33.5, total_max: 40 },
-    { subject_code: 'CS603', subject_name: 'Cryptography & Cyber Security', semester: 'Sem VI', mid1: 14.0, mid2: 14.5, assignment: 5.0, attendance: 5.0, total_obtained: 38.5, total_max: 40 },
-    { subject_code: 'CS604', subject_name: 'Software Engineering Methodologies', semester: 'Sem VI', mid1: 11.5, mid2: 12.5, assignment: 4.0, attendance: 4.0, total_obtained: 32.0, total_max: 40 },
+    { subject_code: 'CS401', subject_name: 'Deep Learning & Neural Networks', semester: 'Sem IV', mid1: 13.5, mid2: 14.0, assignment: 4.5, attendance: 5.0, total_obtained: 37.0, total_max: 40 },
+    { subject_code: 'CS402', subject_name: 'Computer Vision & SCRFD Detection', semester: 'Sem IV', mid1: 14.0, mid2: 14.5, assignment: 5.0, attendance: 5.0, total_obtained: 38.5, total_max: 40 },
+    { subject_code: 'CS403', subject_name: 'Vector Databases & FAISS Indexing', semester: 'Sem IV', mid1: 12.5, mid2: 13.5, assignment: 4.5, attendance: 4.5, total_obtained: 35.0, total_max: 40 },
+    { subject_code: 'CS404', subject_name: 'Distributed Cloud Microservices', semester: 'Sem IV', mid1: 12.0, mid2: 13.0, assignment: 4.0, attendance: 4.5, total_obtained: 33.5, total_max: 40 },
+    { subject_code: 'CS405', subject_name: 'Natural Language Processing & LLMs', semester: 'Sem IV', mid1: 10.0, mid2: 11.5, assignment: 3.5, attendance: 3.0, total_obtained: 28.0, total_max: 40 },
   ];
 
   // Semester Results fallback defaults
   const resultsList = semesterResults && semesterResults.length > 0 ? semesterResults : [
     {
-      semester: 'Semester V (Autumn 2025)',
+      semester: 'Semester IV (Spring 2026)',
       sgpa: 8.75,
-      cgpa: 8.42,
+      cgpa: 8.62,
       subjects: [
-        { subject_code: 'CS501', subject_name: 'Database Management Systems', grade: 'O', credits: 4, grade_points: 10 },
-        { subject_code: 'CS502', subject_name: 'Computer Networks', grade: 'A+', credits: 4, grade_points: 9 },
-        { subject_code: 'CS503', subject_name: 'Design & Analysis of Algorithms', grade: 'A', credits: 4, grade_points: 8 },
-        { subject_code: 'CS504', subject_name: 'Web Technology Lab', grade: 'O', credits: 2, grade_points: 10 },
+        { subject_code: 'CS401', subject_name: 'Deep Learning & Neural Networks', grade: 'O', credits: 4, grade_points: 10 },
+        { subject_code: 'CS402', subject_name: 'Computer Vision & SCRFD Detection', grade: 'A+', credits: 4, grade_points: 9 },
+        { subject_code: 'CS403', subject_name: 'Vector Databases & FAISS Indexing', grade: 'A', credits: 4, grade_points: 8 },
+        { subject_code: 'CS404', subject_name: 'Distributed Cloud Microservices', grade: 'A', credits: 3, grade_points: 8 },
+        { subject_code: 'CS405', subject_name: 'Natural Language Processing & LLMs', grade: 'B+', credits: 3, grade_points: 7 },
       ],
     },
   ];
 
   const backlogList = backlogs || [];
 
-  const latestCgpa = resultsList[0]?.cgpa || 8.42;
+  const latestCgpa = resultsList[0]?.cgpa || 8.62;
 
   // Simulator Calculator State
   const [simSubjects, setSimSubjects] = useState([
-    { code: 'CS601', title: 'Machine Learning & AI', credits: 4, grade: 'A' },
-    { code: 'CS602', title: 'Distributed Systems', credits: 4, grade: 'A+' },
+    { code: 'CS401', title: 'Deep Learning', credits: 4, grade: 'A+' },
+    { code: 'CS402', title: 'Computer Vision', credits: 4, grade: 'O' },
   ]);
 
   const [newSub, setNewSub] = useState({ code: '', title: '', credits: 3, grade: 'A' });
@@ -73,45 +75,45 @@ export function AcademicsSection({
   }, [simSubjects]);
 
   if (isLoading) {
-    return <div className="h-64 rounded-2xl bg-white/5 animate-pulse" />;
+    return <div className="h-64 rounded-2xl bg-slate-200 dark:bg-white/5 animate-pulse" />;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 dark:text-white">
       {/* Top Academic Overview Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <MetricCard
-          title="Current CGPA"
+          title="Current Cumulative CGPA"
           value={latestCgpa.toFixed(2)}
-          icon={<Award className="w-full h-full" />}
+          icon={<Award className="w-full h-full text-[#0ea5e9]" />}
           glow="cyan"
           subtitle="Cumulative Grade Point Average"
         />
         <MetricCard
           title="Latest Semester SGPA"
           value={toSafeNumber(resultsList[0]?.sgpa).toFixed(2)}
-          icon={<BookOpen className="w-full h-full" />}
+          icon={<BookOpen className="w-full h-full text-[#6366f1]" />}
           glow="violet"
           subtitle={resultsList[0]?.semester || 'Current Semester'}
         />
         <MetricCard
           title="Active Backlogs"
           value={backlogList.length}
-          icon={<AlertTriangle className="w-full h-full" />}
+          icon={<AlertTriangle className="w-full h-full text-emerald-500" />}
           glow={backlogList.length > 0 ? 'red' : 'green'}
           subtitle={backlogList.length === 0 ? 'Zero active backlogs' : 'Requires reappearance'}
         />
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex gap-2 border-b border-white/10 pb-2 overflow-x-auto scrollbar-hide">
+      <div className="flex gap-2 border-b border-slate-200 dark:border-white/10 pb-2 overflow-x-auto scrollbar-hide">
         <button
           type="button"
           onClick={() => setActiveTab('marks')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'marks'
-              ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 shadow-lg shadow-cyan-950/20'
-              : 'text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/5'
+              ? 'bg-[#6366f1] text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10'
           }`}
         >
           <FileSpreadsheet className="w-4 h-4" />
@@ -123,8 +125,8 @@ export function AcademicsSection({
           onClick={() => setActiveTab('results')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'results'
-              ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 shadow-lg shadow-cyan-950/20'
-              : 'text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/5'
+              ? 'bg-[#6366f1] text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10'
           }`}
         >
           <Award className="w-4 h-4" />
@@ -136,8 +138,8 @@ export function AcademicsSection({
           onClick={() => setActiveTab('backlogs')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'backlogs'
-              ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 shadow-lg shadow-cyan-950/20'
-              : 'text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/5'
+              ? 'bg-[#6366f1] text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10'
           }`}
         >
           <AlertTriangle className="w-4 h-4" />
@@ -149,8 +151,8 @@ export function AcademicsSection({
           onClick={() => setActiveTab('calculator')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'calculator'
-              ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 shadow-lg shadow-cyan-950/20'
-              : 'text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/5'
+              ? 'bg-[#6366f1] text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10'
           }`}
         >
           <Calculator className="w-4 h-4" />
@@ -161,19 +163,18 @@ export function AcademicsSection({
       {/* Tab Content 1: Internal Marks */}
       {activeTab === 'marks' && (
         <GlassCard className={`overflow-hidden ${cardToneClass}`}>
-          <div className="p-5 border-b border-white/10">
-            <h3 className="font-sora font-bold text-slate-100 text-base">Continuous Internal Evaluation (CIE) Marks</h3>
-            <p className="text-xs text-muted mt-1">Mid-1, Mid-2, Assignment and Attendance marks distribution</p>
+          <div className="p-5 border-b border-slate-200 dark:border-white/10">
+            <h3 className="font-sora font-bold text-slate-900 dark:text-white text-base">Continuous Internal Evaluation (CIE) Marks</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">Mid-1, Mid-2, Assignment and Attendance marks distribution</p>
           </div>
           <DataTable<StudentInternalMarks & Record<string, unknown>>
             loading={isLoading}
             data={marksList as Array<StudentInternalMarks & Record<string, unknown>>}
-            theme="dark"
             columns={[
               {
                 key: 'subject_code',
                 header: 'Code',
-                render: (row: StudentInternalMarks) => <span className="font-mono text-cyan-400 font-bold">{row.subject_code}</span>,
+                render: (row: StudentInternalMarks) => <span className="font-mono text-[#0ea5e9] font-bold">{row.subject_code}</span>,
               },
               { key: 'subject_name', header: 'Subject' },
               { key: 'mid1', header: 'Mid-1 (15m)', render: (row: StudentInternalMarks) => row.mid1 ?? '-' },
@@ -184,7 +185,7 @@ export function AcademicsSection({
                 key: 'total_obtained',
                 header: 'Total Marks',
                 render: (row: StudentInternalMarks) => (
-                  <span className="font-mono font-bold text-emerald-400">
+                  <span className="font-mono font-bold text-emerald-600 dark:text-[#00E896]">
                     {row.total_obtained} / {row.total_max || 40}
                   </span>
                 ),
@@ -200,28 +201,27 @@ export function AcademicsSection({
         <div className="space-y-6">
           {resultsList.map((res, index) => (
             <GlassCard key={index} className={`p-6 space-y-4 ${cardToneClass}`}>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/10 pb-4 gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 dark:border-white/10 pb-4 gap-2">
                 <div>
-                  <h3 className="font-sora font-bold text-slate-100 text-lg">{res.semester}</h3>
-                  <p className="text-xs text-muted">Official Transcripts & Grade Points</p>
+                  <h3 className="font-sora font-bold text-slate-900 dark:text-white text-lg">{res.semester}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">Official Transcripts & Grade Points</p>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-4 font-mono">
                   <div className="text-right">
-                    <p className="text-[10px] text-slate-400 uppercase tracking-wider">SGPA</p>
-                    <p className="text-xl font-sora font-bold text-cyan-400">{res.sgpa.toFixed(2)}</p>
+                    <p className="text-[10px] text-slate-500 uppercase tracking-wider">SGPA</p>
+                    <p className="text-xl font-sora font-bold text-[#0ea5e9]">{res.sgpa.toFixed(2)}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[10px] text-slate-400 uppercase tracking-wider">CGPA</p>
-                    <p className="text-xl font-sora font-bold text-emerald-400">{res.cgpa.toFixed(2)}</p>
+                    <p className="text-[10px] text-slate-500 uppercase tracking-wider">CGPA</p>
+                    <p className="text-xl font-sora font-bold text-emerald-600 dark:text-[#00E896]">{res.cgpa.toFixed(2)}</p>
                   </div>
                 </div>
               </div>
 
               <DataTable
                 data={res.subjects}
-                theme="dark"
                 columns={[
-                  { key: 'subject_code', header: 'Code', render: (row) => <span className="font-mono text-cyan-400 font-bold">{row.subject_code}</span> },
+                  { key: 'subject_code', header: 'Code', render: (row) => <span className="font-mono text-[#0ea5e9] font-bold">{row.subject_code}</span> },
                   { key: 'subject_name', header: 'Subject' },
                   { key: 'credits', header: 'Credits' },
                   {
@@ -241,16 +241,15 @@ export function AcademicsSection({
       {/* Tab Content 3: Backlogs */}
       {activeTab === 'backlogs' && (
         <GlassCard className={`overflow-hidden ${cardToneClass}`}>
-          <div className="p-5 border-b border-white/10">
-            <h3 className="font-sora font-bold text-slate-100 text-base">Active Backlogs & Reappearance Ledger</h3>
-            <p className="text-xs text-muted mt-1">Track pending failed subjects and scheduled supply exam windows</p>
+          <div className="p-5 border-b border-slate-200 dark:border-white/10">
+            <h3 className="font-sora font-bold text-slate-900 dark:text-white text-base">Active Backlogs & Reappearance Ledger</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">Track pending failed subjects and scheduled supply exam windows</p>
           </div>
           <DataTable<StudentBacklog & Record<string, unknown>>
             loading={isLoading}
             data={backlogList as Array<StudentBacklog & Record<string, unknown>>}
-            theme="dark"
             columns={[
-              { key: 'subject_code', header: 'Code', render: (row: StudentBacklog) => <span className="font-mono text-rose-400 font-bold">{row.subject_code}</span> },
+              { key: 'subject_code', header: 'Code', render: (row: StudentBacklog) => <span className="font-mono text-rose-500 font-bold">{row.subject_code}</span> },
               { key: 'subject_name', header: 'Subject' },
               { key: 'semester_failed', header: 'Failed Sem' },
               { key: 'attempts', header: 'Attempts' },
@@ -266,9 +265,9 @@ export function AcademicsSection({
       {activeTab === 'calculator' && (
         <div className="space-y-4">
           <GlassCard className={`p-6 ${cardToneClass}`}>
-            <h3 className="font-sora font-bold text-slate-100 mb-2">Simulate Projected SGPA</h3>
-            <p className="text-xs text-muted mb-4">Add target grades and credits to estimate expected semester SGPA.</p>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4">
+            <h3 className="font-sora font-bold text-slate-900 dark:text-white mb-2">Simulate Projected SGPA</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 font-mono">Add target grades and credits to estimate expected semester SGPA.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4 font-mono text-xs">
               <input
                 type="text"
                 placeholder="Code"
@@ -315,8 +314,8 @@ export function AcademicsSection({
           </GlassCard>
 
           <GlassCard className={`p-6 text-center ${cardToneClass}`}>
-            <p className="text-xs text-muted uppercase tracking-wider font-semibold">Simulated Semester SGPA</p>
-            <p className="text-4xl font-sora font-bold text-cyan-400 mt-2">{calculatedSgpa}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider font-mono font-semibold">Simulated Semester SGPA</p>
+            <p className="text-4xl font-sora font-bold text-[#0ea5e9] mt-2">{calculatedSgpa}</p>
           </GlassCard>
         </div>
       )}
