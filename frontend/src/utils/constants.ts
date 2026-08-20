@@ -45,10 +45,9 @@ export const ROLES = {
   student: { label: 'Student', color: 'bg-green-500' },
 }
 
-// ROLE_PAGES is the single source of truth for both sidebar visibility and route access. Do not add routes to App.tsx without a corresponding entry here.
 export const ROLE_PAGES: Record<Role, string[]> = {
-  superadmin: ['overview', 'attendance', 'section-attendance', 'sessions', 'override', 'students', 'student-hierarchy', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-analytics', 'student-reports', 'mooc', 'users', 'audit', 'mark-appeal', 'timetable-author', 'faculty-workload', 'placement-sync', 'hostel-sync', 'archival', 'curriculum', 'sabbatical', 'exam-console', 'grievances', 'library-gating', 'campus-config'],
-  admin: ['overview', 'attendance', 'section-attendance', 'sessions', 'override', 'students', 'student-hierarchy', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-analytics', 'student-reports', 'mooc', 'users', 'mark-appeal', 'timetable-author', 'faculty-workload', 'placement-sync', 'hostel-sync', 'archival', 'curriculum', 'sabbatical', 'exam-console', 'grievances', 'library-gating'],
+  superadmin: ['overview', 'attendance', 'section-attendance', 'sessions', 'override', 'students', 'student-hierarchy', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-analytics', 'student-reports', 'mooc', 'users', 'audit', 'agents', 'mark-appeal', 'timetable-author', 'faculty-workload', 'placement-sync', 'hostel-sync', 'archival', 'curriculum', 'sabbatical', 'exam-console', 'grievances', 'library-gating', 'campus-config'],
+  admin: ['overview', 'attendance', 'section-attendance', 'sessions', 'override', 'students', 'student-hierarchy', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-analytics', 'student-reports', 'mooc', 'users', 'agents', 'mark-appeal', 'timetable-author', 'faculty-workload', 'placement-sync', 'hostel-sync', 'archival', 'curriculum', 'sabbatical', 'exam-console', 'grievances', 'library-gating'],
   faculty: ['overview', 'attendance', 'section-attendance', 'sessions', 'override', 'timetable', 'summary', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-analytics', 'student-reports', 'mark-appeal'],
   viewer: ['overview', 'attendance', 'summary', 'analytics', 'student-analytics', 'student-reports'],
   student: ['student/portal'],
