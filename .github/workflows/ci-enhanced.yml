@@ -86,7 +86,7 @@ jobs:
   test-integration:
     name: 6. PostgreSQL & Redis Integration Testing
     needs: [build]
-    if: github.event_name == 'pull_request' && needs.build.result == 'success'
+    if: needs.build.result == 'success'
     uses: ./.github/workflows/reusable-test-integration.yml
 
   enrollment-augmentation-ci:
