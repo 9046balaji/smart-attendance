@@ -112,27 +112,31 @@ export default function StudentReports() {
 
   // Calculate report data
   const reportData = useMemo(() => {
-    const totalStudents = students.length;
-    const enrolledCount = students.filter(s => s.face_enrolled).length;
+    const safeStudents = Array.isArray(students) ? students : [];
+    const totalStudents = safeStudents.length;
+    const enrolledCount = safeStudents.filter(s => s.face_enrolled).length;
     const notEnrolledCount = totalStudents - enrolledCount;
     const enrollmentRate = totalStudents > 0 ? ((enrolledCount / totalStudents) * 100).toFixed(1) : '0.0';
 
     // Branch breakdown
     const branchMap = new Map<string, number>();
-    students.forEach(s => {
-      branchMap.set(s.department, (branchMap.get(s.department) || 0) + 1);
+    safeStudents.forEach(s => {
+      const dept = s.department || 'Unknown';
+      branchMap.set(dept, (branchMap.get(dept) || 0) + 1);
     });
 
     // Year breakdown
     const yearMap = new Map<number, number>();
-    students.forEach(s => {
-      yearMap.set(s.year, (yearMap.get(s.year) || 0) + 1);
+    safeStudents.forEach(s => {
+      const yr = s.year ?? 0;
+      yearMap.set(yr, (yearMap.get(yr) || 0) + 1);
     });
 
     // Section breakdown
     const sectionMap = new Map<string, number>();
-    students.forEach(s => {
-      sectionMap.set(s.section, (sectionMap.get(s.section) || 0) + 1);
+    safeStudents.forEach(s => {
+      const sec = s.section || 'Unknown';
+      sectionMap.set(sec, (sectionMap.get(sec) || 0) + 1);
     });
 
     return {
@@ -140,24 +144,24 @@ export default function StudentReports() {
       enrolledCount,
       notEnrolledCount,
       enrollmentRate,
-      branches: Array.from(branchMap.entries()).map(([name, count]) => ({ name, count, percent: ((count / totalStudents) * 100).toFixed(1) })),
-      years: Array.from(yearMap.entries()).map(([year, count]) => ({ year, count, percent: ((count / totalStudents) * 100).toFixed(1) })),
-      sections: Array.from(sectionMap.entries()).map(([name, count]) => ({ name, count, percent: ((count / totalStudents) * 100).toFixed(1) })),
+      branches: Array.from(branchMap.entries()).map(([name, count]) => ({ name, count, percent: totalStudents > 0 ? ((count / totalStudents) * 100).toFixed(1) : '0.0' })),
+      years: Array.from(yearMap.entries()).map(([year, count]) => ({ year, count, percent: totalStudents > 0 ? ((count / totalStudents) * 100).toFixed(1) : '0.0' })),
+      sections: Array.from(sectionMap.entries()).map(([name, count]) => ({ name, count, percent: totalStudents > 0 ? ((count / totalStudents) * 100).toFixed(1) : '0.0' })),
     };
   }, [students]);
 
   const branches = useMemo(() => 
-    Array.from(new Set(students.map(s => s.department))).sort(),
+    Array.from(new Set((Array.isArray(students) ? students : []).map(s => s.department || 'Unknown'))).sort(),
     [students]
   );
 
   const years = useMemo(() => 
-    Array.from(new Set(students.map(s => s.year))).sort(),
+    Array.from(new Set((Array.isArray(students) ? students : []).map(s => s.year ?? 0))).sort(),
     [students]
   );
 
   const sections = useMemo(() => 
-    Array.from(new Set(students.map(s => s.section))).sort(),
+    Array.from(new Set((Array.isArray(students) ? students : []).map(s => s.section || 'Unknown'))).sort(),
     [students]
   );
 
@@ -231,7 +235,7 @@ export default function StudentReports() {
           row.student_id,
           row.student_name,
           row.roll_number || '',
-          row.overall_percentage.toFixed(2),
+          (row.overall_percentage ?? 0).toFixed(2),
           overallEligibility
         ];
       });
@@ -735,7 +739,7 @@ export default function StudentReports() {
                                         <td className="px-4 py-2">{row.student_name}</td>
                                         <td className="px-4 py-2">{row.roll_number || '-'}</td>
                                         <td className="px-4 py-2 text-right font-medium">
-                                          {row.overall_percentage.toFixed(1)}%
+                                          {(row.overall_percentage ?? 0).toFixed(1)}%
                                         </td>
                                         <td className="px-4 py-2 text-center">
                                           <span className={`px-2 py-1 rounded text-xs ${
