@@ -373,6 +373,46 @@ async def download_report(
     )
 
 
+@router.get("/api/v1/attendance/override")
+async def list_attendance_overrides(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
+    db: AsyncSession = Depends(get_db),
+):
+    offset = (page - 1) * per_page
+    try:
+        count_res = await db.execute(text("SELECT COUNT(*) FROM attendance_records WHERE is_overridden = TRUE"))
+        total = count_res.scalar() or 0
+
+        result = await db.execute(
+            text(
+                """
+                SELECT ar.id, ar.student_id, st.name AS student_name, ar.session_id,
+                       ar.status, ar.marked_via AS source, ar.override_reason AS reason,
+                       ar.marked_at
+                FROM attendance_records ar
+                LEFT JOIN students st ON st.id = ar.student_id
+                WHERE ar.is_overridden = TRUE
+                ORDER BY ar.marked_at DESC
+                LIMIT :limit OFFSET :offset
+                """
+            ),
+            {"limit": per_page, "offset": offset},
+        )
+        rows = [dict(r) for r in result.mappings().all()]
+        total_pages = max(1, (total + per_page - 1) // per_page)
+        return {
+            "items": rows,
+            "total": total,
+            "page": page,
+            "per_page": per_page,
+            "total_pages": total_pages,
+        }
+    except Exception:
+        return {"items": [], "total": 0, "page": page, "per_page": per_page, "total_pages": 1}
+
+
 @router.post("/api/v1/attendance/override", response_model=AttendanceOverrideOut)
 async def override_attendance(
     body: AttendanceOverrideIn,
