@@ -4,57 +4,55 @@ import {
   Cell,
   ResponsiveContainer,
   Tooltip,
-} from 'recharts'
-import { SkeletonCard } from '@/components/ui/Skeleton'
-import { toSafeNumber } from '@/utils/number'
+} from 'recharts';
+import { SkeletonCard } from '@/components/ui/Skeleton';
+import { toSafeNumber } from '@/utils/number';
 
 interface AttendanceDonutProps {
-  present: number
-  absent: number
-  late?: number
-  override?: number
-  size?: 'sm' | 'md' | 'lg'
-  showLegend?: boolean
-  loading?: boolean
+  present: number;
+  absent: number;
+  late?: number;
+  override?: number;
+  size?: 'sm' | 'md' | 'lg';
+  showLegend?: boolean;
+  loading?: boolean;
 }
 
 const COLORS = {
   present: '#10b981',
   absent: '#ef4444',
   late: '#f59e0b',
-  override: '#00d4ff',
-}
+  override: '#06b6d4',
+};
 
 const SIZES = {
-  sm: { container: 150, innerRadius: 40, outerRadius: 55, fontSize: '1.25rem' },
-  md: { container: 200, innerRadius: 60, outerRadius: 80, fontSize: '1.75rem' },
-  lg: { container: 280, innerRadius: 85, outerRadius: 110, fontSize: '2.25rem' },
-}
+  sm: { container: 160, innerRadius: 42, outerRadius: 58, fontSize: '1.25rem' },
+  md: { container: 210, innerRadius: 62, outerRadius: 82, fontSize: '1.75rem' },
+  lg: { container: 290, innerRadius: 88, outerRadius: 112, fontSize: '2.25rem' },
+};
 
-/** Recharts Pie uses Decimal internally; NaN/Infinity/non-numeric values throw at runtime. */
-
-const CustomTooltip = ({ active, payload }: {
-  active?: boolean
-  payload?: Array<{ name: string; value: number; payload: { color: string } }>
+const CustomTooltip = ({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: Array<{ name: string; value: number; payload: { color: string } }>;
 }) => {
   if (active && payload && payload.length) {
-    const data = payload[0]
+    const data = payload[0];
     return (
-      <div className="glass p-3 rounded-xl border border-[#00d4ff]/30 backdrop-blur-xl">
+      <div className="glass p-3 rounded-xl border border-cyan-500/30 backdrop-blur-xl bg-slate-900/90 text-slate-100 text-xs shadow-xl">
         <div className="flex items-center gap-2">
-          <div
-            className="w-3 h-3 rounded-full"
-            style={{ backgroundColor: data.payload.color }}
-          />
-          <span className="text-[#f1f5f9] font-medium capitalize">
+          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: data.payload.color }} />
+          <span className="font-semibold capitalize font-sora">
             {data.name}: {data.value}
           </span>
         </div>
       </div>
-    )
+    );
   }
-  return null
-}
+  return null;
+};
 
 export const AttendanceDonut = ({
   present,
@@ -66,7 +64,7 @@ export const AttendanceDonut = ({
   loading,
 }: AttendanceDonutProps): JSX.Element => {
   if (loading) {
-    return <SkeletonCard height="200px" />
+    return <SkeletonCard height="210px" />;
   }
 
   const safePresent = toSafeNumber(present);
@@ -79,75 +77,70 @@ export const AttendanceDonut = ({
     { name: 'Absent', value: safeAbsent, color: COLORS.absent },
     ...(safeLate > 0 ? [{ name: 'Late', value: safeLate, color: COLORS.late }] : []),
     ...(safeOverride > 0 ? [{ name: 'Override', value: safeOverride, color: COLORS.override }] : []),
-  ].filter(item => item.value > 0)
+  ].filter((item) => item.value > 0);
 
-  const total = safePresent + safeAbsent + safeLate + safeOverride
-  const presentPercentage = total > 0 ? Math.round((safePresent / total) * 100) : 0
-
-  const sizeConfig = SIZES[size]
+  const total = safePresent + safeAbsent + safeLate + safeOverride;
+  const presentPercentage = total > 0 ? Math.round((safePresent / total) * 100) : 0;
+  const sizeConfig = SIZES[size];
 
   return (
-    <div className="relative" style={{ height: sizeConfig.container }}>
+    <div className="relative flex flex-col items-center justify-center" style={{ minHeight: sizeConfig.container }}>
       {!data.length ? (
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="w-24 h-24 rounded-full border-2 border-dashed border-white/10 flex items-center justify-center">
-            <span className="text-[10px] text-slate-500 font-medium">No Data</span>
+        <div className="flex flex-col items-center justify-center my-4">
+          <div className="w-28 h-28 rounded-full border-2 border-dashed border-cyan-500/30 flex flex-col items-center justify-center bg-cyan-500/5 shadow-inner">
+            <span className="text-xl font-bold font-sora text-slate-200">0%</span>
+            <span className="text-[10px] text-slate-400 font-medium font-sora mt-0.5">No Sessions</span>
           </div>
+          <p className="text-xs text-slate-400 mt-3 font-medium">Session records will appear once marked.</p>
         </div>
       ) : (
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              cx="50%"
-              cy="50%"
-              innerRadius={sizeConfig.innerRadius}
-              outerRadius={sizeConfig.outerRadius}
-              paddingAngle={2}
-              dataKey="value"
-              stroke="none"
-              animationBegin={0}
-              animationDuration={1200}
-              animationEasing="ease-out"
-            >
-              {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
-              ))}
-            </Pie>
-            <Tooltip content={<CustomTooltip />} />
-          </PieChart>
-        </ResponsiveContainer>
-      )}
-      
-      {/* Center Label */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <span
-          className="font-bold text-[#f1f5f9]"
-          style={{ fontSize: sizeConfig.fontSize, fontFamily: 'Sora, sans-serif' }}
-        >
-          {presentPercentage}%
-        </span>
-        <span className="text-xs text-[#94a3b8] mt-1">Present</span>
-      </div>
+        <div className="relative w-full" style={{ height: sizeConfig.container }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data}
+                cx="50%"
+                cy="50%"
+                innerRadius={sizeConfig.innerRadius}
+                outerRadius={sizeConfig.outerRadius}
+                paddingAngle={3}
+                dataKey="value"
+                stroke="none"
+                animationBegin={0}
+                animationDuration={1200}
+                animationEasing="ease-out"
+              >
+                {data.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.color} />
+                ))}
+              </Pie>
+              <Tooltip content={<CustomTooltip />} />
+            </PieChart>
+          </ResponsiveContainer>
 
-      {/* Legend */}
-      {showLegend && (
-        <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
+          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span className="font-bold text-slate-100 font-sora" style={{ fontSize: sizeConfig.fontSize }}>
+              {presentPercentage}%
+            </span>
+            <span className="text-xs text-cyan-400 font-semibold font-sora mt-0.5">Present Ratio</span>
+          </div>
+        </div>
+      )}
+
+      {showLegend && data.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-4 mt-3">
           {data.map((item) => (
-            <div key={item.name} className="flex items-center gap-1.5">
-              <div
-                className="w-2.5 h-2.5 rounded-full"
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="text-xs text-[#94a3b8]">
-                {item.name} ({item.value})
+            <div key={item.name} className="flex items-center gap-1.5 bg-white/5 px-2.5 py-1 rounded-full border border-white/5">
+              <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+              <span className="text-xs text-slate-300 font-medium">
+                {item.name}: <span className="font-bold text-slate-100">{item.value}</span>
               </span>
             </div>
           ))}
         </div>
       )}
     </div>
-  )
-}
+  );
+};
 
-AttendanceDonut.displayName = 'AttendanceDonut'
+AttendanceDonut.displayName = 'AttendanceDonut';
