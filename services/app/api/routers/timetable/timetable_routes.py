@@ -1,7 +1,7 @@
 from datetime import date
 
 from app.core.database import get_db
-from app.core.security import require_role, write_audit_log
+from app.core.security import get_current_user, require_role, write_audit_log
 from app.models.schemas import (
     SyncSessionsRequest,
     SyncSessionsResponse,
@@ -88,7 +88,7 @@ async def list_timetable(
     section: str | None = None,
     effective_from: date | None = None,
     current_only: bool = True,
-    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Query timetable slots with optional filters."""
