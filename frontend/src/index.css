@@ -11,48 +11,25 @@
 
 body {
   font-family: 'DM Sans', sans-serif;
-  background: #ffffff;
-  color: #000000;
+  background: #0a0f1e;
+  color: #f1f5f9;
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Force default backgrounds to be light but allow overrides */
-#root,
-.min-h-screen,
-main,
-section,
-article {
-  background: #ffffff;
+#root {
+  background: transparent;
+  min-h-screen: 100vh;
 }
 
-/* Ensure mesh backgrounds are light */
-.bg-mesh {
-  background: #ffffff;
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Sora', sans-serif;
+  color: #f1f5f9;
 }
 
-/* Force all text to be black by default but allow specificity */
-body {
-  color: #1e293b;
-}
-
-/* Ensure secondary text is visible */
-label,
-.text-xs,
-.text-sm {
-  color: #475569;
-}
-
-/* Ensure labels and secondary text are visible */
-label,
-.text-xs,
-.text-sm {
-  color: #1e293b;
-}
-
-/* Placeholder text should be visible */
+/* Placeholder text */
 ::placeholder,
 ::-webkit-input-placeholder,
 ::-moz-placeholder,
@@ -61,47 +38,10 @@ label,
   opacity: 1;
 }
 
-/* Ensure all headings are black */
-h1, h2, h3, h4, h5, h6 {
-  color: #000000;
-}
-
-/* Ensure paragraph text is black */
-p {
-  color: inherit;
-}
-
-/* Ensure span text inherits or is black */
-span {
-  color: inherit;
-}
-
-/* Ensure div text is black */
-div {
-  color: inherit;
-}
-
 /* Date Input Calendar Icon */
 input[type="date"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
-}
-
-/* Fix white box issue for form inputs */
-input[type="date"],
-select,
-input[type="text"] {
-  background-color: #ffffff;
-  color: #000000;
-}
-
-/* Webkit date input internals */
-input[type="date"]::-webkit-datetime-edit,
-input[type="date"]::-webkit-datetime-edit-fields-wrapper,
-input[type="date"]::-webkit-datetime-edit-text,
-input[type="date"]::-webkit-datetime-edit-month-field,
-input[type="date"]::-webkit-datetime-edit-day-field,
-input[type="date"]::-webkit-datetime-edit-year-field {
-  color: #000000;
+  filter: invert(1);
 }
 
 /* Select dropdown arrow */
@@ -109,7 +49,7 @@ select {
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   padding-right: 36px;
@@ -119,13 +59,6 @@ select::-ms-expand {
   display: none;
 }
 
-
-h1, h2, h3, h4, h5, h6 {
-
-
-  font-family: 'Sora', sans-serif;
-}
-
 /* Scrollbar Styles */
 ::-webkit-scrollbar {
   width: 6px;
@@ -133,31 +66,31 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.05);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 212, 255, 0.4);
-  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 212, 255, 0.6);
+  background: rgba(6, 182, 212, 0.5);
 }
 
 /* Selection */
 ::selection {
-  background: rgba(0, 212, 255, 0.2);
-  color: #000000;
+  background: rgba(6, 182, 212, 0.3);
+  color: #ffffff;
 }
 
 /* Shimmer Animation */
 .shimmer {
   background: linear-gradient(
     90deg,
-    rgba(0, 0, 0, 0.03) 25%,
-    rgba(0, 0, 0, 0.08) 50%,
-    rgba(0, 0, 0, 0.03) 75%
+    rgba(255, 255, 255, 0.03) 25%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0.03) 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
@@ -172,37 +105,27 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
-/* Pulse Glow Animation */
-@keyframes pulse-glow {
-  0%, 100% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-/* Float Animation */
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
 /* Glass Effect */
 .glass {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(15, 23, 42, 0.75);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+}
+
+.glass-hover {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-hover:hover {
+  border-color: rgba(6, 182, 212, 0.4);
+  box-shadow: 0 0 25px rgba(6, 182, 212, 0.2);
+  transform: translateY(-2px);
 }
 
 /* Text Gradient */
 .text-gradient {
-  background: linear-gradient(135deg, #00d4ff, #7c3aed);
+  background: linear-gradient(135deg, #06b6d4, #8b5cf6);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -210,80 +133,45 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Glow Effects */
 .glow-cyan {
-  box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+  box-shadow: 0 0 25px rgba(6, 182, 212, 0.25);
 }
 
 .glow-violet {
-  box-shadow: 0 0 20px rgba(124, 58, 237, 0.3);
+  box-shadow: 0 0 25px rgba(139, 92, 246, 0.25);
 }
 
 .glow-green {
-  box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+  box-shadow: 0 0 25px rgba(16, 185, 129, 0.25);
 }
 
 .glow-red {
-  box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+  box-shadow: 0 0 25px rgba(239, 68, 68, 0.25);
 }
 
-/* Scoped light mode overrides for Student Portal readability */
-.student-portal-light .text-primary {
-  color: #000000 !important;
+.glow-amber {
+  box-shadow: 0 0 25px rgba(245, 158, 11, 0.25);
 }
 
-.student-portal-light .text-muted {
-  color: #475569 !important;
+/* Scoped light mode overrides for Student Portal optional toggle */
+.student-portal-light {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+.student-portal-light h1,
+.student-portal-light h2,
+.student-portal-light h3,
+.student-portal-light h4 {
+  color: #0f172a !important;
 }
 
 .student-portal-light .glass {
-  background: rgba(255, 255, 255, 0.95);
-  border-color: rgba(148, 163, 184, 0.35);
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-color: rgba(226, 232, 240, 0.8) !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
 }
 
-.student-portal-light thead {
-  border-color: rgba(148, 163, 184, 0.35) !important;
-}
-
-.student-portal-light [class*="text-[#f1f5f9]"] {
-  color: #000000 !important;
-}
-
-.student-portal-light [class*="text-[#94a3b8]"] {
-  color: #475569 !important;
-}
-
-.student-portal-light [class*="bg-[#111827"] {
-  background-color: #f1f5f9 !important;
-}
-
-.student-portal-light [class*="border-white/"] {
-  border-color: rgba(148, 163, 184, 0.35) !important;
-}
-
-.student-portal-light .recharts-cartesian-axis-tick-value,
-.student-portal-light .recharts-text {
-  fill: #475569 !important;
-}
-
-.student-portal-light .recharts-tooltip-wrapper .glass {
-  background: #ffffff !important;
-  border-color: rgba(148, 163, 184, 0.45) !important;
-}
-
-.student-portal-light [class*="bg-[#0a0f1e"] {
-  background-color: #ffffff !important;
-}
-
-.student-portal-light [class*="bg-white/5"] {
-  background-color: rgba(241, 245, 249, 0.9) !important;
-}
-
-.student-portal-light [class*="text-slate-200"],
-.student-portal-light [class*="text-slate-300"],
-.student-portal-light [class*="text-slate-400"] {
-  color: #334155 !important;
-}
-
-/* UI-03: Hide scrollbar for sticky mobile tab bar */
+/* Hide scrollbar for sticky mobile tab bar */
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
