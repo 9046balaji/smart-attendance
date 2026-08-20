@@ -1,24 +1,24 @@
-import { useEffect } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Sidebar } from './Sidebar'
-import { Header } from './Header'
-import { ApiHealthBanner } from '@/components/common/ApiHealthBanner'
-import { useUIStore } from '@/store/uiStore'
-import { useAuthStore } from '@/store/authStore'
-import { cn } from '@/utils/cn'
+import { useEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Sidebar } from './Sidebar';
+import { Header } from './Header';
+import { ApiHealthBanner } from '@/components/common/ApiHealthBanner';
+import { useUIStore } from '@/store/uiStore';
+import { useAuthStore } from '@/store/authStore';
+import { cn } from '@/utils/cn';
 
 // Page transition variants
 const pageVariants = {
   initial: {
     opacity: 0,
-    y: 20,
+    y: 15,
   },
   animate: {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.3,
+      duration: 0.35,
       ease: [0.25, 0.1, 0.25, 1],
     },
   },
@@ -30,22 +30,22 @@ const pageVariants = {
       ease: [0.25, 0.1, 0.25, 1],
     },
   },
-}
+};
 
-// Background mesh gradient component
+// Background mesh gradient component for ultra-premium dark theme
 const MeshBackground = () => (
-  <div 
+  <div
     className="fixed inset-0 z-0 pointer-events-none"
     style={{
-      background: '#ffffff',
+      background: 'radial-gradient(ellipse at 20% 0%, rgba(6, 182, 212, 0.08) 0%, transparent 60%), radial-gradient(ellipse at 80% 100%, rgba(139, 92, 246, 0.08) 0%, transparent 60%), #0a0f1e',
     }}
   />
-)
+);
 
 // Animated content wrapper
 const AnimatedOutlet = () => {
-  const location = useLocation()
-  
+  const location = useLocation();
+
   return (
     <AnimatePresence mode="wait">
       <motion.div
@@ -59,42 +59,39 @@ const AnimatedOutlet = () => {
         <Outlet />
       </motion.div>
     </AnimatePresence>
-  )
-}
+  );
+};
 
-// Main App Layout Component
 export const AppLayout = (): JSX.Element => {
-  const { setSidebarCollapsed } = useUIStore()
-  const { checkAuth } = useAuthStore()
-  
-  // Check auth on mount
+  const { setSidebarCollapsed } = useUIStore();
+  const { checkAuth } = useAuthStore();
+
   useEffect(() => {
-    checkAuth()
-  }, [checkAuth])
-  
-  // Handle responsive sidebar on resize
+    checkAuth();
+  }, [checkAuth]);
+
   useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth < 1024) {
-        setSidebarCollapsed(true)
+        setSidebarCollapsed(true);
       }
-    }
-    
-    handleResize()
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [setSidebarCollapsed])
-  
+    };
+
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [setSidebarCollapsed]);
+
   return (
-    <div className="relative min-h-screen overflow-hidden bg-white">
-      {/* Background */}
+    <div className="relative min-h-screen overflow-hidden bg-[#0a0f1e] text-slate-100 font-dmsans">
+      {/* Background Mesh */}
       <MeshBackground />
-      
+
       {/* Main Layout Container */}
-      <div className="relative z-10 flex h-screen overflow-hidden bg-white">
-        {/* Sidebar - Fixed on desktop, overlay on mobile */}
+      <div className="relative z-10 flex h-screen overflow-hidden bg-transparent">
+        {/* Navigation Sidebar */}
         <Sidebar />
-        
+
         {/* Main Content Area */}
         <motion.main
           className="flex-1 flex flex-col h-full overflow-hidden"
@@ -105,17 +102,17 @@ export const AppLayout = (): JSX.Element => {
             stiffness: 200,
           }}
         >
-          {/* Header - Sticky */}
+          {/* Header */}
           <Header />
 
           {/* Global degraded-mode banner */}
           <ApiHealthBanner />
-          
+
           {/* Content Area with Page Transitions */}
-          <div 
+          <div
             className={cn(
-              "flex-1 overflow-y-auto overflow-x-hidden relative",
-              "scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10"
+              'flex-1 overflow-y-auto overflow-x-hidden relative',
+              'scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10'
             )}
             style={{
               scrollbarWidth: 'thin',
@@ -125,47 +122,41 @@ export const AppLayout = (): JSX.Element => {
             <div className="min-h-full p-4 md:p-6 lg:p-8">
               <AnimatedOutlet />
             </div>
-            
+
             {/* Bottom fade for scroll indication */}
-            <div 
+            <div
               className="sticky bottom-0 left-0 right-0 h-8 pointer-events-none"
               style={{
-                background: 'linear-gradient(to top, rgba(255, 255, 255, 0.5), transparent)',
+                background: 'linear-gradient(to top, rgba(10, 15, 30, 0.8), transparent)',
               }}
             />
           </div>
         </motion.main>
       </div>
-      
-      {/* Global styles for custom scrollbar */}
+
+      {/* Global custom scrollbar for dark glass layout */}
       <style>{`
-        /* Custom scrollbar for webkit browsers */
         ::-webkit-scrollbar {
           width: 6px;
           height: 6px;
         }
-        
         ::-webkit-scrollbar-track {
           background: transparent;
         }
-        
         ::-webkit-scrollbar-thumb {
-          background: rgba(0, 0, 0, 0.2);
-          border-radius: 3px;
+          background: rgba(255, 255, 255, 0.15);
+          border-radius: 4px;
         }
-        
         ::-webkit-scrollbar-thumb:hover {
-          background: rgba(0, 0, 0, 0.3);
+          background: rgba(6, 182, 212, 0.4);
         }
-        
-        /* Firefox scrollbar */
         * {
           scrollbar-width: thin;
-          scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+          scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
         }
       `}</style>
     </div>
-  )
-}
+  );
+};
 
-AppLayout.displayName = 'AppLayout'
+AppLayout.displayName = 'AppLayout';
