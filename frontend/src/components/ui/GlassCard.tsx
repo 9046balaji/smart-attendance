@@ -40,7 +40,7 @@ export default function GlassCard({
     glow === 'green' && 'border-emerald-400 dark:border-emerald-500/40 shadow-[0_0_20px_rgba(16,185,129,0.15)]',
     glow === 'red' && 'border-rose-400 dark:border-rose-500/50 shadow-[0_0_20px_rgba(244,63,94,0.2)]',
     isRisk && 'risk-pulse-red border-rose-500/70',
-    hover && 'cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-[#1e293b]/60 hover:-translate-y-0.5',
+    (hover || Boolean(onClick)) && 'cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-[#1e293b]/60 hover:-translate-y-0.5',
     className
   );
 
