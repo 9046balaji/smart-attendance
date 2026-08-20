@@ -8,6 +8,8 @@ import {
   Users,
 } from 'lucide-react';
 import { loadHierarchy, type EnrollmentStudent } from '@/dataLoader';
+import PageHeader from '@/components/ui/PageHeader';
+import GlassCard from '@/components/ui/GlassCard';
 
 function downloadTextFile(fileName: string, content: string): void {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
@@ -102,34 +104,32 @@ export default function StudentHierarchy(): JSX.Element {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-xs uppercase tracking-wider text-cyan">Student Hierarchy</p>
-            <h1 className="mt-1 text-2xl font-bold text-white">{'Year -> Branch -> Section'}</h1>
-            <p className="mt-1 text-sm text-gray-400">Browse and export enrollment-ready student data.</p>
-          </div>
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <PageHeader
+        title="Student Hierarchy Management"
+        subtitle="Explore Year → Branch → Section enrollment hierarchy"
+        actions={[
           <button
+            key="export"
             type="button"
             onClick={handleExportAll}
-            className="inline-flex items-center gap-2 rounded-xl border border-cyan/40 bg-cyan/10 px-4 py-2 text-sm font-semibold text-cyan hover:bg-cyan/20"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] px-4 py-2 text-xs font-sora font-semibold text-white shadow-md hover:scale-[1.02] cursor-pointer transition-all"
           >
             <Download className="h-4 w-4" />
-            Export Clean CSVs
-          </button>
-        </div>
-      </div>
+            Export Hierarchy CSV
+          </button>,
+        ]}
+      />
 
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-        <aside className="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
+        <GlassCard className="p-4">
           <div className="space-y-6">
             <section>
-              <h2 className="mb-3 flex items-center gap-2 text-xs uppercase tracking-wide text-gray-400">
-                <Calendar className="h-4 w-4" />
-                Years
+              <h2 className="mb-3 flex items-center gap-2 text-xs font-sora font-bold uppercase tracking-wider text-slate-500">
+                <Calendar className="h-4 w-4 text-[#0ea5e9]" />
+                Academic Years
               </h2>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {years.map((year) => {
                   const active = year === selectedYear;
                   return (
@@ -137,18 +137,18 @@ export default function StudentHierarchy(): JSX.Element {
                       key={year}
                       type="button"
                       onClick={() => handleYearChange(year)}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition ${
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-mono transition cursor-pointer ${
                         active
-                          ? 'bg-cyan/20 text-cyan'
-                          : 'bg-slate-800/70 text-gray-300 hover:bg-slate-700/70'
+                          ? 'bg-[#0ea5e9]/20 text-[#0ea5e9] font-bold border border-[#0ea5e9]/40'
+                          : 'bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
                       }`}
                     >
                       <span className="inline-flex items-center gap-2">
                         <School className="h-4 w-4" />
                         {year}
                       </span>
-                      <span className="text-xs text-gray-400">
-                        {Object.keys(hierarchy[year] ?? {}).length}
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                        {Object.keys(hierarchy[year] ?? {}).length} Depts
                       </span>
                     </button>
                   );
@@ -157,11 +157,11 @@ export default function StudentHierarchy(): JSX.Element {
             </section>
 
             <section>
-              <h2 className="mb-3 flex items-center gap-2 text-xs uppercase tracking-wide text-gray-400">
-                <BookOpen className="h-4 w-4" />
-                Branches
+              <h2 className="mb-3 flex items-center gap-2 text-xs font-sora font-bold uppercase tracking-wider text-slate-500">
+                <BookOpen className="h-4 w-4 text-[#6366f1]" />
+                Departments / Branches
               </h2>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {branches.map((branch) => {
                   const active = branch === selectedBranch;
                   return (
@@ -169,10 +169,10 @@ export default function StudentHierarchy(): JSX.Element {
                       key={branch}
                       type="button"
                       onClick={() => handleBranchChange(branch)}
-                      className={`w-full rounded-xl px-3 py-2 text-left text-sm transition ${
+                      className={`w-full rounded-xl px-3 py-2 text-left text-xs font-mono transition cursor-pointer ${
                         active
-                          ? 'bg-cyan/20 text-cyan'
-                          : 'bg-slate-800/70 text-gray-300 hover:bg-slate-700/70'
+                          ? 'bg-[#6366f1]/20 text-[#6366f1] font-bold border border-[#6366f1]/40'
+                          : 'bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
                       }`}
                     >
                       {branch}
@@ -183,8 +183,8 @@ export default function StudentHierarchy(): JSX.Element {
             </section>
 
             <section>
-              <h2 className="mb-3 flex items-center gap-2 text-xs uppercase tracking-wide text-gray-400">
-                <Users className="h-4 w-4" />
+              <h2 className="mb-3 flex items-center gap-2 text-xs font-sora font-bold uppercase tracking-wider text-slate-500">
+                <Users className="h-4 w-4 text-emerald-500" />
                 Sections
               </h2>
               <div className="grid grid-cols-3 gap-2">
@@ -195,44 +195,44 @@ export default function StudentHierarchy(): JSX.Element {
                       key={section}
                       type="button"
                       onClick={() => setSelectedSection(section)}
-                      className={`rounded-lg px-2 py-2 text-sm font-medium transition ${
+                      className={`rounded-xl px-2 py-2 text-xs font-bold font-mono transition cursor-pointer text-center ${
                         active
-                          ? 'bg-cyan text-slate-900'
-                          : 'bg-slate-800/70 text-gray-300 hover:bg-slate-700/70'
+                          ? 'bg-emerald-500 text-white shadow-md'
+                          : 'bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
                       }`}
                     >
-                      {section}
+                      Sec {section}
                     </button>
                   );
                 })}
               </div>
             </section>
           </div>
-        </aside>
+        </GlassCard>
 
-        <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+        <GlassCard className="p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-slate-200 dark:border-white/10">
             <div>
-              <h2 className="text-lg font-semibold text-white">
-                {selectedYear} / {selectedBranch || '-'} / {selectedSection || '-'}
+              <h2 className="text-base font-bold font-sora text-slate-900 dark:text-white">
+                {selectedYear} • {selectedBranch || '-'} • Section {selectedSection || '-'}
               </h2>
-              <p className="text-sm text-gray-400">{filteredStudents.length} students in view</p>
+              <p className="text-xs text-slate-500">{filteredStudents.length} enrolled students in current view</p>
             </div>
-            <label className="relative block w-full max-w-md">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <label className="relative block w-full max-w-xs">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search by student ID, roll no, or name"
-                className="w-full rounded-xl border border-white/10 bg-slate-800/60 py-2 pl-9 pr-3 text-sm text-white outline-none ring-cyan/50 placeholder:text-gray-500 focus:ring"
+                placeholder="Search ID, roll no, or name"
+                className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-slate-100 dark:bg-white/5 py-2 pl-9 pr-3 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0ea5e9]"
               />
             </label>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/10">
-            <table className="min-w-full divide-y divide-white/10 text-sm">
-              <thead className="bg-slate-800/70 text-left text-xs uppercase tracking-wider text-gray-400">
-                <tr>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs font-mono text-left">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500 uppercase">
                   <th className="px-3 py-3">Student ID</th>
                   <th className="px-3 py-3">Name</th>
                   <th className="px-3 py-3">Roll No</th>
@@ -242,17 +242,17 @@ export default function StudentHierarchy(): JSX.Element {
                   <th className="px-3 py-3">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5 bg-slate-900/30 text-gray-200">
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                 {filteredStudents.map((student: EnrollmentStudent) => (
-                  <tr key={student.student_id} className="hover:bg-slate-800/40">
-                    <td className="px-3 py-3 font-mono text-xs">{student.student_id}</td>
-                    <td className="px-3 py-3 font-medium">{student.name}</td>
-                    <td className="px-3 py-3">{student.roll_number}</td>
-                    <td className="px-3 py-3">{student.branch}</td>
-                    <td className="px-3 py-3">{student.section}</td>
-                    <td className="px-3 py-3">{student.dob || '-'}</td>
+                  <tr key={student.student_id} className="hover:bg-slate-100/50 dark:hover:bg-white/5 transition-colors">
+                    <td className="px-3 py-3 font-bold text-slate-900 dark:text-white">{student.student_id}</td>
+                    <td className="px-3 py-3 font-sora font-semibold text-slate-900 dark:text-white">{student.name}</td>
+                    <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{student.roll_number}</td>
+                    <td className="px-3 py-3 text-[#0ea5e9]">{student.branch}</td>
+                    <td className="px-3 py-3 text-[#6366f1]">{student.section}</td>
+                    <td className="px-3 py-3 text-slate-500">{student.dob || '-'}</td>
                     <td className="px-3 py-3">
-                      <span className="rounded-full bg-emerald-500/20 px-2 py-1 text-xs font-semibold text-emerald-300">
+                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-[#00E896]">
                         Enrolled
                       </span>
                     </td>
@@ -260,15 +260,15 @@ export default function StudentHierarchy(): JSX.Element {
                 ))}
                 {filteredStudents.length === 0 && (
                   <tr>
-                    <td className="px-3 py-10 text-center text-sm text-gray-400" colSpan={7}>
-                      No students found for the current filter.
+                    <td className="px-3 py-10 text-center text-slate-500" colSpan={7}>
+                      No students found for the current selection.
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-        </section>
+        </GlassCard>
       </div>
     </div>
   );
