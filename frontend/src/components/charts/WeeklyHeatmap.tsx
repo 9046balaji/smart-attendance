@@ -45,14 +45,13 @@ export const WeeklyHeatmap = ({ data, loading }: WeeklyHeatmapProps): JSX.Elemen
   return (
     <div className="w-full">
       {/* Heatmap Grid */}
-      <div className="flex gap-2">
+      <div className="flex gap-2 font-mono text-xs">
         {/* Week Labels (Y-axis) */}
         <div className="flex flex-col gap-1 pt-6">
           {WEEK_LABELS.map((label) => (
             <div
               key={label}
-              className="h-10 flex items-center justify-end pr-2 text-xs text-[#94a3b8] font-medium"
-              style={{ fontFamily: 'DM Sans, sans-serif' }}
+              className="h-10 flex items-center justify-end pr-2 text-xs text-slate-500 font-bold"
             >
               {label}
             </div>
@@ -66,8 +65,7 @@ export const WeeklyHeatmap = ({ data, loading }: WeeklyHeatmapProps): JSX.Elemen
             {DAY_LABELS.map((label) => (
               <div
                 key={label}
-                className="flex-1 text-center text-xs text-[#94a3b8] font-medium"
-                style={{ fontFamily: 'DM Sans, sans-serif' }}
+                className="flex-1 text-center text-xs text-slate-500 font-bold"
               >
                 {label}
               </div>
@@ -89,19 +87,19 @@ export const WeeklyHeatmap = ({ data, loading }: WeeklyHeatmapProps): JSX.Elemen
                       key={`${weekIndex}-${dayIndex}`}
                       className="flex-1 h-10 rounded-lg relative group cursor-pointer transition-all duration-200 hover:scale-105"
                       style={{
-                        backgroundColor: hasData ? color : 'rgba(255,255,255,0.05)',
+                        backgroundColor: hasData ? color : 'rgba(100,116,139,0.15)',
                         opacity,
                       }}
                     >
                       {/* Tooltip */}
                       {hasData && (
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
-                          <div className="glass px-3 py-2 rounded-lg border border-[#00d4ff]/30 backdrop-blur-xl whitespace-nowrap">
-                            <p className="text-[#f1f5f9] text-sm font-medium">
+                          <div className="glass px-3 py-2 rounded-xl border border-cyan-500/30 backdrop-blur-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xl whitespace-nowrap font-mono text-xs">
+                            <p className="text-slate-900 dark:text-white font-bold font-sora">
                               Week {cell?.week}, {DAY_LABELS[dayIndex]}
                             </p>
-                            <p className="text-[#94a3b8] text-xs">
-                              Attendance: <span style={{ color }}>{percentage}%</span>
+                            <p className="text-slate-500 dark:text-slate-400 text-xs">
+                              Attendance: <span style={{ color }} className="font-bold">{percentage}%</span>
                             </p>
                           </div>
                         </div>
@@ -116,22 +114,22 @@ export const WeeklyHeatmap = ({ data, loading }: WeeklyHeatmapProps): JSX.Elemen
       </div>
 
       {/* Color Scale Legend */}
-      <div className="flex items-center justify-center gap-6 mt-6 pt-4 border-t border-white/5">
+      <div className="flex items-center justify-center gap-6 mt-6 pt-4 border-t border-slate-200 dark:border-white/5 font-mono">
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded" style={{ backgroundColor: '#10b981' }} />
-          <span className="text-xs text-[#94a3b8]">≥90%</span>
+          <span className="text-xs text-slate-600 dark:text-slate-400">≥90%</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded" style={{ backgroundColor: '#00d4ff' }} />
-          <span className="text-xs text-[#94a3b8]">75-89%</span>
+          <span className="text-xs text-slate-600 dark:text-slate-400">75-89%</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded" style={{ backgroundColor: '#f59e0b' }} />
-          <span className="text-xs text-[#94a3b8]">65-74%</span>
+          <span className="text-xs text-slate-600 dark:text-slate-400">65-74%</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded" style={{ backgroundColor: '#ef4444' }} />
-          <span className="text-xs text-[#94a3b8]">&lt;65%</span>
+          <span className="text-xs text-slate-600 dark:text-slate-400">&lt;65%</span>
         </div>
       </div>
     </div>
