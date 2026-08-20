@@ -9,6 +9,8 @@ import { ReviewWeekBadge } from '@/components/common/ReviewWeekBadge';
 import { track } from '@/utils/telemetry';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
+import PageHeader from '@/components/ui/PageHeader';
+import GlassCard from '@/components/ui/GlassCard';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -37,7 +39,7 @@ interface RGradeLedgerRow {
 
 type ComplianceTab = 'review' | 'fee' | 'rgrade';
 
-// ── P2-11: Fee Status Tab ─────────────────────────────────────────────────────
+// ── Fee Status Tab ────────────────────────────────────────────────────────────
 
 function FeeStatusTab({ department, year }: { department: string; year: string }) {
   const { data, isLoading } = useQuery<FeeStatusRow[]>({
@@ -59,82 +61,83 @@ function FeeStatusTab({ department, year }: { department: string; year: string }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 p-4 rounded-xl border border-rose-500/20 bg-rose-500/5">
-        <CreditCard className="w-5 h-5 text-rose-400 shrink-0" />
+      <div className="flex items-center gap-3 p-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 text-xs font-mono">
+        <CreditCard className="w-5 h-5 text-rose-500 shrink-0" />
         <div>
-          <p className="font-semibold text-rose-300 text-sm">
+          <p className="font-bold text-rose-600 dark:text-rose-300 text-sm font-sora">
             {barredCount} student{barredCount !== 1 ? 's' : ''} exam-barred due to outstanding fees
           </p>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Students must clear dues before they can sit for semester examinations.
+          <p className="text-slate-600 dark:text-slate-300 mt-0.5">
+            Students must clear dues before sitting for semester examinations.
           </p>
         </div>
       </div>
 
       {isLoading ? (
-        <div className="flex items-center gap-2 py-8 justify-center text-slate-400">
-          <Loader2 className="w-5 h-5 animate-spin" /> Loading fee data…
+        <div className="flex items-center gap-2 py-8 justify-center text-slate-500 text-xs font-mono">
+          <Loader2 className="w-5 h-5 animate-spin text-[#0ea5e9]" /> Loading fee compliance ledger…
         </div>
       ) : rows.length === 0 ? (
-        <div className="py-10 text-center text-slate-400">
+        <GlassCard className="py-10 text-center text-slate-500 font-mono text-xs">
           <CreditCard className="w-10 h-10 mx-auto mb-2 opacity-30" />
-          <p className="text-sm">No fee data available. Backend endpoint may not be configured.</p>
-        </div>
+          <p>No fee barred records available for selected criteria.</p>
+        </GlassCard>
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <table className="w-full text-sm text-left">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50">
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Student</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Dept / Year</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Fee Due (₹)</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Fee Status</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Exam Access</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((row) => (
-                <tr key={row.student_id} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-black">{row.student_name}</p>
-                    <p className="text-xs text-slate-500">{row.student_id}</p>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">{row.department} · Y{row.year} {row.section}</td>
-                  <td className="px-4 py-3 font-mono font-semibold text-slate-800">
-                    ₹{row.fee_due.toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                      row.fee_status === 'paid' ? 'bg-emerald-100 text-emerald-700' :
-                      row.fee_status === 'partial' ? 'bg-amber-100 text-amber-700' :
-                      row.fee_status === 'due' ? 'bg-orange-100 text-orange-700' :
-                      'bg-rose-100 text-rose-700'
-                    }`}>
-                      {row.fee_status.toUpperCase()}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {row.exam_barred_due_fee ? (
-                      <span className="flex items-center gap-1.5 text-rose-600 text-xs font-semibold">
-                        <AlertTriangle className="w-3.5 h-3.5" /> BARRED
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1.5 text-emerald-600 text-xs">
-                        <CheckCircle className="w-3.5 h-3.5" /> Allowed
-                      </span>
-                    )}
-                  </td>
+        <GlassCard className="p-0 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs font-mono text-left">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400">
+                  <th className="px-4 py-3 font-semibold uppercase">Student</th>
+                  <th className="px-4 py-3 font-semibold uppercase">Dept / Year</th>
+                  <th className="px-4 py-3 font-semibold uppercase">Fee Due (₹)</th>
+                  <th className="px-4 py-3 font-semibold uppercase">Fee Status</th>
+                  <th className="px-4 py-3 font-semibold uppercase">Exam Access</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                {rows.map((row) => (
+                  <tr key={row.student_id} className="hover:bg-slate-100/50 dark:hover:bg-white/5 transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-slate-900 dark:text-white font-sora">{row.student_name}</p>
+                      <p className="text-[11px] text-slate-500">{row.student_id}</p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{row.department} • Y{row.year} {row.section}</td>
+                    <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">
+                      ₹{row.fee_due.toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        row.fee_status === 'paid' ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]' :
+                        row.fee_status === 'partial' ? 'bg-amber-500/20 text-amber-500' :
+                        'bg-rose-500/20 text-rose-500'
+                      }`}>
+                        {row.fee_status.toUpperCase()}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {row.exam_barred_due_fee ? (
+                        <span className="flex items-center gap-1 text-rose-500 font-bold">
+                          <AlertTriangle className="w-3.5 h-3.5" /> BARRED
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1 text-emerald-600 dark:text-[#00E896]">
+                          <CheckCircle className="w-3.5 h-3.5" /> Allowed
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </GlassCard>
       )}
     </div>
   );
 }
 
-// ── P2-8: R-Grade Repeat Ledger Tab ──────────────────────────────────────────
+// ── R-Grade Repeat Ledger Tab ─────────────────────────────────────────────────
 
 function RGradeLedgerTab({ department, year }: { department: string; year: string }) {
   const { data, isLoading } = useQuery<RGradeLedgerRow[]>({
@@ -156,66 +159,68 @@ function RGradeLedgerTab({ department, year }: { department: string; year: strin
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 p-4 rounded-xl border border-amber-500/20 bg-amber-500/5">
-        <BookOpen className="w-5 h-5 text-amber-400 shrink-0" />
+      <div className="flex items-center gap-3 p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-xs font-mono">
+        <BookOpen className="w-5 h-5 text-amber-500 shrink-0" />
         <div>
-          <p className="font-semibold text-amber-300 text-sm">
+          <p className="font-bold text-amber-600 dark:text-amber-300 text-sm font-sora">
             {rows.length} subject repeat entries · {pending} registration{pending !== 1 ? 's' : ''} pending
           </p>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-slate-600 dark:text-slate-300 mt-0.5">
             Students who received 'R' (Repeat) grade and must re-register for the subject in the upcoming semester.
           </p>
         </div>
       </div>
 
       {isLoading ? (
-        <div className="flex items-center gap-2 py-8 justify-center text-slate-400">
-          <Loader2 className="w-5 h-5 animate-spin" /> Loading R-grade ledger…
+        <div className="flex items-center gap-2 py-8 justify-center text-slate-500 text-xs font-mono">
+          <Loader2 className="w-5 h-5 animate-spin text-[#0ea5e9]" /> Loading R-grade repeat ledger…
         </div>
       ) : rows.length === 0 ? (
-        <div className="py-10 text-center text-slate-400">
+        <GlassCard className="py-10 text-center text-slate-500 font-mono text-xs">
           <BookOpen className="w-10 h-10 mx-auto mb-2 opacity-30" />
-          <p className="text-sm">No R-grade repeat entries found. Backend endpoint may not be configured.</p>
-        </div>
+          <p>No R-grade repeat entries found.</p>
+        </GlassCard>
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <table className="w-full text-sm text-left">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50">
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Student</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Subject</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Barred Semester</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Repeat In</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((row, idx) => (
-                <tr key={`${row.student_id}-${row.subject_code}-${idx}`} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-black">{row.student_name}</p>
-                    <p className="text-xs text-slate-500">{row.student_id} · {row.department} Y{row.year}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="text-black">{row.subject_name}</p>
-                    <p className="text-xs text-slate-500 font-mono">{row.subject_code}</p>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">{row.semester_barred}</td>
-                  <td className="px-4 py-3 font-semibold text-slate-800">{row.repeat_semester}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                      row.status === 'cleared' ? 'bg-emerald-100 text-emerald-700' :
-                      row.status === 'registered' ? 'bg-blue-100 text-blue-700' :
-                      'bg-amber-100 text-amber-700'
-                    }`}>
-                      {row.status.charAt(0).toUpperCase() + row.status.slice(1)}
-                    </span>
-                  </td>
+        <GlassCard className="p-0 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs font-mono text-left">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400">
+                  <th className="px-4 py-3 font-semibold uppercase">Student</th>
+                  <th className="px-4 py-3 font-semibold uppercase">Subject</th>
+                  <th className="px-4 py-3 font-semibold uppercase">Barred Semester</th>
+                  <th className="px-4 py-3 font-semibold uppercase">Repeat In</th>
+                  <th className="px-4 py-3 font-semibold uppercase">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                {rows.map((row, idx) => (
+                  <tr key={`${row.student_id}-${row.subject_code}-${idx}`} className="hover:bg-slate-100/50 dark:hover:bg-white/5 transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-slate-900 dark:text-white font-sora">{row.student_name}</p>
+                      <p className="text-[11px] text-slate-500">{row.student_id} • {row.department} Y{row.year}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="text-slate-900 dark:text-white font-bold">{row.subject_name}</p>
+                      <p className="text-[11px] text-indigo-500">{row.subject_code}</p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{row.semester_barred}</td>
+                    <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">{row.repeat_semester}</td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        row.status === 'cleared' ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]' :
+                        row.status === 'registered' ? 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-400' :
+                        'bg-amber-500/20 text-amber-500'
+                      }`}>
+                        {row.status.toUpperCase()}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </GlassCard>
       )}
     </div>
   );
@@ -296,13 +301,11 @@ export default function Compliance() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold font-sora text-black">R22 Compliance Engine</h1>
-          <p className="text-slate-600 mt-1">Live compliance data from API (no static mock sets).</p>
-        </div>
-      </div>
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <PageHeader
+        title="R22 Compliance & Governance Engine"
+        subtitle="Live attendance review cycles, fee barring, and R-grade repeat tracking"
+      />
 
       <div className="sticky top-16 z-20">
         <ReviewWeekBadge semesterStartDate={semesterStartDate} completedWeeks={completedWeeks} />
@@ -310,51 +313,53 @@ export default function Compliance() {
 
       {/* Summary stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-          <p className="text-sm text-slate-400">Eligible</p>
-          <p className="text-2xl font-bold text-emerald-400 mt-1">{stats.eligible}</p>
-        </div>
-        <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-          <p className="text-sm text-slate-400">Conditional</p>
-          <p className="text-2xl font-bold text-amber-400 mt-1">{stats.conditional}</p>
-        </div>
-        <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-          <p className="text-sm text-slate-400">Barred</p>
-          <p className="text-2xl font-bold text-red-400 mt-1">{stats.barred}</p>
-        </div>
-        <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-          <p className="text-sm text-slate-400">Defaulter Rows</p>
-          <p className="text-2xl font-bold text-cyan-300 mt-1">{defaulters.length}</p>
-        </div>
+        <GlassCard className="p-4 text-center">
+          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Eligible Students</p>
+          <p className="text-2xl font-sora font-extrabold text-emerald-600 dark:text-[#00E896] mt-1">{stats.eligible}</p>
+        </GlassCard>
+        <GlassCard className="p-4 text-center">
+          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Conditional (OD/Condonation)</p>
+          <p className="text-2xl font-sora font-extrabold text-amber-500 mt-1">{stats.conditional}</p>
+        </GlassCard>
+        <GlassCard className="p-4 text-center">
+          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Barred (&lt;75%)</p>
+          <p className="text-2xl font-sora font-extrabold text-rose-500 mt-1">{stats.barred}</p>
+        </GlassCard>
+        <GlassCard className="p-4 text-center">
+          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Defaulter Audit Rows</p>
+          <p className="text-2xl font-sora font-extrabold text-[#0ea5e9] mt-1">{defaulters.length}</p>
+        </GlassCard>
       </div>
 
       {/* Shared filters */}
-      <div className="rounded-2xl border border-white/10 bg-white/5 p-4 grid grid-cols-1 md:grid-cols-4 gap-3">
-        <select value={filters.department} onChange={(e) => setFilters((prev) => ({ ...prev, department: e.target.value }))} className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2">
-          <option value="">All Departments</option>
-          {VFSTR_BRANCHES.map((branch) => (<option key={branch.code} value={branch.code}>{branch.name}</option>))}
-        </select>
-        <select value={filters.year} onChange={(e) => setFilters((prev) => ({ ...prev, year: e.target.value }))} className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2">
-          <option value="">All Years</option>
-          {YEARS.map((year) => (<option key={year} value={year.toString()}>Year {year}</option>))}
-        </select>
-        <input value={filters.section} onChange={(e) => setFilters((prev) => ({ ...prev, section: e.target.value }))} placeholder="Section" className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2" />
-        <select value={filters.semester} onChange={(e) => setFilters((prev) => ({ ...prev, semester: e.target.value }))} className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg px-3 py-2">
-          <option value="5">Semester 5</option>
-          <option value="6">Semester 6</option>
-          <option value="7">Semester 7</option>
-          <option value="8">Semester 8</option>
-        </select>
-      </div>
+      <GlassCard className="p-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <select value={filters.department} onChange={(e) => setFilters((prev) => ({ ...prev, department: e.target.value }))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white cursor-pointer">
+            <option value="" className="bg-white dark:bg-slate-900">All Departments</option>
+            {VFSTR_BRANCHES.map((branch) => (<option key={branch.code} value={branch.code} className="bg-white dark:bg-slate-900">{branch.name}</option>))}
+          </select>
+          <select value={filters.year} onChange={(e) => setFilters((prev) => ({ ...prev, year: e.target.value }))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white cursor-pointer">
+            <option value="" className="bg-white dark:bg-slate-900">All Academic Years</option>
+            {YEARS.map((year) => (<option key={year} value={year.toString()} className="bg-white dark:bg-slate-900">Year {year}</option>))}
+          </select>
+          <input value={filters.section} onChange={(e) => setFilters((prev) => ({ ...prev, section: e.target.value }))} placeholder="Filter Section (e.g. A)" className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white" />
+          <select value={filters.semester} onChange={(e) => setFilters((prev) => ({ ...prev, semester: e.target.value }))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white cursor-pointer">
+            <option value="5" className="bg-white dark:bg-slate-900">Semester V</option>
+            <option value="6" className="bg-white dark:bg-slate-900">Semester VI</option>
+            <option value="7" className="bg-white dark:bg-slate-900">Semester VII</option>
+            <option value="8" className="bg-white dark:bg-slate-900">Semester VIII</option>
+          </select>
+        </div>
+      </GlassCard>
 
       {/* Tab bar */}
-      <div className="flex gap-1 bg-white/5 border border-white/10 p-1 rounded-xl w-fit flex-wrap">
+      <div className="flex gap-1 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-1 rounded-xl w-fit flex-wrap">
         {([
           { id: 'review' as ComplianceTab, label: '📋 Review Cycles & Defaulters' },
           { id: 'fee' as ComplianceTab, label: '💳 Fee Barring (P2-11)' },
           { id: 'rgrade' as ComplianceTab, label: '📖 R-Grade Repeat Ledger (P2-8)' },
         ]).map(({ id, label }) => (
-          <button key={id} onClick={() => setActiveTab(id)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === id ? 'bg-white/10 text-slate-100 border border-white/10' : 'text-slate-400 hover:text-slate-200'}`}>
+          <button key={id} onClick={() => setActiveTab(id)} className={`px-4 py-2 rounded-lg text-xs font-mono cursor-pointer transition-all ${activeTab === id ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold shadow-xs' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}>
             {label}
           </button>
         ))}
@@ -363,85 +368,85 @@ export default function Compliance() {
       {/* Review Cycles tab */}
       {activeTab === 'review' && (
         <>
-          <div className="rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-semibold text-black mb-4">Review Cycles</h2>
+          <GlassCard className="p-6">
+            <h2 className="text-base font-sora font-bold text-slate-900 dark:text-white mb-4">Review Cycles Execution</h2>
             {reviewCyclesQuery.isLoading && (
               <div className="space-y-3">
                 {[1, 2, 3].map((idx) => (
-                  <div key={idx} className="animate-pulse rounded-lg border border-white/10 bg-black/20 p-3">
-                    <div className="h-4 w-28 bg-white/10 rounded" />
-                    <div className="mt-2 h-3 w-56 bg-white/10 rounded" />
+                  <div key={idx} className="animate-pulse rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 p-3">
+                    <div className="h-4 w-28 bg-slate-300 dark:bg-white/10 rounded" />
+                    <div className="mt-2 h-3 w-56 bg-slate-200 dark:bg-white/10 rounded" />
                   </div>
                 ))}
               </div>
             )}
-            {reviewCyclesQuery.error && <p className="text-red-300">Failed to load review cycles.</p>}
+            {reviewCyclesQuery.error && <p className="text-rose-500">Failed to load review cycles.</p>}
             {!!reviewCyclesQuery.data?.length && (
               <div className="space-y-3">
                 {reviewCyclesQuery.data.map((cycle) => (
-                  <div key={cycle.id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <div key={cycle.id} className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 p-3">
                     <div>
-                      <p className="font-medium text-black">Week {cycle.week_number}</p>
-                      <p className="text-xs text-slate-600">{cycle.start_date} to {cycle.end_date}</p>
+                      <p className="font-bold text-slate-900 dark:text-white font-sora">Week {cycle.week_number}</p>
+                      <p className="text-[11px] text-slate-500">{cycle.start_date} to {cycle.end_date}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className={`text-xs px-2 py-1 rounded ${cycle.status === 'completed' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${cycle.status === 'completed' ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]' : 'bg-amber-500/20 text-amber-500'}`}>
                         {cycle.status}
                       </span>
-                      <button onClick={() => handleRunReview({ id: cycle.id, week_number: cycle.week_number })} disabled={runReview.isPending} className="px-3 py-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-sm">
-                        <PlayCircle className="w-4 h-4 inline mr-1" /> {runReview.isPending ? 'Running…' : 'Run'}
+                      <button onClick={() => handleRunReview({ id: cycle.id, week_number: cycle.week_number })} disabled={runReview.isPending} className="px-3 py-1.5 rounded-xl border border-[#0ea5e9]/30 bg-[#0ea5e9]/10 text-[#0ea5e9] text-xs font-sora font-semibold cursor-pointer">
+                        <PlayCircle className="w-4 h-4 inline mr-1" /> {runReview.isPending ? 'Running…' : 'Run Cycle'}
                       </button>
                     </div>
                   </div>
                 ))}
               </div>
             )}
-            {!reviewCyclesQuery.isLoading && !reviewCyclesQuery.data?.length && <div className="text-slate-400">No review cycles yet</div>}
-          </div>
+            {!reviewCyclesQuery.isLoading && !reviewCyclesQuery.data?.length && <div className="text-slate-500">No review cycles configured yet.</div>}
+          </GlassCard>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-semibold text-black mb-4">Defaulter List</h2>
+          <GlassCard className="p-6">
+            <h2 className="text-base font-sora font-bold text-slate-900 dark:text-white mb-4">Official Defaulters Ledger</h2>
             {defaultersQuery.isLoading && (
               <div className="space-y-2">
                 {[1, 2, 3, 4].map((idx) => (
-                  <div key={idx} className="animate-pulse h-10 bg-slate-100 rounded" />
+                  <div key={idx} className="animate-pulse h-10 bg-slate-100 dark:bg-white/5 rounded-xl" />
                 ))}
               </div>
             )}
-            {defaultersQuery.error && <p className="text-red-300">Failed to load defaulter list.</p>}
+            {defaultersQuery.error && <p className="text-rose-500">Failed to load defaulter list.</p>}
             {!defaultersQuery.isLoading && !defaulters.length && (
-              <div className="text-slate-400 inline-flex items-center">
-                <CheckCircle className="w-4 h-4 mr-2 text-emerald-400" /> No defaulters found
+              <div className="text-slate-500 inline-flex items-center">
+                <CheckCircle className="w-4 h-4 mr-2 text-emerald-500" /> Zero defaulters recorded for current semester filters.
               </div>
             )}
             {!!defaulters.length && (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
+                <table className="w-full text-xs font-mono text-left">
                   <thead>
-                    <tr className="border-b border-white/10 text-slate-400">
+                    <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400">
                       <th className="pb-2">Student</th><th className="pb-2">Subject</th>
                       <th className="pb-2">Attendance</th><th className="pb-2">Status</th><th className="pb-2">Projection</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                     {defaulters.map((row) => (
-                      <tr key={`${row.student_id}-${row.subject_code}-${row.session_type}`} className="border-b border-white/5">
-                        <td className="py-2"><div className="font-medium text-black">{row.student_name}</div><div className="text-xs text-slate-500">{row.student_id}</div></td>
-                        <td className="py-2"><div className="text-black">{row.subject_name}</div><div className="text-xs text-slate-500">{row.subject_code} ({row.session_type})</div></td>
-                        <td className="py-2">{row.percentage}% ({row.attended}/{row.total})</td>
+                      <tr key={`${row.student_id}-${row.subject_code}-${row.session_type}`} className="hover:bg-slate-100/50 dark:hover:bg-white/5">
+                        <td className="py-2"><div className="font-bold text-slate-900 dark:text-white font-sora">{row.student_name}</div><div className="text-[11px] text-slate-500">{row.student_id}</div></td>
+                        <td className="py-2"><div className="text-slate-900 dark:text-white">{row.subject_name}</div><div className="text-[11px] text-indigo-500">{row.subject_code} ({row.session_type})</div></td>
+                        <td className="py-2 font-bold text-slate-900 dark:text-white">{row.percentage}% ({row.attended}/{row.total})</td>
                         <td className="py-2">
-                          {row.eligibility === 'barred' ? <span className="inline-flex items-center text-red-300"><AlertTriangle className="w-3 h-3 mr-1" />Barred</span>
-                           : row.eligibility === 'conditional' ? <span className="inline-flex items-center text-amber-300"><Clock className="w-3 h-3 mr-1" />Conditional</span>
-                           : <span className="inline-flex items-center text-emerald-300"><CheckCircle className="w-3 h-3 mr-1" />Eligible</span>}
+                          {row.eligibility === 'barred' ? <span className="inline-flex items-center text-rose-500 font-bold"><AlertTriangle className="w-3.5 h-3.5 mr-1" />Barred</span>
+                           : row.eligibility === 'conditional' ? <span className="inline-flex items-center text-amber-500 font-bold"><Clock className="w-3.5 h-3.5 mr-1" />Conditional</span>
+                           : <span className="inline-flex items-center text-emerald-600 dark:text-[#00E896] font-bold"><CheckCircle className="w-3.5 h-3.5 mr-1" />Eligible</span>}
                         </td>
-                        <td className="py-2">{row.projected_percentage}%</td>
+                        <td className="py-2 font-bold text-[#0ea5e9]">{row.projected_percentage}%</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-          </div>
+          </GlassCard>
         </>
       )}
 
