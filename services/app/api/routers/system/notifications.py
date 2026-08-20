@@ -1,7 +1,7 @@
 from typing import Any
 
 from app.core.database import get_db
-from app.core.security import require_role
+from app.core.security import get_current_user, require_role
 from app.models.schemas_phase2 import (
     NotificationLogOut,
     NotificationPaginatedResponse,
@@ -26,7 +26,7 @@ async def list_notifications(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
-    user: dict = Depends(require_role("faculty", "hod", "principal", "admin")),
+    user: dict = Depends(get_current_user),
 ):
     offset = (page - 1) * page_size
     
