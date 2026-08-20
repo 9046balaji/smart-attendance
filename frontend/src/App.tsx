@@ -13,39 +13,41 @@ import { decodeTokenRole } from '@/utils/jwt';
 import type { AuthUser, Role } from '@/types/api';
 import axios from 'axios';
 
-// ─── auth ───────────────────────────────────────────────────────
-const Login = lazy(() => import('@/pages/auth').then(m => ({ default: m.Login })));
+// ─── Lazy Page Imports (Direct File Chunks) ────────────────────────
+
+// ─── auth ────────────────────────────────────────────────────────
+const Login = lazy(() => import('@/pages/auth/Login'));
 
 // ─── common (all authenticated roles) ───────────────────────────
-const Overview = lazy(() => import('@/pages/common').then(m => ({ default: m.Overview })));
-const Attendance = lazy(() => import('@/pages/common').then(m => ({ default: m.Attendance })));
-const Timetable = lazy(() => import('@/pages/common').then(m => ({ default: m.Timetable })));
-const Summary = lazy(() => import('@/pages/common').then(m => ({ default: m.Summary })));
-const Analytics = lazy(() => import('@/pages/common').then(m => ({ default: m.Analytics })));
+const Overview = lazy(() => import('@/pages/common/Overview'));
+const Attendance = lazy(() => import('@/pages/common/Attendance'));
+const Timetable = lazy(() => import('@/pages/common/Timetable').then(m => ({ default: m.Timetable })));
+const Summary = lazy(() => import('@/pages/common/Summary').then(m => ({ default: m.Summary })));
+const Analytics = lazy(() => import('@/pages/common/Analytics'));
 const StudentAnalytics = lazy(() => import('@/pages/common/StudentAnalytics'));
 const StudentReports = lazy(() => import('@/pages/common/StudentReports'));
-const NotFound = lazy(() => import('@/pages/common').then(m => ({ default: m.NotFound })));
+const NotFound = lazy(() => import('@/pages/common/NotFound').then(m => ({ default: m.NotFound })));
 
 // ─── staff (faculty + admin + superadmin) ────────────────────────
-const Sessions = lazy(() => import('@/pages/staff').then(m => ({ default: m.Sessions })));
-const Override = lazy(() => import('@/pages/staff').then(m => ({ default: m.Override })));
-const LeaveOD = lazy(() => import('@/pages/staff').then(m => ({ default: m.LeaveOD })));
-const Compliance = lazy(() => import('@/pages/staff').then(m => ({ default: m.Compliance })));
-const Notifications = lazy(() => import('@/pages/staff').then(m => ({ default: m.Notifications })));
+const Sessions = lazy(() => import('@/pages/staff/Sessions'));
+const Override = lazy(() => import('@/pages/staff/Override'));
+const LeaveOD = lazy(() => import('@/pages/staff/LeaveOD'));
+const Compliance = lazy(() => import('@/pages/staff/Compliance'));
+const Notifications = lazy(() => import('@/pages/staff/Notifications'));
 const SectionAttendanceScannerPage = lazy(() => import('@/pages/staff/SectionAttendanceScannerPage'));
 
 // ─── admin (admin + superadmin) ──────────────────────────────────
-const Students = lazy(() => import('@/pages/admin').then(m => ({ default: m.Students })));
-const StudentHierarchy = lazy(() => import('@/pages/admin').then(m => ({ default: m.StudentHierarchy })));
-const Devices = lazy(() => import('@/pages/admin').then(m => ({ default: m.Devices })));
-const MOOC = lazy(() => import('@/pages/admin').then(m => ({ default: m.MOOC })));
-const Users = lazy(() => import('@/pages/admin').then(m => ({ default: m.Users })));
-const Audit = lazy(() => import('@/pages/admin').then(m => ({ default: m.Audit })));
-const AgentOps = lazy(() => import('@/pages/admin').then(m => ({ default: m.AgentOps })));
-const Unauthorized = lazy(() => import('@/pages/admin').then(m => ({ default: m.Unauthorized })));
+const Students = lazy(() => import('@/pages/admin/Students'));
+const StudentHierarchy = lazy(() => import('@/pages/admin/StudentHierarchy'));
+const Devices = lazy(() => import('@/pages/admin/Devices'));
+const MOOC = lazy(() => import('@/pages/admin/MOOC'));
+const Users = lazy(() => import('@/pages/admin/Users').then(m => ({ default: m.Users })));
+const Audit = lazy(() => import('@/pages/admin/Audit').then(m => ({ default: m.Audit })));
+const AgentOps = lazy(() => import('@/pages/admin/AgentOps'));
+const Unauthorized = lazy(() => import('@/pages/admin/Unauthorized'));
 
 // ─── student portal (student role only) ──────────────────────────
-const StudentPortal = lazy(() => import('@/pages/student').then(m => ({ default: m.StudentPortal })));
+const StudentPortal = lazy(() => import('@/pages/student/StudentPortal'));
 
 // ─── P2 / P3 Pages ────────────────────────────────────────────────
 const MarkAppeal = lazy(() => import('@/pages/staff/MarkAppeal'));
@@ -201,7 +203,7 @@ function App() {
   }, [hasHydrated, isAuthenticated, role, token, user]);
 
   return (
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         <AuthListener />
         <ErrorBoundary>
