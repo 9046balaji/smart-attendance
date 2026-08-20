@@ -35,7 +35,6 @@ export default function LibraryGating() {
         });
         return res.data;
       } catch {
-        // Fallback for visual mock
         return [
           { student_id: '221FA04001', student_name: 'D. Ananya', department: 'CS', year: 3, overall_attendance: 82.5, has_fee_dues: false, library_access_allowed: true, override_active: false },
           { student_id: '221FA04015', student_name: 'G. Vignesh', department: 'AI', year: 3, overall_attendance: 62.0, has_fee_dues: true, library_access_allowed: false, override_active: false }
@@ -55,7 +54,6 @@ export default function LibraryGating() {
       queryClient.invalidateQueries({ queryKey: ['library-gating-ledgers'] });
     },
     onError: () => {
-      // Mock toggle simulation
       toast.success('Simulation: Permissions updated successfully!');
     }
   });
@@ -63,69 +61,67 @@ export default function LibraryGating() {
   const rows = configs ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="Library Access Gating & Eligibility Coordinator"
-        subtitle="Manage student physical entrance rights matching R22 regulations and payment status (P3-23)"
+        title="Library Access Gating Coordinator"
+        subtitle="Manage student physical entrance rights matching R22 regulations and fee payment status"
       />
 
-      {/* Gating statistics description */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <GlassCard className="p-4 flex items-center gap-3">
-          <div className="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl">
+          <div className="p-3 bg-emerald-500/15 text-emerald-600 dark:text-[#00E896] rounded-xl border border-emerald-500/30">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-slate-400 font-semibold">Active Cards Permitted</p>
-            <p className="text-xl font-bold text-slate-200 mt-0.5">
+            <p className="text-[11px] text-slate-500 uppercase tracking-wider font-bold">Active Cards Permitted</p>
+            <p className="text-xl font-sora font-extrabold text-slate-900 dark:text-white mt-0.5">
               {rows.filter(r => r.library_access_allowed).length}
             </p>
           </div>
         </GlassCard>
 
         <GlassCard className="p-4 flex items-center gap-3">
-          <div className="p-3 bg-rose-500/10 text-rose-400 rounded-xl">
+          <div className="p-3 bg-rose-500/15 text-rose-500 rounded-xl border border-rose-500/30">
             <ShieldAlert className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-slate-400 font-semibold">Gated / Restrained Cards</p>
-            <p className="text-xl font-bold text-rose-400 mt-0.5">
+            <p className="text-[11px] text-slate-500 uppercase tracking-wider font-bold">Restrained Cards</p>
+            <p className="text-xl font-sora font-extrabold text-rose-500 mt-0.5">
               {rows.filter(r => !r.library_access_allowed).length}
             </p>
           </div>
         </GlassCard>
 
         <GlassCard className="p-4 flex items-center gap-3">
-          <div className="p-3 bg-cyan-500/10 text-cyan-400 rounded-xl">
+          <div className="p-3 bg-[#0ea5e9]/15 text-[#0ea5e9] rounded-xl border border-[#0ea5e9]/30">
             <BookOpen className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-slate-400 font-semibold">Gate-Reader Sync Status</p>
-            <p className="text-xl font-bold text-cyan-400 mt-0.5">Active</p>
+            <p className="text-[11px] text-slate-500 uppercase tracking-wider font-bold">Gate Reader Sync</p>
+            <p className="text-xl font-sora font-extrabold text-[#0ea5e9] mt-0.5">Active</p>
           </div>
         </GlassCard>
       </div>
 
-      {/* Ledger list */}
       <GlassCard className="p-0 overflow-hidden">
-        <div className="px-5 py-4 border-b border-white/10 flex justify-between items-center flex-wrap gap-3">
-          <h3 className="font-semibold text-slate-200">Entrance Permissions Database</h3>
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex justify-between items-center flex-wrap gap-3 bg-slate-100 dark:bg-white/5">
+          <h3 className="font-sora font-bold text-sm text-slate-900 dark:text-white">Entrance Permissions Database</h3>
           
           <div className="flex items-center gap-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchId}
                 onChange={(e) => setSearchId(e.target.value)}
                 placeholder="Search roll number..."
-                className="bg-[#0a0f1e]/60 border border-white/10 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none"
+                className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0ea5e9]"
               />
             </div>
             <button
               onClick={() => queryClient.invalidateQueries({ queryKey: ['library-gating-ledgers'] })}
               disabled={isLoading}
-              className="p-1.5 hover:bg-white/5 text-slate-400 rounded-lg transition-colors border border-white/10"
+              className="p-1.5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 rounded-xl transition-colors border border-slate-300 dark:border-white/10 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
             </button>
@@ -133,77 +129,77 @@ export default function LibraryGating() {
         </div>
 
         {isLoading ? (
-          <div className="py-16 flex justify-center text-slate-400">
-            <Loader2 className="w-6 h-6 animate-spin mr-2" /> Auditing gate passes...
+          <div className="py-16 flex justify-center text-slate-500">
+            <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Auditing gate passes...
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
+            <table className="w-full text-xs font-mono text-left">
               <thead>
-                <tr className="border-b border-white/10 text-slate-400">
-                  <th className="px-5 py-3">Student Details</th>
-                  <th className="px-5 py-3 text-center">Attendance Log</th>
-                  <th className="px-5 py-3 text-center">Fee Status</th>
-                  <th className="px-5 py-3 text-center">Pass Eligibility</th>
-                  <th className="px-5 py-3 text-right">Card Access toggle</th>
+                <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500 bg-slate-100 dark:bg-white/5 uppercase">
+                  <th className="px-5 py-3 font-semibold">Student Details</th>
+                  <th className="px-5 py-3 text-center font-semibold">Attendance Log</th>
+                  <th className="px-5 py-3 text-center font-semibold">Fee Status</th>
+                  <th className="px-5 py-3 text-center font-semibold">Pass Eligibility</th>
+                  <th className="px-5 py-3 text-right font-semibold">Card Access Toggle</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                 {rows.map((row) => {
                   const eligible = row.overall_attendance >= 75 && !row.has_fee_dues;
                   return (
-                    <tr key={row.student_id} className="hover:bg-white/4 transition-colors">
+                    <tr key={row.student_id} className="hover:bg-slate-100/50 dark:hover:bg-white/5 transition-colors">
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-2">
-                          <User className="w-4 h-4 text-slate-500" />
+                          <User className="w-4 h-4 text-slate-400" />
                           <div>
-                            <p className="font-semibold text-slate-200 text-sm">{row.student_name}</p>
-                            <p className="text-xs text-slate-500">{row.student_id} · {row.department} Y{row.year}</p>
+                            <p className="font-bold font-sora text-slate-900 dark:text-white text-xs">{row.student_name}</p>
+                            <p className="text-[11px] text-slate-500">{row.student_id} · {row.department} Y{row.year}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-3 text-center font-mono font-semibold text-slate-300">
+                      <td className="px-5 py-3 text-center font-bold text-slate-900 dark:text-white">
                         {row.overall_attendance}%
                       </td>
                       <td className="px-5 py-3 text-center text-xs">
                         {row.has_fee_dues ? (
-                          <span className="text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
-                            Outstanding Dues
+                          <span className="text-rose-500 bg-rose-500/20 px-2 py-0.5 rounded-full font-bold text-[10px]">
+                            Dues Pending
                           </span>
                         ) : (
-                          <span className="text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                          <span className="text-emerald-600 dark:text-[#00E896] bg-emerald-500/20 px-2 py-0.5 rounded-full font-bold text-[10px]">
                             Cleared
                           </span>
                         )}
                       </td>
                       <td className="px-5 py-3 text-center">
                         {eligible ? (
-                          <span className="inline-flex items-center gap-1 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full font-semibold">
+                          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-[#00E896] bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-bold">
                             <ShieldCheck className="w-3.5 h-3.5" /> Approved
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2.5 py-0.5 rounded-full font-semibold">
-                            <ShieldAlert className="w-3.5 h-3.5" /> Gated / Blocked
+                          <span className="inline-flex items-center gap-1 text-[10px] text-rose-500 bg-rose-500/20 border border-rose-500/30 px-2.5 py-0.5 rounded-full font-bold">
+                            <ShieldAlert className="w-3.5 h-3.5" /> Blocked
                           </span>
                         )}
                       </td>
                       <td className="px-5 py-3 text-right">
                         <button
                           onClick={() => toggleMutation.mutate({ studentId: row.student_id, allowed: !row.library_access_allowed })}
-                          className={`p-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                          className={`px-3 py-1 rounded-xl border text-xs font-sora font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                             row.library_access_allowed
-                              ? 'border-emerald-500/25 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'
-                              : 'border-rose-500/25 text-rose-400 bg-rose-500/10 hover:bg-rose-500/20'
+                              ? 'border-emerald-500/30 text-emerald-600 dark:text-[#00E896] bg-emerald-500/15 hover:bg-emerald-500/25'
+                              : 'border-rose-500/30 text-rose-500 bg-rose-500/15 hover:bg-rose-500/25'
                           }`}
                         >
                           {row.library_access_allowed ? (
                             <>
-                              <ToggleRight className="w-5 h-5 text-emerald-400" />
+                              <ToggleRight className="w-4 h-4 text-emerald-600 dark:text-[#00E896]" />
                               <span>Permitted</span>
                             </>
                           ) : (
                             <>
-                              <ToggleLeft className="w-5 h-5 text-rose-400" />
+                              <ToggleLeft className="w-4 h-4 text-rose-500" />
                               <span>Restrained</span>
                             </>
                           )}
