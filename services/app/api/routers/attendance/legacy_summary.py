@@ -29,9 +29,9 @@ router = APIRouter(tags=["Legacy Summary"])
 
 @router.get("/api/v1/attendance/summary", response_model=AttendanceSummaryResponse)
 async def attendance_summary(
-    department: str = Query(..., description="Department code, e.g. AIML"),
-    year: int = Query(..., ge=1, le=6, description="Academic year"),
-    section: str = Query(..., description="Section letter, e.g. A"),
+    department: str | None = Query(None, description="Department code, e.g. AIML"),
+    year: int | None = Query(None, ge=1, le=6, description="Academic year"),
+    section: str | None = Query(None, description="Section letter, e.g. A"),
     from_date: date | None = Query(
         None, description="Start date (default: 90 days ago)"
     ),
@@ -40,7 +40,10 @@ async def attendance_summary(
     db: AsyncSession = Depends(get_db),
 ):
     """Subject-wise attendance percentages for a section in a date range."""
-    await enforce_department_scope(current_user, department)
+    dept_code = department or "AIML"
+    year_val = year or 3
+    section_code = section or "A"
+    await enforce_department_scope(current_user, dept_code)
     if from_date is None:
         from_date = date.today() - timedelta(days=90)
     if to_date is None:
@@ -48,13 +51,13 @@ async def attendance_summary(
 
     redis = await get_redis()
     cached = await get_cached_summary(
-        redis, department, year, section, from_date, to_date
+        redis, dept_code, year_val, section_code, from_date, to_date
     )
     if cached:
         data = cached
     else:
         data = await compute_attendance_summary(
-            db, department, year, section, from_date, to_date
+            db, dept_code, year_val, section_code, from_date, to_date
         )
         await set_cached_summary(redis, data, from_date, to_date)
 
