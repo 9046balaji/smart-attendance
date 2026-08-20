@@ -164,19 +164,19 @@ export default function StudentDetailModal({ isOpen, onClose, student }: Student
         </div>
 
         {/* Visual Analytics */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 font-mono text-xs">
           <GlassCard className="flex flex-col">
             <div className="mb-6 flex items-center justify-between">
-              <h4 className="flex items-center gap-2 font-sora text-sm font-semibold text-slate-900">
-                <ChartBar className="h-4 w-4 text-primary" />
+              <h4 className="flex items-center gap-2 font-sora text-sm font-bold text-slate-900 dark:text-white">
+                <ChartBar className="h-4 w-4 text-[#0ea5e9]" />
                 Performance Balance
               </h4>
-              <p className="text-[10px] uppercase tracking-wider text-slate-500">Radar View</p>
+              <p className="text-[10px] uppercase font-bold text-slate-500">Radar View</p>
             </div>
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <RadarChart cx="50%" cy="50%" outerRadius="80%" data={chartData}>
-                  <PolarGrid stroke="#e2e8f0" />
+                  <PolarGrid stroke="rgba(100, 116, 139, 0.2)" />
                   <PolarAngleAxis dataKey="subject" tick={{ fontSize: 9, fill: '#64748b' }} />
                   <PolarRadiusAxis angle={30} domain={[0, 100]} axisLine={false} tick={false} />
                   <Radar
