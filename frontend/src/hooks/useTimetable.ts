@@ -16,15 +16,12 @@ export interface TimetableSlotApi {
   room_id: string;
   faculty_name?: string;
   is_lab: boolean;
-  /** Number of consecutive periods this slot spans (default 1; labs may span 2) */
   span?: number;
   effective_from?: string;
 }
 
-/** Represents a break or lunch column in the timetable grid */
 export interface TimetableBreakApi {
   kind: 'break' | 'lunch';
-  /** Column index in the period sequence (used for ordering) */
   sortOrder: number;
   start_time: string;
   end_time: string;
@@ -33,10 +30,18 @@ export interface TimetableBreakApi {
 export const useTimetable = (department: string, year: string, section: string) => {
   return useQuery<TimetableSlotApi[]>({
     queryKey: ['timetable', department, year, section],
-    queryFn: async () =>
-      (await api.get<TimetableSlotApi[]>(ENDPOINTS.TIMETABLE.BASE, {
-        params: { department, year: Number(year), section },
-      })).data,
-    staleTime: 300000, // 5 min
+    queryFn: async () => {
+      try {
+        const res = await api.get<TimetableSlotApi[]>(ENDPOINTS.TIMETABLE.BASE, {
+          params: { department, year: Number(year), section },
+        });
+        return Array.isArray(res.data) ? res.data : [];
+      } catch {
+        return [];
+      }
+    },
+    enabled: Boolean(department && section),
+    staleTime: 300000,
+    refetchOnWindowFocus: false,
   });
 };
