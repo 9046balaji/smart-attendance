@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import { useAuthStore } from '@/store/authStore'
-import { useUIStore } from '@/store/uiStore'
-import { useDeviceStatus } from '@/hooks/useRealtime'
-import { cn } from '@/utils/cn'
-import { getRoleLabel } from '@/utils/roleGuard'
+import { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useAuthStore } from '@/store/authStore';
+import { useUIStore } from '@/store/uiStore';
+import { useDeviceStatus } from '@/hooks/useRealtime';
+import { cn } from '@/utils/cn';
+import { getRoleLabel } from '@/utils/roleGuard';
 import {
   Menu,
   Bell,
@@ -14,207 +14,194 @@ import {
   WifiOff,
   AlertCircle,
   LogOut,
-} from 'lucide-react'
-import type { Role } from '@/types/api'
+  Sparkles,
+  Clock as ClockIcon,
+} from 'lucide-react';
+import type { Role } from '@/types/api';
 
 // Page titles mapping
 const PAGE_TITLES: Record<string, string> = {
-  '/overview': 'Overview',
-  '/attendance': 'Attendance',
-  '/sessions': 'Sessions',
-  '/override': 'Manual Override',
+  '/overview': 'Overview Dashboard',
+  '/attendance': 'Attendance Logs',
+  '/sessions': 'Live Class Sessions',
+  '/override': 'Manual Override Console',
   '/students': 'Students & Enrollment',
-  '/timetable': 'Timetable',
+  '/student-hierarchy': 'Student Hierarchy',
+  '/timetable': 'Class Timetable',
   '/summary': 'Reports & Summary',
-  '/devices': 'Edge Devices',
-  '/compliance': 'R22 Compliance',
-  '/leave-od': 'Leave & OD Requests',
-  '/notifications': 'Notifications',
-  '/analytics': 'Analytics Dashboard',
+  '/devices': 'Edge Devices Console',
+  '/compliance': 'R22 Compliance Ledger',
+  '/leave-od': 'Leave & OD Desk',
+  '/notifications': 'Notification Center',
+  '/analytics': 'Analytics Console',
+  '/student-analytics': 'Student Analytics',
+  '/student-reports': 'Student Reports',
   '/student/portal': 'Student Portal',
-  '/mooc': 'MOOC Tracking',
+  '/mooc': 'MOOC & Credit Tracking',
+  '/mark-appeal': 'Mark Appeal Review',
   '/users': 'User Management',
-  '/audit': 'Audit Log',
-}
+  '/audit': 'System Audit Log',
+  '/agents': 'AI Agent Operations',
+};
 
-// Role badge colors
 const ROLE_COLORS: Record<Role, string> = {
-  superadmin: 'bg-red-500/20 text-red-400 border-red-500/30',
-  admin: 'bg-orange-500/20 text-orange-400 border-orange-500/30',
-  faculty: 'bg-cyan/20 text-cyan border-cyan/30',
-  viewer: 'bg-gray-500/20 text-gray-400 border-gray-500/30',
-  student: 'bg-green-500/20 text-green-400 border-green-500/30',
-}
+  superadmin: 'bg-rose-500/20 text-rose-400 border-rose-500/30',
+  admin: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
+  faculty: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30',
+  viewer: 'bg-slate-500/20 text-slate-400 border-slate-500/30',
+  student: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+};
 
-// Notification type
 interface Notification {
-  id: string
-  message: string
-  type: 'warning' | 'error' | 'info'
-  timestamp: string
-  read: boolean
+  id: string;
+  message: string;
+  type: 'warning' | 'error' | 'info';
+  timestamp: string;
+  read: boolean;
 }
 
-// Mock notifications data
 const MOCK_NOTIFICATIONS: Notification[] = [
   {
     id: '1',
-    message: 'Device LAB-101 is offline',
+    message: 'Edge Node LAB-101 is offline',
     type: 'error',
     timestamp: '2 min ago',
     read: false,
   },
   {
     id: '2',
-    message: '3 students below 75% attendance in CS-202',
+    message: '3 students below 75% cutoff threshold in CS-202',
     type: 'warning',
     timestamp: '15 min ago',
     read: false,
   },
   {
     id: '3',
-    message: 'Weekly review cycle completed',
+    message: 'Weekly attendance review cycle completed',
     type: 'info',
     timestamp: '1 hour ago',
     read: true,
   },
-]
+];
 
-// Real-time clock hook
 const useClock = () => {
-  const [time, setTime] = useState(new Date())
-  
+  const [time, setTime] = useState(new Date());
+
   useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  
-  return time
-}
+    const timer = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
-// Format date for display
+  return time;
+};
+
 const formatDate = (date: Date): string => {
-  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  
-  const day = days[date.getDay()]
-  const dateNum = date.getDate()
-  const month = months[date.getMonth()]
-  const year = date.getFullYear()
-  
-  return `${day}, ${dateNum} ${month} ${year}`
-}
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${days[date.getDay()]}, ${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+};
 
-// Format time for display
 const formatTime = (date: Date): string => {
-  let hours = date.getHours()
-  const minutes = date.getMinutes().toString().padStart(2, '0')
-  const ampm = hours >= 12 ? 'PM' : 'AM'
-  hours = hours % 12
-  hours = hours ? hours : 12
-  const hoursStr = hours.toString().padStart(2, '0')
-  return `${hoursStr}:${minutes} ${ampm}`
-}
+  let hours = date.getHours();
+  const minutes = date.getMinutes().toString().padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12 || 12;
+  return `${hours.toString().padStart(2, '0')}:${minutes} ${ampm}`;
+};
 
-// User avatar component
 const UserAvatar = ({ name, size = 'md' }: { name?: string; size?: 'sm' | 'md' | 'lg' }) => {
-  const safeName = (name ?? '').trim() || 'User'
+  const safeName = (name ?? '').trim() || 'User';
   const initials = safeName
     .split(' ')
-    .map(n => n[0])
+    .map((n) => n[0])
     .join('')
     .toUpperCase()
-    .slice(0, 2)
-  
+    .slice(0, 2);
+
   const sizeClasses = {
-    sm: 'w-8 h-8 text-xs',
-    md: 'w-10 h-10 text-sm',
-    lg: 'w-12 h-12 text-base',
-  }
-  
+    sm: 'w-7 h-7 text-xs',
+    md: 'w-9 h-9 text-xs font-bold',
+    lg: 'w-11 h-11 text-sm font-bold',
+  };
+
   return (
-    <div 
+    <div
       className={cn(
-        "flex items-center justify-center font-semibold text-white rounded-full",
+        'flex items-center justify-center font-sora font-bold text-white rounded-xl shadow-lg shadow-cyan-950/40',
         sizeClasses[size]
       )}
       style={{
-        background: 'linear-gradient(135deg, #00d4ff 0%, #7c3aed 100%)',
+        background: 'linear-gradient(135deg, #06b6d4 0%, #7c3aed 100%)',
       }}
     >
       {initials}
     </div>
-  )
-}
+  );
+};
 
-// Role badge component
 const RoleBadge = ({ role, size = 'sm' }: { role: Role; size?: 'sm' | 'md' }) => {
   const sizeClasses = {
     sm: 'px-2 py-0.5 text-[10px]',
     md: 'px-2.5 py-1 text-xs',
-  }
-  
+  };
+
   return (
-    <span className={cn(
-      "rounded-full font-medium border",
-      sizeClasses[size],
-      ROLE_COLORS[role]
-    )}>
+    <span className={cn('rounded-full font-sora font-semibold border', sizeClasses[size], ROLE_COLORS[role])}>
       {getRoleLabel(role)}
     </span>
-  )
-}
+  );
+};
 
-// Notification bell component
-const NotificationBell = ({ 
-  notifications, 
-  offlineAlerts 
-}: { 
-  notifications: Notification[]
-  offlineAlerts: number 
+const NotificationBell = ({
+  notifications,
+  offlineAlerts,
+}: {
+  notifications: Notification[];
+  offlineAlerts: number;
 }) => {
-  const [isOpen, setIsOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
-  const unreadCount = notifications.filter(n => !n.read).length
-  
-  // Close dropdown when clicking outside
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false)
+        setIsOpen(false);
       }
-    }
-    
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-  
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const getNotificationIcon = (type: string) => {
     switch (type) {
       case 'error':
-        return <WifiOff className="w-4 h-4 text-red-400" />
+        return <WifiOff className="w-4 h-4 text-rose-400" />;
       case 'warning':
-        return <AlertCircle className="w-4 h-4 text-warning" />
+        return <AlertCircle className="w-4 h-4 text-amber-400" />;
       default:
-        return <Wifi className="w-4 h-4 text-cyan" />
+        return <Wifi className="w-4 h-4 text-cyan-400" />;
     }
-  }
-  
+  };
+
   return (
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "relative p-2.5 rounded-xl transition-all duration-200",
-          isOpen ? "bg-slate-100 text-black" : "text-slate-600 hover:bg-slate-50 hover:text-black"
+          'relative p-2.5 rounded-xl transition-all duration-200 cursor-pointer border',
+          isOpen
+            ? 'bg-white/10 text-cyan-400 border-cyan-500/40'
+            : 'text-slate-400 border-white/5 hover:bg-white/5 hover:text-slate-100'
         )}
       >
-        <Bell className="w-5 h-5" />
+        <Bell className="w-4 h-4" />
         {(unreadCount > 0 || offlineAlerts > 0) && (
-          <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-warning rounded-full animate-pulse" />
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-amber-400 rounded-full animate-pulse" />
         )}
       </button>
-      
+
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -222,71 +209,43 @@ const NotificationBell = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute right-0 top-full mt-2 w-80 z-50 bg-white border border-slate-200 rounded-xl shadow-xl"
-            style={{
-              backdropFilter: 'blur(20px)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: '16px',
-            }}
+            className="absolute right-0 top-full mt-2 w-80 z-50 bg-slate-900/95 border border-white/10 rounded-2xl shadow-2xl backdrop-blur-2xl text-slate-100"
           >
-            <div className="p-4 border-b border-slate-200">
-              <div className="flex items-center justify-between">
-                <h3 className="font-sora font-semibold text-black">Notifications</h3>
-                {unreadCount > 0 && (
-                  <span className="px-2 py-0.5 bg-cyan/20 text-cyan text-xs rounded-full">
-                    {unreadCount} new
-                  </span>
-                )}
-              </div>
+            <div className="p-4 border-b border-white/10 flex items-center justify-between">
+              <h3 className="font-sora font-semibold text-slate-100 text-sm">Notifications</h3>
+              {unreadCount > 0 && (
+                <span className="px-2 py-0.5 bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 text-[10px] rounded-full font-bold">
+                  {unreadCount} new
+                </span>
+              )}
             </div>
-            
-            <div className="max-h-80 overflow-y-auto">
+
+            <div className="max-h-80 overflow-y-auto divide-y divide-white/5">
               {notifications.length === 0 ? (
-                <div className="p-8 text-center text-muted">
-                  <Bell className="w-8 h-8 mx-auto mb-3 opacity-50" />
-                  <p className="text-sm">No notifications</p>
+                <div className="p-8 text-center text-slate-400">
+                  <Bell className="w-8 h-8 mx-auto mb-3 opacity-40" />
+                  <p className="text-xs font-medium">No notifications</p>
                 </div>
               ) : (
-                notifications.map((notification, index) => (
-                  <motion.div
-                    key={notification.id}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.05 }}
-                    className={cn(
-                      "p-4 border-b border-white/5 last:border-0 cursor-pointer transition-colors",
-                      !notification.read ? "bg-white/5" : "hover:bg-white/5"
-                    )}
-                  >
+                notifications.map((notification) => (
+                  <div key={notification.id} className="p-3.5 hover:bg-white/5 transition-colors cursor-pointer">
                     <div className="flex items-start gap-3">
-                      <div className="mt-0.5">
-                        {getNotificationIcon(notification.type)}
-                      </div>
+                      <div className="mt-0.5">{getNotificationIcon(notification.type)}</div>
                       <div className="flex-1 min-w-0">
-                        <p className={cn(
-                          "text-sm",
-                          !notification.read ? "text-black font-medium" : "text-slate-600"
-                        )}>
-                          {notification.message}
-                        </p>
-                        <p className="text-xs text-muted mt-1">{notification.timestamp}</p>
+                        <p className="text-xs font-medium text-slate-200">{notification.message}</p>
+                        <p className="text-[10px] text-slate-400 font-mono mt-1">{notification.timestamp}</p>
                       </div>
-                      {!notification.read && (
-                        <div className="w-2 h-2 bg-cyan rounded-full mt-2 shrink-0" />
-                      )}
                     </div>
-                  </motion.div>
+                  </div>
                 ))
               )}
             </div>
-            
+
             {offlineAlerts > 0 && (
               <div className="p-3 border-t border-white/10">
-                <div className="flex items-center gap-2 px-3 py-2 bg-warning/10 border border-warning/20 rounded-lg">
-                  <AlertCircle className="w-4 h-4 text-warning shrink-0" />
-                  <p className="text-xs text-warning">
-                    {offlineAlerts} device{offlineAlerts > 1 ? 's' : ''} offline
-                  </p>
+                <div className="flex items-center gap-2 px-3 py-2 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-300">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{offlineAlerts} edge device(s) offline</span>
                 </div>
               </div>
             )}
@@ -294,52 +253,51 @@ const NotificationBell = ({
         )}
       </AnimatePresence>
     </div>
-  )
-}
+  );
+};
 
-// User dropdown component
-const UserDropdown = ({ 
-  user, 
-  onLogout 
-}: { 
-  user: { displayName: string; role: Role; email?: string }
-  onLogout: () => void 
+const UserDropdown = ({
+  user,
+  onLogout,
+}: {
+  user: { displayName: string; role: Role; email?: string };
+  onLogout: () => void;
 }) => {
-  const [isOpen, setIsOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
-  
-  // Close dropdown when clicking outside
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false)
+        setIsOpen(false);
       }
-    }
-    
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-  
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   return (
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "flex items-center gap-3 p-1.5 pr-3 rounded-xl transition-all duration-200",
-          isOpen ? "bg-white/10" : "hover:bg-white/5"
+          'flex items-center gap-3 p-1.5 pr-3 rounded-xl transition-all border cursor-pointer',
+          isOpen
+            ? 'bg-white/10 border-cyan-500/40 text-slate-100'
+            : 'border-white/5 hover:bg-white/5 text-slate-300'
         )}
       >
         <UserAvatar name={user.displayName} size="md" />
         <div className="hidden md:block text-left">
-          <p className="text-sm font-medium text-black">{user.displayName}</p>
+          <p className="text-xs font-sora font-bold text-slate-100 truncate">{user.displayName || 'User'}</p>
           <RoleBadge role={user.role} size="sm" />
         </div>
-        <ChevronDown className={cn(
-          "w-4 h-4 text-gray-400 transition-transform duration-200 hidden md:block",
-          isOpen && "rotate-180"
-        )} />
+        <ChevronDown
+          className={cn('w-4 h-4 text-slate-400 transition-transform duration-200 hidden md:block', isOpen && 'rotate-180')}
+        />
       </button>
-      
+
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -347,128 +305,100 @@ const UserDropdown = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute right-0 top-full mt-2 w-72 z-50 bg-white border border-slate-200 rounded-xl shadow-xl"
-            style={{
-              backdropFilter: 'blur(20px)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: '16px',
-            }}
+            className="absolute right-0 top-full mt-2 w-72 z-50 bg-slate-900/95 border border-white/10 rounded-2xl shadow-2xl backdrop-blur-2xl p-4 text-slate-100 space-y-3"
           >
-            {/* User info */}
-            <div className="p-4 border-b border-white/10">
-              <div className="flex items-center gap-3">
-                <UserAvatar name={user.displayName} size="lg" />
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-black truncate">{user.displayName}</p>
-                  <RoleBadge role={user.role} size="md" />
-                  {user.email && (
-                    <p className="text-xs text-muted mt-1 truncate">{user.email}</p>
-                  )}
-                </div>
+            <div className="flex items-center gap-3 border-b border-white/10 pb-3">
+              <UserAvatar name={user.displayName} size="lg" />
+              <div className="flex-1 min-w-0">
+                <p className="font-sora font-bold text-sm text-slate-100 truncate">{user.displayName || 'User'}</p>
+                <RoleBadge role={user.role} size="sm" />
+                {user.email && <p className="text-[11px] text-slate-400 mt-1 truncate font-mono">{user.email}</p>}
               </div>
             </div>
-            
-            {/* Logout */}
-            <div className="p-3">
-              <button
-                onClick={() => { setIsOpen(false); onLogout(); }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
-              >
-                <LogOut className="w-4 h-4" />
-                Sign out
-              </button>
-            </div>
+
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                onLogout();
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-sora font-semibold text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition-all cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              Sign Out Session
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
     </div>
-  )
-}
+  );
+};
 
-// Main Header Component
 export const Header = (): JSX.Element => {
-  const { user, role: storeRole, logout } = useAuthStore()
-  const { toggleSidebar, setAlerts } = useUIStore()
-  const location = useLocation()
-  const navigate = useNavigate()
-  const time = useClock()
-  const { offlineAlerts } = useDeviceStatus()
-  
-  // Get current page title
-  const pageTitle = PAGE_TITLES[location.pathname] || 'Dashboard'
-  
+  const { user, role: storeRole, logout } = useAuthStore();
+  const { toggleSidebar, setAlerts } = useUIStore();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const time = useClock();
+  const { offlineAlerts } = useDeviceStatus();
+
+  const pageTitle = PAGE_TITLES[location.pathname] || 'Dashboard Console';
+
   useEffect(() => {
-    setAlerts(offlineAlerts)
-  }, [offlineAlerts, setAlerts])
-  
+    setAlerts(offlineAlerts);
+  }, [offlineAlerts, setAlerts]);
+
   const handleLogout = () => {
-    logout()
-    navigate('/login', { replace: true })
-  }
-  
-  // Derive display fields — user is populated async by checkAuth(), but role is
-  // persisted in localStorage so it's available on first paint.
-  const effectiveRole = user?.role ?? storeRole
-  const displayName = user?.displayName ?? ''
-  const userEmail = user?.email
-  
+    logout();
+    navigate('/login', { replace: true });
+  };
+
+  const effectiveRole = user?.role ?? storeRole;
+  const displayName = user?.displayName ?? '';
+  const userEmail = user?.email;
+
   return (
-    <header 
-      className="h-16 shrink-0 z-20 sticky top-0 bg-white border-b border-slate-200"
-      style={{
-        backdropFilter: 'blur(20px)',
-        borderBottom: '1px solid rgba(255,255,255,0.08)',
-      }}
-    >
+    <header className="h-16 shrink-0 z-20 sticky top-0 bg-[#0a0f1e]/80 backdrop-blur-xl border-b border-white/10">
       <div className="h-full flex items-center justify-between px-4 lg:px-6">
-        {/* Left: Toggle + Page Title */}
         <div className="flex items-center gap-4">
-          {/* Sidebar toggle (visible on desktop) */}
           <button
             onClick={toggleSidebar}
-            className="hidden lg:flex p-2 rounded-xl text-gray-400 hover:bg-white/5 hover:text-gray-200 transition-colors"
+            className="hidden lg:flex p-2 rounded-xl text-slate-400 hover:bg-white/10 hover:text-slate-100 transition-colors border border-white/5 cursor-pointer"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="w-4 h-4" />
           </button>
-          
-          {/* Page Title */}
-          <motion.h1 
+
+          <motion.h1
             key={pageTitle}
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="font-sora font-bold text-xl text-black"
+            className="font-sora font-bold text-lg md:text-xl text-slate-100 flex items-center gap-2"
           >
             {pageTitle}
           </motion.h1>
         </div>
-        
-        {/* Right: Clock + Notifications + User */}
-        <div className="flex items-center gap-2 md:gap-4">
-          {/* Real-time clock (hidden on mobile) */}
-          <div className="hidden md:flex items-center gap-2 text-sm">
-            <span className="text-muted">{formatDate(time)}</span>
-            <span className="text-gray-200 font-mono font-medium">·</span>
-            <span className="text-cyan font-mono font-medium">{formatTime(time)}</span>
+
+        <div className="flex items-center gap-3">
+          <div className="hidden md:flex items-center gap-2 text-xs">
+            <span className="text-slate-400">{formatDate(time)}</span>
+            <span className="text-slate-600 font-mono">·</span>
+            <span className="text-cyan-400 font-mono font-bold bg-cyan-500/10 border border-cyan-500/20 px-2.5 py-1 rounded-full flex items-center gap-1">
+              <ClockIcon className="w-3 h-3 text-cyan-400" />
+              {formatTime(time)}
+            </span>
           </div>
-          
-          {/* Divider */}
+
           <div className="hidden md:block w-px h-6 bg-white/10" />
-          
-          {/* Notifications */}
-          <NotificationBell 
-            notifications={MOCK_NOTIFICATIONS} 
-            offlineAlerts={offlineAlerts} 
-          />
-          
-          {/* User dropdown */}
-          <UserDropdown 
+
+          <NotificationBell notifications={MOCK_NOTIFICATIONS} offlineAlerts={offlineAlerts} />
+
+          <UserDropdown
             user={{ displayName: displayName, role: effectiveRole ?? 'faculty', email: userEmail }}
             onLogout={handleLogout}
           />
         </div>
       </div>
     </header>
-  )
-}
+  );
+};
 
-Header.displayName = 'Header'
+Header.displayName = 'Header';
