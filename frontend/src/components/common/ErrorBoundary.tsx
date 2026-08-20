@@ -68,7 +68,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={this.handleReset}
-              className="inline-flex items-center justify-center rounded-lg border border-cyan/50 bg-cyan/15 px-4 py-2 text-sm font-medium text-cyan transition-colors hover:bg-cyan/25"
+              className="inline-flex items-center justify-center rounded-lg border border-cyan-500/50 bg-cyan-500/15 px-4 py-2 text-sm font-medium text-[#0ea5e9] transition-colors hover:bg-cyan-500/25 cursor-pointer"
             >
               Try again
             </button>
