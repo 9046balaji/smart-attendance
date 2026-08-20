@@ -41,10 +41,10 @@ const CustomTooltip = ({
   if (active && payload && payload.length) {
     const data = payload[0];
     return (
-      <div className="glass p-3 rounded-xl border border-cyan-500/30 backdrop-blur-xl bg-slate-900/90 text-slate-100 text-xs shadow-xl">
+      <div className="glass p-3 rounded-xl border border-cyan-500/30 backdrop-blur-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs shadow-xl font-mono">
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded-full" style={{ backgroundColor: data.payload.color }} />
-          <span className="font-semibold capitalize font-sora">
+          <span className="font-bold capitalize font-sora">
             {data.name}: {data.value}
           </span>
         </div>
@@ -84,14 +84,14 @@ export const AttendanceDonut = ({
   const sizeConfig = SIZES[size];
 
   return (
-    <div className="relative flex flex-col items-center justify-center" style={{ minHeight: sizeConfig.container }}>
+    <div className="relative flex flex-col items-center justify-center font-mono text-xs" style={{ minHeight: sizeConfig.container }}>
       {!data.length ? (
         <div className="flex flex-col items-center justify-center my-4">
           <div className="w-28 h-28 rounded-full border-2 border-dashed border-cyan-500/30 flex flex-col items-center justify-center bg-cyan-500/5 shadow-inner">
-            <span className="text-xl font-bold font-sora text-slate-200">0%</span>
-            <span className="text-[10px] text-slate-400 font-medium font-sora mt-0.5">No Sessions</span>
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">0%</span>
+            <span className="text-[10px] text-slate-500 font-medium font-sora mt-0.5">No Sessions</span>
           </div>
-          <p className="text-xs text-slate-400 mt-3 font-medium">Session records will appear once marked.</p>
+          <p className="text-xs text-slate-500 mt-3 font-medium">Session records will appear once marked.</p>
         </div>
       ) : (
         <div className="relative w-full" style={{ height: sizeConfig.container }}>
@@ -119,21 +119,21 @@ export const AttendanceDonut = ({
           </ResponsiveContainer>
 
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="font-bold text-slate-100 font-sora" style={{ fontSize: sizeConfig.fontSize }}>
+            <span className="font-bold text-slate-900 dark:text-white font-sora" style={{ fontSize: sizeConfig.fontSize }}>
               {presentPercentage}%
             </span>
-            <span className="text-xs text-cyan-400 font-semibold font-sora mt-0.5">Present Ratio</span>
+            <span className="text-xs text-[#0ea5e9] font-bold font-sora mt-0.5">Present Ratio</span>
           </div>
         </div>
       )}
 
       {showLegend && data.length > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-4 mt-3">
+        <div className="flex flex-wrap items-center justify-center gap-3 mt-3 font-mono">
           {data.map((item) => (
-            <div key={item.name} className="flex items-center gap-1.5 bg-white/5 px-2.5 py-1 rounded-full border border-white/5">
+            <div key={item.name} className="flex items-center gap-1.5 bg-slate-100 dark:bg-white/5 px-2.5 py-1 rounded-full border border-slate-200 dark:border-white/10 text-xs">
               <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-              <span className="text-xs text-slate-300 font-medium">
-                {item.name}: <span className="font-bold text-slate-100">{item.value}</span>
+              <span className="text-slate-600 dark:text-slate-300 font-medium">
+                {item.name}: <span className="font-bold text-slate-900 dark:text-white">{item.value}</span>
               </span>
             </div>
           ))}
