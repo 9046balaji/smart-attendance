@@ -1,13 +1,18 @@
 import { create } from 'zustand'
 import { persist, devtools } from 'zustand/middleware'
 
+export type ThemeMode = 'dark' | 'light'
+
 interface UIState {
   sidebarCollapsed: boolean
+  theme: ThemeMode
   activeAlerts: number
   notifications: Notification[]
   
   toggleSidebar: () => void
   setSidebarCollapsed: (collapsed: boolean) => void
+  toggleTheme: () => void
+  setTheme: (theme: ThemeMode) => void
   setActiveAlerts: (count: number) => void
   setAlerts: (count: number) => void
   incrementAlerts: () => void
@@ -28,8 +33,9 @@ interface Notification {
 export const useUIStore = create<UIState>()(
   devtools(
     persist(
-      (set) => ({
+      (set, get) => ({
         sidebarCollapsed: false,
+        theme: 'dark',
         activeAlerts: 0,
         notifications: [],
         
@@ -40,6 +46,33 @@ export const useUIStore = create<UIState>()(
         setSidebarCollapsed: (collapsed: boolean) => set({ 
           sidebarCollapsed: collapsed 
         }),
+
+        toggleTheme: () => {
+          const nextTheme = get().theme === 'dark' ? 'light' : 'dark'
+          if (typeof document !== 'undefined') {
+            if (nextTheme === 'dark') {
+              document.documentElement.classList.add('dark')
+              document.documentElement.classList.remove('light')
+            } else {
+              document.documentElement.classList.remove('dark')
+              document.documentElement.classList.add('light')
+            }
+          }
+          set({ theme: nextTheme })
+        },
+
+        setTheme: (nextTheme: ThemeMode) => {
+          if (typeof document !== 'undefined') {
+            if (nextTheme === 'dark') {
+              document.documentElement.classList.add('dark')
+              document.documentElement.classList.remove('light')
+            } else {
+              document.documentElement.classList.remove('dark')
+              document.documentElement.classList.add('light')
+            }
+          }
+          set({ theme: nextTheme })
+        },
         
         setActiveAlerts: (count: number) => set({ 
           activeAlerts: count 
@@ -58,7 +91,7 @@ export const useUIStore = create<UIState>()(
         })),
         
         addNotification: (notification: Notification) => set((state) => ({
-          notifications: [notification, ...state.notifications].slice(0, 50), // Keep last 50
+          notifications: [notification, ...state.notifications].slice(0, 50),
         })),
         
         markNotificationAsRead: (id: string) => set((state) => ({
@@ -73,6 +106,7 @@ export const useUIStore = create<UIState>()(
         name: 'ui-storage',
         partialize: (state) => ({ 
           sidebarCollapsed: state.sidebarCollapsed,
+          theme: state.theme,
         }),
       }
     )
