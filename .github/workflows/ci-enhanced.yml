@@ -11,11 +11,18 @@ on:
       - 'edge/**'
       - 'smartclass_common/**'
       - 'edge_adapters/**'
-      - '.github/workflows/ci-enhanced.yml'
-      - '.github/workflows/reusable-*.yml'
-      - '.github/workflows/smartclass-enrollment-augmentation.yml'
+      - '.github/workflows/**'
   push:
     branches: ["main", "develop"]
+    paths:
+      - 'src/**'
+      - 'services/**'
+      - 'frontend/**'
+      - 'smartclass_enrollment_augmentation/**'
+      - 'edge/**'
+      - 'smartclass_common/**'
+      - 'edge_adapters/**'
+      - '.github/workflows/**'
     tags:
       - "v*"
   workflow_dispatch:
