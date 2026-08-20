@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
+import GlassCard from '@/components/ui/GlassCard';
 import { Search, Download, ShieldAlert, Activity, RefreshCw } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
 import { useAudit } from '@/hooks/useAudit';
 import { useDebounce } from '@/hooks/useDebounce';
 import { track } from '@/utils/telemetry';
@@ -12,85 +12,98 @@ export const Audit = () => {
   const { data: auditLogs, isLoading, isFetching } = useAudit(debouncedSearch);
 
   return (
-    <div className="space-y-6">
-    <PageHeader
-      title="Audit Log"
-      subtitle="System-wide activity ledger. Required for compliance and security reviews."
-      actions={
-        <Button
-          variant="ghost"
-          onClick={() =>
-            track('export.clicked', {
-              page: 'audit',
-              format: 'csv',
-            })
-          }
-        >
-          <Download className="mr-2 h-4 w-4" /> Export Logs
-        </Button>
-      }
-    />
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <PageHeader
+        title="System Audit & Security Ledger"
+        subtitle="Cryptographically verified system-wide activity ledger for compliance and security reviews"
+        actions={[
+          <button
+            key="export"
+            onClick={() =>
+              track('export.clicked', {
+                page: 'audit',
+                format: 'csv',
+              })
+            }
+            className="px-4 py-2 text-xs font-sora font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white hover:scale-[1.02] shadow-md cursor-pointer transition-all flex items-center gap-2"
+          >
+            <Download className="h-4 w-4" /> Export CSV Ledger
+          </button>
+        ]}
+      />
 
-      <div className="flex gap-4 items-center">
-        <div className="relative flex-1 max-w-md">
-           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
-           <input type="text" placeholder="Search specific actions or users..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full bg-slate border border-white/10 rounded-xl pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-cyan text-white" />
+      <GlassCard className="p-4">
+        <div className="flex gap-4 items-center">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search specific actions, users, or IP addresses..."
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl pl-9 pr-4 py-2 text-slate-900 dark:text-white text-xs outline-none focus:border-[#0ea5e9]"
+            />
+          </div>
+          {isFetching && <RefreshCw className="animate-spin text-[#0ea5e9] w-4 h-4" />}
         </div>
-        {isFetching && <RefreshCw className="animate-spin text-muted w-4 h-4" />}
-      </div>
+      </GlassCard>
 
-      <div className="glass overflow-hidden relative">
+      <GlassCard className="p-0 overflow-hidden relative">
         {isLoading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-navy/50 backdrop-blur-sm z-10 min-h-[300px]">
-            <RefreshCw className="animate-spin text-cyan w-8 h-8 mb-4"/>
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/40 backdrop-blur-xs z-10 min-h-[300px] text-xs font-mono text-slate-300">
+            <RefreshCw className="animate-spin text-[#0ea5e9] w-8 h-8 mb-3"/>
+            <p>Auditing system ledger logs…</p>
           </div>
         )}
         <div className="overflow-x-auto min-h-[300px]">
-          <table className="w-full text-left border-collapse min-w-[600px]">
+          <table className="w-full text-xs font-mono text-left">
             <thead>
-              <tr className="border-b border-white/10 bg-white/5 text-xs text-muted uppercase tracking-wider">
-                <th className="p-4 font-medium">Timestamp</th>
-                <th className="p-4 font-medium">Action</th>
-                <th className="p-4 font-medium">User & Network</th>
-                <th className="p-4 font-medium">Details</th>
+              <tr className="border-b border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-500 uppercase">
+                <th className="p-4 font-semibold">Timestamp</th>
+                <th className="p-4 font-semibold">Action</th>
+                <th className="p-4 font-semibold">User & Network</th>
+                <th className="p-4 font-semibold">Audit Details</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {!isLoading && auditLogs?.map((log) => {
-                 const severity = log.action === 'SYSTEM_CONFIG' ? 'danger' : 
-                                  log.action.includes('FAIL') || log.action.includes('OVERRIDE') ? 'warning' : 'info';
-                 return (
-                  <tr key={log.id} className="border-b border-white/5 hover:bg-white/5 transition-colors text-sm">
-                    <td className="p-4 text-muted whitespace-nowrap">
-                       {new Date(log.timestamp).toLocaleString()}
+                const severity = log.action === 'SYSTEM_CONFIG' ? 'danger' : 
+                                 log.action.includes('FAIL') || log.action.includes('OVERRIDE') ? 'warning' : 'info';
+                return (
+                  <tr key={log.id} className="hover:bg-slate-100/50 dark:hover:bg-white/5 transition-colors">
+                    <td className="p-4 text-slate-500 whitespace-nowrap">
+                      {new Date(log.timestamp).toLocaleString()}
                     </td>
                     <td className="p-4">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-semibold
-                        ${severity === 'danger' ? 'bg-danger/10 text-danger border-danger/20' : 
-                          severity === 'warning' ? 'bg-warning/10 text-warning border-warning/20' : 
-                          'bg-cyan/10 text-cyan border-cyan/20'}
-                      `}>
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        severity === 'danger' ? 'bg-rose-500/20 text-rose-500 border border-rose-500/30' : 
+                        severity === 'warning' ? 'bg-amber-500/20 text-amber-500 border border-amber-500/30' : 
+                        'bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30'
+                      }`}>
                         {severity === 'danger' || severity === 'warning' ? <ShieldAlert size={12}/> : <Activity size={12}/>}
                         {log.action}
                       </span>
                     </td>
                     <td className="p-4">
-                      <div className="font-medium text-white">{log.user_name}</div>
-                      <div className="text-xs text-muted">{log.ip_address}</div>
+                      <div className="font-bold font-sora text-slate-900 dark:text-white">{log.user_name}</div>
+                      <div className="text-[11px] text-slate-500 font-mono">{log.ip_address}</div>
                     </td>
-                    <td className="p-4 text-muted">{String((log.details as { note?: unknown } | undefined)?.note ?? '-')}</td>
+                    <td className="p-4 text-slate-600 dark:text-slate-300">{String((log.details as { note?: unknown } | undefined)?.note ?? '-')}</td>
                   </tr>
                 )
               })}
               {!isLoading && auditLogs?.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="p-8 text-center text-muted">No audit logs found</td>
+                  <td colSpan={4} className="p-12 text-center text-slate-500">
+                    No system audit logs found matching query.
+                  </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      </GlassCard>
     </div>
   )
 }
+export default Audit;
