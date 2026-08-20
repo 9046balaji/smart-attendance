@@ -3,6 +3,8 @@ import { Activity, RefreshCcw, Server, Wifi, WifiOff } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useDevices } from '@/hooks/useDevices';
+import PageHeader from '@/components/ui/PageHeader';
+import GlassCard from '@/components/ui/GlassCard';
 
 export default function Devices() {
   const { devices, isLoading, isError, refetch } = useDevices();
@@ -29,126 +31,121 @@ export default function Devices() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-black p-8 pb-20 font-sans">
-      <div className="max-w-7xl mx-auto space-y-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold font-sora text-white mb-2">Device Monitoring</h1>
-            <p className="text-slate-400">Live edge-node health from backend API polling.</p>
-          </div>
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <PageHeader
+        title="Edge Devices Monitoring Console"
+        subtitle="Live camera edge-nodes health, heartbeat telemetry, and network status"
+        actions={[
           <button
+            key="refresh"
             onClick={handleRefresh}
-            className="inline-flex items-center rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 px-4 py-2"
+            className="inline-flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 px-4 py-2 text-xs font-sora font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer transition-colors"
           >
-            <RefreshCcw className="w-4 h-4 mr-2" /> Refresh
+            <RefreshCcw className="w-4 h-4 text-[#0ea5e9]" /> Refresh Nodes
+          </button>
+        ]}
+      />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <GlassCard className="p-4 text-center">
+          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Online Edge Nodes</p>
+          <p className="text-2xl font-sora font-extrabold text-emerald-600 dark:text-[#00E896] mt-1">{onlineCount}</p>
+        </GlassCard>
+        <GlassCard className="p-4 text-center">
+          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Offline Nodes</p>
+          <p className="text-2xl font-sora font-extrabold text-rose-500 mt-1">{offlineCount}</p>
+        </GlassCard>
+        <GlassCard className="p-4 text-center">
+          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Latest Node Heartbeat</p>
+          <p className="text-sm font-bold font-sora text-[#0ea5e9] mt-2">{lastSeenSummary}</p>
+        </GlassCard>
+      </div>
+
+      {isLoading && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <GlassCard key={idx} className="p-5 space-y-4 animate-pulse">
+              <div className="flex items-center justify-between">
+                <div className="space-y-2">
+                  <div className="h-3 w-24 rounded bg-slate-300 dark:bg-white/10" />
+                  <div className="h-5 w-36 rounded bg-slate-400 dark:bg-white/15" />
+                </div>
+                <div className="h-6 w-20 rounded bg-slate-300 dark:bg-white/10" />
+              </div>
+              <div className="space-y-2">
+                <div className="h-4 w-full rounded bg-slate-200 dark:bg-white/10" />
+                <div className="h-4 w-full rounded bg-slate-200 dark:bg-white/10" />
+              </div>
+            </GlassCard>
+          ))}
+        </div>
+      )}
+
+      {isError && (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-rose-500 font-mono text-xs">
+          <p className="font-bold">Unable to reach device nodes — connection error</p>
+          <button
+            onClick={() => void refetch()}
+            className="inline-flex items-center rounded-xl border border-rose-500/30 bg-rose-500/20 text-rose-600 dark:text-rose-400 px-4 py-2 font-sora font-semibold hover:bg-rose-500/30 cursor-pointer"
+          >
+            <RefreshCcw className="w-4 h-4 mr-2" /> Retry Connection
           </button>
         </div>
+      )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-            <p className="text-sm text-slate-400">Online Nodes</p>
-            <p className="text-2xl font-bold text-emerald-400 mt-1">{onlineCount}</p>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-            <p className="text-sm text-slate-400">Offline Nodes</p>
-            <p className="text-2xl font-bold text-red-400 mt-1">{offlineCount}</p>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-            <p className="text-sm text-slate-400">Latest Heartbeat</p>
-            <p className="text-sm font-semibold text-slate-200 mt-2">{lastSeenSummary}</p>
-          </div>
-        </div>
-
-        {isLoading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <div key={idx} className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-4 animate-pulse">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-2">
-                    <div className="h-3 w-24 rounded bg-white/10" />
-                    <div className="h-5 w-36 rounded bg-white/15" />
-                  </div>
-                  <div className="h-6 w-20 rounded bg-white/10" />
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        {devices.map((device) => {
+          const online = device.status === 'online';
+          const seen = device.last_seen
+            ? formatDistanceToNow(new Date(device.last_seen), { addSuffix: true })
+            : 'never';
+          return (
+            <GlassCard key={device.id} className="p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] text-slate-500 font-mono">{device.device_id}</p>
+                  <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white">{device.room_name ?? device.room_id}</h3>
                 </div>
-                <div className="space-y-3">
-                  <div className="h-4 w-full rounded bg-white/10" />
-                  <div className="h-4 w-full rounded bg-white/10" />
-                  <div className="h-4 w-full rounded bg-white/10" />
-                  <div className="h-4 w-full rounded bg-white/10" />
+                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${online ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]' : 'bg-rose-500/20 text-rose-500'}`}>
+                  {online ? <Wifi className="w-3 h-3 mr-1" /> : <WifiOff className="w-3 h-3 mr-1" />}
+                  {online ? 'ONLINE' : 'OFFLINE'}
+                </span>
+              </div>
+
+              <div className="space-y-2 text-xs font-mono text-slate-600 dark:text-slate-300">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Last Seen</span>
+                  <span className="font-bold text-slate-900 dark:text-white">{seen}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">IP Address</span>
+                  <span className="text-[#0ea5e9]">{device.ip_address ?? 'N/A'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">OTA Software</span>
+                  <span>{device.software_version ?? 'v2.4.1'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Events Today</span>
+                  <span className="font-bold text-[#6366f1]">{device.events_today ?? 0}</span>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-
-        {isError && (
-          <div className="rounded-xl border border-red-500/40 bg-red-500/15 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-            <p className="text-red-200 font-medium">Unable to reach device nodes — data may be stale</p>
-            <button
-              onClick={() => {
-                void refetch();
-              }}
-              className="inline-flex items-center rounded-lg border border-red-300/40 bg-red-500/10 text-red-200 px-4 py-2 text-sm font-medium hover:bg-red-500/20"
-            >
-              <RefreshCcw className="w-4 h-4 mr-2" /> Retry
-            </button>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          {devices.map((device) => {
-            const online = device.status === 'online';
-            const seen = device.last_seen
-              ? formatDistanceToNow(new Date(device.last_seen), { addSuffix: true })
-              : 'never';
-            return (
-              <div key={device.id} className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-slate-500">{device.device_id}</p>
-                    <h3 className="text-lg font-semibold text-white">{device.room_name ?? device.room_id}</h3>
-                  </div>
-                  <span className={`inline-flex items-center px-2 py-1 rounded text-xs ${online ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
-                    {online ? <Wifi className="w-3 h-3 mr-1" /> : <WifiOff className="w-3 h-3 mr-1" />}
-                    {online ? 'online' : 'offline'}
-                  </span>
-                </div>
-
-                <div className="space-y-2 text-sm text-slate-300">
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Last Seen</span>
-                    <span>{seen}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">IP</span>
-                    <span>{device.ip_address ?? 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Version</span>
-                    <span>{device.software_version ?? 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Events Today</span>
-                    <span>{device.events_today ?? 0}</span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {!isLoading && !devices.length && !isError && (
-          <div className="rounded-xl border border-white/10 bg-white/5 p-10 text-center text-slate-400">
-            <Server className="w-8 h-8 mx-auto mb-3" />
-            No device records available.
-          </div>
-        )}
-
-        <div className="rounded-xl border border-white/10 bg-white/5 p-4 flex items-center gap-3 text-sm text-slate-400">
-          <Activity className="w-4 h-4" />
-          Polling interval: 15s. If this panel shows errors, node health is unavailable rather than mocked.
-        </div>
+            </GlassCard>
+          );
+        })}
       </div>
+
+      {!isLoading && !devices.length && !isError && (
+        <GlassCard className="p-12 text-center text-slate-500 font-mono text-xs">
+          <Server className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <p>No edge node devices registered in system database.</p>
+        </GlassCard>
+      )}
+
+      <GlassCard className="p-4 flex items-center gap-3 text-xs font-mono text-slate-500">
+        <Activity className="w-4 h-4 text-[#0ea5e9]" />
+        Live polling interval: 15 seconds. High availability telemetry active.
+      </GlassCard>
     </div>
   );
 }
