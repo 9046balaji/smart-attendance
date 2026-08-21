@@ -1,0 +1,110 @@
+"""
+FastAPI WebSocket Router for Real-time Attendance Event Streaming.
+
+Subscribes to Redis pub/sub channel `attendance_events` and streams live
+recognition event payloads to connected browser clients with 30s heartbeat ping/pong.
+"""
+
+import asyncio
+import json
+import logging
+from typing import Any
+
+from app.core.runtime import get_redis
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1", tags=["Realtime WebSocket Stream"])
+
+
+class AttendanceConnectionManager:
+    """Manages active WebSocket connections for live attendance events."""
+
+    def __init__(self):
+        self.active_connections: list[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+        logger.info("WebSocket client connected. Total active: %d", len(self.active_connections))
+
+    def disconnect(self, websocket: WebSocket):
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+            logger.info("WebSocket client disconnected. Remaining: %d", len(self.active_connections))
+
+    async def broadcast(self, message: dict[str, Any]):
+        disconnected = []
+        for connection in self.active_connections:
+            try:
+                await connection.send_json(message)
+            except Exception as exc:
+                logger.warning("Failed to send WebSocket message to client: %s", exc)
+                disconnected.append(connection)
+
+        for conn in disconnected:
+            self.disconnect(conn)
+
+
+manager = AttendanceConnectionManager()
+
+
+@router.websocket("/ws/attendance")
+async def websocket_attendance_endpoint(websocket: WebSocket):
+    """
+    WebSocket endpoint streaming real-time recognition events.
+
+    Clients connect to `/api/v1/ws/attendance` to receive instant updates.
+    Sends 30s ping/pong heartbeat messages to keep connection alive.
+    """
+    await manager.connect(websocket)
+    redis_client = get_redis()
+    pubsub = None
+
+    try:
+        # Subscribe to Redis pub/sub channel for live events
+        pubsub = redis_client.pubsub()
+        await pubsub.subscribe("attendance_events")
+
+        async def listen_redis():
+            async for message in pubsub.listen():
+                if message and message.get("type") == "message":
+                    try:
+                        raw_data = message.get("data")
+                        if isinstance(raw_data, bytes):
+                            raw_data = raw_data.decode("utf-8")
+                        event_data = json.loads(raw_data)
+                        await manager.broadcast({
+                            "type": "ATTENDANCE_EVENT",
+                            "event": event_data,
+                        })
+                    except Exception as exc:
+                        logger.warning("Error parsing Redis pubsub message: %s", exc)
+
+        async def heartbeat():
+            while True:
+                await asyncio.sleep(30)
+                await websocket.send_json({"type": "HEARTBEAT", "status": "alive"})
+
+        # Run listener and heartbeat concurrently
+        listener_task = asyncio.create_task(listen_redis())
+        heartbeat_task = asyncio.create_task(heartbeat())
+
+        # Wait for client disconnect or message
+        while True:
+            data = await websocket.receive_text()
+            if data == "ping":
+                await websocket.send_json({"type": "pong"})
+
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+    except Exception as exc:
+        logger.warning("WebSocket handler exception: %s", exc)
+        manager.disconnect(websocket)
+    finally:
+        if pubsub:
+            try:
+                await pubsub.unsubscribe("attendance_events")
+            except Exception:
+                pass

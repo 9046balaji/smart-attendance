@@ -31,6 +31,7 @@ from app.api.routers.admin.faculty_workload_routes import router as faculty_work
 from app.api.routers.attendance.phase2_routes import router as phase2_router
 from app.api.routers.attendance.section_attendance_routes import router as section_attendance_router
 from app.api.routers.attendance.v2_routes import router as phase1_router
+from app.api.routers.attendance.realtime_ws import router as realtime_ws_router
 from app.api.routers.attendance.webhook_routes import router as webhook_router
 from app.api.routers.auth.audit_routes import router as audit_router
 from app.api.routers.auth.auth_routes import router as auth_router
@@ -171,6 +172,7 @@ app.include_router(student_portal_router)
 app.include_router(parent_portal_router)
 app.include_router(audit_router)
 app.include_router(webhook_router)
+app.include_router(realtime_ws_router)
 app.include_router(sessions_router)
 app.include_router(agent_router)
 app.include_router(enrollment_agent_router)
