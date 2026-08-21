@@ -13,12 +13,14 @@ import {
   ResponsiveContainer as ReResponsiveContainer,
 } from 'recharts';
 
+import { toSafeNumber } from '@/utils/number';
+
 const RADAR_DATA = [
-  { subject: 'Deep Learning', score: 88, fullMark: 100 },
-  { subject: 'Computer Vision', score: 92, fullMark: 100 },
-  { subject: 'Vector DBs', score: 85, fullMark: 100 },
-  { subject: 'Microservices', score: 78, fullMark: 100 },
-  { subject: 'NLP & LLMs', score: 61, fullMark: 100 },
+  { subject: 'Deep Learning', score: toSafeNumber(88), fullMark: 100 },
+  { subject: 'Computer Vision', score: toSafeNumber(92), fullMark: 100 },
+  { subject: 'Vector DBs', score: toSafeNumber(85), fullMark: 100 },
+  { subject: 'Microservices', score: toSafeNumber(78), fullMark: 100 },
+  { subject: 'NLP & LLMs', score: toSafeNumber(61), fullMark: 100 },
 ];
 
 export default function ProgressAnalyticsModule() {
