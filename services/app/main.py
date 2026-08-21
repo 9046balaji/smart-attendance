@@ -176,6 +176,8 @@ app.include_router(agent_router)
 app.include_router(enrollment_agent_router)
 app.include_router(diagnostics_agent_router)
 app.include_router(faiss_agent_router)
+# B-5 fix: frontend calls /api/v1/faiss/* — add alias so both prefixes are served
+app.include_router(faiss_agent_router, prefix="/api/v1/faiss", tags=["FAISS Lifecycle Agent (alias)"], include_in_schema=False)
 app.include_router(langgraph_router)
 
 app.include_router(health_router)
