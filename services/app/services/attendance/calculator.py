@@ -674,3 +674,53 @@ class AttendanceCalculator:
             condonation_applied=condonation_applied,
             shortfall_sessions=shortfall,
         )
+
+    def predict_semester_end_attendance(
+        self,
+        current_attended: int,
+        current_total: int,
+        planned_future_sessions: int = 40,
+    ) -> dict:
+        """
+        Feature 4: Linear trend projection predicting student semester-end attendance.
+
+        Projects current attendance rate over remaining planned semester sessions
+        and flags students at risk of falling below the 75% R22 regulation threshold.
+
+        Returns:
+            dict containing:
+                - predicted_percentage: Decimal (0-100)
+                - at_risk_flag: bool (True if predicted < 75%)
+                - required_future_attended: int (minimum future sessions student must attend to reach 75%)
+        """
+        if current_total == 0:
+            return {
+                "predicted_percentage": Decimal("100.00"),
+                "at_risk_flag": False,
+                "required_future_attended": 0,
+            }
+
+        # Current attendance rate
+        current_rate = Decimal(current_attended) / Decimal(current_total)
+
+        # Expected total sessions by end of semester
+        end_total = current_total + planned_future_sessions
+        # Projected total attended if current rate continues
+        projected_attended = Decimal(current_attended) + (current_rate * Decimal(planned_future_sessions))
+
+        predicted_pct = ((projected_attended / Decimal(end_total)) * Decimal(100)).quantize(
+            TWO_PLACES, rounding=ROUND_HALF_UP
+        )
+
+        at_risk = predicted_pct < Decimal("75.00")
+
+        # Calculate minimum future sessions required to reach 75% overall
+        target_total_attended = (Decimal("0.75") * Decimal(end_total)).to_integral_value(rounding=ROUND_HALF_UP)
+        required_future = max(0, int(target_total_attended - current_attended))
+
+        return {
+            "predicted_percentage": predicted_pct,
+            "at_risk_flag": at_risk,
+            "required_future_attended": required_future,
+        }
+
