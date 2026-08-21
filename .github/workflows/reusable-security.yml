@@ -12,7 +12,7 @@ jobs:
   security:
     name: Execute Security & Vulnerability Scans
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -23,13 +23,41 @@ jobs:
           python-version: "${{ inputs.python-version }}"
           cache: 'pip'
 
-      - name: Run Bandit Security Analysis
+      # B-1 fix: bandit must gate CI — remove || true. Only skip B104/B108
+      # (binding to 0.0.0.0 in container contexts is intentional).
+      # Exit code 1 = issues found → job fails → CI blocks merge.
+      - name: Run Bandit Security Analysis (CI-gating)
         run: |
-          python -m pip install bandit "safety<3.0.0"
-          bandit -r src services edge smartclass_common -s B104,B108 -f json -o /tmp/bandit-report.json || true
-          cat /tmp/bandit-report.json || true
+          python -m pip install bandit
+          bandit -r src services edge smartclass_common \
+            -s B104,B108 \
+            -ll \
+            -f json -o /tmp/bandit-report.json
+          cat /tmp/bandit-report.json
+        # -ll = only report MEDIUM+ confidence MEDIUM+ severity
+        # No || true — failure blocks the pipeline
 
-      - name: Run Safety Dependency Check
+      - name: Upload Bandit Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-security-report
+          path: /tmp/bandit-report.json
+          retention-days: 30
+
+      # Safety check is best-effort (network + API key dependent) — allowed to
+      # warn but not hard-block. Results are uploaded for review regardless.
+      - name: Run Safety Dependency Check (advisory)
+        continue-on-error: true
         run: |
-          safety check --json > /tmp/safety-report.json || true
-          cat /tmp/safety-report.json || true
+          python -m pip install "safety<3.0.0"
+          safety check --json > /tmp/safety-report.json
+          cat /tmp/safety-report.json
+
+      - name: Upload Safety Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safety-dependency-report
+          path: /tmp/safety-report.json
+          retention-days: 30
