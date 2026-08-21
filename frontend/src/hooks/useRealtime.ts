@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AttendanceEvent, DashboardStats, Device } from '@/types/api'
 import { api } from '@/api/client'
 import { ENDPOINTS } from '@/api/endpoints'
@@ -44,6 +45,54 @@ export function useRealtime() {
   const events: AttendanceEvent[] = eventsQuery.data ?? []
 
   return { events, stats }
+}
+
+export function useWebSocketStream(onEventReceived?: (event: AttendanceEvent) => void) {
+  const queryClient = useQueryClient()
+
+  useEffect(() => {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const wsUrl = `${protocol}//${window.location.host}${ENDPOINTS.ATTENDANCE.WS_ATTENDANCE}`
+
+    let ws: WebSocket | null = null
+    let reconnectTimer: NodeJS.Timeout | null = null
+
+    function connect() {
+      try {
+        ws = new WebSocket(wsUrl)
+
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data)
+            if (data.type === 'ATTENDANCE_EVENT' && data.event) {
+              queryClient.invalidateQueries({ queryKey: ['dashboard', 'realtime'] })
+              queryClient.invalidateQueries({ queryKey: ['attendance'] })
+              onEventReceived?.(data.event)
+            }
+          } catch {
+            // Ignore heartbeat or non-JSON payloads
+          }
+        }
+
+        ws.onclose = () => {
+          reconnectTimer = setTimeout(connect, 5000)
+        }
+
+        ws.onerror = () => {
+          ws?.close()
+        }
+      } catch {
+        reconnectTimer = setTimeout(connect, 10000)
+      }
+    }
+
+    connect()
+
+    return () => {
+      if (reconnectTimer) clearTimeout(reconnectTimer)
+      if (ws) ws.close()
+    }
+  }, [queryClient, onEventReceived])
 }
 
 export function useDeviceStatus(intervalMs = 15000) {

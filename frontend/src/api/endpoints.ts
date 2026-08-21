@@ -22,6 +22,7 @@ export const ENDPOINTS = {
     REPORT_EXPORT: '/api/v1/attendance/report/export',
     ALERTS: '/api/v1/attendance/alerts',
     RATES: '/api/v1/stats/attendance-rates',
+    WS_ATTENDANCE: '/api/v1/ws/attendance',
   },
   SESSIONS: {
     BASE: '/api/v1/sessions',
@@ -45,6 +46,7 @@ export const ENDPOINTS = {
     UPLOAD: '/api/v1/timetable/upload',
     SYNC: '/api/v1/timetable/sync-sessions',
     TODAY: '/api/v1/timetable/today',
+    SOLVE: '/api/v1/timetable/solve',
   },
   ANALYTICS: {
     WEEKLY_TREND: '/api/v1/analytics/weekly-trend',
