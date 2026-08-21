@@ -31,7 +31,7 @@ services:
       POSTGRES_INITDB_ARGS: "-c max_connections=200 -c shared_buffers=256MB"
       TZ: UTC
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - hub-db-data:/var/lib/postgresql/data
       - hub-db-logs:/var/log/postgresql
@@ -87,7 +87,7 @@ services:
       RATE_LIMIT_REQUESTS: "100"
       RATE_LIMIT_PERIOD: "60"
     ports:
-      - "${EDGE_API_PORT:-8000}:8000"
+      - "127.0.0.1:${EDGE_API_PORT:-8000}:8000"
     volumes:
       - edge-bundle-cache:/cache/bundles
       - faiss-bundles:/output/faiss_bundle:ro
@@ -139,7 +139,7 @@ services:
       PYTHONUNBUFFERED: "1"
       TZ: UTC
     ports:
-      - "${MONITORING_PORT:-8001}:8001"
+      - "127.0.0.1:${MONITORING_PORT:-8001}:8001"
     volumes:
       - faiss-bundles:/data/metrics:ro
       - monitoring-logs:/app/logs
