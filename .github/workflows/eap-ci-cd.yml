@@ -64,6 +64,9 @@ jobs:
   security-scan:
     name: Security Scanning
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
 
     steps:
       - name: Checkout Repository
@@ -153,7 +156,7 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         if: env.CODECOV_TOKEN != ''
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v5
         with:
           file: smartclass_enrollment_augmentation/coverage.xml
           flags: eap-unit
@@ -178,7 +181,6 @@ jobs:
       fail-fast: false
       matrix:
         dockerfile:
-          - { name: base, path: docker/Dockerfile.base }
           - { name: enrollment, path: docker/Dockerfile.enrollment.ci }
           - { name: hub-db, path: docker/Dockerfile.hub-db }
           - { name: edge-bundle-server, path: docker/Dockerfile.edge-bundle-server }
@@ -190,7 +192,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Free Disk Space on Runner
-        if: matrix.dockerfile.name == 'enrollment' || matrix.dockerfile.name == 'base'
+        if: matrix.dockerfile.name == 'enrollment'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /usr/local/share/powershell "$AGENT_TOOLSDIRECTORY"
           docker system prune -af || true
