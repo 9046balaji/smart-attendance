@@ -148,8 +148,8 @@ jobs:
           load: ${{ github.ref != 'refs/heads/main' || env.DOCKERHUB_TOKEN == '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.dockerfile.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.dockerfile.name }}
           build-args: |
             BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
             VCS_REF=${{ github.sha }}
