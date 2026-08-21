@@ -59,15 +59,15 @@ jobs:
   # Gate 2: Security & Dependency Scanning
   security:
     name: 3. Security & Vulnerability Analysis
-    needs: [lint]
-    if: needs.lint.result == 'success'
+    needs: [setup-deps]
+    if: needs.setup-deps.result == 'success'
     uses: ./.github/workflows/reusable-security.yml
 
   # Gate 3: Unit Testing
   test-unit:
     name: 4. Python Unit Testing
-    needs: [security]
-    if: needs.security.result == 'success'
+    needs: [lint, security]
+    if: (needs.lint.result == 'success' || needs.lint.result == 'skipped') && (needs.security.result == 'success' || needs.security.result == 'skipped')
     uses: ./.github/workflows/reusable-test-unit.yml
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
