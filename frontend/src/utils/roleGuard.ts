@@ -48,7 +48,7 @@ export const canViewStudentRows = (role: string, page: string): boolean => {
   return true
 }
 
-export const useViewerPIIFilter = <T extends Record<string, any>>(data: T[] | undefined, role: string): T[] => {
+export const useViewerPIIFilter = <T extends Record<string, unknown>>(data: T[] | undefined, role: string): T[] => {
   return useMemo(() => {
     if (!data) return []
     if (role !== 'viewer') return data
@@ -57,7 +57,7 @@ export const useViewerPIIFilter = <T extends Record<string, any>>(data: T[] | un
       const copy = { ...item }
       VIEWER_BLOCKED_FIELDS.forEach((field) => {
         if (field in copy) {
-          copy[field as keyof T] = '●●●●●●●●' as any
+          copy[field as keyof T] = '●●●●●●●●' as T[keyof T]
         }
       });
       return copy
