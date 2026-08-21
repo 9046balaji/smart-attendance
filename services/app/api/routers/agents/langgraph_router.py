@@ -41,7 +41,7 @@ class HITLResumeRequest(BaseModel):
 @router.post("/trigger")
 async def trigger_agent(
     req: AgentTriggerRequest,
-    current_user=Depends(require_role("superadmin", "admin", "faculty", "student")),
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
 ):
     """Trigger execution of a stateful LangGraph agent graph."""
     thread_id = req.thread_id or str(uuid.uuid4())
