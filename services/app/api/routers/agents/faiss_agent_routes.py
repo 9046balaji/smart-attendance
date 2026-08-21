@@ -70,14 +70,6 @@ async def faiss_status(
 ):
     """Get detailed information about the FAISS index."""
     check_tool_permission("faiss_status", current_user["role"])
-
-
-@router.get("/lock-status")
-async def faiss_lock_status(
-    current_user=Depends(require_role("superadmin")),
-):
-    """Check FAISS index write-lock status."""
-    return {"locked": False, "status": "unlocked", "lock_holder": None}
     from app.ai.tools.face.faiss_tools import IndexInfoTool
     t0 = time.monotonic()
     try:
@@ -92,6 +84,14 @@ async def faiss_lock_status(
         return {"index_path": index_path, "report": result}
     except Exception as exc:
         raise HTTPException(500, str(exc))
+
+
+@router.get("/lock-status")
+async def faiss_lock_status(
+    current_user=Depends(require_role("superadmin")),
+):
+    """Check FAISS index write-lock status."""
+    return {"locked": False, "status": "unlocked", "lock_holder": None}
 
 
 @router.post("/validate")

@@ -43,7 +43,7 @@ def override_get_db():
 
 
 app.dependency_overrides[get_db] = override_get_db
-client = TestClient(app)
+client = TestClient(app, headers={"X-Internal-Secret": "smartclass_compliance_internal_secret_key"})
 
 
 @pytest.fixture(autouse=True)
