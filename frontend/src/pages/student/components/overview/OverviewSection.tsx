@@ -1,7 +1,5 @@
 import { useMemo } from 'react';
-import { motion } from 'framer-motion';
 import GlassCard from '@/components/ui/GlassCard';
-import MetricCard from '@/components/ui/MetricCard';
 import HeatmapCalendar from '@/components/charts/HeatmapCalendar';
 import SubjectBars from '@/components/charts/SubjectBars';
 import ScheduleItem from '@/components/features/ScheduleItem';
@@ -41,7 +39,7 @@ interface OverviewSectionProps {
     present: number;
     absent: number;
   };
-  isLoading: boolean;
+  _isLoading?: boolean;
   cardToneClass?: string;
   onNavigateSection: (section: PortalSection) => void;
   onOpenBleCheckIn: () => void;
@@ -52,7 +50,7 @@ export function OverviewSection({
   overall,
   sessionStats,
   odSummary,
-  isLoading,
+  _isLoading,
   onNavigateSection,
   onOpenBleCheckIn,
 }: OverviewSectionProps) {
