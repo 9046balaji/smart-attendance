@@ -1,0 +1,49 @@
+\section{Configuration and Operations Module}
+\subsection{Purpose}
+This module governs deployment topology, service startup, environment contracts, and secure synchronization behavior between edge and central components.
+
+\subsection{Files and Responsibilities}
+\begin{tabular}{|p{4.2cm}|p{10.2cm}|}
+\hline
+\textbf{File} & \textbf{Role} \\
+\hline
+\texttt{docker-compose.yml} & Local multi-service stack: Redis, PostgreSQL, API, Edge benchmark container, Frontend, Prometheus. \\
+\hline
+\texttt{Dockerfile} (root) & Edge runtime container image and health check definition. \\
+\hline
+\texttt{services/api/Dockerfile} & Central API image, Alembic migration on startup, Uvicorn launch. \\
+\hline
+\texttt{frontend/Dockerfile} & Multi-stage frontend build and Nginx runtime. \\
+\hline
+\texttt{config/edge\_config.yaml} & Edge runtime controls: cameras, model paths, thresholds, sync endpoints, queue/backoff, metrics, timetable sync. \\
+\hline
+\texttt{services/api/app/config.py} & API environment variables and validation behavior. \\
+\hline
+\end{tabular}
+
+\subsection{Important Environment Variables}
+\begin{itemize}
+\item API: \texttt{DATABASE\_URL}, \texttt{REDIS\_URL}, \texttt{JWT\_SECRET\_KEY}, \texttt{CORS\_ORIGINS}, \texttt{RATE\_LIMIT\_*}, \texttt{ENVIRONMENT}.
+\item Edge: \texttt{EDGE\_API\_KEY}, \texttt{REDIS\_PASSWORD}, \texttt{FAISS\_MASTER\_KEY}.
+\item Build/runtime: \texttt{VITE\_API\_URL}, \texttt{REQUIREMENTS\_FILE}, \texttt{CENTRAL\_HOST}, \texttt{CENTRAL\_PORT}.
+\end{itemize}
+
+\subsection{Operational Notes}
+\begin{itemize}
+\item API startup runs \texttt{alembic upgrade head} before serving requests.
+\item Edge runtime can run benchmark mode in compose via \texttt{src/benchmark.py}.
+\item Encrypted FAISS distribution uses key endpoint + \texttt{*.enc} artifact endpoints.
+\item Prometheus targets edge and API metrics endpoints.
+\end{itemize}
+
+\subsection{Module-Specific Example}
+\begin{lstlisting}[language={}]
+api:
+  environment:
+    DATABASE_URL: postgresql+asyncpg://...
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET_KEY: <required>
+
+edge:
+  command: python src/benchmark.py --config /opt/smartclass/config/edge_config.yaml
+\end{lstlisting}

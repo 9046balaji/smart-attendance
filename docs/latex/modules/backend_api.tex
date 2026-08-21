@@ -1,0 +1,180 @@
+\section{Backend API Module (\texttt{services/api/app/})}
+\subsection{Purpose}
+This module is the central control plane for authentication, attendance ingestion, session and timetable management, reporting, analytics, compliance, student portal access, and operational synchronization with edge nodes.
+
+\subsection{File-by-File Breakdown}
+\begin{tabular}{|p{4.5cm}|p{9.9cm}|}
+\hline
+\textbf{File} & \textbf{Role} \\
+\hline
+\texttt{main.py} & FastAPI app factory, middleware, router registration, lifespan tasks (Redis consumer, scheduler). \\
+\hline
+\texttt{config.py} & Environment-backed settings (DB, Redis, JWT, CORS, rate limits). \\
+\hline
+\texttt{database.py} & Async SQLAlchemy engine/session factory and dependency provider. \\
+\hline
+\texttt{auth.py} & Password hashing, JWT issue/verify, RBAC dependencies, edge API-key verification, HMAC payload signature verification, audit logging helper. \\
+\hline
+\texttt{runtime.py} & Shared Redis runtime pool management. \\
+\hline
+\texttt{redis\_consumer.py} & Redis Streams consumer that persists attendance events with idempotency hash handling. \\
+\hline
+\texttt{summary.py}, \texttt{report.py}, \texttt{report\_phase2.py} & Aggregation, caching, alert logic, and report generation (XLSX formats). \\
+\hline
+\texttt{timetable.py}, \texttt{timetable\_v2.py} & Timetable parsing and session generation/automation logic. \\
+\hline
+\texttt{routes\_v2.py}, \texttt{routes\_phase2.py}, \texttt{routes\_mooc.py} & Phase-oriented admin/attendance/compliance/MOOC APIs. \\
+\hline
+\texttt{routers/*.py} & Auth, webhook, sessions, enrollment, student portal, dashboard, filters, legacy summary, system operations, audit, frontend integration routes. \\
+\hline
+\texttt{schemas*.py} & Pydantic request/response contracts for API consistency. \\
+\hline
+\texttt{enrollment\_sections/enrollment.py} & Student import, face enrollment, FAISS map/index write, optional encrypted artifact creation. \\
+\hline
+\end{tabular}
+
+\subsection{Key Classes and Functions}
+\begin{itemize}
+\item \texttt{create\_access\_token()}, \texttt{create\_refresh\_token()}, \texttt{require\_role(...)} in \texttt{auth.py}.
+\item \texttt{compute\_attendance\_summary()}, \texttt{get\_attendance\_alerts()} in \texttt{summary.py}.
+\item \texttt{parse\_timetable\_xlsx()} and scheduler logic in \texttt{timetable.py}.
+\item \texttt{process\_face\_enrollment()} and \texttt{process\_face\_enrollment\_multi()} in enrollment pipeline.
+\end{itemize}
+
+\subsection{Complete Route Surface (Grouped)}
+\subsubsection{Authentication}
+\begin{tabular}{|l|p{5.8cm}|p{5.4cm}|}
+\hline
+Method & Path & Description \\
+\hline
+POST & \texttt{/auth/token} & OAuth2 password login, returns access+refresh token \\
+POST & \texttt{/auth/refresh} & Refresh access token \\
+POST & \texttt{/auth/logout} & Revoke current token(s) \\
+GET & \texttt{/auth/me} & Current authenticated user \\
+POST & \texttt{/auth/users} & Create user (superadmin) \\
+GET & \texttt{/auth/users} & List users (superadmin) \\
+PUT & \texttt{/auth/users/\{user\_id\}} & Update user role/department/status \\
+POST & \texttt{/auth/change-password} & Change current user password \\
+\hline
+\end{tabular}
+
+\subsubsection{Attendance and Sessions}
+\begin{tabular}{|l|p{5.8cm}|p{5.4cm}|}
+\hline
+Method & Path & Description \\
+\hline
+POST & \texttt{/api/v1/attendance/event} & Edge webhook ingest with API-key + HMAC validation \\
+GET & \texttt{/api/v1/attendance/events} & List attendance events with filters \\
+GET & \texttt{/api/v1/attendance/report} & Export event report XLSX \\
+POST & \texttt{/api/v1/attendance/override} & Manual override record \\
+GET & \texttt{/api/v1/attendance/summary} & Section attendance summary \\
+GET & \texttt{/api/v1/attendance/report/export} & Summary report export \\
+GET & \texttt{/api/v1/attendance/alerts} & Below-threshold alert list \\
+POST & \texttt{/api/v1/attendance/mark} & Mark attendance for session \\
+POST & \texttt{/api/v1/attendance/mark-bulk} & Bulk present/absent marking \\
+PATCH & \texttt{/api/v1/attendance/\{record\_id\}/override} & Override attendance record \\
+GET & \texttt{/api/v1/attendance/summary/student/\{student\_id\}} & Student-wise subject summary \\
+GET & \texttt{/api/v1/attendance/summary/section} & Section summary (phase 2) \\
+GET & \texttt{/api/v1/attendance/defaulters} & Defaulter listing \\
+GET & \texttt{/api/v1/attendance/exam-eligibility} & Exam eligibility response \\
+GET & \texttt{/api/v1/sessions} & Session list with filters \\
+POST & \texttt{/api/v1/sessions} & Create session \\
+PATCH & \texttt{/api/v1/sessions/\{session\_id\}/end} & End session and absent backfill \\
+GET & \texttt{/api/v1/sessions/\{session\_id\}/attendance} & Session attendance records \\
+\hline
+\end{tabular}
+
+\subsubsection{Students and Timetable}
+\begin{tabular}{|l|p{5.8cm}|p{5.4cm}|}
+\hline
+Method & Path & Description \\
+\hline
+POST & \texttt{/api/v1/students/import} & XLSX/CSV student import \\
+POST & \texttt{/api/v1/students/\{student\_id\}/enroll-face} & Single-image face enrollment \\
+POST & \texttt{/api/v1/students/\{student\_id\}/enroll-face-batch} & Multi-image centroid enrollment \\
+GET & \texttt{/api/v1/students/stats} & Student enrollment statistics \\
+GET & \texttt{/api/v1/students} & Filtered student listing \\
+POST & \texttt{/api/v1/timetable/import} & Timetable import \\
+GET & \texttt{/api/v1/timetable} & Timetable listing \\
+GET & \texttt{/api/v1/timetable/today} & Today's section schedule \\
+POST & \texttt{/api/v1/timetable/sync-sessions} & Generate sessions from timetable \\
+POST & \texttt{/api/v1/admin/timetable/upload} & Phase-1 timetable upload endpoint \\
+POST & \texttt{/api/v1/admin/sessions/generate} & Generate sessions across date range \\
+POST & \texttt{/api/v1/admin/students/import} & Phase-1 student import endpoint \\
+POST & \texttt{/api/v1/admin/students/\{student\_id\}/face-enroll} & Phase-1 face enrollment \\
+\hline
+\end{tabular}
+
+\subsubsection{Analytics, Compliance, Guardians, OD/Condonation, MOOC}
+\begin{tabular}{|l|p{5.8cm}|p{5.4cm}|}
+\hline
+Method & Path & Description \\
+\hline
+GET & \texttt{/api/v1/analytics/weekly-trend} & Weekly trend analytics \\
+GET & \texttt{/api/v1/analytics/day-of-week} & Day-level attendance analytics \\
+GET & \texttt{/api/v1/analytics/period-analysis} & Period/time-slot analysis \\
+GET & \texttt{/api/v1/analytics/faculty-load} & Faculty workload and attendance view \\
+GET & \texttt{/api/v1/compliance/review-cycles} & Review cycle listing \\
+POST & \texttt{/api/v1/compliance/run-review} & Trigger review cycle \\
+GET & \texttt{/api/v1/compliance/defaulters} & Defaulter list \\
+GET & \texttt{/api/v1/compliance/eligibility} & Eligibility list \\
+POST & \texttt{/api/v1/od-requests} & Create OD request \\
+PATCH & \texttt{/api/v1/od-requests/\{od\_id\}/approve} & Approve/reject OD \\
+GET & \texttt{/api/v1/od-requests} & List OD requests \\
+POST & \texttt{/api/v1/condonation-requests} & Create condonation request \\
+PATCH & \texttt{/api/v1/condonation-requests/\{cond\_id\}/decide} & Decide condonation request \\
+GET & \texttt{/api/v1/condonation-requests} & List condonation requests \\
+GET & \texttt{/api/v1/students/\{student\_id\}/guardians} & List guardians \\
+POST & \texttt{/api/v1/students/\{student\_id\}/guardians} & Create guardian \\
+PATCH & \texttt{/api/v1/students/\{student\_id\}/guardians/\{guardian\_id\}} & Update guardian \\
+DELETE & \texttt{/api/v1/students/\{student\_id\}/guardians/\{guardian\_id\}} & Delete guardian \\
+GET & \texttt{/api/v1/mooc} & MOOC listing+stats \\
+POST & \texttt{/api/v1/mooc/import} & MOOC bulk import \\
+POST & \texttt{/api/v1/admin/mooc/enroll} & MOOC enrollment \\
+POST & \texttt{/api/v1/admin/mooc/\{enrollment\_id\}/complete} & MOOC completion update \\
+GET & \texttt{/api/v1/mooc/student/\{student\_id\}} & Student MOOC records \\
+GET & \texttt{/api/v1/reports/mooc-summary} & MOOC summary report \\
+\hline
+\end{tabular}
+
+\subsubsection{Ops, Filters, Student Portal, Audit, Dashboard}
+\begin{tabular}{|l|p{5.8cm}|p{5.4cm}|}
+\hline
+Method & Path & Description \\
+\hline
+GET & \texttt{/api/v1/health} & Detailed health check \\
+GET & \texttt{/health} & Lightweight health endpoint \\
+GET & \texttt{/api/v1/stats/attendance-rates} & Today/week/month rates \\
+GET & \texttt{/api/v1/stats} & Overview statistics \\
+GET & \texttt{/api/v1/events} & Recent live feed events \\
+POST & \texttt{/api/v1/edge-nodes/\{device\_id\}/heartbeat} & Edge heartbeat \\
+GET & \texttt{/api/v1/system/faiss/key} & FAISS decryption key for edge \\
+GET & \texttt{/api/v1/system/faiss/index.enc} & Encrypted index artifact \\
+GET & \texttt{/api/v1/system/faiss/student\_map.enc} & Encrypted student map artifact \\
+GET & \texttt{/api/v1/faiss/index} & Plain index artifact download \\
+GET & \texttt{/api/v1/faiss/student-map} & Plain student map download \\
+GET & \texttt{/api/v1/filters/departments} & Department values \\
+GET & \texttt{/api/v1/filters/years} & Year values \\
+GET & \texttt{/api/v1/filters/sections} & Section values \\
+GET & \texttt{/api/v1/filters/subjects} & Subject values \\
+GET & \texttt{/api/v1/filters/rooms} & Room values \\
+GET & \texttt{/api/v1/filters/faculty} & Faculty values \\
+GET & \texttt{/api/v1/student/me} & Student profile \\
+POST & \texttt{/api/v1/student/login} & Student login \\
+GET & \texttt{/api/v1/student/attendance} & Student attendance list \\
+GET & \texttt{/api/v1/student/od-requests} & Student OD request list \\
+GET & \texttt{/api/v1/student/eligibility} & Student eligibility summary \\
+GET & \texttt{/api/v1/student/attendance/report} & Student attendance report \\
+POST & \texttt{/api/v1/student/change-password} & Student DOB/password change \\
+GET & \texttt{/api/v1/dashboard/stats} & Dashboard aggregate statistics \\
+POST & \texttt{/api/v1/audit/frontend-events} & Frontend telemetry ingestion \\
+GET & \texttt{/api/v1/audit} & Audit log query \\
+\hline
+\end{tabular}
+
+\subsection{Dependencies and Interactions}
+\begin{itemize}
+\item Data stores: PostgreSQL (primary), Redis (cache + streams).
+\item Security: JWT bearer auth for users, API key + HMAC signature for edge events.
+\item Integrates with edge synchronization and report consumers.
+\end{itemize}

@@ -1,0 +1,42 @@
+\section{ML Model Module}
+\subsection{Purpose}
+This module documents model architecture usage, embedding contract, and decision thresholds used for attendance recognition.
+
+\subsection{Model Artifacts}
+\begin{tabular}{|p{4.2cm}|p{10.2cm}|}
+\hline
+\textbf{Artifact} & \textbf{Usage} \\
+\hline
+\texttt{models/buffalo\_sc/det\_500m.onnx} & SCRFD detection model for face boxes and 5 keypoints. \\
+\hline
+\texttt{models/buffalo\_sc/w600k\_mbf.onnx} & MobileFaceNet recognizer model producing 512-d embeddings. \\
+\hline
+\texttt{scripts/quantize\_models.py} output files & Optional INT8 model variants for performance-oriented edge deployment. \\
+\hline
+\end{tabular}
+
+\subsection{Inference and Matching Flow}
+\begin{enumerate}
+\item Detect face and keypoints with SCRFD.
+\item Align face to 112x112 canonical space.
+\item Extract normalized 512-d embedding via MobileFaceNet.
+\item Query FAISS index using inner product (cosine on normalized vectors).
+\item Apply acceptance threshold and top-1/top-2 margin validation before marking attendance.
+\end{enumerate}
+
+\subsection{Threshold Controls}
+Values are read from \texttt{config/edge\_config.yaml}:
+\begin{lstlisting}[language={}]
+models:
+  recognition:
+    cosine_threshold: 0.65
+    accept_threshold: 0.60
+    margin_threshold: 0.08
+\end{lstlisting}
+
+\subsection{Failure and Quality Considerations}
+\begin{itemize}
+\item Recognition attempts are throttled per track to reduce repeated failed inference.
+\item Track geometry checks and alignment failures prevent low-quality embeddings.
+\item Batch inference path is used for improved throughput in recognition and enrollment flows.
+\end{itemize}

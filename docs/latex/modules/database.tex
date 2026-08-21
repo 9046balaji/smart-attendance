@@ -1,0 +1,46 @@
+\section{Database Module (PostgreSQL and Migrations)}
+\subsection{Purpose}
+This module defines persistent contracts for users, students, attendance records, sessions, timetable, compliance artifacts, and synchronization metadata.
+
+\subsection{Key Files}
+\begin{tabular}{|p{4.4cm}|p{10cm}|}
+\hline
+\textbf{File} & \textbf{Role} \\
+\hline
+\texttt{services/postgres/init.sql} & Bootstrap extension setup (\texttt{pgcrypto}); schema evolution delegated to Alembic. \\
+\hline
+\texttt{services/api/alembic/versions/0000\_core\_schema.py} & Baseline tables: students, edge\_nodes, sessions, attendance\_events, final\_attendance, timetable\_slots, users, audit\_log, edge\_api\_keys. \\
+\hline
+\texttt{.../0001\_phase1\_vfstr.py} & Normalized entities: campuses, departments, rooms, subjects, holidays, guardians; adds v2 columns. \\
+\hline
+\texttt{.../0002\_phase2\_attendance\_engine.py} & attendance\_records, od\_requests, condonation\_requests, review\_cycles, notification\_log, mooc\_enrollments + indexes. \\
+\hline
+\texttt{.../0004\_merge\_attendance\_tables.py} & Consolidation from legacy final\_attendance into attendance\_records. \\
+\hline
+\texttt{.../0010\_add\_sessions\_timetable\_slot\_id.py} & Ensures sessions-to-timetable foreign key and uniqueness index. \\
+\hline
+\end{tabular}
+
+\subsection{Core Data Entities}
+\begin{itemize}
+\item \textbf{Identity and Access}: \texttt{users}, \texttt{audit\_log}, \texttt{edge\_api\_keys}.
+\item \textbf{Academic Model}: \texttt{students}, \texttt{departments}, \texttt{subjects}, \texttt{timetable\_slots}, \texttt{sessions}.
+\item \textbf{Attendance Plane}: \texttt{attendance\_events} (raw), \texttt{attendance\_records} (finalized status).
+\item \textbf{Governance and Outcomes}: \texttt{od\_requests}, \texttt{condonation\_requests}, \texttt{review\_cycles}, \texttt{notification\_log}, \texttt{mooc\_enrollments}.
+\end{itemize}
+
+\subsection{Important Constraints}
+\begin{itemize}
+\item Unique attendance per student per session in \texttt{attendance\_records}.
+\item Role check constraints on \texttt{users.role}.
+\item Timetable uniqueness by department/year/section/day/period/effective\_from.
+\item Session uniqueness for \texttt{(timetable\_slot\_id, session\_date)} when present.
+\item Event dedupe via hashed identifiers (migration \texttt{0009}).
+\end{itemize}
+
+\subsection{Interaction Model}
+\begin{itemize}
+\item Edge nodes write \texttt{attendance\_events} through webhook or Redis consumer.
+\item Session closure and summary routines materialize \texttt{attendance\_records} and computed reports.
+\item Frontend pages consume aggregated SQL outputs through API routers.
+\end{itemize}

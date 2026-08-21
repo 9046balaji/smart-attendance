@@ -1,0 +1,37 @@
+\section{Data and Models Module}
+\subsection{Purpose}
+This module encapsulates datasets, model binaries, and generated index artifacts required by enrollment, inference, and reporting workflows.
+
+\subsection{Folder-Level Contents}
+\begin{tabular}{|p{4.2cm}|p{10.2cm}|}
+\hline
+\textbf{Folder/File} & \textbf{Contents and Usage} \\
+\hline
+\texttt{models/buffalo\_sc/} & ONNX detector and recognizer models used by both edge and enrollment pipelines. \\
+\hline
+\texttt{data/faiss\_index.bin}, \texttt{data/student\_map.json} & Primary FAISS artifact pair consumed by edge search. \\
+\hline
+\texttt{data/faiss\_index.enc}, \texttt{data/student\_map.enc} & Encrypted artifact variants for hardened distribution. \\
+\hline
+\texttt{data/offline\_queue.db} & Edge-side persistence for network outage buffering. \\
+\hline
+\texttt{data/lfw-deepfunneled/} & LFW dataset used for local quality/regression testing and demo index generation. \\
+\hline
+\texttt{data/*.csv}, \texttt{data/student\_map.json} & Enrollment/reporting test resources and mapping data. \\
+\hline
+\end{tabular}
+
+\subsection{Model and Embedding Contract}
+\begin{itemize}
+\item Detector output: face box + 5 keypoints.
+\item Recognizer output: 512-float normalized embedding.
+\item Search metric: cosine similarity via FAISS inner product over normalized vectors.
+\item Map schema supports versioned envelope with \texttt{schema\_version}, \texttt{model}, \texttt{embedding\_dim}, and \texttt{students} list.
+\end{itemize}
+
+\subsection{Security and Privacy Handling}
+\begin{itemize}
+\item Optional encrypted artifact flow using AES-GCM helper routines.
+\item Decryption key retrieval supported through authenticated central endpoint.
+\item Stored artifacts represent embeddings and identifiers, not raw facial images at inference time.
+\end{itemize}

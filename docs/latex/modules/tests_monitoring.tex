@@ -1,0 +1,44 @@
+\section{Testing and Monitoring Module}
+\subsection{Purpose}
+This module provides quality gates for API contracts, reliability behavior, and ML component consistency, along with observability and alerting configurations.
+
+\subsection{Tests (\texttt{tests/})}
+\begin{tabular}{|p{4.6cm}|p{9.8cm}|}
+\hline
+\textbf{Test File} & \textbf{Coverage} \\
+\hline
+\texttt{test\_api\_contract\_smoke.py} & Security headers, auth enforcement on protected endpoints, OpenAPI path/method contract checks. \\
+\hline
+\texttt{test\_event\_sender\_reliability.py} & Redis/HTTP/SQLite fallback behavior, queue capacity handling, retry-drain semantics. \\
+\hline
+\texttt{test\_components.py} & Detector, aligner, recognizer, FAISS, tracker, and end-to-end recognition checks over LFW assets. \\
+\hline
+\texttt{test\_pipeline\_decision\_logic.py} & Frame skipping and recognition gate decision behavior. \\
+\hline
+\texttt{test\_faiss\_reload.py}, \texttt{test\_ingestion\_idempotency.py} & Index reload safety and event deduplication guarantees. \\
+\hline
+\texttt{test\_phase1.py}, \texttt{test\_phase2.py} & Feature-stage behavior validation. \\
+\hline
+\end{tabular}
+
+\subsection{Monitoring (\texttt{monitoring/})}
+\begin{tabular}{|p{4.6cm}|p{9.8cm}|}
+\hline
+\textbf{File} & \textbf{Role} \\
+\hline
+\texttt{prometheus.yml} & Scrape targets and global/evaluation intervals. \\
+\hline
+\texttt{smartclass\_alerts.yml} & Alert rules (low FPS, high CPU temperature, memory pressure, queue backlog, endpoint reachability, recognition latency). \\
+\hline
+\texttt{grafana\_dashboard.json} & Dashboard panels and metric visualizations. \\
+\hline
+\texttt{prometheus\_federation.yml} & Federated scrape design for scale-out setups. \\
+\hline
+\end{tabular}
+
+\subsection{Configuration Notes}
+\begin{itemize}
+\item \texttt{pytest.ini} enables asyncio mode auto and function-scoped loop fixture behavior.
+\item Prometheus default scrape/evaluation intervals are configured at 15s in monitored stack.
+\item Alerts are threshold-driven and room-labeled where labels exist in exported metrics.
+\end{itemize}

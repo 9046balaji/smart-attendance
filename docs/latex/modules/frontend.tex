@@ -1,0 +1,67 @@
+\section{Frontend Module (\texttt{frontend/})}
+\subsection{Purpose}
+The frontend is a React + TypeScript dashboard for role-based attendance operations. It provides administrative workflows, faculty workflows, viewer analytics, and a separate student portal route.
+
+\subsection{File-by-File Breakdown}
+\begin{tabular}{|p{4.2cm}|p{10.2cm}|}
+\hline
+\textbf{File} & \textbf{Role} \\
+\hline
+\texttt{src/App.tsx} & Router definition, lazy loading, role-protected route wiring, layout composition. \\
+\hline
+\texttt{src/store/authStore.ts} & Zustand persisted auth state, staff and student login methods, token hydration, logout/checkAuth flows. \\
+\hline
+\texttt{src/components/common/PrivateRoute.tsx} & Guard implementation for authentication and role-page mapping checks. \\
+\hline
+\texttt{src/api/client.ts} & Axios client, bearer-token interceptor, refresh queue, student-session 401 behavior. \\
+\hline
+\texttt{src/api/endpoints.ts} & Centralized endpoint constants used by hooks/pages. \\
+\hline
+\texttt{src/utils/constants.ts} & Role-page matrix, thresholds, review weeks, branch metadata. \\
+\hline
+\texttt{src/pages/common/*} & Shared pages: overview, attendance, timetable, summary, analytics, not-found. \\
+\hline
+\texttt{src/pages/staff/*} & Staff pages: sessions, override, leave/OD, compliance, notifications. \\
+\hline
+\texttt{src/pages/admin/*} & Admin pages: students, devices, users, MOOC, audit, unauthorized. \\
+\hline
+\texttt{src/pages/student/StudentPortal.tsx} & Student self-service attendance and eligibility view. \\
+\hline
+\texttt{src/hooks/*} & Query/mutation hooks for each feature area. \\
+\hline
+\texttt{Dockerfile, nginx.conf, vite.config.ts} & Build and deployment behavior for production/static serving. \\
+\hline
+\end{tabular}
+
+\subsection{Route and Role Model}
+\begin{itemize}
+\item Auth route: \texttt{/login}.
+\item Student route: \texttt{/student/portal}.
+\item Shared routes: \texttt{/overview}, \texttt{/attendance}, \texttt{/timetable}, \texttt{/summary}, \texttt{/analytics}.
+\item Staff/admin routes include \texttt{/sessions}, \texttt{/override}, \texttt{/leave-od}, \texttt{/compliance}, \texttt{/notifications}.
+\item Admin/superadmin routes include \texttt{/students}, \texttt{/devices}, \texttt{/users}, \texttt{/mooc}; \texttt{/audit} is superadmin-only.
+\end{itemize}
+
+\subsection{Key Workflows}
+\subsubsection{Authentication}
+\begin{enumerate}
+\item Submit credentials to \texttt{/auth/token} (staff) or \texttt{/api/v1/student/login} (student).
+\item Store access token in localStorage and attach Authorization header.
+\item Resolve profile via \texttt{/auth/me} or \texttt{/api/v1/student/me}.
+\item Apply \texttt{ROLE\_PAGES} guard matrix to route accessibility.
+\end{enumerate}
+
+\subsubsection{Student Enrollment UI}
+\texttt{src/pages/admin/Students.tsx} implements:
+\begin{itemize}
+\item File import UI for student roster upload.
+\item Face enrollment via file upload or camera capture.
+\item Guided capture mode that keeps multiple shots and selects a sharpness-optimized image for submission.
+\end{itemize}
+
+\subsection{Dependencies and Interactions}
+\begin{itemize}
+\item Core deps: React 18, React Router 6, TanStack Query 5, Zustand, Axios, Recharts, Radix Dialog, Zod.
+\item Build toolchain: Vite 5, TypeScript 5, Tailwind CSS, ESLint, Playwright.
+\item API interaction: all page data is fetched through typed endpoints and hook wrappers.
+\end{itemize}

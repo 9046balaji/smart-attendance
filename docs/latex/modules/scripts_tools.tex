@@ -1,0 +1,40 @@
+\section{Scripts and Tooling Module (\texttt{scripts/})}
+\subsection{Purpose}
+Utility scripts support setup, enrollment artifact generation, performance tuning, registration, diagnostics, and integration tests outside the request-serving path.
+
+\subsection{File Inventory}
+\begin{tabular}{|p{4.4cm}|p{10cm}|}
+\hline
+\textbf{Script} & \textbf{Function} \\
+\hline
+\texttt{setup.sh} & First-time edge host setup (packages, venv, service unit, logrotate, directory layout). \\
+\hline
+\texttt{quantize\_models.py} & Produces INT8 ONNX variants for detector and recognizer. \\
+\hline
+\texttt{build\_lfw\_faiss.py} & Builds FAISS index/map from LFW test dataset and ONNX inference pipeline. \\
+\hline
+\texttt{build\_student\_faiss.py} & Builds FAISS index/map from PostgreSQL student embeddings. \\
+\hline
+\texttt{register\_edge\_node.py} & Registers edge node key material in DB and prints one-time raw key. \\
+\hline
+\texttt{update\_models.sh} & OTA workflow for encrypted FAISS and model updates from central server using mTLS and API key. \\
+\hline
+\texttt{load\_test\_redis\_stream.py} & Stream throughput/load validation helper. \\
+\hline
+\texttt{eval\_edge\_recognition.py}, \texttt{edge\_profiler.py}, \texttt{video\_pipeline\_test.py} & Performance and behavior evaluation tools. \\
+\hline
+\end{tabular}
+
+\subsection{Key Functional Highlights}
+\begin{itemize}
+\item Artifact generation scripts use atomic writes to prevent partial-index states.
+\item Registration script stores only SHA-256 key hashes in DB, reducing raw-secret exposure.
+\item OTA script separates decryption key retrieval from artifact retrieval and stores key in volatile memory path.
+\end{itemize}
+
+\subsection{Dependencies and Interactions}
+\begin{itemize}
+\item Uses database credentials for offline indexing from student embeddings.
+\item Invokes the same model files and dimensions expected by runtime modules.
+\item Supports both dev laptop and edge host setup workflows.
+\end{itemize}

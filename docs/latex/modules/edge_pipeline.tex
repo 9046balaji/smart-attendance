@@ -1,0 +1,80 @@
+\section{Edge Pipeline Module (\texttt{src/})}
+\subsection{Purpose}
+The edge pipeline performs on-device vision inference and resilient event delivery. Its responsibilities are frame acquisition, face detection, alignment, embedding extraction, identity search, attendance decisioning, and guaranteed uplink of attendance events.
+
+\subsection{File-by-File Breakdown}
+\begin{tabular}{|p{4.2cm}|p{10.2cm}|}
+\hline
+\textbf{File} & \textbf{Role} \\
+\hline
+\texttt{src/main\_pipeline.py} & Orchestrates per-camera processing loops; applies frame-skipping, quality gates, threshold checks, cooldown logic, and metric updates. \\
+\hline
+\texttt{src/capture.py} & Multi-threaded RTSP/USB capture with reconnect and bounded queues. Drops oldest frames when buffers are full to preserve recency. \\
+\hline
+\texttt{src/detector.py} & SCRFD ONNX detector; decodes anchor-based outputs for bounding boxes and 5-point keypoints; applies confidence filtering and NMS. \\
+\hline
+\texttt{src/face\_align.py} & Affine normalization of detected faces to canonical input size (default 112x112) using keypoints. \\
+\hline
+\texttt{src/recognizer.py} & MobileFaceNet ONNX recognizer; returns L2-normalized 512-d embeddings (single and batch inference). \\
+\hline
+\texttt{src/faiss\_search.py} & Thread-safe FAISS search and reload; supports plaintext and encrypted artifacts; optional section-scoped index fallback to global index. \\
+\hline
+\texttt{src/tracker.py} & ByteTrack-style temporal tracking to stabilize identities and reduce repeated inference. \\
+\hline
+\texttt{src/event\_sender.py} & Three-tier transport: Redis Streams primary, HTTP fallback, SQLite offline queue with retry backoff. \\
+\hline
+\texttt{src/sync\_client.py} & Pulls timetable and FAISS artifacts from central server; validates checksums; atomic file swaps; optional encryption key fetch. \\
+\hline
+\texttt{src/edge\_metrics.py} & Prometheus metrics and health export endpoints for edge observability. \\
+\hline
+\texttt{src/mobile\_bridge.py} & Optional mobile attendance bridge (feature is config-gated). \\
+\hline
+\texttt{src/benchmark.py} & Synthetic run/benchmark mode used by containerized test stack and performance validation. \\
+\hline
+\texttt{src/crypto\_utils.py} & AES-GCM utilities used by encrypted FAISS artifact workflows. \\
+\hline
+\end{tabular}
+
+\subsection{Core Runtime Logic}
+\begin{enumerate}
+\item Capture thread emits \texttt{Frame(camera\_id, frame\_num, timestamp, image)}.
+\item Pipeline selects current class session context.
+\item Detector runs every \texttt{detect\_every\_n\_frames} (adaptive under idle mode).
+\item Tracker maintains temporal face identities.
+\item Recognizer runs every \texttt{recognize\_every\_m\_frames} on alignment-passed tracks.
+\item FAISS returns top candidates; acceptance requires score and margin thresholds.
+\item Attendance event is rate-limited by per-student cooldown and sent through resilient transport.
+\end{enumerate}
+
+\subsection{Key Classes and Functions}
+\begin{itemize}
+\item \texttt{CameraPipeline.process(...)}: Implements gating, recognition cadence, attendance emission, and per-camera metrics.
+\item \texttt{SCRFDDetector.detect(...)}: End-to-end detector inference and post-processing.
+\item \texttt{MobileFaceNetRecognizer.get\_embedding(...)}: Produces normalized embedding vectors.
+\item \texttt{FAISSIndex.search\_batch(...)}: Multi-query nearest-neighbor lookup with candidate filtering.
+\item \texttt{EventSender.send(...)}: Never-throw sending contract with persistent fallback queue.
+\item \texttt{SyncClient.\_faiss\_loop(...)}: Periodic secure sync with checksum and atomic update semantics.
+\end{itemize}
+
+\subsection{Dependencies and Interactions}
+\begin{itemize}
+\item Uses \texttt{onnxruntime}, \texttt{opencv-python}, \texttt{faiss-cpu}, \texttt{redis}, \texttt{prometheus-client}.
+\item Depends on \texttt{config/edge\_config.yaml} for thresholds, providers, camera settings, and URLs.
+\item Interacts with central API endpoints under \texttt{/api/v1/attendance/*}, \texttt{/api/v1/timetable/today}, and encrypted FAISS sync endpoints.
+\end{itemize}
+
+\subsection{Module-Specific Configuration}
+\begin{lstlisting}[language={}]
+pipeline:
+  detect_every_n_frames: 3
+  recognize_every_m_frames: 5
+  attendance_cooldown_sec: 30
+models:
+  recognition:
+    cosine_threshold: 0.65
+    accept_threshold: 0.60
+    margin_threshold: 0.08
+faiss_sync:
+  sync_enabled: false
+  encryption_enabled: true
+\end{lstlisting}

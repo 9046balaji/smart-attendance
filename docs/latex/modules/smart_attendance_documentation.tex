@@ -1,0 +1,1972 @@
+%=============================================================================
+%  SMART ATTENDANCE SYSTEM — COMPREHENSIVE TECHNICAL DOCUMENTATION
+%  Compiled with: pdflatex --shell-escape main.tex  (run twice for TOC/refs)
+%=============================================================================
+\documentclass[12pt,a4paper,openany]{report}
+
+%─── Packages ─────────────────────────────────────────────────────────────────
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm, top=3cm, bottom=3cm, headheight=15pt]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{
+  shapes.geometric, shapes.multipart, shapes.symbols,
+  arrows.meta, arrows,
+  positioning, fit, calc,
+  decorations.pathreplacing, decorations.markings,
+  backgrounds, shadows.blur,
+  matrix, chains
+}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{mdframed}
+\usepackage[most,skins,breakable,listings]{tcolorbox}
+\usepackage{fontawesome5}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{parskip}
+
+% FontAwesome compatibility fallbacks for older icon sets in some MiKTeX builds.
+\makeatletter
+\newcommand{\faFallbackIcon}{\textbullet}
+\@ifundefined{faBell}{\newcommand{\faBell}{\faFallbackIcon}}{}
+\@ifundefined{faBrain}{\newcommand{\faBrain}{\faFallbackIcon}}{}
+\@ifundefined{faCamera}{\newcommand{\faCamera}{\faFallbackIcon}}{}
+\@ifundefined{faChalkboardTeacher}{\newcommand{\faChalkboardTeacher}{\faFallbackIcon}}{}
+\@ifundefined{faChartBar}{\newcommand{\faChartBar}{\faFallbackIcon}}{}
+\@ifundefined{faChartLine}{\newcommand{\faChartLine}{\faFallbackIcon}}{}
+\@ifundefined{faCrop}{\newcommand{\faCrop}{\faFallbackIcon}}{}
+\@ifundefined{faCube}{\newcommand{\faCube}{\faFallbackIcon}}{}
+\@ifundefined{faDatabase}{\newcommand{\faDatabase}{\faFallbackIcon}}{}
+\@ifundefined{faDesktop}{\newcommand{\faDesktop}{\faFallbackIcon}}{}
+\@ifundefined{faDotCircle}{\newcommand{\faDotCircle}{\faFallbackIcon}}{}
+\@ifundefined{faEye}{\newcommand{\faEye}{\faFallbackIcon}}{}
+\@ifundefined{faFilter}{\newcommand{\faFilter}{\faFallbackIcon}}{}
+\@ifundefined{faHdd}{\newcommand{\faHdd}{\faFallbackIcon}}{}
+\@ifundefined{faLayerGroup}{\newcommand{\faLayerGroup}{\faFallbackIcon}}{}
+\@ifundefined{faMemory}{\newcommand{\faMemory}{\faFallbackIcon}}{}
+\@ifundefined{faNetworkWired}{\newcommand{\faNetworkWired}{\faFallbackIcon}}{}
+\@ifundefined{faRobot}{\newcommand{\faRobot}{\faFallbackIcon}}{}
+\@ifundefined{faSearch}{\newcommand{\faSearch}{\faFallbackIcon}}{}
+\@ifundefined{faServer}{\newcommand{\faServer}{\faFallbackIcon}}{}
+\@ifundefined{faShareSquare}{\newcommand{\faShareSquare}{\faFallbackIcon}}{}
+\@ifundefined{faShieldAlt}{\newcommand{\faShieldAlt}{\faFallbackIcon}}{}
+\@ifundefined{faSortAmountDown}{\newcommand{\faSortAmountDown}{\faFallbackIcon}}{}
+\@ifundefined{faTachometerAlt}{\newcommand{\faTachometerAlt}{\faFallbackIcon}}{}
+\@ifundefined{faUserCheck}{\newcommand{\faUserCheck}{\faFallbackIcon}}{}
+\@ifundefined{faUserCog}{\newcommand{\faUserCog}{\faFallbackIcon}}{}
+\@ifundefined{faUserGraduate}{\newcommand{\faUserGraduate}{\faFallbackIcon}}{}
+\@ifundefined{faUserShield}{\newcommand{\faUserShield}{\faFallbackIcon}}{}
+\@ifundefined{faVectorSquare}{\newcommand{\faVectorSquare}{\faFallbackIcon}}{}
+\@ifundefined{faVideo}{\newcommand{\faVideo}{\faFallbackIcon}}{}
+\@ifundefined{faSquare}{\newcommand{\faSquare}{\faFallbackIcon}}{}
+\@ifundefined{faTable}{\newcommand{\faTable}{\faFallbackIcon}}{}
+\@ifundefined{faTableCells}{\newcommand{\faTableCells}{\faFallbackIcon}}{}
+\makeatother
+
+%─── Colour Palette ───────────────────────────────────────────────────────────
+\definecolor{PrimaryBlue}{RGB}{30,90,168}
+\definecolor{DeepBlue}{RGB}{15,55,110}
+\definecolor{AccentTeal}{RGB}{0,150,136}
+\definecolor{AccentOrange}{RGB}{230,81,0}
+\definecolor{AccentGreen}{RGB}{46,125,50}
+\definecolor{AccentRed}{RGB}{183,28,28}
+\definecolor{AccentPurple}{RGB}{81,45,168}
+\definecolor{LightGray}{RGB}{245,245,245}
+\definecolor{MidGray}{RGB}{200,200,200}
+\definecolor{DarkGray}{RGB}{66,66,66}
+\definecolor{CodeBg}{RGB}{250,250,250}
+\definecolor{NodeEdge}{RGB}{30,90,168}
+\definecolor{NodeBE}{RGB}{0,150,136}
+\definecolor{NodeFE}{RGB}{81,45,168}
+\definecolor{NodeDB}{RGB}{46,125,50}
+\definecolor{NodeML}{RGB}{230,81,0}
+\definecolor{NodeOps}{RGB}{183,28,28}
+
+%─── Hyperref Setup ───────────────────────────────────────────────────────────
+\hypersetup{
+  colorlinks=true,
+  linkcolor=PrimaryBlue,
+  urlcolor=AccentTeal,
+  citecolor=AccentGreen,
+  pdftitle={Smart Attendance System — Technical Documentation},
+  pdfauthor={Development Team},
+  pdfsubject={System Architecture and API Reference},
+  bookmarksnumbered=true,
+  bookmarksopen=true,
+  pdfpagemode=UseOutlines
+}
+
+%─── Header / Footer ──────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyhead[L]{\small\textcolor{PrimaryBlue}{\textbf{Smart Attendance System}}}
+\fancyhead[R]{\small\textcolor{DarkGray}{\leftmark}}
+\fancyfoot[C]{\small\textcolor{DarkGray}{--- \thepage\ ---}}
+\fancyfoot[R]{\small\textcolor{MidGray}{Technical Documentation v1.0}}
+
+%─── Title Formatting ─────────────────────────────────────────────────────────
+\titleformat{\chapter}[block]
+  {\normalfont\huge\bfseries\color{PrimaryBlue}}
+  {\thechapter.}{1em}{}
+  [\vspace{2pt}\color{PrimaryBlue}\titlerule]
+
+\titleformat{\section}[block]
+  {\normalfont\Large\bfseries\color{DeepBlue}}
+  {\thesection}{1em}{}
+
+\titleformat{\subsection}[block]
+  {\normalfont\large\bfseries\color{AccentTeal}}
+  {\thesubsection}{1em}{}
+
+\titleformat{\subsubsection}[block]
+  {\normalfont\normalsize\bfseries\color{DarkGray}}
+  {\thesubsubsection}{1em}{}
+
+%─── Listings (Code Blocks) ───────────────────────────────────────────────────
+\lstdefinestyle{codestyle}{
+  backgroundcolor=\color{CodeBg},
+  commentstyle=\color{AccentGreen}\itshape,
+  keywordstyle=\color{PrimaryBlue}\bfseries,
+  stringstyle=\color{AccentOrange},
+  numberstyle=\tiny\color{MidGray},
+  basicstyle=\ttfamily\small,
+  breakatwhitespace=false,
+  breaklines=true,
+  captionpos=b,
+  keepspaces=true,
+  numbers=left,
+  numbersep=8pt,
+  showspaces=false,
+  showstringspaces=false,
+  showtabs=false,
+  tabsize=2,
+  frame=single,
+  rulecolor=\color{MidGray},
+  xleftmargin=12pt,
+  xrightmargin=4pt,
+  aboveskip=10pt,
+  belowskip=6pt
+}
+\lstset{style=codestyle}
+
+%─── Custom tcolorbox styles ──────────────────────────────────────────────────
+\tcbset{
+  infobox/.style={
+    enhanced, breakable,
+    colback=PrimaryBlue!6,
+    colframe=PrimaryBlue,
+    arc=3pt,
+    fonttitle=\bfseries\small,
+    left=6pt, right=6pt, top=4pt, bottom=4pt
+  },
+  warnbox/.style={
+    enhanced, breakable,
+    colback=AccentOrange!8,
+    colframe=AccentOrange,
+    arc=3pt,
+    fonttitle=\bfseries\small,
+    left=6pt, right=6pt, top=4pt, bottom=4pt
+  },
+  notebox/.style={
+    enhanced, breakable,
+    colback=AccentGreen!6,
+    colframe=AccentGreen,
+    arc=3pt,
+    fonttitle=\bfseries\small,
+    left=6pt, right=6pt, top=4pt, bottom=4pt
+  }
+}
+
+%─── Table column types ───────────────────────────────────────────────────────
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+%─── Misc helpers ─────────────────────────────────────────────────────────────
+\newcommand{\api}[1]{\texttt{\textcolor{AccentTeal}{#1}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\tech}[1]{\textbf{\textcolor{PrimaryBlue}{#1}}}
+\newcommand{\file}[1]{\texttt{\textcolor{AccentOrange}{#1}}}
+\newcommand{\role}[1]{\textbf{\textcolor{AccentPurple}{#1}}}
+\newcommand{\method}[1]{\texttt{\textcolor{AccentRed}{\bfseries #1}}}
+\newcommand{\getm}{\method{GET}}
+\newcommand{\postm}{\method{POST}}
+\newcommand{\putm}{\method{PUT}}
+\newcommand{\patchm}{\method{PATCH}}
+\newcommand{\deletem}{\method{DELETE}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\onehalfspacing
+
+%=============================================================================
+%  TITLE PAGE
+%=============================================================================
+\begin{document}
+
+\begin{titlepage}
+  \pagecolor{DeepBlue}
+  \color{white}
+  \centering
+  \vspace*{2cm}
+
+  % Logo / Icon area
+  \begin{tikzpicture}
+    \node[circle, fill=white!20, minimum size=3.5cm, inner sep=0] (logo) {};
+    \node[at=(logo), font=\fontsize{48}{48}\selectfont, text=white] {\faUserCheck};
+  \end{tikzpicture}
+
+  \vspace{1.2cm}
+  {\fontsize{36}{42}\selectfont\bfseries Smart Attendance}\\[4pt]
+  {\fontsize{36}{42}\selectfont\bfseries System}\\[12pt]
+  \textcolor{white!70}{\rule{10cm}{0.6pt}}\\[12pt]
+  {\fontsize{16}{20}\selectfont\itshape Comprehensive Technical Documentation}\\[6pt]
+  {\fontsize{12}{16}\selectfont Version 1.0 \textbullet{} Production Architecture}
+
+  \vspace{2.0cm}
+
+  \begin{tabular}{cl}
+    \faLayerGroup & \textbf{Edge} $\cdot$ \textbf{Backend} $\cdot$ \textbf{Frontend} $\cdot$ \textbf{ML}\\[6pt]
+    \faCube      & ONNX Runtime $\cdot$ FastAPI $\cdot$ React $\cdot$ PostgreSQL\\[6pt]
+    \faShieldAlt & JWT RBAC $\cdot$ HMAC Signatures $\cdot$ AES-GCM\\[6pt]
+    \faChartLine & Prometheus $\cdot$ Grafana $\cdot$ Redis Streams
+  \end{tabular}
+
+  \vfill
+  \textcolor{white!60}{\rule{10cm}{0.4pt}}\\[8pt]
+  {\small\textcolor{white!80}{Prepared by: Development Team \hfill \today}}
+\end{titlepage}
+
+\pagecolor{white}
+\color{black}
+
+%=============================================================================
+%  FRONT MATTER
+%=============================================================================
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+%─── Abstract ─────────────────────────────────────────────────────────────────
+\chapter*{Executive Summary}
+\addcontentsline{toc}{chapter}{Executive Summary}
+
+This document constitutes the complete technical reference for the \textbf{Smart Attendance System}, a production-grade hybrid architecture combining on-device AI inference at classroom edge nodes with centralized governance, analytics, and role-based web operations.
+
+The system addresses the fundamental inadequacy of manual and card-based attendance mechanisms in large educational institutions by deploying real-time facial recognition that is resilient to network interruptions, scalable across hundreds of concurrent classroom sessions, and auditable through a normalized relational database and structured event streams.
+
+\begin{tcolorbox}[infobox, title={Core Architecture Summary}]
+\begin{tabular}{@{}L{3.5cm}L{10cm}@{}}
+\textbf{Edge Layer} & Python 3.11 pipeline running SCRFD + MobileFaceNet via ONNX Runtime on classroom devices, with FAISS-based identity retrieval and three-tier resilient event uplink. \\[4pt]
+\textbf{Backend Layer} & FastAPI async API with 70+ route handlers, JWT RBAC, Redis Streams consumer, Alembic-managed PostgreSQL schema. \\[4pt]
+\textbf{Frontend Layer} & React 18 + TypeScript role-protected dashboard with TanStack Query data hooks and Zustand auth state. \\[4pt]
+\textbf{ML Layer} & SCRFD detector + MobileFaceNet recognizer producing 512-d L2-normalized embeddings searched via FAISS inner product index.
+\end{tabular}
+\end{tcolorbox}
+
+This document covers system architecture with detailed process-level diagrams, complete API surface documentation, installation procedures, operational runbooks, and module-level technical references.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\newpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+%=============================================================================
+%  CHAPTER 1 — INTRODUCTION
+%=============================================================================
+\chapter{Introduction}
+
+\section{Project Overview}
+
+The \textbf{Smart Attendance System} is a hybrid edge-plus-central platform for automating and governing student attendance in higher-educational institutions. Unlike conventional card-swipe or OTP-based systems, this implementation performs real-time facial recognition at the classroom level, stores signed attendance events through a resilient three-tier transport, and exposes governance, reporting, and compliance workflows through a secure web dashboard.
+
+The architecture is deliberately split into two operating planes:
+
+\begin{description}[leftmargin=2cm, style=nextline]
+  \item[\textcolor{AccentTeal}{\textbf{Edge Plane}}] A Python inference pipeline running on low-cost edge devices (USB camera + NUC-class hardware) embedded inside classrooms. It is independently operational during network outages, buffering events locally until connectivity is restored.
+  \item[\textcolor{PrimaryBlue}{\textbf{Central Plane}}] A cloud or on-premise FastAPI server that aggregates events from all edge nodes, manages users and timetables, enforces business logic (compliance, OD, condonation), and serves a React web frontend to administrators, faculty, and students.
+\end{description}
+
+\section{Problem Statement}
+
+\begin{tcolorbox}[warnbox, title={Institutional Pain Points Addressed}]
+\begin{enumerate}[leftmargin=*, label=\textcolor{AccentOrange}{\textbf{\arabic*.}}]
+  \item \textbf{Manual error and proxy attendance} — paper-based registers admit signing on behalf of absent students; the system eliminates this through biometric binding.
+  \item \textbf{Delayed reporting} — faculty manually consolidating registers have no real-time visibility; the system provides live session dashboards.
+  \item \textbf{Poor scalability} — manual processes collapse under high student volume across many simultaneous classrooms; edge parallelism scales linearly.
+  \item \textbf{Fragmented compliance} — computing defaulters and exam eligibility is error-prone manually; automated threshold logic and review cycles standardize compliance.
+  \item \textbf{No audit trail} — conventional systems lack tamper-evident event records; this system maintains signed event logs with HMAC validation and database audit tables.
+\end{enumerate}
+\end{tcolorbox}
+
+\section{Scope and Objectives}
+
+\subsection{In-Scope Deliverables}
+\begin{itemize}[leftmargin=*]
+  \item Real-time edge capture, detection, recognition, and signed event emission.
+  \item Central API with full CRUD for sessions, students, timetable, analytics, and compliance.
+  \item Role-based web frontend supporting Superadmin, Admin, Faculty, Viewer, and Student roles.
+  \item Resilient event delivery with Redis Streams primary, HTTP fallback, and SQLite offline buffer.
+  \item FAISS artifact distribution with optional AES-GCM encryption.
+  \item XLSX/CSV import for students and timetables; XLSX report export.
+  \item Monitoring stack with Prometheus metrics and Grafana dashboards.
+  \item Full test suite: API contract, component, pipeline decision, and reliability tests.
+\end{itemize}
+
+\subsection{Out-of-Scope (Planned Future Work)}
+\begin{itemize}[leftmargin=*]
+  \item Native mobile capture application.
+  \item ERP/LMS bi-directional integration.
+  \item Multi-campus federated identity.
+  \item On-device model re-training pipelines.
+\end{itemize}
+
+\section{Target Users and Organizations}
+
+\begin{table}[h!]
+\centering
+\caption{Stakeholder Roles and System Interaction Scope}
+\begin{tabularx}{\textwidth}{L{3cm}L{4cm}L{7cm}}
+\toprule
+\textbf{Role} & \textbf{Typical Persona} & \textbf{System Interaction} \\
+\midrule
+\role{Superadmin} & IT Administrator & User management, audit log, system configuration, device registration \\
+\role{Admin} & Department Coordinator & Student import, timetable management, FAISS artifact management, report export \\
+\role{Faculty} & Lecturer / Professor & Session management, manual override, OD approval, compliance review \\
+\role{Viewer} & HOD / Principal & Read-only analytics dashboard, trend and compliance visibility \\
+\role{Student} & Enrolled Learner & Self-service portal: attendance view, OD request, eligibility check \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 2 — FEATURES
+%=============================================================================
+\chapter{System Features}
+
+\section{Complete Feature Inventory}
+
+\subsection{Edge Intelligence Features}
+
+\begin{table}[h!]
+\centering
+\caption{Edge Pipeline Feature Inventory}
+\begin{tabularx}{\textwidth}{L{5cm}L{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+Multi-camera capture & Concurrent RTSP and USB camera ingestion with per-thread reconnect logic and bounded frame queues. \\
+\addlinespace
+Adaptive frame-skipping & Configurable \code{detect\_every\_n\_frames} with idle-mode acceleration to reduce CPU load during low-activity periods. \\
+\addlinespace
+SCRFD face detection & Anchor-based ONNX face detector producing bounding boxes and 5-point facial keypoints with configurable confidence filtering and NMS. \\
+\addlinespace
+Affine alignment & Geometric normalization of detected faces to 112$\times$112 canonical space using keypoint-guided affine transform. \\
+\addlinespace
+MobileFaceNet recognition & ONNX recognizer producing L2-normalized 512-dimensional face embeddings; supports single and batch inference. \\
+\addlinespace
+FAISS identity search & Thread-safe FAISS inner-product search with section-scoped index fallback to global index; configurable acceptance and margin thresholds. \\
+\addlinespace
+ByteTrack temporal tracking & Track-based identity stabilization across frames to reduce repeated inference and improve recognition consistency. \\
+\addlinespace
+Attendance cooldown & Per-student configurable cooldown interval preventing duplicate marking within a session window. \\
+\addlinespace
+Three-tier event delivery & Redis Streams primary → HTTP fallback → SQLite offline queue with exponential-backoff retry. \\
+\addlinespace
+Encrypted FAISS sync & AES-GCM encrypted artifact pull from central server with checksum validation and atomic file swap. \\
+\addlinespace
+Edge observability & Prometheus metrics export: FPS, recognition latency, CPU temperature, queue depth, recognition rate. \\
+\addlinespace
+INT8 quantization support & Optional quantized ONNX model variants via \file{scripts/quantize\_models.py} for performance-constrained hardware. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Backend and API Features}
+
+\begin{table}[h!]
+\centering
+\caption{Backend API Feature Inventory}
+\begin{tabularx}{\textwidth}{L{5cm}L{9cm}}
+\toprule
+\textbf{Feature} & \textbf{Description} \\
+\midrule
+JWT Auth with RBAC & Access + refresh token pair, token revocation on logout, role-enforcement dependency injection on all protected routes. \\
+\addlinespace
+HMAC event validation & Edge-submitted events carry HMAC-SHA256 signatures verified against registered device key hashes. \\
+\addlinespace
+Redis Streams consumer & Background consumer group continuously draining \code{attendance:events} stream with idempotency deduplication. \\
+\addlinespace
+Session lifecycle management & Create, start, end sessions; automatic absent backfill on session closure; schedule-aware generation from timetable. \\
+\addlinespace
+XLSX/CSV import & Bulk student and timetable import with validation and rollback support. \\
+\addlinespace
+Face enrollment pipeline & Single-image and multi-image batch enrollment: embedding extraction, FAISS index update, encrypted artifact regeneration. \\
+\addlinespace
+Analytics endpoints & Weekly trend, day-of-week, period/time-slot, and faculty-load analytics with date-range filtering. \\
+\addlinespace
+Compliance workflows & Automated defaulter detection, exam eligibility computation, review cycle management, condonation and OD decision support. \\
+\addlinespace
+MOOC management & Enrollment, completion tracking, and summary report generation. \\
+\addlinespace
+XLSX report export & Event-level and summary-level XLSX exports with filtering parameters. \\
+\addlinespace
+Audit logging & Structured audit events for all sensitive operations queryable through \api{/api/v1/audit}. \\
+\addlinespace
+Rate limiting & Configurable \code{slowapi} rate limits on auth and public endpoints. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Frontend Features}
+
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+  \item \textbf{Role-gated pages} — route access enforced by the \code{ROLE\_PAGES} matrix in \file{constants.ts} and \code{PrivateRoute} component.
+  \item \textbf{Live dashboard} — real-time attendance rate cards, session event feed, and chart-based trend panels.
+  \item \textbf{Student enrollment UI} — file-upload and guided camera-capture mode with sharpness-optimized image selection.
+  \item \textbf{Session management} — create, monitor, and close sessions; manual override and bulk marking interfaces.
+  \item \textbf{Compliance and OD panels} — review cycle UI, defaulter list, OD request approval workflows.
+  \item \textbf{Student portal} — self-service login, personal attendance view, OD request submission, eligibility summary.
+  \item \textbf{Token refresh interceptor} — transparent background token refresh queued behind Axios interceptor.
+\end{itemize}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 3 — SYSTEM ARCHITECTURE
+%=============================================================================
+\chapter{System Architecture}
+
+\section{High-Level System Architecture}
+
+Figure~\ref{fig:hla} shows the complete deployment topology, identifying all major subsystems and their primary communication pathways.
+
+\begin{figure}[h!]
+\centering
+\rotatebox{90}{\resizebox{0.9\textheight}{!}{%
+\begin{tikzpicture}[
+  >=Stealth,
+  node distance=1.5cm,
+  every node/.style={font=\small, align=center},
+  box/.style={
+    rounded corners=4pt, minimum width=2.8cm, minimum height=1cm,
+    draw, thick, text centered, inner sep=6pt, text width=2.6cm,
+    blur shadow={shadow blur steps=5}
+  },
+  edgebox/.style={box, fill=NodeEdge!15, draw=NodeEdge, text=NodeEdge!80!black},
+  bebox/.style={box, fill=NodeBE!15, draw=NodeBE, text=NodeBE!80!black},
+  febox/.style={box, fill=NodeFE!15, draw=NodeFE, text=NodeFE!80!black},
+  dbbox/.style={box, fill=NodeDB!15, draw=NodeDB, text=NodeDB!80!black},
+  mlbox/.style={box, fill=NodeML!15, draw=NodeML, text=NodeML!80!black},
+  opsbox/.style={box, fill=NodeOps!15, draw=NodeOps, text=NodeOps!80!black},
+  cloud/.style={
+    draw=PrimaryBlue, thick, rounded corners=8pt,
+    fill=PrimaryBlue!8, dashed
+  },
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt},
+  arrdash/.style={->, thick, dashed, shorten >=2pt, shorten <=2pt}
+]
+
+%── Left cluster: Edge Nodes ─────────────────────────────────────────────────
+\begin{scope}[local bounding box=edgecluster]
+  \node[edgebox] (cam1) {\faVideo\\[2pt] Camera A};
+  \node[edgebox, below=0.5cm of cam1] (cam2) {\faVideo\\[2pt] Camera B};
+  \node[edgebox, below=0.5cm of cam2] (camN) {\faVideo\\[2pt] Camera N};
+
+  \node[edgebox, right=1.2cm of cam2, minimum width=3.2cm, text width=3.0cm]
+    (pipeline) {\faRobot\\[2pt] Edge Pipeline\\{\tiny SCRFD+MobileFaceNet}\\{\tiny FAISS+Tracker}};
+
+  \node[edgebox, below=0.6cm of pipeline, minimum width=3.2cm, text width=3.0cm]
+    (evtsender) {\faShareSquare\\[2pt] Event Sender\\{\tiny Redis/HTTP/SQLite}};
+
+  \draw[arr, NodeEdge] (cam1) -- (pipeline);
+  \draw[arr, NodeEdge] (cam2) -- (pipeline);
+  \draw[arr, NodeEdge] (camN) -- (pipeline);
+  \draw[arr, NodeEdge] (pipeline) -- (evtsender);
+\end{scope}
+\node[cloud, fit=(edgecluster), label={[font=\bfseries\footnotesize, color=NodeEdge]above:EDGE NODE (Classroom)}] (edgecloud) {};
+
+%── Middle cluster: Central Services ─────────────────────────────────────────
+\node[bebox, right=3.2cm of pipeline, minimum width=3.2cm, text width=3.0cm]
+  (redis) {\faMemory\\[2pt] Redis\\{\tiny Streams + Cache}};
+
+\node[bebox, below=1.1cm of redis, minimum width=3.2cm, text width=3.0cm]
+  (api) {\faServer\\[2pt] FastAPI Backend\\{\tiny 70+ Routes, RBAC}};
+
+\node[dbbox, below=1.1cm of api, minimum width=3.2cm, text width=3.0cm]
+  (db) {\faDatabase\\[2pt] PostgreSQL\\{\tiny Alembic Migrations}};
+
+%── Right cluster: Frontend ───────────────────────────────────────────────────
+\node[febox, right=2.8cm of api, minimum width=3.2cm, text width=3.0cm]
+  (fe) {\faDesktop\\[2pt] React Frontend\\{\tiny Role Dashboard}};
+
+\node[febox, below=1.1cm of fe, minimum width=3.2cm, text width=3.0cm]
+  (student) {\faUserGraduate\\[2pt] Student Portal\\{\tiny Self-Service}};
+
+%── Top: Monitoring ──────────────────────────────────────────────────────────
+\node[opsbox, above=1.5cm of redis, minimum width=3.2cm, text width=3.0cm]
+  (prom) {\faChartBar\\[2pt] Prometheus\\{\tiny Metrics Scrape}};
+
+\node[opsbox, right=1.4cm of prom, minimum width=3.2cm, text width=3.0cm]
+  (grafana) {\faTachometerAlt\\[2pt] Grafana\\{\tiny Dashboards + Alerts}};
+
+%── Bottom: ML artifacts ─────────────────────────────────────────────────────
+\node[mlbox, below=1.0cm of db, minimum width=3.2cm, text width=3.0cm]
+  (faissartifact) {\faBrain\\[2pt] FAISS Artifacts\\{\tiny Index + Map (\texttt{.enc})}};
+
+%── Arrows ────────────────────────────────────────────────────────────────────
+% Edge → Redis
+\draw[arr, NodeEdge, bend left=18]
+  (evtsender) to node[above, font=\tiny, color=NodeEdge]{Events} (redis);
+% Edge → API (fallback)
+\draw[arrdash, NodeEdge, bend right=18]
+  (evtsender) to node[below, font=\tiny, color=NodeEdge]{HTTP fallback} (api);
+% Redis → API
+\draw[arr, NodeBE] (redis) -- node[right, font=\tiny]{Consumer} (api);
+% API → DB
+\draw[arr, NodeBE] (api) -- node[right, font=\tiny]{ORM} (db);
+% API → FE
+\draw[arr, NodeFE] (api) -- node[above, font=\tiny]{REST JSON} (fe);
+% API → Student
+\draw[arr, NodeFE] (api) -- node[below, font=\tiny]{REST JSON} (student);
+% Edge → Prom
+\draw[arrdash, NodeOps] (evtsender) -- node[left, font=\tiny]{/metrics} (prom);
+% API → Prom
+\draw[arrdash, NodeOps] (api) -- node[right, font=\tiny]{/metrics} (prom);
+% Prom → Grafana
+\draw[arr, NodeOps] (prom) -- (grafana);
+% API → FAISS
+\draw[arr, NodeML, bend right=15] (api) -- node[right, font=\tiny]{Sync/Dist} (faissartifact);
+% FAISS → Edge (sync)
+\draw[arrdash, NodeML, bend right=25]
+  (faissartifact) to node[below, font=\tiny, color=NodeML]{Pull via SyncClient} (evtsender);
+
+\end{tikzpicture}
+}}
+\caption{High-Level System Architecture: Edge, Central API, Frontend, and Monitoring Planes}
+\label{fig:hla}
+\end{figure}
+
+\newpage
+
+\section{Edge Pipeline Processing Flow}
+
+Figure~\ref{fig:edgepipeline} presents the complete frame-to-event processing pipeline running on each edge node, including all gate checks, adaptive controls, and fallback paths.
+
+\begin{figure}[h!]
+\centering
+\rotatebox{90}{\resizebox{0.9\textheight}{!}{%
+\begin{tikzpicture}[
+  >=Stealth, node distance=0.9cm,
+  every node/.style={font=\footnotesize, align=center},
+  proc/.style={rectangle, rounded corners=3pt, draw=PrimaryBlue, thick,
+    fill=PrimaryBlue!10, minimum width=3.8cm, minimum height=0.8cm,
+    text centered, text width=3.6cm},
+  decision/.style={diamond, draw=AccentOrange, thick, fill=AccentOrange!10,
+    aspect=2.6, minimum height=0.8cm, text centered, inner sep=2pt, text width=2.8cm},
+  term/.style={rectangle, rounded corners=10pt, draw=AccentGreen, thick,
+    fill=AccentGreen!10, minimum width=3.8cm, minimum height=0.8cm, text centered},
+  reject/.style={rectangle, rounded corners=10pt, draw=AccentRed, thick,
+    fill=AccentRed!10, minimum width=3.2cm, minimum height=0.7cm, text centered},
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt},
+  yeslab/.style={font=\tiny\bfseries, text=AccentGreen, midway, right=2pt},
+  nolab/.style={font=\tiny\bfseries, text=AccentRed, midway, right=2pt}
+]
+
+% ─── Start ────────────────────────────────────────────────────────────────────
+\node[term] (start) {\textbf{Camera Thread}\\Frame Queue (\code{capture.py})};
+\node[decision, below=0.7cm of start] (dframe) {Frame counter \% detect\_every\_n?};
+\node[reject, right=3.2cm of dframe] (skipframe) {Skip Frame\\(decrement counter)};
+\node[proc, below=0.7cm of dframe] (detect) {SCRFD Detector\\(\code{detector.py})\\Bounding Boxes + 5-pt Keypoints};
+\node[decision, below=0.7cm of detect] (dconf) {Face confidence\\$\geq$ threshold?};
+\node[reject, right=3.2cm of dconf] (lowconf) {Discard Detection\\(low confidence)};
+\node[proc, below=0.7cm of dconf] (align) {Affine Alignment\\(\code{face\_align.py})\\$\rightarrow$ 112$\times$112 canonical};
+\node[decision, below=0.7cm of align] (dalign) {Alignment quality\\check passed?};
+\node[reject, right=3.2cm of dalign] (badalign) {Discard\\(poor geometry)};
+\node[proc, below=0.7cm of dalign] (tracker) {ByteTrack Tracker\\(\code{tracker.py})\\Stabilise Track ID};
+\node[decision, below=0.7cm of tracker] (drecon) {Track counter \% recognize\_every\_m?};
+\node[reject, right=3.2cm of drecon] (skiprecon) {Reuse Last Identity\\(cadence gate)};
+\node[proc, below=0.7cm of drecon] (recognize) {MobileFaceNet Recognizer\\(\code{recognizer.py})\\512-d L2 Embedding};
+\node[proc, below=0.7cm of recognize] (faiss) {FAISS Search\\(\code{faiss\_search.py})\\Top-K Candidates (cosine)};
+\node[decision, below=0.7cm of faiss] (daccept) {score $\geq$ accept\_thresh AND margin $\geq$ margin\_thresh?};
+\node[reject, right=3.2cm of daccept] (noident) {Unknown Face\\(no event)};
+\node[decision, below=0.8cm of daccept] (dcooldown) {Student cooldown\\elapsed?};
+\node[reject, right=3.2cm of dcooldown] (cooldownskip) {Drop (duplicate\\within cooldown)};
+\node[proc, below=0.7cm of dcooldown] (build) {Build Signed\\Attendance Event\\(HMAC-SHA256)};
+\node[term, below=0.7cm of build] (send) {\textbf{EventSender.send()}\\(\code{event\_sender.py})};
+
+% ─── Arrows ───────────────────────────────────────────────────────────────────
+\draw[arr] (start) -- (dframe);
+\draw[arr] (dframe) -- node[yeslab]{Yes} (detect);
+\draw[arr] (dframe) -- node[above, font=\tiny\bfseries, text=AccentRed]{No} (skipframe);
+\draw[arr] (detect) -- (dconf);
+\draw[arr] (dconf) -- node[yeslab]{Yes} (align);
+\draw[arr] (dconf) -- node[above, font=\tiny\bfseries, text=AccentRed]{No} (lowconf);
+\draw[arr] (align) -- (dalign);
+\draw[arr] (dalign) -- node[yeslab]{Yes} (tracker);
+\draw[arr] (dalign) -- node[above, font=\tiny\bfseries, text=AccentRed]{No} (badalign);
+\draw[arr] (tracker) -- (drecon);
+\draw[arr] (drecon) -- node[yeslab]{Yes} (recognize);
+\draw[arr] (drecon) -- node[above, font=\tiny\bfseries, text=AccentRed]{No} (skiprecon);
+\draw[arr] (recognize) -- (faiss);
+\draw[arr] (faiss) -- (daccept);
+\draw[arr] (daccept) -- node[yeslab]{Yes} (dcooldown);
+\draw[arr] (daccept) -- node[above, font=\tiny\bfseries, text=AccentRed]{No} (noident);
+\draw[arr] (dcooldown) -- node[yeslab]{Yes} (build);
+\draw[arr] (dcooldown) -- node[above, font=\tiny\bfseries, text=AccentRed]{No} (cooldownskip);
+\draw[arr] (build) -- (send);
+\end{tikzpicture}
+}}
+\caption{Detailed Edge Pipeline Processing Flow: Frame Ingestion to Signed Attendance Event}
+\label{fig:edgepipeline}
+\end{figure}
+
+\newpage
+
+\section{Face Recognition Pipeline Detail}
+
+Figure~\ref{fig:mlpipeline} expands specifically on the ML inference chain from raw pixel input to identity resolution.
+
+\begin{figure}[h!]
+\centering
+\rotatebox{90}{\resizebox{0.9\textheight}{!}{%
+\begin{tikzpicture}[
+  >=Stealth, node distance=1.2cm,
+  every node/.style={font=\small, align=center},
+  stage/.style n args={1}{
+    rectangle, rounded corners=4pt,
+    draw, thick, fill=#1!12, text centered,
+    minimum width=3.5cm, minimum height=1.4cm,
+    text width=3.3cm, inner sep=6pt
+  },
+  label/.style={font=\tiny\itshape, text=DarkGray},
+  arr/.style n args={1}{->, very thick, shorten >=2pt, shorten <=2pt, color=#1}
+]
+
+% Stages
+\node[stage=NodeEdge] (cam) {\faCamera\\[4pt]\textbf{Raw Frame}\\{\tiny BGR image\\ $W \times H \times 3$}};
+
+\node[stage=NodeEdge, right=1.6cm of cam] (detect) {\faSearch\\[4pt]\textbf{SCRFD Detector}\\{\tiny ONNX Runtime\\ det\_500m.onnx}};
+
+\node[stage=NodeEdge, right=1.6cm of detect] (kp) {\faDotCircle\\[4pt]\textbf{5-Point Keypoints}\\{\tiny left/right eye\\ nose, mouth corners}};
+
+\node[stage=NodeML, below=1.8cm of kp] (align) {\faCrop\\[4pt]\textbf{Affine Warp}\\{\tiny face\_align.py\\ $\rightarrow$ 112$\times$112 px}};
+
+\node[stage=NodeML, left=1.6cm of align] (recog) {\faBrain\\[4pt]\textbf{MobileFaceNet}\\{\tiny ONNX Runtime\\ w600k\_mbf.onnx}};
+
+\node[stage=NodeML, left=1.6cm of recog] (embed) {\faVectorSquare\\[4pt]\textbf{512-d Embedding}\\{\tiny L2-normalized\\ float32 vector}};
+
+\node[stage=NodeDB, below=1.8cm of embed] (faiss) {\faTableCells\\[4pt]\textbf{FAISS Inner-Product}\\{\tiny Section-scoped index\\ or Global fallback}};
+
+\node[stage=NodeDB, right=1.6cm of faiss] (topk) {\faSortAmountDown\\[4pt]\textbf{Top-K Candidates}\\{\tiny score + student\_id\\ pairs}};
+
+\node[stage=NodeBE, right=1.6cm of topk] (thresh) {\faFilter\\[4pt]\textbf{Threshold Gate}\\{\tiny accept\_thresh\\ margin\_thresh}};
+
+\node[stage=AccentGreen, right=1.6cm of thresh] (identity) {\faUserCheck\\[4pt]\textbf{Resolved Identity}\\{\tiny student\_id\\ + confidence}};
+
+% Arrows
+\draw[arr=NodeEdge] (cam) -- (detect);
+\draw[arr=NodeEdge] (detect) -- (kp);
+\draw[arr=NodeML] (kp) -- (align);
+\draw[arr=NodeML] (align) -- (recog);
+\draw[arr=NodeML] (recog) -- (embed);
+\draw[arr=NodeDB] (embed) -- (faiss);
+\draw[arr=NodeDB] (faiss) -- (topk);
+\draw[arr=NodeBE] (topk) -- (thresh);
+\draw[arr=AccentGreen] (thresh) -- (identity);
+
+% Annotations
+\node[label, above=3pt of detect] {NMS + confidence filter};
+\node[label, above=3pt of kp] {BBox crop};
+\node[label, right=3pt of align, xshift=4pt] {Warp matrix from keypoints};
+\node[label, above=3pt of recog] {Batch inference};
+\node[label, above=3pt of embed] {cosine = inner product};
+\node[label, below=3pt of faiss] {Thread-safe, reloadable};
+\node[label, below=3pt of thresh] {score $\geq$ 0.60 AND margin $\geq$ 0.08};
+\end{tikzpicture}
+}}
+\caption{ML Inference Chain: Camera Frame to Resolved Student Identity}
+\label{fig:mlpipeline}
+\end{figure}
+
+\section{Three-Tier Event Delivery Flow}
+
+Figure~\ref{fig:eventdelivery} illustrates the resilient event transport architecture from edge to central server.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  >=Stealth, node distance=1.2cm,
+  every node/.style={font=\small, align=center},
+  proc/.style={rectangle, rounded corners=3pt, draw=PrimaryBlue, thick,
+    fill=PrimaryBlue!10, minimum width=3.6cm, minimum height=0.85cm,
+    text centered, text width=3.4cm},
+  tier/.style n args={1}{rectangle, rounded corners=3pt, draw=#1, thick,
+    fill=#1!10, minimum width=4.0cm, minimum height=1.0cm,
+    text centered, text width=3.8cm},
+  decision/.style={diamond, draw=AccentOrange, thick, fill=AccentOrange!10,
+    aspect=2.4, text centered, inner sep=2pt, text width=2.6cm},
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt},
+  ylab/.style={font=\tiny\bfseries, text=AccentGreen, midway},
+  nlab/.style={font=\tiny\bfseries, text=AccentRed, midway}
+]
+
+\node[proc] (evt) {\textbf{Attendance Event Built}\\(HMAC signed)};
+
+\node[decision, below=0.8cm of evt] (d1) {Redis\\reachable?};
+
+\node[tier=AccentTeal, right=2.8cm of d1] (tier1) {\faMemory\\\textbf{Tier 1: Redis Streams}\\{\tiny XADD attendance:events\\ consumer group}};
+
+\node[decision, below=0.9cm of d1] (d2) {API HTTP\\reachable?};
+
+\node[tier=PrimaryBlue, right=2.8cm of d2] (tier2) {\faServer\\\textbf{Tier 2: HTTP POST}\\{\tiny POST /api/v1/attendance/event\\ X-API-Key + HMAC}};
+
+\node[tier=DarkGray, below=0.9cm of d2, xshift=5cm] (tier3) {\faHdd\\\textbf{Tier 3: SQLite Queue}\\{\tiny offline\_queue.db\\ retry with backoff}};
+
+\node[proc, below=2.4cm of d2] (drain) {\textbf{Background Drain Loop}\\Retry queued events when\\connectivity restored};
+
+\node[tier=AccentGreen, below=0.8cm of drain] (central) {\faDatabase\\\textbf{Central API}\\Event accepted + stored};
+
+% Arrows
+\draw[arr] (evt) -- (d1);
+\draw[arr] (d1) -- node[ylab, above right]{Yes} (tier1);
+\draw[arr] (d1) -- node[nlab, right]{No} (d2);
+\draw[arr] (d2) -- node[ylab, above right]{Yes} (tier2);
+\draw[arr] (d2) -- node[nlab, right]{No} (tier3);
+\draw[arr] (tier3) -- node[below, font=\tiny]{Retry loop} (drain);
+\draw[arr] (drain) -- (central);
+\draw[arr, AccentTeal, bend right=28] (tier1) to node[right, font=\tiny]{Consumer group drains} (central);
+\draw[arr, PrimaryBlue, bend left=18] (tier2) to node[left, font=\tiny]{Direct ingest} (central);
+\end{tikzpicture}
+\caption{Three-Tier Resilient Event Delivery: Redis Streams → HTTP → SQLite Offline Queue}
+\label{fig:eventdelivery}
+\end{figure}
+
+\newpage
+
+\section{Authentication and RBAC Flow}
+
+Figure~\ref{fig:authflow} details the complete authentication lifecycle for both staff and student principals.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  >=Stealth, node distance=1.0cm,
+  every node/.style={font=\small, align=center},
+  client/.style={rectangle, rounded corners=3pt, draw=NodeFE, thick,
+    fill=NodeFE!10, minimum width=3.2cm, minimum height=0.75cm, text centered, text width=3.0cm},
+  server/.style={rectangle, rounded corners=3pt, draw=NodeBE, thick,
+    fill=NodeBE!10, minimum width=3.2cm, minimum height=0.75cm, text centered, text width=3.0cm},
+  decision/.style={diamond, draw=AccentOrange, thick, fill=AccentOrange!10,
+    aspect=2.4, text centered, inner sep=2pt, text width=2.8cm},
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt},
+  ylab/.style={font=\tiny\bfseries, text=AccentGreen},
+  nlab/.style={font=\tiny\bfseries, text=AccentRed}
+]
+
+% Left column: Staff auth
+\node[client] (stafflogin) {\textbf{Staff Login}\\POST /auth/token\\(username+password)};
+\node[server, below=0.7cm of stafflogin] (verifystaff) {Verify Argon2 hash\\pwdlib[argon2]};
+\node[decision, below=0.7cm of verifystaff] (dstaff) {Credentials\\valid?};
+\node[client, below=0.7cm of dstaff] (tokens) {Issue JWT pair\\access (15 min)\\+ refresh (7 day)};
+\node[server, below=0.7cm of tokens] (me) {GET /auth/me\\resolve user + role};
+\node[client, below=0.7cm of me] (store) {Zustand authStore\\localStorage token};
+\node[server, below=0.7cm of store] (guard) {PrivateRoute\\ROLE\_PAGES check};
+\node[client, below=0.7cm of guard] (page) {Render allowed page};
+
+% Right column: Token refresh
+\node[server, right=3.8cm of tokens] (expired) {\textbf{401 on API call}\\Token expired};
+\node[client, below=0.7cm of expired] (refreshq) {Axios interceptor\\queue requests};
+\node[server, below=0.7cm of refreshq] (refreshapi) {POST /auth/refresh\\validate refresh token};
+\node[decision, below=0.7cm of refreshapi] (drefresh) {Refresh\\valid?};
+\node[client, below=0.7cm of drefresh] (newtoken) {New access token\\retry queued requests};
+\node[server, below=0.7cm of drefresh, xshift=2.4cm] (logout) {Force logout\\/login redirect};
+
+% Left arrows
+\draw[arr] (stafflogin) -- (verifystaff);
+\draw[arr] (verifystaff) -- (dstaff);
+\draw[arr] (dstaff) -- node[ylab, right]{Valid} (tokens);
+\draw[arr, AccentRed] (dstaff) -- +(-2.2,0) node[left, font=\tiny, text=AccentRed]{401 Unauthorized};
+\draw[arr] (tokens) -- (me);
+\draw[arr] (me) -- (store);
+\draw[arr] (store) -- (guard);
+\draw[arr] (guard) -- (page);
+
+% Right arrows
+\draw[arr] (expired) -- (refreshq);
+\draw[arr] (refreshq) -- (refreshapi);
+\draw[arr] (refreshapi) -- (drefresh);
+\draw[arr] (drefresh) -- node[ylab, right]{Yes} (newtoken);
+\draw[arr, AccentRed] (drefresh) -- node[nlab, right]{No} (logout);
+
+% Connection
+\draw[arr, dashed, PrimaryBlue] (tokens) -- node[above, font=\tiny]{API call returns 401} (expired);
+\end{tikzpicture}
+\caption{Authentication and Token Lifecycle: Staff Login, JWT Issue, Refresh, and RBAC}
+\label{fig:authflow}
+\end{figure}
+
+\newpage
+
+\section{FAISS Artifact Sync and Distribution Flow}
+
+Figure~\ref{fig:faisssync} shows how FAISS embeddings are built, optionally encrypted, distributed to edge nodes, and reloaded atomically.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  >=Stealth, node distance=1.0cm,
+  every node/.style={font=\small, align=center},
+  proc/.style={rectangle, rounded corners=3pt, draw=NodeML, thick,
+    fill=NodeML!10, minimum width=4.0cm, minimum height=0.8cm,
+    text centered, text width=3.8cm},
+  db/.style={cylinder, draw=NodeDB, thick, fill=NodeDB!10,
+    minimum width=2.8cm, minimum height=0.9cm,
+    shape border rotate=90, text centered},
+  cloud/.style={rectangle, rounded corners=8pt, draw=NodeBE, thick,
+    fill=NodeBE!10, minimum width=4.0cm, minimum height=0.8cm,
+    text centered, text width=3.8cm},
+  edge/.style={rectangle, rounded corners=3pt, draw=NodeEdge, thick,
+    fill=NodeEdge!10, minimum width=4.0cm, minimum height=0.8cm,
+    text centered, text width=3.8cm},
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt}
+]
+
+\node[proc] (enroll) {\textbf{Face Enrollment}\\API or bulk script\\extract 512-d embedding};
+\node[db, below=0.7cm of enroll] (pg) {PostgreSQL\\students table\\(embedding stored)};
+\node[proc, below=0.7cm of pg] (build) {\textbf{Build FAISS Index}\\build\_student\_faiss.py\\query embeddings from DB};
+\node[proc, below=0.7cm of build] (artifact) {Write artifacts:\\faiss\_index.bin\\student\_map.json};
+\node[proc, below=0.7cm of artifact] (encrypt) {\textbf{AES-GCM Encryption}\\crypto\_utils.py\\$\rightarrow$ .enc variants};
+\node[cloud, below=0.7cm of encrypt] (apiendpoint) {\textbf{Central API Endpoints}\\GET /system/faiss/key\\GET /system/faiss/index.enc\\GET /system/faiss/student\_map.enc};
+
+% Right side: Edge sync
+\node[edge, right=3.6cm of build] (sync) {\textbf{SyncClient}\\(\code{sync\_client.py})\\Periodic timer loop};
+\node[edge, below=0.7cm of sync] (keyreq) {Fetch decryption key\\GET /system/faiss/key\\(volatile memory)};
+\node[edge, below=0.7cm of keyreq] (artreq) {Fetch .enc artifacts\\validate checksums};
+\node[edge, below=0.7cm of artreq] (decrypt) {Decrypt AES-GCM\\in-memory};
+\node[edge, below=0.7cm of decrypt] (atomic) {\textbf{Atomic File Swap}\\tmp $\rightarrow$ live path};
+\node[edge, below=0.7cm of atomic] (reload) {\textbf{FAISSIndex.reload()}\\Thread-safe index swap\\zero-downtime};
+
+% Arrows
+\draw[arr] (enroll) -- (pg);
+\draw[arr] (pg) -- (build);
+\draw[arr] (build) -- (artifact);
+\draw[arr] (artifact) -- (encrypt);
+\draw[arr] (encrypt) -- (apiendpoint);
+\draw[arr, NodeEdge] (apiendpoint) -- (sync);
+\draw[arr, NodeEdge] (sync) -- (keyreq);
+\draw[arr, NodeEdge] (keyreq) -- (artreq);
+\draw[arr, NodeEdge] (artreq) -- (decrypt);
+\draw[arr, NodeEdge] (decrypt) -- (atomic);
+\draw[arr, NodeEdge] (atomic) -- (reload);
+\end{tikzpicture}
+\caption{FAISS Artifact Build, Encryption, Distribution, and Edge Reload Lifecycle}
+\label{fig:faisssync}
+\end{figure}
+
+\section{Database Schema Entity-Relationship Overview}
+
+Figure~\ref{fig:er} provides a conceptual ER view of core database entities and their relationships.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  >=Stealth,
+  every node/.style={font=\footnotesize, align=center},
+  entity/.style={
+    rectangle, draw=NodeDB, thick, fill=NodeDB!8,
+    rounded corners=3pt, inner sep=6pt, text centered,
+    minimum width=3.4cm, text width=3.2cm
+  },
+  rel/.style={font=\tiny\itshape, color=DarkGray},
+  arr/.style={->, thick, color=NodeDB, shorten >=2pt, shorten <=2pt},
+  linestyle/.style={thick, color=MidGray}
+]
+
+% Entities
+\node[entity] (users) {\textbf{users}\\id, username, role\\department, is\_active};
+\node[entity, right=2.4cm of users] (students) {\textbf{students}\\student\_id, name\\department, section\\embedding (bytea)};
+\node[entity, right=2.4cm of students] (guardians) {\textbf{guardians}\\id, student\_id\\name, relation, phone};
+\node[entity, below=1.8cm of users] (sessions) {\textbf{sessions}\\id, timetable\_slot\_id\\session\_date, status\\room\_id, faculty\_id};
+\node[entity, below=1.8cm of students] (att_records) {\textbf{attendance\_records}\\id, student\_id, session\_id\\status (present/absent)\\marked\_at};
+\node[entity, below=1.8cm of guardians] (att_events) {\textbf{attendance\_events}\\id, student\_id, session\_id\\device\_id, confidence\\timestamp, dedup\_hash};
+\node[entity, below=1.8cm of sessions] (tt_slots) {\textbf{timetable\_slots}\\id, dept, year, section\\subject, day, period\\effective\_from};
+\node[entity, below=1.8cm of att_records] (od_req) {\textbf{od\_requests}\\id, student\_id\\reason, status\\approved\_by};
+\node[entity, below=1.8cm of att_events] (review) {\textbf{review\_cycles}\\id, section, semester\\start/end date, status};
+\node[entity, below=1.8cm of tt_slots] (edge_keys) {\textbf{edge\_api\_keys}\\device\_id, key\_hash\\registered\_at, is\_active};
+\node[entity, below=1.8cm of od_req] (mooc) {\textbf{mooc\_enrollments}\\id, student\_id\\course, completion\\credit\_hours};
+\node[entity, below=1.8cm of review] (audit) {\textbf{audit\_log}\\id, user\_id, action\\resource, timestamp};
+
+% Relationships
+\draw[arr] (students) -- node[rel, above]{1..* enrolled by} (guardians);
+\draw[arr] (students) -- node[rel, right]{has *} (att_records);
+\draw[arr] (sessions) -- node[rel, above]{generates *} (att_records);
+\draw[arr] (sessions) -- node[rel, right]{receives *} (att_events);
+\draw[arr] (tt_slots) -- node[rel, above]{schedules *} (sessions);
+\draw[arr] (users) -- node[rel, above]{manages} (sessions);
+\draw[arr] (students) -- node[rel, left]{makes *} (od_req);
+\draw[arr] (students) -- node[rel, above]{*} (mooc);
+\draw[arr] (users) -- node[rel, right]{logged in} (audit);
+\draw[arr] (edge_keys) -- node[rel, right]{emit *} (att_events);
+\end{tikzpicture}
+\caption{Core Database Entity-Relationship Diagram (Conceptual)}
+\label{fig:er}
+\end{figure}
+
+\newpage
+
+\section{Session Lifecycle Flow}
+
+Figure~\ref{fig:session} shows the complete lifecycle of a classroom session from creation through closure and report generation.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  >=Stealth, node distance=0.85cm,
+  every node/.style={font=\small, align=center},
+  state/.style={rectangle, rounded corners=5pt, draw=PrimaryBlue, thick,
+    fill=PrimaryBlue!10, minimum width=4.2cm, minimum height=0.85cm,
+    text centered, text width=4.0cm},
+  action/.style={rectangle, rounded corners=3pt, draw=AccentTeal, thick,
+    fill=AccentTeal!10, minimum width=4.2cm, minimum height=0.75cm,
+    text centered, text width=4.0cm},
+  outcome/.style={rectangle, rounded corners=10pt, draw=AccentGreen, thick,
+    fill=AccentGreen!10, minimum width=4.2cm, minimum height=0.75cm,
+    text centered, text width=4.0cm},
+  arr/.style={->, thick}
+]
+
+\node[state] (s0) {\textbf{[SCHEDULED]}\\Timetable slot exists\\session not yet created};
+\node[action, below=0.7cm of s0] (create) {POST /api/v1/sessions\\or timetable sync-sessions};
+\node[state, below=0.7cm of create] (s1) {\textbf{[PENDING]}\\Session row created\\awaiting start};
+\node[action, below=0.7cm of s1] (start) {Auto-start or manual\\PATCH /sessions/\{id\}/start};
+\node[state, below=0.7cm of start] (s2) {\textbf{[ACTIVE]}\\Edge emitting events\\attendance\_events accumulating};
+\node[action, below=0.7cm of s2] (end) {PATCH /sessions/\{id\}/end\\(faculty or scheduler)};
+\node[state, below=0.7cm of end] (s3) {\textbf{[CLOSING]}\\Absent backfill running\\for enrolled students with no event};
+\node[state, below=0.7cm of s3] (s4) {\textbf{[CLOSED]}\\attendance\_records finalized\\session immutable};
+\node[outcome, below=0.7cm of s4] (report) {Analytics + Report APIs\\serve aggregated data};
+
+% Side actions
+\node[action, right=3.4cm of s2] (override) {Manual override\\POST /attendance/override};
+\node[action, right=3.4cm of s3] (mark) {Bulk marking\\POST /attendance/mark-bulk};
+
+\draw[arr] (s0) -- (create);
+\draw[arr] (create) -- (s1);
+\draw[arr] (s1) -- (start);
+\draw[arr] (start) -- (s2);
+\draw[arr] (s2) -- (end);
+\draw[arr] (end) -- (s3);
+\draw[arr] (s3) -- (s4);
+\draw[arr] (s4) -- (report);
+\draw[arr, AccentTeal, <->] (s2) -- (override);
+\draw[arr, AccentTeal] (mark) -- (s3);
+\end{tikzpicture}
+\caption{Session Lifecycle: Scheduled → Pending → Active → Closing → Closed → Report}
+\label{fig:session}
+\end{figure}
+
+\section{Frontend Role and Route Model}
+
+Figure~\ref{fig:routes} maps the role hierarchy to accessible route groups in the React frontend.
+
+\begin{figure}[h!]
+\centering
+\rotatebox{90}{\resizebox{0.9\textheight}{!}{%
+\begin{tikzpicture}[
+  >=Stealth,
+  every node/.style={font=\footnotesize, align=center},
+  rolebox/.style n args={1}{rectangle, rounded corners=4pt, draw=#1, thick,
+    fill=#1!12, minimum width=3.0cm, minimum height=0.8cm,
+    text centered, text width=2.8cm},
+  routebox/.style={rectangle, rounded corners=3pt, draw=DarkGray!50, thick,
+    fill=LightGray, minimum width=2.8cm, minimum height=0.6cm,
+    text centered, text width=2.6cm, font=\tiny},
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt}
+]
+
+% Roles (top row)
+\node[rolebox=AccentRed] (sa) {\faUserShield\\\textbf{Superadmin}};
+\node[rolebox=NodeEdge, right=0.8cm of sa] (adm) {\faUserCog\\\textbf{Admin}};
+\node[rolebox=NodeBE, right=0.8cm of adm] (fac) {\faChalkboardTeacher\\\textbf{Faculty}};
+\node[rolebox=AccentPurple, right=0.8cm of fac] (view) {\faEye\\\textbf{Viewer}};
+\node[rolebox=NodeDB, right=0.8cm of view] (stu) {\faUserGraduate\\\textbf{Student}};
+
+% Route groups
+\node[routebox, below=1.4cm of sa, xshift=1.6cm] (shared) {/overview\\
+/attendance\\
+/timetable\\
+/summary\\
+/analytics};
+
+\node[routebox, below=1.4cm of adm, xshift=1.6cm] (staffroutes) {/sessions\\
+/override\\
+/leave-od\\
+/compliance\\
+/notifications};
+
+\node[routebox, below=1.4cm of fac, xshift=3.2cm] (adminroutes) {/students\\
+/devices\\
+/users\\
+/mooc};
+
+\node[routebox, below=1.4cm of view, xshift=5.0cm] (saonly) {/audit\\ (Superadmin only)};
+
+\node[routebox, below=2.4cm of stu] (sturoute) {/student/portal\\
+(dedicated auth)};
+
+% Connections
+\draw[arr, AccentRed] (sa) -- (shared);
+\draw[arr, NodeEdge] (adm) -- (shared);
+\draw[arr, NodeBE] (fac) -- (shared);
+\draw[arr, AccentPurple] (view) -- (shared);
+\draw[arr, AccentRed] (sa) -- (staffroutes);
+\draw[arr, NodeEdge] (adm) -- (staffroutes);
+\draw[arr, NodeBE] (fac) -- (staffroutes);
+\draw[arr, AccentRed] (sa) -- (adminroutes);
+\draw[arr, NodeEdge] (adm) -- (adminroutes);
+\draw[arr, AccentRed] (sa) -- (saonly);
+\draw[arr, NodeDB] (stu) -- (sturoute);
+\end{tikzpicture}
+}}
+\caption{Frontend Route Accessibility Matrix by Role}
+\label{fig:routes}
+\end{figure}
+
+\newpage
+
+\section{Monitoring Stack Architecture}
+
+Figure~\ref{fig:monitoring} shows the observability pipeline from metric exporters through to alerting.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+  >=Stealth, node distance=1.2cm,
+  every node/.style={font=\small, align=center},
+  exporter/.style={rectangle, rounded corners=3pt, draw=NodeEdge, thick,
+    fill=NodeEdge!10, minimum width=3.2cm, minimum height=0.8cm,
+    text centered, text width=3.0cm},
+  prom/.style={rectangle, rounded corners=3pt, draw=NodeOps, thick,
+    fill=NodeOps!10, minimum width=3.6cm, minimum height=0.9cm,
+    text centered, text width=3.4cm},
+  grafana/.style={rectangle, rounded corners=3pt, draw=AccentOrange, thick,
+    fill=AccentOrange!10, minimum width=3.6cm, minimum height=0.9cm,
+    text centered, text width=3.4cm},
+  alert/.style={rectangle, rounded corners=10pt, draw=AccentRed, thick,
+    fill=AccentRed!10, minimum width=3.6cm, minimum height=0.8cm,
+    text centered, text width=3.4cm},
+  arr/.style={->, thick, shorten >=2pt, shorten <=2pt}
+]
+
+% Exporters
+\node[exporter] (edgemetrics) {\faVideo\\Edge \code{edge\_metrics.py}\\FPS, recognition latency\\CPU temp, queue depth};
+\node[exporter, below=0.8cm of edgemetrics] (apimetrics) {\faServer\\API Prometheus\\request rate, error rate\\DB/Redis latency};
+
+% Prometheus
+\node[prom, right=3.0cm of edgemetrics, yshift=-0.8cm] (prometheus) {\faChartBar\\\textbf{Prometheus}\\Scrape interval: 15s\\Evaluation: 15s};
+
+% Grafana
+\node[grafana, right=3.0cm of prometheus] (grafana) {\faTachometerAlt\\\textbf{Grafana}\\Dashboard panels\\grafana\_dashboard.json};
+
+% Alerts
+\node[alert, below=1.2cm of prometheus] (alerts) {\faBell\\\textbf{Alert Rules}\\smartclass\_alerts.yml};
+
+% Alert list
+\node[exporter, below=0.8cm of alerts, xshift=-2.8cm] (a1) {Low FPS\\per-camera threshold};
+\node[exporter, below=0.8cm of alerts] (a2) {High CPU temp\\hardware limit};
+\node[exporter, below=0.8cm of alerts, xshift=2.8cm] (a3) {Queue backlog\\offline depth limit};
+
+% Federation
+\node[prom, below=1.2cm of grafana] (fed) {\faNetworkWired\\Federation\\prometheus\_federation.yml\\Multi-node scrape};
+
+% Arrows
+\draw[arr, NodeEdge] (edgemetrics) -- node[above, font=\tiny]{/metrics} (prometheus);
+\draw[arr, NodeEdge] (apimetrics) -- node[below, font=\tiny]{/metrics} (prometheus);
+\draw[arr, NodeOps] (prometheus) -- (grafana);
+\draw[arr, NodeOps] (prometheus) -- (alerts);
+\draw[arr, AccentRed] (alerts) -- (a1);
+\draw[arr, AccentRed] (alerts) -- (a2);
+\draw[arr, AccentRed] (alerts) -- (a3);
+\draw[arr, dashed] (fed) -- (prometheus);
+\draw[arr, AccentOrange] (grafana) -- (fed);
+\end{tikzpicture}
+\caption{Monitoring Stack: Metric Exporters, Prometheus Scrape, Grafana Dashboards, and Alert Rules}
+\label{fig:monitoring}
+\end{figure}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 4 — TECHNOLOGY STACK
+%=============================================================================
+\chapter{Technology Stack}
+
+\section{Languages, Frameworks, and Libraries}
+
+\begin{table}[h!]
+\centering
+\caption{Complete Technology Stack with Evidence and Rationale}
+\begin{tabularx}{\textwidth}{L{2.2cm}L{3.4cm}L{2.0cm}L{6cm}}
+\toprule
+\textbf{Layer} & \textbf{Technology} & \textbf{Version} & \textbf{Purpose and Rationale} \\
+\midrule
+\multirow{5}{*}{Edge Runtime}
+  & Python & 3.11 & Primary edge language; async support, rich ML ecosystem \\
+  & ONNX Runtime & $\geq$1.17 & Hardware-agnostic inference for SCRFD and MobileFaceNet \\
+  & OpenCV & $\geq$4.9 & Camera capture, affine alignment, image preprocessing \\
+  & FAISS CPU & $\geq$1.7.4 & Sub-millisecond nearest-neighbor search over 512-d embeddings \\
+  & NumPy & $\geq$1.26 & Vectorized embedding math and preprocessing \\
+\midrule
+\multirow{3}{*}{Messaging}
+  & Redis & $\geq$5.0 & Primary event stream (XADD/XREAD consumer groups) and API cache \\
+  & SQLite & stdlib & Offline fallback queue; zero-dependency local persistence \\
+  & HMAC-SHA256 & stdlib & Event payload signing; verified on ingest \\
+\midrule
+\multirow{5}{*}{Backend API}
+  & FastAPI & $\geq$0.110 & High-performance async HTTP; OpenAPI auto-generation \\
+  & SQLAlchemy & $\geq$2.0 & Async ORM with type-safe query composition \\
+  & Alembic & $\geq$1.13 & Repeatable, version-controlled schema migrations \\
+  & PyJWT & $\geq$2.8 & JWT access/refresh token generation and verification \\
+  & pwdlib[argon2] & latest & Argon2-based password hashing \\
+  & slowapi & latest & Request rate limiting on auth and public endpoints \\
+  & cryptography & latest & AES-GCM for FAISS artifact encryption \\
+  & Uvicorn & latest & ASGI server; production deployment via Gunicorn workers \\
+\midrule
+\multirow{5}{*}{Frontend}
+  & React & 18 & Component-based UI; concurrent rendering \\
+  & TypeScript & 5 & Static typing across all components and hooks \\
+  & Vite & 5 & Fast dev server and optimized production bundles \\
+  & TanStack Query & 5 & Server-state caching, background refetch, optimistic updates \\
+  & Zustand & latest & Lightweight client-state management for auth store \\
+  & Axios & latest & HTTP client with interceptor-based token refresh \\
+  & Recharts & latest & Dashboard chart components \\
+  & Tailwind CSS & 3 & Utility-first styling \\
+\midrule
+\multirow{3}{*}{Testing}
+  & pytest + asyncio & latest & API contract, component, and reliability tests \\
+  & httpx & latest & Async HTTP client for API integration tests \\
+  & Playwright & latest & Frontend end-to-end browser automation \\
+\midrule
+\multirow{2}{*}{Monitoring}
+  & Prometheus & latest & Metric collection and alerting engine \\
+  & Grafana & latest & Dashboard visualization and alert notification \\
+\midrule
+\multirow{4}{*}{Infrastructure}
+  & Docker & latest & Containerized runtime for all services \\
+  & Docker Compose & latest & Local multi-service orchestration \\
+  & Nginx & stable & Static frontend serving and reverse proxy \\
+  & PostgreSQL & 16 & Primary relational datastore \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 5 — INSTALLATION AND SETUP
+%=============================================================================
+\chapter{Installation and Setup}
+
+\section{Prerequisites}
+
+\begin{table}[h!]
+\centering
+\caption{System Prerequisites}
+\begin{tabularx}{\textwidth}{L{4cm}L{3cm}L{7cm}}
+\toprule
+\textbf{Requirement} & \textbf{Minimum Version} & \textbf{Notes} \\
+\midrule
+Operating System & Linux (Ubuntu 22.04+) & Edge deployment; Windows supported for development \\
+Docker Engine & 24.0+ & Required for full-stack compose startup \\
+Docker Compose & 2.20+ & Plugin-style \code{docker compose} command \\
+Node.js & 20 LTS & Frontend development server and build toolchain \\
+Python & 3.11 & Edge runtime and utility scripts \\
+Camera hardware & USB or RTSP & Required for live edge capture; not needed for benchmark mode \\
+RAM & 4 GB (edge) / 8 GB (server) & FAISS index and model loading requirements \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Full-Stack Local Startup}
+
+\begin{lstlisting}[language=bash, caption={Docker Compose Full-Stack Startup}]
+# Clone the repository
+git clone https://github.com/your-org/smart-attendance-system.git
+cd smart-attendance-system
+
+# Copy and configure environment variables
+cp .env.example .env
+# Edit .env and set: JWT_SECRET_KEY, DATABASE_URL, REDIS_URL, EDGE_API_KEY
+
+# Start all services
+docker compose up -d
+
+# Monitor logs
+docker compose logs -f api
+docker compose logs -f frontend
+docker compose logs -f edge
+\end{lstlisting}
+
+\section{Database Initialization and Migration}
+
+\begin{lstlisting}[language=bash, caption={Alembic Database Migration}]
+# Run inside the api container or with API dependencies installed
+cd services/api
+
+# Apply all migrations to head
+alembic upgrade head
+
+# Check current migration state
+alembic current
+
+# Rollback one revision (if needed)
+alembic downgrade -1
+\end{lstlisting}
+
+\section{Frontend Local Development}
+
+\begin{lstlisting}[language=bash, caption={Frontend Local Development Server}]
+cd frontend
+npm install
+npm run dev          # Vite dev server (hot reload)
+npm run build        # Production build
+npm run preview      # Preview production build locally
+npm run test:e2e     # Playwright end-to-end tests
+\end{lstlisting}
+
+\section{Edge Host Setup}
+
+\begin{lstlisting}[language=bash, caption={Edge Host Setup Script}]
+# Run as root on the edge host
+sudo bash scripts/setup.sh
+
+# The script installs:
+#   - Python 3.11 virtual environment under /opt/smartclass/venv
+#   - systemd service unit for auto-start
+#   - logrotate configuration
+#   - Required directory layout and permissions
+\end{lstlisting}
+
+\section{Environment Variables Reference}
+
+\begin{table}[h!]
+\centering
+\caption{Environment Variables: API, Edge, and Frontend}
+\begin{tabularx}{\textwidth}{L{4.5cm}L{2cm}L{7.5cm}}
+\toprule
+\textbf{Variable} & \textbf{Component} & \textbf{Purpose} \\
+\midrule
+\code{JWT\_SECRET\_KEY} & API & HMAC secret for JWT signing. \textbf{Required. No default.} \\
+\code{DATABASE\_URL} & API & Async PostgreSQL DSN: \code{postgresql+asyncpg://user:pass@host/db} \\
+\code{REDIS\_URL} & API/Edge & Redis connection: \code{redis://[:password@]host:6379} \\
+\code{CORS\_ORIGINS} & API & Comma-separated allowed origins for CORS middleware \\
+\code{EDGE\_API\_KEY} & Edge & Raw API key credential used for event ingest and heartbeat \\
+\code{FAISS\_MASTER\_KEY} & API/Edge & Optional; enables AES-GCM encrypted FAISS distribution \\
+\code{VITE\_API\_URL} & Frontend & Base URL of the backend API injected at Vite build time \\
+\code{RATE\_LIMIT\_*} & API & Configurable rate limit windows and maximums via slowapi \\
+\code{ENVIRONMENT} & API & \code{development} / \code{production}; affects error detail exposure \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 6 — USAGE GUIDE
+%=============================================================================
+\chapter{Usage Guide}
+
+\section{Student Import and Enrollment}
+
+\begin{tcolorbox}[infobox, title={Step 1 — Import Student Roster}]
+\begin{enumerate}[label=\textbf{\arabic*.}, leftmargin=*]
+  \item Navigate to \textbf{Admin → Students} in the web dashboard.
+  \item Click \textbf{Import Students} and upload an XLSX or CSV file following the required column schema (student\_id, name, department, year, section, email, dob).
+  \item The API validates and inserts records, returning a count of imported and skipped rows.
+  \item Alternatively, call \api{POST /api/v1/students/import} directly with a multipart form upload.
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{tcolorbox}[infobox, title={Step 2 — Enroll Face Biometric}]
+\begin{enumerate}[label=\textbf{\arabic*.}, leftmargin=*]
+  \item In the Students page, select a student and click \textbf{Enroll Face}.
+  \item \textbf{Single image:} Upload a clear frontal photograph. The API extracts the embedding and updates the FAISS index.
+  \item \textbf{Batch (recommended):} Use \textbf{Guided Camera Mode} which captures multiple frames and automatically selects the sharpest image for submission.
+  \item API endpoints: \api{POST /api/v1/students/\{id\}/enroll-face} or \api{POST /api/v1/students/\{id\}/enroll-face-batch}.
+  \item After enrollment, trigger a FAISS sync to push updated artifacts to edge nodes.
+\end{enumerate}
+\end{tcolorbox}
+
+\section{Session Management and Attendance}
+
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}, itemsep=4pt]
+  \item \textbf{Import timetable:} Upload timetable XLSX via \api{POST /api/v1/timetable/import} or the Admin Timetable UI.
+  \item \textbf{Generate sessions:} Use \api{POST /api/v1/timetable/sync-sessions} to auto-generate sessions from timetable slots, or \api{POST /api/v1/admin/sessions/generate} for a date-range batch.
+  \item \textbf{Edge device activates:} Ensure the edge device has a valid \code{EDGE\_API\_KEY} and an active session for its configured room.
+  \item \textbf{Real-time capture:} The edge pipeline detects and recognizes faces continuously, emitting signed attendance events to the central server.
+  \item \textbf{Manual override:} Faculty can use \api{POST /api/v1/attendance/override} or the Sessions → Override UI for corrections.
+  \item \textbf{End session:} \api{PATCH /api/v1/sessions/\{id\}/end} triggers absent backfill for enrolled students with no event.
+\end{enumerate}
+
+\section{Reports and Analytics}
+
+\begin{table}[h!]
+\centering
+\caption{Report and Analytics Endpoint Reference}
+\begin{tabularx}{\textwidth}{L{6cm}L{3cm}L{5cm}}
+\toprule
+\textbf{Endpoint} & \textbf{Method} & \textbf{Output} \\
+\midrule
+\api{/api/v1/attendance/report} & \getm & XLSX event-level report with filters \\
+\api{/api/v1/attendance/report/export} & \getm & XLSX summary report \\
+\api{/api/v1/analytics/weekly-trend} & \getm & JSON weekly attendance percentages \\
+\api{/api/v1/analytics/day-of-week} & \getm & JSON day-level breakdown \\
+\api{/api/v1/analytics/period-analysis} & \getm & JSON time-slot analysis \\
+\api{/api/v1/analytics/faculty-load} & \getm & JSON faculty workload view \\
+\api{/api/v1/compliance/defaulters} & \getm & Defaulter list with thresholds \\
+\api{/api/v1/compliance/eligibility} & \getm & Exam eligibility list \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Compliance Workflows}
+
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}, itemsep=4pt]
+  \item \textbf{Review cycles:} Create a review cycle via \api{POST /api/v1/compliance/run-review}; the system computes cumulative attendance against configured thresholds.
+  \item \textbf{OD requests:} Students submit via student portal (\api{POST /api/v1/od-requests}); faculty approve via \api{PATCH /api/v1/od-requests/\{id\}/approve}.
+  \item \textbf{Condonation:} Similar approval flow via \api{/api/v1/condonation-requests}.
+  \item \textbf{MOOC:} Import MOOC records via \api{POST /api/v1/mooc/import}; mark completions via \api{POST /api/v1/admin/mooc/\{id\}/complete}.
+\end{enumerate}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 7 — API DOCUMENTATION
+%=============================================================================
+\chapter{API Documentation}
+
+\section{Authentication Model}
+
+\begin{tcolorbox}[infobox, title={Authentication Schemes}]
+\begin{description}[leftmargin=2cm, style=nextline]
+  \item[\textbf{Staff/Faculty/Admin}] Bearer JWT token in \code{Authorization: Bearer <token>} header. Token issued by \api{POST /auth/token}; refreshed by \api{POST /auth/refresh}.
+  \item[\textbf{Edge Devices}] \code{X-API-Key: <raw-key>} header plus HMAC-SHA256 signature in the event payload body (\code{edge\_signature} field).
+  \item[\textbf{Student Portal}] Separate login at \api{POST /api/v1/student/login}; returns a student-scoped JWT with distinct role claim.
+\end{description}
+\end{tcolorbox}
+
+\section{Sample Request / Response}
+
+\subsection{Edge Attendance Event Submission}
+\begin{lstlisting}[caption={Edge Event POST /api/v1/attendance/event — Request Body}]
+{
+  "device_id":      "EDGE-A101",
+  "room_id":        "A101",
+  "student_id":     "241FA18001",
+  "session_id":     "A101_DS_2026-04-01T09:00",
+  "confidence":     0.89,
+  "timestamp":      1742600000.123456,
+  "camera_id":      "cam_webcam",
+  "edge_sig_algo":  "HMAC-SHA256",
+  "edge_signature": "3a9b12c4d5e6f7..."
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Edge Event — Response (202 Accepted)}]
+{
+  "status":     "accepted",
+  "student_id": "241FA18001"
+}
+\end{lstlisting}
+
+\subsection{Staff Login}
+\begin{lstlisting}[caption={POST /auth/token — Request (form-urlencoded)}]
+username=admin@college.edu&password=secret&grant_type=password
+\end{lstlisting}
+\begin{lstlisting}[caption={POST /auth/token — Response}]
+{
+  "access_token":  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type":    "bearer"
+}
+\end{lstlisting}
+
+\newpage
+
+\section{Complete API Endpoint Tables}
+
+\subsection{Authentication Endpoints}
+\begin{longtable}{L{1.4cm}L{5.6cm}L{6.5cm}}
+\caption{Authentication API} \\
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{c}{\footnotesize\itshape (continued)} \\
+\toprule \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \midrule
+\endhead
+\bottomrule
+\endfoot
+\postm & \api{/auth/token} & OAuth2 password login; returns JWT access + refresh pair \\
+\postm & \api{/auth/refresh} & Exchange valid refresh token for new access token \\
+\postm & \api{/auth/logout} & Revoke current access and/or refresh token \\
+\getm & \api{/auth/me} & Return profile of current authenticated user \\
+\postm & \api{/auth/users} & Create a new user account (Superadmin only) \\
+\getm & \api{/auth/users} & List all user accounts (Superadmin only) \\
+\putm & \api{/auth/users/\{user\_id\}} & Update user role, department, or active status \\
+\postm & \api{/auth/change-password} & Change authenticated user's own password \\
+\end{longtable}
+
+\subsection{Attendance and Sessions}
+\begin{longtable}{L{1.4cm}L{6.4cm}L{5.7cm}}
+\caption{Attendance and Sessions API} \\
+\toprule \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \midrule
+\endfirsthead
+\multicolumn{3}{c}{\footnotesize\itshape (continued)} \\
+\toprule \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \midrule
+\endhead
+\bottomrule
+\endfoot
+\postm  & \api{/api/v1/attendance/event} & Edge ingest; validates API-key + HMAC signature \\
+\getm   & \api{/api/v1/attendance/events} & List events with date/section/student filters \\
+\getm   & \api{/api/v1/attendance/report} & Export event-level XLSX report \\
+\postm  & \api{/api/v1/attendance/override} & Insert manual override attendance record \\
+\getm   & \api{/api/v1/attendance/summary} & Section attendance summary with alert flags \\
+\getm   & \api{/api/v1/attendance/report/export} & Export aggregated summary XLSX \\
+\getm   & \api{/api/v1/attendance/alerts} & List sections below attendance threshold \\
+\postm  & \api{/api/v1/attendance/mark} & Mark single student for a session \\
+\postm  & \api{/api/v1/attendance/mark-bulk} & Bulk present/absent marking for session \\
+\patchm & \api{/api/v1/attendance/\{record\_id\}/override} & Correct an existing attendance record \\
+\getm   & \api{/api/v1/attendance/summary/student/\{id\}} & Student subject-wise attendance view \\
+\getm   & \api{/api/v1/attendance/summary/section} & Section-level summary (phase 2) \\
+\getm   & \api{/api/v1/attendance/defaulters} & Defaulter listing with per-subject breakdown \\
+\getm   & \api{/api/v1/attendance/exam-eligibility} & Exam eligibility computation result \\
+\getm   & \api{/api/v1/sessions} & Session list with room/date/status filters \\
+\postm  & \api{/api/v1/sessions} & Create a new session record \\
+\patchm & \api{/api/v1/sessions/\{session\_id\}/end} & End session; trigger absent backfill \\
+\getm   & \api{/api/v1/sessions/\{session\_id\}/attendance} & Attendance records for a specific session \\
+\end{longtable}
+
+\subsection{Students, Timetable, and Enrollment}
+\begin{longtable}{L{1.4cm}L{6.8cm}L{5.3cm}}
+\caption{Students, Timetable, and Enrollment API} \\
+\toprule \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \midrule
+\endfirsthead
+\multicolumn{3}{c}{\footnotesize\itshape (continued)} \\
+\toprule \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \midrule
+\endhead
+\bottomrule
+\endfoot
+\postm  & \api{/api/v1/students/import} & XLSX/CSV bulk student import \\
+\postm  & \api{/api/v1/students/\{id\}/enroll-face} & Single-image face enrollment \\
+\postm  & \api{/api/v1/students/\{id\}/enroll-face-batch} & Multi-image batch enrollment \\
+\getm   & \api{/api/v1/students/stats} & Enrollment and embedding coverage statistics \\
+\getm   & \api{/api/v1/students} & Filtered student listing \\
+\postm  & \api{/api/v1/timetable/import} & Upload and parse timetable XLSX \\
+\getm   & \api{/api/v1/timetable} & List timetable slots with filters \\
+\getm   & \api{/api/v1/timetable/today} & Today's schedule for edge sync \\
+\postm  & \api{/api/v1/timetable/sync-sessions} & Generate sessions from timetable slots \\
+\postm  & \api{/api/v1/admin/timetable/upload} & Phase-1 timetable upload route \\
+\postm  & \api{/api/v1/admin/sessions/generate} & Generate sessions across a date range \\
+\postm  & \api{/api/v1/admin/students/import} & Phase-1 admin student import \\
+\postm  & \api{/api/v1/admin/students/\{id\}/face-enroll} & Phase-1 face enrollment route \\
+\end{longtable}
+
+\subsection{Analytics, Compliance, and MOOC}
+\begin{longtable}{L{1.4cm}L{6.8cm}L{5.3cm}}
+\caption{Analytics, Compliance, OD, and MOOC API} \\
+\toprule \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \midrule
+\endfirsthead
+\multicolumn{3}{c}{\footnotesize\itshape (continued)} \\
+\toprule \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \midrule
+\endhead
+\bottomrule
+\endfoot
+\getm   & \api{/api/v1/analytics/weekly-trend} & Weekly attendance percentage trend \\
+\getm   & \api{/api/v1/analytics/day-of-week} & Day-level attendance breakdown \\
+\getm   & \api{/api/v1/analytics/period-analysis} & Period/time-slot analysis \\
+\getm   & \api{/api/v1/analytics/faculty-load} & Faculty workload and attendance view \\
+\getm   & \api{/api/v1/compliance/review-cycles} & List review cycles \\
+\postm  & \api{/api/v1/compliance/run-review} & Trigger a new compliance review \\
+\getm   & \api{/api/v1/compliance/defaulters} & Defaulter list with thresholds \\
+\getm   & \api{/api/v1/compliance/eligibility} & Eligibility result list \\
+\postm  & \api{/api/v1/od-requests} & Create OD request \\
+\patchm & \api{/api/v1/od-requests/\{id\}/approve} & Approve or reject OD request \\
+\getm   & \api{/api/v1/od-requests} & List OD requests with filters \\
+\postm  & \api{/api/v1/condonation-requests} & Create condonation request \\
+\patchm & \api{/api/v1/condonation-requests/\{id\}/decide} & Decide condonation \\
+\getm   & \api{/api/v1/condonation-requests} & List condonation requests \\
+\getm   & \api{/api/v1/mooc} & MOOC listing and statistics \\
+\postm  & \api{/api/v1/mooc/import} & Bulk MOOC enrollment import \\
+\postm  & \api{/api/v1/admin/mooc/enroll} & Enroll student in MOOC \\
+\postm  & \api{/api/v1/admin/mooc/\{id\}/complete} & Record MOOC completion \\
+\getm   & \api{/api/v1/mooc/student/\{id\}} & Student's MOOC records \\
+\getm   & \api{/api/v1/reports/mooc-summary} & MOOC summary report \\
+\end{longtable}
+
+\subsection{Operations, Filters, Student Portal, and Dashboard}
+\begin{longtable}{L{1.4cm}L{6.8cm}L{5.3cm}}
+\caption{Operations, Filters, Student Portal, Dashboard, and Audit API} \\
+\toprule \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \midrule
+\endfirsthead
+\multicolumn{3}{c}{\footnotesize\itshape (continued)} \\
+\toprule \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \midrule
+\endhead
+\bottomrule
+\endfoot
+\getm   & \api{/api/v1/health} & Detailed service health check (DB, Redis, model) \\
+\getm   & \api{/health} & Lightweight liveness probe \\
+\getm   & \api{/api/v1/stats/attendance-rates} & Today/week/month attendance rates \\
+\getm   & \api{/api/v1/stats} & Overview statistics (students, sessions, events) \\
+\getm   & \api{/api/v1/events} & Recent live event feed \\
+\postm  & \api{/api/v1/edge-nodes/\{device\_id\}/heartbeat} & Edge node heartbeat registration \\
+\getm   & \api{/api/v1/system/faiss/key} & FAISS decryption key for authorized edge \\
+\getm   & \api{/api/v1/system/faiss/index.enc} & Encrypted FAISS index artifact \\
+\getm   & \api{/api/v1/system/faiss/student\_map.enc} & Encrypted student map artifact \\
+\getm   & \api{/api/v1/faiss/index} & Plain FAISS index download \\
+\getm   & \api{/api/v1/faiss/student-map} & Plain student map download \\
+\getm   & \api{/api/v1/filters/departments} & Available department values \\
+\getm   & \api{/api/v1/filters/years} & Available year values \\
+\getm   & \api{/api/v1/filters/sections} & Available section values \\
+\getm   & \api{/api/v1/filters/subjects} & Available subject values \\
+\getm   & \api{/api/v1/filters/rooms} & Available room values \\
+\getm   & \api{/api/v1/filters/faculty} & Available faculty values \\
+\getm   & \api{/api/v1/student/me} & Student profile (student JWT required) \\
+\postm  & \api{/api/v1/student/login} & Student authentication \\
+\getm   & \api{/api/v1/student/attendance} & Student's attendance list \\
+\getm   & \api{/api/v1/student/od-requests} & Student's OD request list \\
+\getm   & \api{/api/v1/student/eligibility} & Student's eligibility summary \\
+\getm   & \api{/api/v1/student/attendance/report} & Student's attendance PDF/XLSX \\
+\postm  & \api{/api/v1/student/change-password} & Student password change (DOB verify) \\
+\getm   & \api{/api/v1/dashboard/stats} & Dashboard aggregate statistics \\
+\postm  & \api{/api/v1/audit/frontend-events} & Frontend telemetry ingestion \\
+\getm   & \api{/api/v1/audit} & Structured audit log query (Superadmin) \\
+\end{longtable}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 8 — TROUBLESHOOTING
+%=============================================================================
+\chapter{Troubleshooting}
+
+\section{Common Issues and Resolutions}
+
+\begin{tcolorbox}[warnbox, title={Issue 1: Camera Stream Loss}]
+\textbf{Observed:} \code{capture.py} logs repeated \code{VideoCapture read failure} warnings; stream enters reconnect loop.\\[4pt]
+\textbf{Resolution:}
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}]
+  \item Verify the camera URL or index in \file{config/edge\_config.yaml}.
+  \item Test connectivity: \code{ffprobe rtsp://<url>} for RTSP streams; \code{v4l2-ctl --list-devices} for USB.
+  \item Confirm the auto-reconnect loop in \code{capture.py} is not disabled by configuration.
+  \item Check network path MTU and firewalls for RTSP streams on port 554.
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={Issue 2: ONNX Model Load Failure}]
+\textbf{Observed:} Startup logs show \code{onnxruntime.capi.onnxruntime\_pybind11\_state.InvalidGraph} or file-not-found on model init.\\[4pt]
+\textbf{Resolution:}
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}]
+  \item Verify model files exist at \file{models/buffalo\_sc/det\_500m.onnx} and \file{w600k\_mbf.onnx}.
+  \item Confirm \code{provider} list in \file{edge\_config.yaml} is valid for the hardware (e.g., \code{CPUExecutionProvider}).
+  \item Check ONNX Runtime version compatibility with the model opset version.
+  \item For GPU providers (CUDA/TensorRT), verify CUDA toolkit version compatibility.
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={Issue 3: No Identity Matches (Repeated Unknowns)}]
+\textbf{Observed:} Every face is logged as \code{UNKNOWN}; no attendance events generated.\\[4pt]
+\textbf{Resolution:}
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}]
+  \item Confirm FAISS index and map files are present and not zero-length.
+  \item Validate embedding dimension consistency: model output must be 512-d; run \code{scripts/eval\_edge\_recognition.py}.
+  \item Check \code{cosine\_threshold} (default 0.65) — lower if enrollment images were captured in poor lighting.
+  \item Re-enroll students with higher-quality frontal images using batch enrollment.
+  \item Verify section-scoped index is populated; fallback to global index should still return results.
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={Issue 4: Event Ingestion Returns 401}]
+\textbf{Observed:} Edge event POST returns \code{401 Unauthorized}; events accumulate in offline queue.\\[4pt]
+\textbf{Resolution:}
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}]
+  \item Confirm \code{EDGE\_API\_KEY} on the edge matches the hash registered via \code{scripts/register\_edge\_node.py}.
+  \item Regenerate and re-register the edge node key if compromised or lost.
+  \item Verify the HMAC-SHA256 signature is computed correctly over the canonical event payload.
+  \item Check \code{edge\_api\_keys.is\_active = true} in the database for this device.
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={Issue 5: Database Connectivity Failure}]
+\textbf{Observed:} API startup or request logs show \code{asyncpg.exceptions.ConnectionDoesNotExistError} or migration errors.\\[4pt]
+\textbf{Resolution:}
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}]
+  \item Validate \code{DATABASE\_URL} format: \code{postgresql+asyncpg://user:pass@host:5432/dbname}.
+  \item Check PostgreSQL container health: \code{docker compose ps} and \code{docker compose logs postgres}.
+  \item Run \code{alembic current} inside the API container to confirm migration state.
+  \item Confirm the database user has \code{CONNECT}, \code{CREATE}, and \code{USAGE} privileges.
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={Issue 6: Encrypted FAISS Sync Failure}]
+\textbf{Observed:} Edge logs \code{KeyError} or \code{DecryptionError} during artifact sync; FAISS not updated.\\[4pt]
+\textbf{Resolution:}
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}]
+  \item Confirm \code{FAISS\_MASTER\_KEY} environment variable is set identically on API and edge.
+  \item Ensure \code{/api/v1/system/faiss/key} endpoint is reachable from the edge host.
+  \item Verify \code{*.enc} artifacts exist on the API server; re-run \code{build\_student\_faiss.py} with encryption enabled.
+  \item Check TLS certificate validity on the key endpoint if mTLS is in use.
+\end{enumerate}
+\end{tcolorbox}
+
+\begin{tcolorbox}[warnbox, title={Issue 7: Frontend Token Refresh Loop}]
+\textbf{Observed:} Browser redirects to \code{/login} repeatedly even after login; console shows 401 cycles.\\[4pt]
+\textbf{Resolution:}
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}]
+  \item Inspect \code{authStore.ts} in browser DevTools; confirm \code{accessToken} is hydrated.
+  \item Check \code{client.ts} Axios interceptor — ensure the refresh call is not itself returning 401.
+  \item Verify \code{VITE\_API\_URL} is set correctly and points to a reachable backend.
+  \item Clear browser \code{localStorage} and log in fresh; tokens may be corrupted.
+  \item Confirm \code{CORS\_ORIGINS} includes the frontend origin to prevent preflight failures.
+\end{enumerate}
+\end{tcolorbox}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 9 — FUTURE ENHANCEMENTS
+%=============================================================================
+\chapter{Future Enhancements}
+
+\section{Codebase-Driven Enhancement Roadmap}
+
+\begin{table}[h!]
+\centering
+\caption{Planned Enhancement Opportunities}
+\begin{tabularx}{\textwidth}{L{4.5cm}L{2cm}L{7cm}}
+\toprule
+\textbf{Enhancement} & \textbf{Priority} & \textbf{Technical Rationale} \\
+\midrule
+Native mobile capture app & High & The optional \file{mobile\_bridge.py} stub shows planned support; a React Native or Flutter app would complete the mobile attendance workflow for scenarios without edge hardware. \\
+\addlinespace
+Multi-camera cross-room continuity & High & Current per-camera pipelines operate independently; shared tracker state would prevent double-counting and support lecture hall setups. \\
+\addlinespace
+Centralized key rotation & High & \code{FAISS\_MASTER\_KEY} is currently static; a key management service with versioned keys and automated rotation would significantly harden the encryption lifecycle. \\
+\addlinespace
+Anomaly detection on streams & Medium & Confidence drift trends and unusual recognition patterns in the Prometheus metrics could trigger ML-based anomaly alerts for device tampering or camera degradation. \\
+\addlinespace
+ERP/LMS integration & Medium & MOOC and review-cycle routes exist; bidirectional sync with university ERP systems (e.g., Banner, SAP) would eliminate manual data bridging. \\
+\addlinespace
+Per-department threshold tuning & Medium & Compliance thresholds are currently global; a per-department or per-semester policy configuration model would better reflect diverse institutional rules. \\
+\addlinespace
+Distributed tracing & Low & Adding OpenTelemetry spans across the edge → Redis → API transaction chain would provide sub-second latency visibility for production debugging. \\
+\addlinespace
+On-device model re-training & Low & Federated learning or periodic fine-tuning of MobileFaceNet on institution-specific faces would improve recognition accuracy over time without centralizing biometric data. \\
+\addlinespace
+GPU-accelerated edge inference & Low & ONNX Runtime CUDA provider support is modelled in the provider list config; hardware upgrade + provider switch would yield 5--10$\times$ inference throughput on GPU-enabled edge devices. \\
+\addlinespace
+Offline-first student portal & Low & The current student portal requires API connectivity; a Progressive Web App (PWA) shell with service-worker caching would support offline attendance history access. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+
+%=============================================================================
+%  CHAPTER 10 — CONCLUSION
+%=============================================================================
+\chapter{Conclusion}
+
+The \textbf{Smart Attendance System} represents a production-oriented, full-stack approach to institutional attendance automation that addresses the core failure modes of manual and card-based systems: human error, proxy attendance, delayed reporting, and poor audit trails.
+
+\subsection*{Technical Achievements}
+
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+  \item \textbf{Real-time biometric attendance} at the classroom edge using state-of-the-art SCRFD + MobileFaceNet models running entirely on-device via ONNX Runtime, with FAISS-based identity retrieval completing in under 10 ms per query.
+  \item \textbf{Resilient event delivery} through a three-tier transport (Redis Streams → HTTP → SQLite) that guarantees attendance event persistence even through extended network outages.
+  \item \textbf{Secure, auditable architecture} with HMAC-signed edge events, JWT RBAC for five distinct staff roles, Argon2 password hashing, optional AES-GCM encrypted FAISS distribution, and a structured audit log.
+  \item \textbf{Scalable backend} with 70+ FastAPI async route handlers, Alembic-managed schema evolution, Redis Streams consumer groups, and a normalized PostgreSQL schema supporting complex institutional data models.
+  \item \textbf{Comprehensive governance tooling} including compliance review cycles, OD and condonation workflows, exam eligibility computation, MOOC tracking, and multi-format XLSX report export.
+  \item \textbf{Observable operations} via Prometheus metrics from both edge and API layers, Grafana dashboards, and threshold-driven alert rules covering FPS, CPU temperature, queue depth, and recognition latency.
+\end{itemize}
+
+\subsection*{Value Delivered}
+
+The system eliminates proxy attendance through biometric binding, reduces administrative overhead through automated session management and report generation, and provides real-time compliance visibility that previously required days of manual consolidation. Its modular architecture — with clearly separated edge, API, frontend, and ML layers — makes it straightforward to extend, replace components, or scale to additional classrooms and campuses without fundamental redesign.
+
+The migration-managed database contract, resilient event patterns, typed frontend stack, and comprehensive test suite position this system for safe iterative growth as institutional requirements evolve.
+
+\newpage
+
+%=============================================================================
+%  APPENDIX A — MODULE REFERENCE DOCUMENTS
+%=============================================================================
+\appendix
+\chapter{Module Reference: Edge Pipeline (\texttt{src/})}
+
+\section{Purpose}
+The edge pipeline module is the on-device AI inference engine. It is responsible for the complete frame-to-event lifecycle: camera frame acquisition, face detection and alignment, embedding extraction, identity search, attendance decisioning with rate controls, and guaranteed event uplink to the central server.
+
+\section{File-by-File Reference}
+
+\begin{longtable}{L{4.5cm}L{9cm}}
+\caption{Edge Pipeline Source File Inventory} \\
+\toprule \textbf{File} & \textbf{Role and Responsibility} \\ \midrule
+\endfirsthead
+\multicolumn{2}{c}{\footnotesize\itshape (continued)} \\
+\toprule \textbf{File} & \textbf{Role} \\ \midrule
+\endhead \bottomrule \endfoot
+\file{src/main\_pipeline.py} & Orchestrates per-camera processing loops; manages frame-skip, quality gates, threshold checks, cooldown logic, metric updates, and session context. Entry point for the edge runtime. \\
+\file{src/capture.py} & Multi-threaded RTSP and USB capture with auto-reconnect and bounded frame queues. Drops oldest frames when buffers are full to preserve temporal recency. \\
+\file{src/detector.py} & SCRFD ONNX detector; decodes anchor-based outputs for bounding boxes and 5-point keypoints; applies confidence filtering and non-maximum suppression. \\
+\file{src/face\_align.py} & Affine normalization of detected faces to 112$\times$112 canonical input size using detected keypoints. \\
+\file{src/recognizer.py} & MobileFaceNet ONNX recognizer; produces L2-normalized 512-d embedding vectors; supports single and batch inference modes. \\
+\file{src/faiss\_search.py} & Thread-safe FAISS inner-product index; supports plaintext and encrypted artifact loading; section-scoped index with global fallback; hot-reload without downtime. \\
+\file{src/tracker.py} & ByteTrack-style temporal tracking to stabilize track identities across frames and reduce repeated inference overhead. \\
+\file{src/event\_sender.py} & Three-tier resilient event transport: Redis Streams primary, HTTP POST fallback, SQLite offline queue with exponential-backoff retry. Never-throw sending contract. \\
+\file{src/sync\_client.py} & Pulls timetable context and FAISS artifacts from central API on a configurable timer; validates checksums; performs atomic file swaps; supports encrypted artifact download. \\
+\file{src/edge\_metrics.py} & Prometheus metrics and health export: FPS, recognition latency, CPU temperature, queue depth, recognition rate per camera. \\
+\file{src/mobile\_bridge.py} & Optional mobile attendance bridge; feature-gated by configuration; stub for future mobile capture workflow integration. \\
+\file{src/benchmark.py} & Synthetic pipeline benchmark mode; used by containerized test stack and performance validation without live camera hardware. \\
+\file{src/crypto\_utils.py} & AES-GCM encryption and decryption utilities supporting encrypted FAISS artifact workflows. \\
+\end{longtable}
+
+\section{Configuration Reference}
+
+\begin{lstlisting}[caption={Edge Pipeline Configuration (\texttt{config/edge\_config.yaml}) Key Parameters}]
+pipeline:
+  detect_every_n_frames: 3          # Run detector every N frames
+  recognize_every_m_frames: 5       # Run recognizer every M tracked frames
+  attendance_cooldown_sec: 30       # Per-student dedup window in seconds
+  idle_mode_multiplier: 3           # Frame-skip multiplier during low activity
+
+models:
+  detector:
+    path: models/buffalo_sc/det_500m.onnx
+    providers: [CPUExecutionProvider]
+  recognition:
+    path: models/buffalo_sc/w600k_mbf.onnx
+    cosine_threshold: 0.65          # Minimum identity match score
+    accept_threshold: 0.60          # Secondary acceptance gate
+    margin_threshold: 0.08          # Top-1 vs Top-2 margin gate
+
+faiss_sync:
+  sync_enabled: true
+  sync_interval_sec: 300
+  encryption_enabled: true
+  checksum_validation: true
+
+event_sender:
+  redis_stream: "attendance:events"
+  http_fallback_url: "https://central-api/api/v1/attendance/event"
+  sqlite_queue_path: "data/offline_queue.db"
+  retry_backoff_base_sec: 5
+  retry_max_attempts: 20
+\end{lstlisting}
+
+%=============================================================================
+\chapter{Module Reference: Backend API (\texttt{services/api/app/})}
+
+\section{Purpose}
+The backend API module is the central control plane for the entire system. It handles authentication and authorization, attendance event ingestion and validation, session and timetable lifecycle management, analytics computation, compliance workflows, student portal access, and FAISS artifact distribution to edge nodes.
+
+\section{Key File Reference}
+
+\begin{longtable}{L{5cm}L{8.5cm}}
+\caption{Backend API Source File Inventory} \\
+\toprule \textbf{File} & \textbf{Role} \\ \midrule
+\endfirsthead \multicolumn{2}{c}{\footnotesize\itshape (continued)} \\
+\toprule \textbf{File} & \textbf{Role} \\ \midrule \endhead \bottomrule \endfoot
+\file{main.py} & FastAPI application factory; middleware registration (CORS, rate limiting, logging); router mounting; lifespan tasks (Redis consumer startup, scheduler). \\
+\file{config.py} & Pydantic-based settings loaded from environment; validates required variables on startup. \\
+\file{database.py} & Async SQLAlchemy engine and session factory; \code{get\_db()} dependency for route injection. \\
+\file{auth.py} & Argon2 password hashing, JWT access/refresh token issuance and verification, RBAC enforcement dependencies, edge API-key and HMAC signature verification, audit log helper. \\
+\file{runtime.py} & Shared Redis connection pool manager; initialized once per process lifecycle. \\
+\file{redis\_consumer.py} & Redis Streams consumer group worker; drains \code{attendance:events} stream with idempotency deduplication via SHA-256 event hash. \\
+\file{summary.py} & Attendance summary aggregation, alert threshold logic, and cached computation. \\
+\file{report.py} & XLSX report generation using openpyxl for event-level and summary exports. \\
+\file{timetable.py} & XLSX timetable parsing, slot normalization, and session generation logic. \\
+\file{enrollment.py} & Face embedding extraction using edge-model pipeline, FAISS index update, and optional encrypted artifact regeneration on enrollment. \\
+\file{routers/*.py} & Feature-scoped router modules: auth, sessions, students, attendance, analytics, compliance, OD, MOOC, student portal, dashboard, audit, filters, system ops. \\
+\file{schemas*.py} & Pydantic v2 request/response models ensuring type safety across all API contracts. \\
+\end{longtable}
+
+%=============================================================================
+\chapter{Module Reference: Frontend (\texttt{frontend/})}
+
+\section{Purpose}
+The frontend is a React 18 + TypeScript single-page application providing role-gated dashboards for all staff roles and a dedicated self-service portal for students. It communicates exclusively with the central backend API using typed hooks and a centralized Axios client.
+
+\section{Key File Reference}
+
+\begin{longtable}{L{5cm}L{8.5cm}}
+\caption{Frontend Source File Inventory} \\
+\toprule \textbf{File} & \textbf{Role} \\ \midrule
+\endfirsthead \multicolumn{2}{c}{\footnotesize\itshape (continued)} \\
+\toprule \textbf{File} & \textbf{Role} \\ \midrule \endhead \bottomrule \endfoot
+\file{src/App.tsx} & Root router definition using React Router 6; lazy-loaded page components; role-protected route wiring; layout composition with sidebar. \\
+\file{src/store/authStore.ts} & Zustand store with \code{persist} middleware; manages \code{accessToken}, \code{user}, \code{isAuthenticated}; exposes \code{login()}, \code{studentLogin()}, \code{logout()}, \code{checkAuth()} actions. \\
+\file{src/components/common/PrivateRoute.tsx} & Route guard component; checks authentication state and verifies the current user's role is in the allowed \code{ROLE\_PAGES} set for the target route. \\
+\file{src/api/client.ts} & Singleton Axios instance; attaches Bearer token to all requests; implements refresh-token queue on 401 responses; handles student session 401 separately. \\
+\file{src/api/endpoints.ts} & Centralized string constants for all API endpoint paths; prevents duplication across hook files. \\
+\file{src/utils/constants.ts} & \code{ROLE\_PAGES} matrix mapping each role to allowed route paths; attendance threshold constants; branch and semester metadata. \\
+\file{src/pages/admin/Students.tsx} & Student roster table, import UI, single/batch face enrollment with camera capture and sharpness-selection logic. \\
+\file{src/pages/student/StudentPortal.tsx} & Dedicated student self-service view: personal attendance list, OD request form, eligibility summary, and password change. \\
+\file{src/hooks/*} & TanStack Query hooks per feature: \code{useAttendance}, \code{useSessions}, \code{useAnalytics}, \code{useCompliance}, etc. Each hook wraps a typed Axios call with caching and background refetch. \\
+\file{frontend/Dockerfile} & Multi-stage build: Node 20 build stage (\code{npm run build}) + Nginx alpine runtime stage serving the \code{dist/} output. \\
+\file{frontend/nginx.conf} & SPA routing support (\code{try\_files \$uri /index.html}); API proxy pass configuration for production deployment. \\
+\end{longtable}
+
+%=============================================================================
+\chapter{Module Reference: Database (\texttt{PostgreSQL + Alembic})}
+
+\section{Purpose}
+The database module defines the complete persistent data contract for the system. Schema evolution is managed by Alembic, ensuring all environments remain synchronized through version-controlled migrations.
+
+\section{Migration File Reference}
+
+\begin{table}[h!]
+\centering
+\caption{Alembic Migration File Summary}
+\begin{tabularx}{\textwidth}{L{4.5cm}L{9cm}}
+\toprule
+\textbf{Migration File} & \textbf{Changes Applied} \\
+\midrule
+\file{0000\_core\_schema.py} & Baseline tables: \code{students}, \code{edge\_nodes}, \code{sessions}, \code{attendance\_events}, \code{final\_attendance}, \code{timetable\_slots}, \code{users}, \code{audit\_log}, \code{edge\_api\_keys} \\
+\file{0001\_phase1\_vfstr.py} & Normalized entities: \code{campuses}, \code{departments}, \code{rooms}, \code{subjects}, \code{holidays}, \code{guardians}; adds v2 relational columns \\
+\file{0002\_phase2\_attendance.py} & \code{attendance\_records}, \code{od\_requests}, \code{condonation\_requests}, \code{review\_cycles}, \code{notification\_log}, \code{mooc\_enrollments}; performance indexes \\
+\file{0004\_merge\_attendance.py} & Consolidates \code{final\_attendance} records into \code{attendance\_records}; data migration \\
+\file{0009\_event\_dedup.py} & Adds \code{dedup\_hash} column to \code{attendance\_events}; unique index for idempotency \\
+\file{0010\_sessions\_timetable.py} & Foreign key from \code{sessions.timetable\_slot\_id} → \code{timetable\_slots.id}; uniqueness index on \code{(slot\_id, session\_date)} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Key Database Constraints}
+
+\begin{itemize}[leftmargin=*, itemsep=3pt]
+  \item \textbf{Unique attendance per session:} \code{attendance\_records(student\_id, session\_id)} is unique; prevents duplicate marking.
+  \item \textbf{Role constraint:} \code{users.role} is a \code{CHECK} constraint against the enumerated role set.
+  \item \textbf{Timetable uniqueness:} Slots are unique on \code{(department, year, section, day, period, effective\_from)}.
+  \item \textbf{Session uniqueness:} \code{(timetable\_slot\_id, session\_date)} must be unique when both are present.
+  \item \textbf{Event deduplication:} \code{attendance\_events.dedup\_hash} carries a unique index ensuring idempotent Redis consumer processing.
+\end{itemize}
+
+%=============================================================================
+\chapter{Module Reference: Scripts and Tooling (\texttt{scripts/})}
+
+\section{Purpose}
+The scripts module contains operational utilities for first-time host setup, model quantization, FAISS artifact generation, edge node registration, OTA update workflows, load testing, and performance evaluation.
+
+\section{Script Reference}
+
+\begin{longtable}{L{5cm}L{8.5cm}}
+\caption{Scripts Module File Inventory} \\
+\toprule \textbf{Script} & \textbf{Function} \\ \midrule
+\endfirsthead \multicolumn{2}{c}{\footnotesize\itshape (continued)} \\
+\toprule \textbf{Script} & \textbf{Function} \\ \midrule \endhead \bottomrule \endfoot
+\file{setup.sh} & First-time edge host provisioning: Python venv, pip install, systemd service unit, logrotate config, directory structure. \\
+\file{quantize\_models.py} & Produces INT8 quantized ONNX variants of both detector and recognizer for resource-constrained edge hardware. \\
+\file{build\_lfw\_faiss.py} & Builds a FAISS index and student map from the LFW benchmark dataset using the live ONNX pipeline for regression and demo purposes. \\
+\file{build\_student\_faiss.py} & Queries student embeddings from PostgreSQL; builds and writes \code{faiss\_index.bin} and \code{student\_map.json}; optionally generates \code{*.enc} encrypted variants. \\
+\file{register\_edge\_node.py} & Registers a new edge device in the database: stores SHA-256 key hash (never raw key); prints the one-time raw API key for edge deployment. \\
+\file{update\_models.sh} & OTA artifact update workflow: retrieves decryption key from API, downloads encrypted FAISS artifacts, decrypts into volatile path, replaces live files atomically. \\
+\file{load\_test\_redis\_stream.py} & Redis Streams throughput validation; simulates high-volume event publishing to validate consumer group capacity. \\
+\file{eval\_edge\_recognition.py} & Evaluates recognition accuracy over a labeled image dataset; outputs precision, recall, and confusion metrics. \\
+\file{edge\_profiler.py} & Profiles pipeline stage latencies: capture, detect, align, recognize, FAISS search; outputs frame-level timing CSV. \\
+\file{video\_pipeline\_test.py} & End-to-end pipeline validation using a video file as synthetic camera input; validates output events without live hardware. \\
+\end{longtable}
+
+%=============================================================================
+\chapter{Module Reference: Testing and Monitoring}
+
+\section{Test Coverage Reference}
+
+\begin{table}[h!]
+\centering
+\caption{Test Suite File Inventory and Coverage Scope}
+\begin{tabularx}{\textwidth}{L{5.5cm}L{8cm}}
+\toprule
+\textbf{Test File} & \textbf{Coverage Scope} \\
+\midrule
+\file{test\_api\_contract\_smoke.py} & Security headers, RBAC enforcement on all protected endpoints, OpenAPI path/method contract completeness \\
+\file{test\_event\_sender\_reliability.py} & Redis/HTTP/SQLite fallback behavior, queue capacity, retry-drain semantics, never-throw contract \\
+\file{test\_components.py} & Detector, aligner, recognizer, FAISS index, tracker; end-to-end recognition check over LFW assets \\
+\file{test\_pipeline\_decision\_logic.py} & Frame-skip gating, recognition cadence, cooldown enforcement, threshold decision correctness \\
+\file{test\_faiss\_reload.py} & Thread-safe FAISS hot-reload correctness; concurrent search during reload safety \\
+\file{test\_ingestion\_idempotency.py} & Duplicate event deduplication via hash; Redis consumer idempotency contract \\
+\file{test\_phase1.py} & Phase-1 feature behavior validation: import, enrollment, session creation, basic attendance \\
+\file{test\_phase2.py} & Phase-2 feature validation: compliance, OD, condonation, review cycles, MOOC \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Monitoring Alert Rules}
+
+\begin{table}[h!]
+\centering
+\caption{Prometheus Alert Rules (\texttt{smartclass\_alerts.yml})}
+\begin{tabularx}{\textwidth}{L{4cm}L{3.5cm}L{6cm}}
+\toprule
+\textbf{Alert Name} & \textbf{Trigger Condition} & \textbf{Impact} \\
+\midrule
+LowCameraFPS & FPS $<$ threshold (configurable) & Camera degradation or network loss; may cause recognition gaps \\
+HighCPUTemperature & CPU temp $>$ limit & Hardware thermal throttling risk on edge device \\
+MemoryPressure & Mem usage $>$ threshold & Risk of OOM on FAISS or model allocation \\
+QueueBacklogHigh & Offline queue depth $>$ limit & Network outage causing event accumulation \\
+EndpointUnreachable & API health probe failing & Central server down; events routing to offline queue \\
+RecognitionLatencyHigh & P99 latency $>$ limit & Insufficient CPU for current frame rate; consider quantization \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+
+%=============================================================================
+%  GLOSSARY
+%=============================================================================
+\chapter*{Glossary}
+\addcontentsline{toc}{chapter}{Glossary}
+
+\begin{description}[leftmargin=3.5cm, style=nextline]
+  \item[\textbf{FAISS}] Facebook AI Similarity Search. An open-source library for efficient nearest-neighbor search over dense vectors. Used here for sub-millisecond 512-d embedding lookups.
+  \item[\textbf{HMAC}] Hash-Based Message Authentication Code. A mechanism for verifying the integrity and authenticity of a message using a shared secret key. Edge events carry HMAC-SHA256 signatures.
+  \item[\textbf{JWT}] JSON Web Token. A compact, self-contained token format for representing authentication claims. The system uses HS256-signed access (15 min) and refresh (7 day) tokens.
+  \item[\textbf{MobileFaceNet}] A lightweight convolutional neural network optimized for mobile and edge face recognition, producing 512-dimensional L2-normalized embedding vectors.
+  \item[\textbf{NMS}] Non-Maximum Suppression. A post-processing step in object detection that removes redundant overlapping bounding box proposals.
+  \item[\textbf{ONNX Runtime}] An inference engine for models in the Open Neural Network Exchange format, supporting CPU, CUDA, TensorRT, and other execution providers.
+  \item[\textbf{RBAC}] Role-Based Access Control. A model where system access is determined by user roles rather than individual identity permissions.
+  \item[\textbf{RTSP}] Real-Time Streaming Protocol. A network protocol for controlling the delivery of multimedia streams from IP cameras.
+  \item[\textbf{SCRFD}] Sample and Computation Redistribution Face Detector. A high-efficiency anchor-based face detection model from InsightFace.
+  \item[\textbf{AES-GCM}] Advanced Encryption Standard in Galois/Counter Mode. An authenticated encryption algorithm used for FAISS artifact encryption.
+  \item[\textbf{OD}] On-Duty. An approved absence category for official institutional duties; managed through the OD request workflow.
+  \item[\textbf{MOOC}] Massive Open Online Course. External course enrollments tracked by the system for credit and compliance reporting.
+  \item[\textbf{Alembic}] A database migration tool for SQLAlchemy providing version-controlled, repeatable schema evolution.
+  \item[\textbf{ByteTrack}] A multi-object tracking algorithm that associates detected bounding boxes across frames using IoU-based matching, including low-confidence detections.
+\end{description}
+
+\end{document}
