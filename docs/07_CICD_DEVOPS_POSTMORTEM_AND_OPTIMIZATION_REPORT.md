@@ -10,7 +10,7 @@
 
 This document provides a publication-grade, technical post-mortem and comprehensive engineering report of all CI/CD failures, Docker build bottlenecks, security scanner configurations, and performance optimizations encountered during the engineering of the **SmartClass AI Biometric Platform (`smartclass_enrollment_augmentation`)**.
 
-Over the course of optimization, pipeline wall-clock execution time was reduced from **20+ minutes down to 4–6 minutes**, while resolving zero-warning compliance across Docker, GitHub Actions runtime standards, and SAST security tools.
+Over the course of optimization, pipeline wall-clock execution time was reduced from **20+ minutes down to 4–6 minutes**, while resolving zero-warning compliance across Docker, GitHub Actions runtime standards, ESLint, and SAST security tools.
 
 ```mermaid
 gantt
@@ -179,16 +179,69 @@ gantt
 
 ---
 
+### Problem 12: PostgreSQL Pool Size Parameters Passed to SQLite Engine
+- **Symptom / Error**:
+  ```text
+  TypeError: Invalid argument(s) 'pool_size','max_overflow' sent to create_engine(), 
+  using configuration SQLiteDialect_aiosqlite/StaticPool/Engine.
+  ```
+- **Root Cause**: In `services/app/core/database.py`, `create_async_engine()` was initialized with PostgreSQL connection pool parameters (`pool_size`, `max_overflow`). When `DATABASE_URL` was set to SQLite during unit tests, SQLAlchemy's `StaticPool` engine rejected these arguments.
+- **Solution Implemented**: Conditionalized `engine_kwargs` to apply pool parameters only when `database_url` is non-SQLite:
+  ```python
+  db_url = str(settings.database_url)
+  is_sqlite = db_url.startswith("sqlite")
+
+  engine_kwargs = {"pool_pre_ping": True}
+  if not is_sqlite:
+      engine_kwargs.update({
+          "pool_size": settings.DB_POOL_SIZE,
+          "max_overflow": settings.DB_POOL_MAX_OVERFLOW,
+          "pool_recycle": 1800,
+      })
+  engine = create_async_engine(settings.database_url, **engine_kwargs)
+  ```
+
+---
+
+### Problem 13: Unscoped GHA Cache Overwrites in Main Service Builds
+- **Symptom / Error**: 0% cache hit rate for `edge`, `api`, and `frontend` Docker image builds in `reusable-build-images.yml`.
+- **Root Cause**: Cache configuration used unscoped GHA keys (`type=gha`), causing concurrent matrix builds (`edge`, `api`, `frontend`) to evict each other's cache layers.
+- **Solution Implemented**: Added explicit image matrix scopes to GHA cache settings in [`.github/workflows/reusable-build-images.yml`](file:///c:/Users/ggvfj/Downloads/All%20Projects/Smart_attendance/.github/workflows/reusable-build-images.yml):
+  ```yaml
+  cache-from: type=gha,scope=${{ matrix.image }}
+  cache-to: ${{ inputs.push_images && format('type=gha,mode=max,scope={0}', matrix.image) || '' }}
+  ```
+
+---
+
+### Problem 14: Duplicate EAP Docker Image Build Execution
+- **Symptom / Error**: Double build and push of identical EAP images (`eap-enrollment`, `eap-hub-db`, etc.) on every commit.
+- **Root Cause**: Both `eap-ci-cd.yml` and `smartclass-enrollment-augmentation.yml` were configured with direct `on: push` triggers for `smartclass_enrollment_augmentation/**`.
+- **Solution Implemented**: Removed direct `push` and `pull_request` triggers from [`.github/workflows/smartclass-enrollment-augmentation.yml`](file:///c:/Users/ggvfj/Downloads/All%20Projects/Smart_attendance/.github/workflows/smartclass-enrollment-augmentation.yml), retaining `workflow_call` and `workflow_dispatch` triggers so image builds execute exactly once per push.
+
+---
+
+### Problem 15: Frontend ESLint Warnings & Type Insecurities
+- **Symptom / Error**: ESLint reported 35 issues across `frontend/src/` including unused imports (`PageHeader`, `Check`, `Globe`, `BookOpen`, `Award`), unused variables, and explicit `any` types.
+- **Root Cause**: Accumulated dead imports and un-typed handlers in React components.
+- **Solution Implemented**:
+  1. Purged dead imports across all frontend pages (`StudentPortal.tsx`, `ProfilePage.tsx`, `AssignmentsTracker.tsx`, etc.).
+  2. Replaced all explicit `any` casts in `Summary.tsx`, `SectionAttendanceScanner.tsx`, `BleCheckInModal.tsx`, and `roleGuard.ts` with precise TypeScript interfaces and `unknown` generics.
+  3. Ran `npx eslint .` to verify **0 errors and 0 warnings**.
+
+---
+
 ## 📊 3. Final Verification & Performance Benchmark
 
 | Metric / Aspect | Initial State | Final State | Improvement |
 | :--- | :--- | :--- | :--- |
 | **Routine CI Wall-Clock Duration** | 20m 26s | **4m 15s** | **-79.2% Time Saved** |
-| **Enrollment Build Duration** | 13m 30s | **4m 44s** | **-64.9% Time Saved** |
+| **Enrollment Build Duration** | 13m 30s | **1m 44s** | **-87.1% Time Saved** |
 | **TruffleHog Secret Scan** | 🔴 Exited Code 1 | 🟢 Validated Scan Range | **100% Fixed** |
 | **Trivy SARIF Security Upload** | 🔴 Access Denied | 🟢 Uploaded to Security Tab | **100% Fixed** |
 | **Dockerfile Lint Warnings** | 🟠 UndefinedVar | 🟢 Zero Warnings | **Clean** |
 | **Ruff Code Style Audit** | 🔴 F811 Redefinition | 🟢 All Checks Passed | **Clean** |
+| **Frontend ESLint Audit** | 🔴 35 Warnings/Errors | 🟢 0 Errors, 0 Warnings | **Clean** |
 | **Pytest Unit Test Suite** | 🔴 16 Collection Errors | 🟢 479 Tests Passed | **100% Passing** |
 | **GHA Cache Hit Strategy** | 🔴 Shared Keys (Evicted) | 🟢 Scoped per Matrix Item | **Optimized** |
 | **Docker Compose Hardening** | 🟠 0.0.0.0 Public Bind | 🟢 127.0.0.1 Loopback | **Hardened** |
