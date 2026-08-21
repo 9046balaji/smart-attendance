@@ -27,6 +27,7 @@ from app.api.routers.admin.library_gating_routes import router as library_gating
 from app.api.routers.admin.placement_routes import router as placement_router
 from app.api.routers.admin.hostel_routes import router as hostel_router
 from app.api.routers.admin.report_routes import router as report_router
+from app.api.routers.admin.faculty_workload_routes import router as faculty_workload_router
 from app.api.routers.attendance.phase2_routes import router as phase2_router
 from app.api.routers.attendance.section_attendance_routes import router as section_attendance_router
 from app.api.routers.attendance.v2_routes import router as phase1_router
@@ -190,6 +191,7 @@ app.include_router(library_gating_router)
 app.include_router(placement_router)
 app.include_router(hostel_router)
 app.include_router(report_router)
+app.include_router(faculty_workload_router)
 
 # ── Section-scoped routes ────────────────────────────────────────────────────
 app.include_router(section_enrollment_router)
