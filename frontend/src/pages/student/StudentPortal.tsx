@@ -54,6 +54,7 @@ import {
   RefreshCw,
   Settings,
   Camera,
+  Scale,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -383,7 +384,7 @@ export default function StudentPortal() {
                 onClick={() => setIsDisputeOpen(true)}
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold text-xs cursor-pointer shadow-md"
               >
-                ⚖️ Raise Attendance Dispute
+                <Scale className="w-4 h-4 inline mr-1.5" /> Raise Attendance Dispute
               </button>
             </div>
             <HistoryPage />
