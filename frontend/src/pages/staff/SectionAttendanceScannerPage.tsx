@@ -135,7 +135,7 @@ function ManualChecklist({ sessionId, department, year, section }: ManualCheckli
 
       toast.success(`Attendance submitted: ${checked.size} present, ${students.length - checked.size} absent.`);
       setSubmitted(true);
-    } catch (err) {
+    } catch {
       toast.error('Failed to submit attendance. Please retry.');
     } finally {
       setSubmitting(false);
