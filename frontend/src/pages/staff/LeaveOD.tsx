@@ -130,7 +130,7 @@ function VCDecisionModal({ request, decision, onClose }: VCDecisionModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center" aria-modal="true" role="dialog">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm cursor-pointer" onClick={onClose} />
       <div className="relative bg-[#0d1424] border border-white/10 rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
         <div className={`px-6 py-4 border-b border-white/10 flex items-center gap-3 ${
           decision === 'approved' ? 'bg-emerald-500/8' : 'bg-rose-500/8'
