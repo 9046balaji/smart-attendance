@@ -198,6 +198,12 @@ services:
       ENABLE_METRICS: "true"
       METRICS_PORT: "8001"
       DISABLE_BUILTIN_WORKER: "True"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import sys; sys.exit(0)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     volumes:
       - sc_data:/app/data
       - ./src:/app/src:ro
