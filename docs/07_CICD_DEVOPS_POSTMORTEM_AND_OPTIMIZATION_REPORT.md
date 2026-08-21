@@ -231,6 +231,13 @@ gantt
 
 ---
 
+### Problem 16: Ephemeral VM BuildKit Cache Mount Invalidation
+- **Symptom / Error**: `--mount=type=cache,target=/root/.cache/pip` in Dockerfiles altered layer fingerprints on ephemeral GHA runners without persisting cache between jobs.
+- **Root Cause**: GitHub-hosted runners create fresh VMs on every run; local machine BuildKit mounts do not persist across runner teardowns.
+- **Solution Implemented**: Removed `--mount=type=cache` and maintained clean two-layer structure with `--no-cache-dir` (`numpy` stable layer 1, `requirements.txt` volatile layer 2).
+
+---
+
 ## 📊 3. Final Verification & Performance Benchmark
 
 | Metric / Aspect | Initial State | Final State | Improvement |
