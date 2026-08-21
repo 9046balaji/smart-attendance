@@ -1,21 +1,6 @@
 name: SmartClass Enrollment Augmentation CI Pipeline
 
 on:
-  push:
-    branches:
-      - main
-      - develop
-    paths:
-      - 'smartclass_enrollment_augmentation/**'
-      - '.github/workflows/smartclass-enrollment-augmentation.yml'
-    tags:
-      - 'v*'
-  pull_request:
-    branches:
-      - main
-      - develop
-    paths:
-      - 'smartclass_enrollment_augmentation/**'
   workflow_dispatch:
   workflow_call:
 
