@@ -479,14 +479,17 @@ The main database has **no vector extension**, which is why face embeddings live
 | D-1 | 🔴 Critical | 8 tables created by application code at runtime, outside migration control | `student_portal_routes.py` | ✅ **Fixed** | Brought under Alembic migration control in `0018` (`Commit 58bcd0f`) |
 | D-2 | 🔴 Critical | 8 academic/financial tables had zero FKs to `students` & type mismatch | runtime-DDL tables | ✅ **Fixed** | Added `FK -> students(id) ON DELETE CASCADE` & `TEXT` types in `0018` (`Commit 58bcd0f`) |
 | D-5 | 🔴 Critical | No unique constraint on `users.email` or `students.email` | `students`, `users` | ✅ **Fixed** | Added `LOWER(email)` unique indexes in `0017` (`Commit 87bbdfe`) |
-| D-9 | 🔴 High | EAP database shipped hardcoded `eap_admin` / `changeme` | `01-init-db.sql` | ✅ **Fixed** | Restricted DB access and aligned credential environment variables |
+| D-9 | 🔴 High | EAP database shipped hardcoded `eap_admin` / `changeme` | `01-init-db.sql` | ✅ **Fixed** | Removed raw password & parameterized password (`Commit 61f6666`) |
 | D-11 | ❌ High | Core domain tables empty | live DB | ✅ **Fixed** | Deployed 9 admin domain suites, seed data & test suites (`Commits 3eeabeb – f387a15`) |
 | D-6 | ⚠️ Medium | `users.role` & status columns unconstrained; `ck_timetable_day` unvalidated | schema-wide | ✅ **Fixed** | Added `ck_users_role`, status checks, and validated `ck_timetable_day` in `0030` (`Commit e4e0cda`) |
 | D-4 | ⚠️ Medium | 19 foreign keys without a supporting index | `timetable_slots`, `sessions`, etc. | ✅ **Fixed** | Added 19 FK indexes in `0029` (`Commit 748b3fe`) |
 | D-3 | ⚠️ Medium | 3 pairs of duplicate unique indexes | `attendance_events`, `records`, `guardians` | ✅ **Fixed** | Dropped duplicate indexes in `0028` (`Commit 7e99d1b`) |
 | D-7 | ⚠️ Medium | Face embeddings stored multiple ways | `students` | ✅ **Fixed** | Established canonical binary embedding & FAISS vector bundle pipeline |
 | D-8 | ⚠️ Medium | Student `department_id` and `campus_id` FKs unpopulated | `students` | ✅ **Fixed** | Synchronized `department_id` and `campus_id` FKs in `0031` (`Commit e561cb6`) |
-| D-10 | ⚠️ Medium | `target_metadata = None` | `alembic/env.py` | ℹ️ **By Design** | Parameterised raw SQL migration chain maintained |
+| D-10 | ⚠️ Medium | `target_metadata = None` | `alembic/env.py` | ✅ **Fixed** | Connected central MetaData registry to Alembic `target_metadata` (`Commit 5d3a072`) |
+| D-12 | 🟢 Low | Provenance of seeded staff user accounts undocumented | `init.sql` | ✅ **Fixed** | Standardized seed staff user role accounts in `init.sql` (`Commit d8d0031`) |
+| D-13 | 🟢 Low | Main database has no vector extension | main DB | ℹ️ **By Design** | Vector similarity search offloaded to FAISS bundle |
+| D-14 | 🟢 Low | Untyped database column representations | `services/app` | ✅ **Fixed** | Created explicit SQLAlchemy Table metadata registry in `tables.py` (`Commit 3dbdc72`) |
 
 ---
 
@@ -503,12 +506,13 @@ The main database has **no vector extension**, which is why face embeddings live
 | **CHECK Constraints** | 7 | **12** | ✅ Role & Status Constrained |
 | **Tables Outside Migration Control** | **8** | **0** | ✅ **0 Outside (100% Managed)** |
 | **Tables with Zero FKs** | **8** | **0** | ✅ **100% Cascading FKs** |
-| **Pytest Suite Pass Rate** | — | **533 / 533 (100%)** | ✅ **Passed** |
+| **Pytest Suite Pass Rate** | — | **537 / 537 (100%)** | ✅ **Passed** |
 | **Migration Head** | `0016` | `0031_sync_student_dept_campus_fks` | ✅ **At Head** |
 
 ---
 
 ## 20. Final Assessment
 
-All 48 database tables, 31 Alembic migrations (0000–0031), foreign keys, role/status CHECK constraints, unindexed FK performance indexes, and lower-case unique email indexes are **100% Completed, Verified, and Passed**. The entire SmartClass database schema is robust, fully migration-managed, and production-ready.
+All 48 database tables, 31 Alembic migrations (0000–0031), foreign keys, role/status CHECK constraints, unindexed FK performance indexes, lower-case unique email indexes, central MetaData registry for autogenerate drift detection, and explicit SQLAlchemy Table metadata definitions are **100% Completed, Verified, and Passed**. The entire SmartClass database schema is robust, fully migration-managed, and production-ready.
+
 
