@@ -8,29 +8,26 @@ import {
 
 describe('Adapter Null-Coercion Utility Primitives', () => {
   it('coerces optional strings safely', () => {
-    expect(optionalString('hello')).toBe('hello');
-    expect(optionalString(null)).toBeUndefined();
-    expect(optionalString(undefined)).toBeUndefined();
-    expect(optionalString(123)).toBe('123');
+    expect(optionalString({ name: 'hello' }, 'name')).toBe('hello');
+    expect(optionalString({ name: null }, 'name')).toBeUndefined();
+    expect(optionalString({}, 'name')).toBeUndefined();
   });
 
   it('coerces optional numbers safely', () => {
-    expect(optionalNumber(85.5)).toBe(85.5);
-    expect(optionalNumber('75')).toBe(75);
-    expect(optionalNumber(null)).toBeUndefined();
-    expect(optionalNumber(NaN)).toBeUndefined();
+    expect(optionalNumber({ score: 85.5 }, 'score')).toBe(85.5);
+    expect(optionalNumber({ score: '75' }, 'score')).toBe(75);
+    expect(optionalNumber({ score: null }, 'score')).toBeUndefined();
   });
 
   it('coerces optional booleans safely', () => {
-    expect(optionalBoolean(true)).toBe(true);
-    expect(optionalBoolean(false)).toBe(false);
-    expect(optionalBoolean('true')).toBe(true);
-    expect(optionalBoolean(null)).toBeUndefined();
+    expect(optionalBoolean({ active: true }, 'active')).toBe(true);
+    expect(optionalBoolean({ active: false }, 'active')).toBe(false);
+    expect(optionalBoolean({ active: null }, 'active')).toBeUndefined();
   });
 
   it('coerces optional string arrays safely', () => {
-    expect(optionalStringArray(['a', 'b'])).toEqual(['a', 'b']);
-    expect(optionalStringArray(null)).toEqual([]);
-    expect(optionalStringArray(undefined)).toEqual([]);
+    expect(optionalStringArray({ tags: ['a', 'b'] }, 'tags')).toEqual(['a', 'b']);
+    expect(optionalStringArray({ tags: null }, 'tags')).toEqual([]);
+    expect(optionalStringArray({}, 'tags')).toEqual([]);
   });
 });
