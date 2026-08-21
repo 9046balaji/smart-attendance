@@ -305,6 +305,22 @@ async def get_system_backup(
     return JSONResponse(content=backup_data)
 
 
+# B-12: per-table column allowlist for restore endpoint
+# Column names from the uploaded JSON are validated against this before
+# being interpolated into SQL INSERT statements. Any unrecognized column
+# name raises a 400 error rather than being interpolated into SQL.
+RESTORE_COLUMN_ALLOWLIST: dict[str, set[str]] = {
+    "rooms": {"id", "name", "building", "capacity", "room_type", "campus_id", "created_at", "updated_at"},
+    "users": {"id", "username", "email", "hashed_password", "role", "department_id", "is_active", "created_at", "updated_at", "full_name"},
+    "subjects": {"id", "code", "name", "credits", "department_id", "subject_type", "created_at", "updated_at"},
+    "students": {"id", "name", "roll_number", "branch", "year", "section", "email", "phone", "is_active", "guardian_id", "created_at", "updated_at", "is_from_edge_event", "enrollment_status"},
+    "sessions": {"id", "subject_id", "room_id", "faculty_id", "section", "start_time", "end_time", "status", "session_type", "created_at", "updated_at"},
+    "attendance_records": {"id", "student_id", "session_id", "status", "marked_via", "face_confidence", "marked_at", "updated_at", "override_reason", "overridden_by"},
+    "condonation_requests": {"id", "student_id", "subject_id", "session_ids", "reason", "status", "supporting_doc_path", "condonation_ground", "decided_by", "decided_at", "created_at", "updated_at"},
+    "od_requests": {"id", "student_id", "subject_ids", "from_date", "to_date", "reason", "status", "supporting_doc_path", "od_type", "approved_by", "approved_at", "created_at", "updated_at"},
+}
+
+
 @router.post("/api/v1/system/restore")
 async def restore_system_backup(
     file: UploadFile = File(...),
@@ -345,12 +361,23 @@ async def restore_system_backup(
             restored_counts[table] = len(rows)
             if not rows:
                 continue
-            
+
             columns = list(rows[0].keys())
+
+            # B-12: Validate all column names against per-table allowlist
+            allowed = RESTORE_COLUMN_ALLOWLIST.get(table, set())
+            bad_cols = [c for c in columns if c not in allowed]
+            if bad_cols:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Restore rejected: unrecognized column(s) {bad_cols!r} in table '{table}'. "
+                           f"Allowed columns: {sorted(allowed)}"
+                )
+
             col_str = ", ".join(columns)
             val_str = ", ".join(f":{c}" for c in columns)
             query = text(f"INSERT INTO {table} ({col_str}) VALUES ({val_str})")
-            
+
             for r in rows:
                 parsed_row = {}
                 for k, v in r.items():
@@ -386,6 +413,8 @@ async def restore_system_backup(
                         parsed_row[k] = v
                 await db.execute(query, parsed_row)
         await db.commit()
+    except HTTPException:
+        raise
     except Exception as exc:
         await db.rollback()
         raise HTTPException(status_code=500, detail=f"Database restore failed: {exc}")
@@ -394,3 +423,4 @@ async def restore_system_backup(
         "status": "restored",
         "counts": restored_counts
     }
+
