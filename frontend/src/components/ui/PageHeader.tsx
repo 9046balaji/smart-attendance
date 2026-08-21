@@ -9,9 +9,9 @@ interface PageHeaderProps {
   badge?: string
 }
 
-export default function PageHeader({ title, subtitle, breadcrumb, actions, badge }: PageHeaderProps) {
-  const words = title.split(' ')
-  const lastWord = words[words.length - 1]
+export default function PageHeader({ title = '', subtitle, breadcrumb, actions, badge }: PageHeaderProps) {
+  const words = (title || '').split(' ')
+  const lastWord = words[words.length - 1] || ''
   const otherWords = words.slice(0, -1).join(' ')
 
   return (
