@@ -1,4 +1,5 @@
 import { ReactNode, useState, useMemo } from 'react'
+import { Inbox } from 'lucide-react'
 import { cn } from '@/utils/cn'
 import GlassCard from './GlassCard'
 import { SkeletonText } from './Skeleton'
@@ -170,8 +171,11 @@ export default function DataTable<T extends object>({
             {visibleData.length === 0 ? (
               <tr>
                 <td colSpan={columns.length}>
-                  <div className="py-12 px-6 text-center flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
-                    <p className="text-sm italic">{emptyMessage}</p>
+                  <div className="py-16 px-6 text-center flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400 font-mono">
+                    <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-400 dark:text-slate-500 shadow-inner">
+                      <Inbox className="w-6 h-6" />
+                    </div>
+                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{emptyMessage}</p>
                   </div>
                 </td>
               </tr>
