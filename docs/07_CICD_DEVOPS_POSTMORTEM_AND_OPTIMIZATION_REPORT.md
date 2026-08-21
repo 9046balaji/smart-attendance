@@ -146,6 +146,39 @@ gantt
 
 ---
 
+### Problem 9: Ruff Linter `F811 Redefinition of unused StudentLoginIn`
+- **Symptom / Error**:
+  ```text
+  F811 Redefinition of unused `StudentLoginIn` from line 78
+  --> services/app/api/routers/student_portal/student_portal_routes.py:364:7
+  ```
+- **Root Cause**: `StudentLoginIn` was defined twice in `services/app/api/routers/student_portal/student_portal_routes.py` (an incomplete definition at line 78 and the full model at line 364).
+- **Solution Implemented**: Removed the redundant, incomplete definition at line 78, preserving the complete model used by `student_login`.
+
+---
+
+### Problem 10: YAML Syntax Error in `reusable-test-unit.yml`
+- **Symptom / Error**:
+  ```text
+  Invalid workflow file: .github/workflows/reusable-test-unit.yml#L42
+  You have an error in your yaml syntax on line 42
+  ```
+- **Root Cause**: `DATABASE_URL: sqlite+aiosqlite:///:memory:` contained unquoted colons (`:memory:`), which GitHub's YAML parser interpreted as an invalid mapping indicator.
+- **Solution Implemented**: Wrapped the URL in double quotes: `DATABASE_URL: "sqlite+aiosqlite:///:memory:"`.
+
+---
+
+### Problem 11: Missing `aiosqlite` Driver for Async SQLite Unit Tests
+- **Symptom / Error**:
+  ```text
+  ImportError while importing test module 'tests/...':
+  E ModuleNotFoundError: No module named 'aiosqlite'
+  ```
+- **Root Cause**: SQLAlchemy's async engine requires `aiosqlite` when connecting to `sqlite+aiosqlite:///:memory:`, but `aiosqlite` was missing from `services/requirements.txt` and the workflow `pip install` steps.
+- **Solution Implemented**: Added `aiosqlite>=0.20.0` to `services/requirements.txt` and updated test dependency installation steps in `reusable-test-unit.yml` and `reusable-setup-deps.yml`.
+
+---
+
 ## 📊 3. Final Verification & Performance Benchmark
 
 | Metric / Aspect | Initial State | Final State | Improvement |
@@ -155,6 +188,8 @@ gantt
 | **TruffleHog Secret Scan** | 🔴 Exited Code 1 | 🟢 Validated Scan Range | **100% Fixed** |
 | **Trivy SARIF Security Upload** | 🔴 Access Denied | 🟢 Uploaded to Security Tab | **100% Fixed** |
 | **Dockerfile Lint Warnings** | 🟠 UndefinedVar | 🟢 Zero Warnings | **Clean** |
+| **Ruff Code Style Audit** | 🔴 F811 Redefinition | 🟢 All Checks Passed | **Clean** |
+| **Pytest Unit Test Suite** | 🔴 16 Collection Errors | 🟢 479 Tests Passed | **100% Passing** |
 | **GHA Cache Hit Strategy** | 🔴 Shared Keys (Evicted) | 🟢 Scoped per Matrix Item | **Optimized** |
 | **Docker Compose Hardening** | 🟠 0.0.0.0 Public Bind | 🟢 127.0.0.1 Loopback | **Hardened** |
 
