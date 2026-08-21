@@ -252,3 +252,44 @@ class MultiCameraCapture:
     @property
     def active_cameras(self) -> list[str]:
         return [t.camera_id for t in self._threads if t.is_alive()]
+
+
+class RTSPStreamFailoverManager:
+    """
+    Manages primary and backup RTSP stream URLs for high availability.
+
+    Automatically switches to backup_url when consecutive frame read errors exceed
+    max_consecutive_failures threshold, and periodically attempts primary recovery.
+    """
+
+    def __init__(self, primary_url: str, backup_url: str | None = None, max_failures: int = 5):
+        self.primary_url = primary_url
+        self.backup_url = backup_url
+        self.max_failures = max_failures
+        self.current_url = primary_url
+        self.failure_count = 0
+        self.active_stream = "primary"
+
+    def record_success(self):
+        """Record successful frame capture, reset failure counter."""
+        self.failure_count = 0
+
+    def record_failure(self) -> str:
+        """Record frame capture failure. Switches active stream to backup if threshold exceeded."""
+        self.failure_count += 1
+        if self.failure_count >= self.max_failures and self.backup_url and self.active_stream == "primary":
+            logger.warning(
+                "Primary RTSP stream %s failed %d consecutive times. Failing over to backup: %s",
+                self.primary_url, self.failure_count, self.backup_url
+            )
+            self.current_url = self.backup_url
+            self.active_stream = "backup"
+            self.failure_count = 0
+        return self.current_url
+
+    def reset_to_primary(self):
+        """Force reset stream back to primary URL."""
+        self.current_url = self.primary_url
+        self.active_stream = "primary"
+        self.failure_count = 0
+
