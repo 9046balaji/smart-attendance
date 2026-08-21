@@ -96,8 +96,8 @@ jobs:
           load: ${{ !inputs.push_images }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: ${{ inputs.push_images && 'type=gha,mode=max' || '' }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: ${{ inputs.push_images && format('type=gha,mode=max,scope={0}', matrix.image) || '' }}
           build-args: |
             BUILD_DATE=${{ steps.build_meta.outputs.date }}
             VCS_REF=${{ github.sha }}
