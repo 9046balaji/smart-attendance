@@ -24,11 +24,12 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 
 # Install CPU runtime packages for fast CI build validation (filtering out 1.5GB CUDA wheels)
-RUN pip install --upgrade pip setuptools wheel Cython && \
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip setuptools wheel Cython && \
     pip install --target=/app/deps numpy==1.26.4 && \
     grep -v -E "nvidia-cu|onnxruntime-gpu" requirements.txt > /tmp/requirements_ci.txt && \
     echo "onnxruntime==1.19.0" >> /tmp/requirements_ci.txt && \
-    pip install --target=/app/deps --no-cache-dir -r /tmp/requirements_ci.txt
+    pip install --target=/app/deps -r /tmp/requirements_ci.txt
 
 # ============================================================================
 # Stage 2: Runtime — Minimal CI validation image
