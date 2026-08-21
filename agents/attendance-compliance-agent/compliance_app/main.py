@@ -35,12 +35,16 @@ async def lifespan(app: FastAPI):
     logger.info("Shutting down Attendance Compliance Agent...")
 
 
+from .auth import ComplianceAuthMiddleware
+
 app = FastAPI(
     title="Attendance Compliance Agent",
     description="VFSTR R22 Attendance Tracking System",
     version="1.0.0",
     lifespan=lifespan,
 )
+
+app.add_middleware(ComplianceAuthMiddleware)
 
 app.include_router(students.router)
 app.include_router(subjects.router)

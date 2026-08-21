@@ -50,6 +50,7 @@ async def proxy_compliance_agent(
     # Inject user info into headers for the upstream service
     headers["X-User-Id"] = str(current_user["id"])
     headers["X-User-Role"] = current_user["role"]
+    headers["X-Internal-Secret"] = "smartclass_compliance_internal_secret_key"
 
     try:
         # Stream the request body if it exists
