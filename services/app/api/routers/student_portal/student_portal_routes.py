@@ -75,11 +75,6 @@ async def extension_stub_auth_token():
     return {"status": "ok", "token": "stub-token-for-extension"}
 
 
-class StudentLoginIn(BaseModel):
-    student_id: str
-    password: str
-
-
 class StudentPasswordChangeIn(BaseModel):
     current_password: str
     new_password: str
