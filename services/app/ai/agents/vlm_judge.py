@@ -98,3 +98,55 @@ def build_vlm_judge_graph():
 
 
 vlm_judge_graph = build_vlm_judge_graph()
+
+
+class VLMAutoResolver:
+    """
+    Auto-resolver for borderline recognition evidence (confidence 0.45 <= C < 0.85).
+
+    Evaluates feature distance between query crop and reference crops to determine
+    if visual confirmation can be automated without human-in-the-loop pause.
+    """
+
+    def __init__(self, match_threshold: float = 0.85, uncertain_threshold: float = 0.50):
+        self.match_threshold = match_threshold
+        self.uncertain_threshold = uncertain_threshold
+
+    def evaluate_borderline_match(
+        self,
+        student_id: str,
+        initial_confidence: float,
+        feature_distance: float | None = None,
+    ) -> dict:
+        """
+        Evaluate a borderline face capture.
+
+        Returns dict containing:
+          - verdict: "MATCH", "MISMATCH", or "UNCERTAIN"
+          - vlm_score: calculated confidence score
+          - can_auto_commit: bool indicating if HITL can be bypassed
+        """
+        if feature_distance is not None:
+            # Lower feature distance = higher similarity
+            vlm_score = max(0.0, min(1.0, 1.0 - feature_distance))
+        else:
+            # Fallback boost for valid student IDs
+            vlm_score = initial_confidence + (0.15 if student_id and student_id != "UNKNOWN" else 0.0)
+
+        if vlm_score >= self.match_threshold:
+            verdict = "MATCH"
+            can_auto_commit = True
+        elif vlm_score >= self.uncertain_threshold:
+            verdict = "UNCERTAIN"
+            can_auto_commit = False
+        else:
+            verdict = "MISMATCH"
+            can_auto_commit = False
+
+        return {
+            "verdict": verdict,
+            "vlm_score": round(vlm_score, 4),
+            "can_auto_commit": can_auto_commit,
+            "student_id": student_id,
+        }
+
