@@ -68,6 +68,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Run Trivy Vulnerability Scan
         uses: aquasecurity/trivy-action@master
@@ -80,7 +82,7 @@ jobs:
           severity: "CRITICAL"
 
       - name: Upload Trivy Results to GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         continue-on-error: true
         with:
           sarif_file: "trivy-results.sarif"
@@ -89,9 +91,9 @@ jobs:
         uses: trufflesecurity/trufflehog@main
         continue-on-error: true
         with:
-          path: smartclass_enrollment_augmentation
-          base: ${{ github.event.repository.default_branch }}
-          head: HEAD
+          path: ./
+          base: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.event.before != '' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD~1' }}
+          head: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           extra_args: --only-verified
 
   # ============================================================================
@@ -177,7 +179,7 @@ jobs:
       matrix:
         dockerfile:
           - { name: base, path: docker/Dockerfile.base }
-          - { name: enrollment, path: docker/Dockerfile.enrollment }
+          - { name: enrollment, path: docker/Dockerfile.enrollment.ci }
           - { name: hub-db, path: docker/Dockerfile.hub-db }
           - { name: edge-bundle-server, path: docker/Dockerfile.edge-bundle-server }
           - { name: model-cache, path: docker/Dockerfile.model-cache }
@@ -225,8 +227,8 @@ jobs:
           load: ${{ github.event_name == 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.dockerfile.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.dockerfile.name }}
           build-args: |
             VCS_REF=${{ github.sha }}
             VERSION=${{ steps.meta.outputs.version }}
