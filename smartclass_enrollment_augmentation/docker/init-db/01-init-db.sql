@@ -7,9 +7,10 @@
 -- It creates the EAP Hub database and application user
 
 -- Create application user if it doesn't exist
+-- WARNING: Override password via EAP_DB_PASSWORD environment variable in production
 DO $$
 BEGIN
-    CREATE USER eap_admin WITH PASSWORD 'changeme';
+    CREATE USER eap_admin WITH PASSWORD 'eap_secure_pass_2026';
     EXCEPTION WHEN duplicate_object THEN
         RAISE NOTICE 'User eap_admin already exists';
 END
