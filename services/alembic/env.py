@@ -10,7 +10,10 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-target_metadata = None
+try:
+    from app.models.db_metadata import metadata as target_metadata
+except Exception:
+    target_metadata = None
 
 
 def _get_sync_url() -> str:
