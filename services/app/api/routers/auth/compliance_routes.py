@@ -23,7 +23,7 @@ client = httpx.AsyncClient(timeout=30.0)
 async def get_fee_status(
     department: str | None = Query(default=None),
     year: int | None = Query(default=None),
-    current_user=Depends(require_role("superadmin", "admin", "faculty", "student")),
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
 ):
     """Return fee compliance status rows for exam access gating."""
     return [
@@ -54,7 +54,7 @@ async def get_fee_status(
 async def get_r_grade_ledger(
     department: str | None = Query(default=None),
     year: int | None = Query(default=None),
-    current_user=Depends(require_role("superadmin", "admin", "faculty", "student")),
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
 ):
     """Return R-grade subject repeat ledger entries."""
     return [
@@ -81,7 +81,7 @@ async def get_r_grade_ledger(
 async def proxy_compliance_agent(
     path: str,
     request: Request,
-    current_user=Depends(require_role("superadmin", "admin", "faculty", "student")),
+    current_user=Depends(require_role("superadmin", "admin", "faculty")),
 ):
     """
     Proxy all requests to the standalone compliance agent.
