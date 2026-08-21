@@ -244,8 +244,15 @@ async def _consume(pool) -> None:
         except asyncio.CancelledError:
             break
         except Exception as exc:
-            logger.error("Redis consumer error: %s", exc)
-            await asyncio.sleep(5)
+            err_msg = str(exc)
+            logger.error("Redis consumer error: %s", err_msg)
+            if "NOGROUP" in err_msg or "no such key" in err_msg.lower():
+                logger.warning("Consumer group missing (NOGROUP) — re-creating group %s on stream %s", group, stream)
+                try:
+                    await pool.xgroup_create(stream, group, id="0", mkstream=True)
+                except Exception as cg_err:
+                    logger.error("Failed to re-create consumer group: %s", cg_err)
+            await asyncio.sleep(2)
 
 
 async def start_redis_consumer() -> None:

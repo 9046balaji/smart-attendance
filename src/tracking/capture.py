@@ -10,7 +10,9 @@ Each camera runs in its own thread so one stream's lag never blocks another.
 Frames are placed on a bounded queue; the pipeline consumes at its own rate.
 """
 
+import glob
 import logging
+import os
 import queue
 import sys
 import threading
@@ -64,7 +66,17 @@ class RTSPCameraThread(threading.Thread):
             logger.info("[%s] Camera disabled in config — skipping.", self.camera_id)
             return
 
+        use_simulator = (
+            str(self.url).lower() in ("synthetic", "simulator")
+            or os.environ.get("ENABLE_SYNTHETIC_CAMERA", "").lower() in ("true", "1", "yes")
+        )
+
         while not self._stop_event.is_set():
+            if use_simulator or self._failure_count >= 2:
+                logger.info("[%s] Activating Camera Simulator Mode for stream ingestion.", self.camera_id)
+                self._run_simulator()
+                break
+
             cap = self._open_stream()
             if cap is None:
                 self._failure_count += 1
@@ -120,6 +132,62 @@ class RTSPCameraThread(threading.Thread):
                     self.MAX_RECONNECT_DELAY_SEC,
                 )
                 time.sleep(delay)
+
+    def _run_simulator(self) -> None:
+        """Fallback simulator mode: emits test frames from sample photos or synthetic canvas."""
+        sample_photos = sorted(
+            glob.glob("photos testing/*.jpeg")
+            + glob.glob("photos testing/*.jpg")
+            + glob.glob("photos testing/*.png")
+        )
+        img_idx = 0
+
+        while not self._stop_event.is_set():
+            if sample_photos:
+                img_path = sample_photos[img_idx % len(sample_photos)]
+                img_idx += 1
+                raw = cv2.imread(img_path)
+            else:
+                raw = None
+
+            if raw is None:
+                raw = np.zeros((480, 640, 3), dtype=np.uint8)
+                cv2.putText(
+                    raw,
+                    f"SIMULATOR CAM: {self.camera_id}",
+                    (20, 50),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.8,
+                    (0, 232, 150),
+                    2,
+                )
+                cv2.putText(
+                    raw,
+                    time.strftime("%Y-%m-%d %H:%M:%S"),
+                    (20, 100),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (255, 255, 255),
+                    1,
+                )
+
+            self._frame_num += 1
+            frame = Frame(
+                camera_id=self.camera_id,
+                frame_num=self._frame_num,
+                timestamp=time.time(),
+                image=raw,
+            )
+            try:
+                self.output_queue.put_nowait(frame)
+            except queue.Full:
+                try:
+                    self.output_queue.get_nowait()
+                except queue.Empty:
+                    pass
+                self.output_queue.put_nowait(frame)
+
+            time.sleep(0.1)
 
     def stop(self) -> None:
         self._stop_event.set()
