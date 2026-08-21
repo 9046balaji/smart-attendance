@@ -377,7 +377,7 @@ export default function SectionAttendanceScanner({
           onAttendanceMarked({
             status: 'marked',
             marked_count: response.data.marked || presentIds.length,
-          } as any);
+          } as AttendanceScanResult);
         }
       } catch (err) {
         console.error('Bulk attendance error:', err);
