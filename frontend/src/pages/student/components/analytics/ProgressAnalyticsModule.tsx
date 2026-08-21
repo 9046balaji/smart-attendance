@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import GlassCard from '@/components/ui/GlassCard';
-import { Gauge, Calculator, AlertTriangle, TrendingUp, Sparkles, MessageSquare, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { Gauge, Calculator, AlertTriangle, TrendingUp, MessageSquare } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 // Radar Chart Component
