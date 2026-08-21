@@ -99,8 +99,10 @@ def test_all_routes_flattened():
         assert "auth" in r
 
 
-def test_get_routes_with_fallback():
-    # If the app runs outside a FastAPI server it should fall back to static ROUTERS
+def test_get_routes_with_fallback(monkeypatch):
+    # Simulate server offline to test fallback to static ROUTERS dictionary
+    import requests
+    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: (_ for _ in ()).throw(requests.RequestException("Offline")))
     res = get_routes_with_fallback()
     assert len(res) > 0
     assert "Auth" in res or "Authentication" in res
