@@ -7,13 +7,23 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-engine = create_async_engine(
-    settings.database_url,
-    pool_size=settings.DB_POOL_SIZE,
-    max_overflow=settings.DB_POOL_MAX_OVERFLOW,
-    pool_pre_ping=True,
-    pool_recycle=1800,
-)
+db_url = str(settings.database_url)
+is_sqlite = db_url.startswith("sqlite")
+
+engine_kwargs = {
+    "pool_pre_ping": True,
+}
+
+if not is_sqlite:
+    engine_kwargs.update(
+        {
+            "pool_size": settings.DB_POOL_SIZE,
+            "max_overflow": settings.DB_POOL_MAX_OVERFLOW,
+            "pool_recycle": 1800,
+        }
+    )
+
+engine = create_async_engine(settings.database_url, **engine_kwargs)
 
 async_session_factory = async_sessionmaker(
     engine, class_=AsyncSession, expire_on_commit=False
