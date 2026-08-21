@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import GlassCard from '@/components/ui/GlassCard';
 import Modal from '@/components/ui/Modal';
-import { Award, Trophy, Plus, CheckCircle2, Clock, XCircle, Download, FileText, Upload, Sparkles, Filter, Users } from 'lucide-react';
+import { Award, Trophy, Plus, Download, Upload, Sparkles, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export interface ActivityItem {
@@ -339,6 +339,17 @@ export default function CoCurricularModule() {
               value={eventName}
               onChange={(e) => setEventName(e.target.value)}
               placeholder="e.g. IEEE Chapter / Vignan Sports Fest"
+              className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 mb-1">EVENT DATE</label>
+            <input
+              type="date"
+              value={eventDate}
+              onChange={(e) => setEventDate(e.target.value)}
               className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white"
               required
             />
