@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Modal from '@/components/ui/Modal';
-import { AlertCircle, CheckCircle2, XCircle, Clock, Upload, Send, MessageSquare } from 'lucide-react';
+import { CheckCircle2, XCircle, Clock, Upload, Send, MessageSquare } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export interface DisputeRecord {
@@ -62,7 +62,7 @@ export default function DisputeTrackerModal({ isOpen, onClose }: DisputeTrackerM
   // Form State
   const [selectedSubject, setSelectedSubject] = useState('CS405');
   const [sessionDate, setSessionDate] = useState('2026-08-18');
-  const [sessionPeriod, setSessionPeriod] = useState('Period 1 (09:00 AM - 10:00 AM)');
+  const [sessionPeriod, _setSessionPeriod] = useState('Period 1 (09:00 AM - 10:00 AM)');
   const [reasonCategory, setReasonCategory] = useState('Face scanner missed detection');
   const [customReason, setCustomReason] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
