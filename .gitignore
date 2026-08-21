@@ -21,7 +21,7 @@ architectures
 !monitoring/
 data.csv
 .vscode
-docs
+!docs/
 reccomanded files
 .kiro
 photos
