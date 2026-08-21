@@ -64,12 +64,25 @@ function SemesterTrendSection() {
   const eligibleDelta = last && prev ? last.eligible_pct - prev.eligible_pct : 0;
   const barredDelta = last && prev ? last.barred_pct - prev.barred_pct : 0;
 
-  const CustomTooltip = ({ active, payload, label }: any) => {
+  interface TooltipPayload {
+    dataKey: string;
+    name: string;
+    value: number;
+    color: string;
+  }
+
+  interface CustomTooltipProps {
+    active?: boolean;
+    payload?: TooltipPayload[];
+    label?: string;
+  }
+
+  const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
     if (!active || !payload?.length) return null;
     return (
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl p-3 text-xs font-mono shadow-xl text-slate-900 dark:text-white min-w-[180px]">
         <p className="font-bold font-sora text-slate-900 dark:text-slate-100 mb-2">{label}</p>
-        {payload.map((p: any) => (
+        {payload.map((p) => (
           <div key={p.dataKey} className="flex justify-between gap-4 mt-1">
             <span style={{ color: p.color }}>{p.name}</span>
             <span className="font-bold">{p.value?.toFixed(1)}%</span>
