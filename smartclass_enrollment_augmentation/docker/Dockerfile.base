@@ -48,4 +48,4 @@ ENV PATH="/app/deps/bin:$PATH" \
     PYTHONPATH="/app/deps:/app" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    LD_LIBRARY_PATH=/app/deps/nvidia/cuda_runtime/lib:/app/deps/nvidia/cublas/lib:/app/deps/nvidia/cudnn/lib:/app/deps/nvidia/curand/lib:/app/deps/nvidia/cufft/lib:${LD_LIBRARY_PATH}
+    LD_LIBRARY_PATH=/app/deps/nvidia/cuda_runtime/lib:/app/deps/nvidia/cublas/lib:/app/deps/nvidia/cudnn/lib:/app/deps/nvidia/curand/lib:/app/deps/nvidia/cufft/lib
