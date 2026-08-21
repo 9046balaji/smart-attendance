@@ -29,6 +29,8 @@ from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from pydantic import BaseModel
+
 from app.core.database import get_db
 from app.core.rate_limiter import limiter
 from app.core.security import get_current_user, require_role, write_audit_log
@@ -128,6 +130,9 @@ def _serialize_condonation_request(row: Mapping[str, Any]) -> CondonationRequest
     data = dict(row)
     submitted_at = data.get("applied_on") or data.get("created_at")
     decision = str(data.get("hod_decision") or "pending")
+    data.setdefault("reason", "Condonation request submitted.")
+    if "applied_on" not in data or not data["applied_on"]:
+        data["applied_on"] = submitted_at or _now()
 
     approval_history = [
         {
@@ -1418,6 +1423,74 @@ async def review_condonation(
         current_user=current_user,
         db=db
     )
+
+
+class CondonationVCDecisionRequest(BaseModel):
+    decision: str = "approved"
+    fee_amount: float = 500.0
+    remarks: str | None = None
+
+
+@router.post(
+    "/condonation-requests/{cond_id}/vc-decide", response_model=CondonationRequestOut
+)
+@router.patch(
+    "/condonation-requests/{cond_id}/vc-decide", response_model=CondonationRequestOut
+)
+async def vc_decide_condonation(
+    cond_id: int,
+    body: CondonationVCDecisionRequest,
+    request: Request,
+    current_user=Depends(require_role("superadmin", "admin", "condonation_committee")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Final Vice-Chancellor / Committee decision on condonation request."""
+    rec = await db.execute(
+        text("SELECT id, student_id, subject_id FROM condonation_requests WHERE id = :cid"),
+        {"cid": cond_id},
+    )
+    row = rec.mappings().first()
+    if not row:
+        raise HTTPException(404, f"Condonation request {cond_id} not found")
+
+    decision_clean = body.decision.strip().lower()
+    final_status = "approved" if decision_clean in ("approved", "upheld") else "rejected"
+
+    await db.execute(
+        text(
+            """
+            UPDATE condonation_requests
+            SET hod_decision = :decision,
+                hod_remarks = COALESCE(:remarks, hod_remarks),
+                resolved_at = :now
+            WHERE id = :cid
+            """
+        ),
+        {
+            "cid": cond_id,
+            "decision": final_status,
+            "remarks": body.remarks,
+            "now": _now(),
+        },
+    )
+    await db.commit()
+
+    await write_audit_log(
+        db,
+        current_user["id"],
+        "condonation_vc_decide",
+        "condonation_requests",
+        resource_id=str(cond_id),
+        details={"decision": final_status, "fee_amount": body.fee_amount},
+        request=request,
+    )
+    await db.commit()
+
+    updated = await db.execute(
+        text("SELECT * FROM condonation_requests WHERE id = :cid"),
+        {"cid": cond_id},
+    )
+    return _serialize_condonation_request(updated.mappings().first())
 
 
 @router.get("/condonation-requests", response_model=list[CondonationRequestOut])

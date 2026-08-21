@@ -135,13 +135,13 @@ export const ENDPOINTS = {
     TABLE_SIZES: '/api/v1/system/db/table-sizes',
   },
   FAISS: {
-    STATUS: '/api/v1/faiss/status',
-    LOCK_STATUS: '/api/v1/faiss/lock-status',
-    VALIDATE: '/api/v1/faiss/validate',
-    BACKUP: '/api/v1/faiss/backup',
-    RESTORE: '/api/v1/faiss/restore',
-    REBUILD: '/api/v1/faiss/rebuild',
-    COMPACT: '/api/v1/faiss/compact',
+    STATUS: '/api/v1/agent/faiss/status',
+    LOCK_STATUS: '/api/v1/agent/faiss/lock-status',
+    VALIDATE: '/api/v1/agent/faiss/validate',
+    BACKUP: '/api/v1/agent/faiss/backup',
+    RESTORE: '/api/v1/agent/faiss/restore',
+    REBUILD: '/api/v1/agent/faiss/rebuild',
+    COMPACT: '/api/v1/agent/faiss/compact',
   },
   // ── P2 / P3 endpoints ────────────────────────────────────────────────────────
   ANALYTICS_EXT: {

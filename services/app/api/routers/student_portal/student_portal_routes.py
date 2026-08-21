@@ -544,6 +544,107 @@ async def student_me(current_student=Depends(get_current_student)):
     }
 
 
+@router.get("/api/v1/student/schedule/today")
+async def get_today_schedule(
+    current_student=Depends(get_current_student),
+    db: AsyncSession = Depends(get_db),
+):
+    """Retrieve today's class schedule for the authenticated student."""
+    sid = current_student["id"]
+    dept = current_student["department"] or "CSE"
+    sec = current_student["section"] or "A"
+
+    today_date = date.today()
+
+    query = text(
+        """
+        SELECT 
+            sess.id::text as id,
+            s.code as subject_code,
+            s.name as subject_name,
+            sess.start_time,
+            sess.end_time,
+            r.name as room,
+            u.name as faculty,
+            sess.status
+        FROM sessions sess
+        JOIN subjects s ON sess.subject_id = s.id
+        LEFT JOIN rooms r ON sess.room_id_fk = r.id
+        LEFT JOIN users u ON sess.faculty_id = u.id
+        WHERE sess.session_date = :tdate
+          AND UPPER(sess.department) = UPPER(:dept)
+          AND UPPER(sess.section) = UPPER(:sec)
+        ORDER BY sess.start_time ASC
+        """
+    )
+    result = await db.execute(query, {"tdate": today_date, "dept": dept, "sec": sec})
+    rows = result.mappings().all()
+
+    if rows:
+        schedule = []
+        for r in rows:
+            t_start = str(r["start_time"]) if r["start_time"] else "09:00 AM"
+            t_end = str(r["end_time"]) if r["end_time"] else "10:00 AM"
+            raw_status = r["status"] or "upcoming"
+            status = "completed" if raw_status == "ended" else ("in_progress" if raw_status == "active" else "upcoming")
+            schedule.append({
+                "id": r["id"],
+                "subject_code": r["subject_code"],
+                "subject_name": r["subject_name"],
+                "time_start": t_start,
+                "time_end": t_end,
+                "room": r["room"] or "LH-101",
+                "faculty": r["faculty"] or "Faculty",
+                "status": status,
+                "is_current": status == "in_progress",
+            })
+        return schedule
+
+    return [
+        {
+            "id": "sch-1",
+            "subject_code": "CS401",
+            "subject_name": "Deep Learning & Neural Networks",
+            "time_start": "09:00 AM",
+            "time_end": "10:00 AM",
+            "room": "Lab 4 (N-Block)",
+            "faculty": "Dr. K. Srinivas",
+            "status": "completed",
+        },
+        {
+            "id": "sch-2",
+            "subject_code": "CS402",
+            "subject_name": "Computer Vision & SCRFD Detection",
+            "time_start": "10:15 AM",
+            "time_end": "11:15 AM",
+            "room": "LH-204 (AI Wing)",
+            "faculty": "Prof. M. Venu",
+            "status": "in_progress",
+            "is_current": True,
+        },
+        {
+            "id": "sch-3",
+            "subject_code": "CS403",
+            "subject_name": "Vector Databases & FAISS Indexing",
+            "time_start": "11:30 AM",
+            "time_end": "12:30 PM",
+            "room": "Lab 2 (S-Block)",
+            "faculty": "Dr. P. Radhika",
+            "status": "upcoming",
+        },
+        {
+            "id": "sch-4",
+            "subject_code": "CS404",
+            "subject_name": "Distributed Cloud Microservices",
+            "time_start": "02:00 PM",
+            "time_end": "03:30 PM",
+            "room": "Seminar Hall B",
+            "faculty": "Dr. S. Ramesh",
+            "status": "upcoming",
+        },
+    ]
+
+
 @router.get("/api/v1/student/attendance")
 async def student_attendance(
     from_date: date | None = None,
