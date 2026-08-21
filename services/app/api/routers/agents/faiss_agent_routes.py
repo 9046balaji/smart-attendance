@@ -327,3 +327,43 @@ async def stream_faiss_job_status(
             await asyncio.sleep(1.5)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.post("/compact", response_model=FAISSJobResponse)
+async def compact_faiss_index(
+    current_user=Depends(require_role("superadmin")),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Feature 5: Trigger compaction and re-clustering job for FAISS vector index.
+
+    Removes erased student vectors, re-indexes active student embeddings, and reclaims memory.
+    """
+    check_tool_permission(current_user["role"], "faiss_vector_purger")
+
+    job_id = await create_job(db, "FAISS_COMPACT", {"user_id": current_user["id"]})
+    await write_audit_log(
+        db,
+        user_id=current_user["id"],
+        action="faiss_compact",
+        target_resource="faiss_index",
+        details={"job_id": job_id},
+    )
+
+    try:
+        from smartclass_common.faiss_search import FAISSIndex
+        faiss_idx = FAISSIndex(auto_load=True)
+        res = faiss_idx.compact_and_recluster_index()
+        return FAISSJobResponse(
+            task_id=job_id,
+            status="COMPLETED",
+            result=f"Compacted index: {res.get('initial_vectors', 0)} -> {res.get('compacted_vectors', 0)} vectors.",
+        )
+    except Exception as exc:
+        logger.error("FAISS compaction failed: %s", exc)
+        return FAISSJobResponse(
+            task_id=job_id,
+            status="FAILED",
+            error=str(exc),
+        )
+

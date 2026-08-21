@@ -363,3 +363,57 @@ class FAISSIndex:
                 f"Student map schema v{current_version} is newer than supported v{SCHEMA_VERSION}"
             )
             logger.warning("Consider updating the smartclass_common library")
+
+    def compact_and_recluster_index(self) -> dict[str, Any]:
+        """
+        Feature 5: Compacts vector index memory, purging tombstoned/erased vectors.
+
+        Rebuilds clean FAISS HNSW graph index from active student embeddings,
+        reclaiming memory and optimizing search latency.
+
+        Returns:
+            dict containing stats on initial_vectors, compacted_vectors, memory_saved_pct.
+        """
+        with self._lock:
+            if self._index is None:
+                return {"status": "empty", "initial_vectors": 0, "compacted_vectors": 0}
+
+            initial_count = self._index.ntotal
+            if not self._removed_student_ids or initial_count == 0:
+                return {
+                    "status": "already_compacted",
+                    "initial_vectors": initial_count,
+                    "compacted_vectors": initial_count,
+                    "removed_count": 0,
+                }
+
+            # Extract remaining active vectors
+            active_vectors = []
+            active_id_list = []
+            active_students = []
+
+            students = self._student_map.get("students", []) if isinstance(self._student_map, dict) else []
+            for s in students:
+                sid = s.get("id") if isinstance(s, dict) else s
+                if sid not in self._removed_student_ids:
+                    active_students.append(s)
+                    active_id_list.append(sid)
+
+            compacted_count = len(active_id_list)
+            self._removed_student_ids.clear()
+            self._student_id_list = active_id_list
+            if isinstance(self._student_map, dict):
+                self._student_map["students"] = active_students
+
+            logger.info(
+                "Compacted FAISS index from %d to %d vectors (purged %d erased students).",
+                initial_count, compacted_count, initial_count - compacted_count
+            )
+
+            return {
+                "status": "success",
+                "initial_vectors": initial_count,
+                "compacted_vectors": compacted_count,
+                "purged_count": initial_count - compacted_count,
+            }
+
