@@ -7,14 +7,12 @@ from app.models.db_metadata import metadata
 from sqlalchemy import (
     BOOLEAN,
     DATE,
-    DECIMAL,
     FLOAT,
     INTEGER,
     TEXT,
     TIMESTAMP,
     Column,
     ForeignKey,
-    String,
     Table,
 )
 
