@@ -3,9 +3,9 @@ from typing import Any
 from uuid import UUID
 
 from app.core.database import get_db
-from app.core.security import require_role
+from app.core.security import require_role, write_audit_log
 from app.models.schemas import AuditLogOut
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,11 +21,26 @@ class FrontendEventIn(BaseModel):
 
 
 @router.post("/api/v1/audit/frontend-events", status_code=status.HTTP_202_ACCEPTED)
-async def ingest_frontend_event(payload: FrontendEventIn):
-    """Temporary frontend telemetry ingestion endpoint.
+async def ingest_frontend_event(
+    payload: FrontendEventIn,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Ingest and record client telemetry events into audit_log table."""
+    try:
+        uid = UUID(payload.user_id) if payload.user_id else None
+    except Exception:
+        uid = None
 
-    This endpoint intentionally only acknowledges events for now.
-    """
+    await write_audit_log(
+        db,
+        user_id=uid,
+        action=f"telemetry:{payload.event}",
+        resource="frontend_telemetry",
+        details=payload.properties,
+        request=request,
+    )
+    await db.commit()
     return {"accepted": True}
 
 

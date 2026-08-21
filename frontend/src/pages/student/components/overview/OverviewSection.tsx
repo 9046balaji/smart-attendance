@@ -35,11 +35,6 @@ interface OverviewSectionProps {
     approved: number;
     rejected: number;
   };
-  attendanceBreakdown: {
-    present: number;
-    absent: number;
-  };
-  _isLoading?: boolean;
   cardToneClass?: string;
   onNavigateSection: (section: PortalSection) => void;
   onOpenBleCheckIn: () => void;
