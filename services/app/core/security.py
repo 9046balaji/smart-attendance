@@ -383,22 +383,13 @@ def require_role(*roles: str):
 
     allowed = {normalize_role(r) for r in roles} | {ROLE_SUPERADMIN}
 
-    if ROLE_STUDENT in allowed:
-        # Mixed staff/student route: resolve through the shared principal so a
-        # portal session can reach it.
-        async def _check_any(principal: Principal = Depends(get_current_principal)):
-            if principal.role not in allowed:
-                raise HTTPException(
-                    status_code=403,
-                    detail=f"Required role: {', '.join(sorted(allowed))}",
-                )
-            return principal
-
-        return _check_any
-
-    # Staff-only route. Depending on get_current_user keeps that dependency the
-    # single seam for staff auth (and the one place tests override), and it
-    # already rejects student tokens before any role check runs.
+    # NOTE: require_role() is a *staff* gate. Naming "student" in the allow-list
+    # has never granted portal access, because students have no `users` row and
+    # cannot resolve as a staff principal — see the audit report's note on the
+    # three decorators that list "student". Student-facing endpoints must depend
+    # on get_current_student instead. Keeping this staff-only also makes
+    # get_current_user the single seam for staff auth, which is what tests
+    # override.
     async def _check_staff(current_user=Depends(get_current_user)):
         role = normalize_role(str(current_user["role"]))
         if role not in allowed:
