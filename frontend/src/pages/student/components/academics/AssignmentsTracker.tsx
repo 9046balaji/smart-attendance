@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import GlassCard from '@/components/ui/GlassCard';
-import { BookOpen, Clock, CheckCircle2, AlertOctagon, FileText, Calendar, MessageSquare, ExternalLink } from 'lucide-react';
+import { BookOpen, Clock, CheckCircle2, AlertOctagon, Calendar, MessageSquare, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export interface AssignmentRecord {
