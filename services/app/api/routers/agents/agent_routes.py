@@ -36,7 +36,7 @@ from app.ai.agent.executor import _create_quality_agent as create_quality_agent
 @router.post("/api/v1/agent/photo-quality", response_model=PhotoQualityResponse)
 async def analyze_photo_quality(
     file: UploadFile = File(...),
-    current_user=Depends(require_role("superadmin", "admin", "student")),
+    current_user=Depends(require_role("superadmin", "admin")),
     db: AsyncSession = Depends(get_db),
 ):
     """
