@@ -182,6 +182,7 @@ async def create_sabbatical(
 
 @router.get("/credit-ledger", response_model=list[CreditLedgerOut])
 @router.get("/credits", response_model=list[CreditLedgerOut])
+@router.get("/students/{student_id}/credits", response_model=list[CreditLedgerOut])
 async def get_credit_ledger(
     student_id: str = "all",
     current_user=Depends(require_role("superadmin", "admin", "faculty", "student")),

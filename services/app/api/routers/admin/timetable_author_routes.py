@@ -65,6 +65,7 @@ def _parse_time(t_str: str) -> time:
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
+@router.get("", response_model=list[TimetableSlotItem])
 @router.get("/slots", response_model=list[TimetableSlotItem])
 async def list_draft_slots(
     department: str = Query("CS"),

@@ -180,9 +180,9 @@ export const ENDPOINTS = {
     VERSION_DETAIL: (id: string) => `/api/v1/curriculum/versions/${id}`,
   },
   SABBATICAL: {
-    LIST: (studentId: string) => `/api/v1/students/${studentId}/sabbatical`,
-    CREATE: (studentId: string) => `/api/v1/students/${studentId}/sabbatical`,
-    CREDIT_LEDGER: (studentId: string) => `/api/v1/students/${studentId}/credits`,
+    LIST: (studentId: string) => `/api/v1/sabbatical/students/${studentId}/sabbatical`,
+    CREATE: (studentId: string) => `/api/v1/sabbatical/students/${studentId}/sabbatical`,
+    CREDIT_LEDGER: (studentId: string) => `/api/v1/sabbatical/students/${studentId}/credits`,
   },
   EXAMS: {
     SEATING: '/api/v1/exams/seating',
