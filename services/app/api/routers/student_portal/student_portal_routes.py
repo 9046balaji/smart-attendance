@@ -105,119 +105,22 @@ def _normalize_date(value: str) -> date:
 
 
 async def init_student_portal_db(db: AsyncSession):
-    """Initializes phase 2 student portal database tables once at startup."""
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS internal_marks (
-            id SERIAL PRIMARY KEY,
-            student_id VARCHAR(50) NOT NULL,
-            subject_code VARCHAR(20) NOT NULL,
-            subject_name VARCHAR(100) NOT NULL,
-            semester VARCHAR(20) NOT NULL,
-            mid1 REAL,
-            mid2 REAL,
-            assignment REAL,
-            attendance REAL,
-            total_obtained REAL,
-            total_max REAL DEFAULT 30.0
-        );
-    """))
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS semester_results (
-            id SERIAL PRIMARY KEY,
-            student_id VARCHAR(50) NOT NULL,
-            semester VARCHAR(20) NOT NULL,
-            sgpa REAL NOT NULL,
-            cgpa REAL NOT NULL
-        );
-    """))
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS semester_result_subjects (
-            id SERIAL PRIMARY KEY,
-            student_id VARCHAR(50) NOT NULL,
-            semester VARCHAR(20) NOT NULL,
-            subject_code VARCHAR(20) NOT NULL,
-            subject_name VARCHAR(100) NOT NULL,
-            grade VARCHAR(5) NOT NULL,
-            credits INT NOT NULL,
-            grade_points INT NOT NULL
-        );
-    """))
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS backlogs (
-            id SERIAL PRIMARY KEY,
-            student_id VARCHAR(50) NOT NULL,
-            subject_code VARCHAR(20) NOT NULL,
-            subject_name VARCHAR(100) NOT NULL,
-            semester_failed VARCHAR(20) NOT NULL,
-            attempts INT NOT NULL DEFAULT 1,
-            next_exam_window VARCHAR(20) NOT NULL,
-            status VARCHAR(30) NOT NULL DEFAULT 'PENDING_REAPPEARANCE'
-        );
-    """))
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS student_mentors (
-            student_id VARCHAR(50) PRIMARY KEY,
-            mentor_name VARCHAR(100) NOT NULL,
-            mentor_email VARCHAR(100) NOT NULL,
-            mentor_phone VARCHAR(20) NOT NULL,
-            office_hours VARCHAR(100) NOT NULL,
-            department VARCHAR(50) NOT NULL,
-            designation VARCHAR(100) NOT NULL DEFAULT 'Assistant Professor'
-        );
-    """))
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS student_fee_dues (
-            student_id VARCHAR(50) PRIMARY KEY,
-            tuition_fee REAL NOT NULL,
-            exam_fee REAL NOT NULL,
-            other_fee REAL NOT NULL,
-            paid_amount REAL NOT NULL DEFAULT 0.0
-        );
-    """))
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS fee_ledger (
-            id SERIAL PRIMARY KEY,
-            student_id VARCHAR(50) NOT NULL,
-            receipt_no VARCHAR(50) NOT NULL,
-            payment_date VARCHAR(20) NOT NULL,
-            amount REAL NOT NULL,
-            payment_mode VARCHAR(30) NOT NULL,
-            status VARCHAR(20) NOT NULL DEFAULT 'SUCCESS'
-        );
-    """))
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS circulars (
-            id SERIAL PRIMARY KEY,
-            title VARCHAR(200) NOT NULL,
-            description TEXT NOT NULL,
-            publish_date VARCHAR(20) NOT NULL,
-            category VARCHAR(50) NOT NULL DEFAULT 'General'
-        );
-    """))
-    await db.execute(text("""
-        CREATE TABLE IF NOT EXISTS notification_log (
-            id SERIAL PRIMARY KEY,
-            student_id VARCHAR(20) NOT NULL,
-            notification_type VARCHAR(20) NOT NULL,
-            trigger_event VARCHAR(50) NOT NULL,
-            message_content TEXT NOT NULL,
-            sent_at TIMESTAMPTZ DEFAULT NOW(),
-            delivery_status VARCHAR(20) DEFAULT 'delivered'
-        );
-    """))
-    # Seed default circulars if none exist
-    check_circulars = await db.execute(
-        text("SELECT id FROM circulars LIMIT 1")
-    )
-    if not check_circulars.first():
-        await db.execute(text("""
-            INSERT INTO circulars (title, description, publish_date, category)
-            VALUES 
-            ('R22 End-Semester Examination Schedule', 'End-semester regular and supplementary theory examinations scheduled from Nov 20, 2026. Detailed timetable is available on portal.', '2026-07-10', 'Exams'),
-            ('Placement Circular: TCS Ninja Registrations', 'TCS Ninja drive registration link is active. Eligible students from B.Tech CSE/IT can apply by July 25.', '2026-07-08', 'Placements'),
-            ('Tech-Fest Vignan Mahotsav 2026 Registrations', 'Annual national-level tech fest registrations are open. Register on mahotsav.vignan.ac.in.', '2026-07-05', 'General')
-        """))
-    await db.commit()
+    """Seeds initial circular data if circulars table is empty (managed via Alembic migration 0018)."""
+    try:
+        check_circulars = await db.execute(
+            text("SELECT id FROM circulars LIMIT 1")
+        )
+        if not check_circulars.first():
+            await db.execute(text("""
+                INSERT INTO circulars (title, description, publish_date, category)
+                VALUES 
+                ('R22 End-Semester Examination Schedule', 'End-semester regular and supplementary theory examinations scheduled from Nov 20, 2026. Detailed timetable is available on portal.', '2026-07-10', 'Exams'),
+                ('Placement Circular: TCS Ninja Registrations', 'TCS Ninja drive registration link is active. Eligible students from B.Tech CSE/IT can apply by July 25.', '2026-07-08', 'Placements'),
+                ('Tech-Fest Vignan Mahotsav 2026 Registrations', 'Annual national-level tech fest registrations are open. Register on mahotsav.vignan.ac.in.', '2026-07-05', 'General')
+            """))
+            await db.commit()
+    except Exception as exc:
+        logger.warning("Student portal circulars seed check: %s", exc)
 
 
 async def ensure_academic_tables(db: AsyncSession, student_id: str):
