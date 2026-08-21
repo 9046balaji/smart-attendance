@@ -47,8 +47,6 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
 
 WORKDIR /app
 
-ENV LD_LIBRARY_PATH=/app/deps/nvidia/cuda_runtime/lib:/app/deps/nvidia/cublas/lib:/app/deps/nvidia/cudnn/lib:/app/deps/nvidia/curand/lib:/app/deps/nvidia/cufft/lib:${LD_LIBRARY_PATH}
-
 # Install runtime shared libraries for OpenCV and FAISS OpenMP
 RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
@@ -78,7 +76,8 @@ ENV PATH="/app/deps/bin:$PATH" \
     PYTHONHASHSEED=random \
     MPLCONFIGDIR=/tmp/matplotlib \
     NVIDIA_VISIBLE_DEVICES=all \
-    NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility \
+    LD_LIBRARY_PATH=/app/deps/nvidia/cuda_runtime/lib:/app/deps/nvidia/cublas/lib:/app/deps/nvidia/cudnn/lib:/app/deps/nvidia/curand/lib:/app/deps/nvidia/cufft/lib
 
 # Copy application source code
 COPY --chown=65532:65532 . /app/
