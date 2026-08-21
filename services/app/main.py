@@ -30,6 +30,7 @@ from app.api.routers.enrollment.enrollment_requests_routes import (
 from app.api.routers.enrollment.section_enrollment_routes import router as section_enrollment_router
 from app.api.routers.enrollment.student_enrollment_routes import router as student_enrollment_router
 from app.api.routers.student_portal.mooc_routes import router as mooc_router
+from app.api.routers.student_portal.parent_portal_routes import router as parent_portal_router
 from app.api.routers.student_portal.student_portal_routes import router as student_portal_router
 from app.api.routers.system.dashboard_routes import router as dashboard_router
 from app.api.routers.system.filters import router as filters_router
@@ -156,6 +157,7 @@ app.include_router(legacy_summary_router)
 app.include_router(system_ops_router)
 app.include_router(auth_router)
 app.include_router(student_portal_router)
+app.include_router(parent_portal_router)
 app.include_router(audit_router)
 app.include_router(webhook_router)
 app.include_router(sessions_router)
