@@ -44,11 +44,16 @@ async def _consume(pool) -> None:
     group = settings.redis_consumer_group
     consumer = settings.redis_consumer_name
 
-    # Ensure consumer group exists
+    # Ensure consumer group exists — only swallow BUSYGROUP (already exists)
     try:
-        await pool.xgroup_create(stream, group, id="0", mkstream=True)
-    except Exception:
-        pass  # group already exists
+        await pool.xgroup_create(stream, group, id="$", mkstream=True)
+        logger.info("Created consumer group %s on stream %s", group, stream)
+    except Exception as cg_err:
+        if "BUSYGROUP" in str(cg_err):
+            logger.debug("Consumer group %s already exists — OK", group)
+        else:
+            logger.error("Unexpected error creating consumer group: %s", cg_err)
+            raise
 
     logger.info("Redis consumer started — stream=%s group=%s", stream, group)
 
@@ -247,11 +252,21 @@ async def _consume(pool) -> None:
             err_msg = str(exc)
             logger.error("Redis consumer error: %s", err_msg)
             if "NOGROUP" in err_msg or "no such key" in err_msg.lower():
-                logger.warning("Consumer group missing (NOGROUP) — re-creating group %s on stream %s", group, stream)
+                # Self-heal: the stream key or consumer group was lost (Redis flush/failover).
+                # Re-create the group starting at '$' (newest) to avoid re-replaying all
+                # historical events. Any in-flight messages are acknowledged as lost.
+                logger.warning(
+                    "Consumer group missing (NOGROUP) — self-healing: re-creating group %s on stream %s",
+                    group, stream
+                )
                 try:
-                    await pool.xgroup_create(stream, group, id="0", mkstream=True)
+                    await pool.xgroup_create(stream, group, id="$", mkstream=True)
+                    logger.info("Consumer group %s successfully re-created after NOGROUP", group)
                 except Exception as cg_err:
-                    logger.error("Failed to re-create consumer group: %s", cg_err)
+                    if "BUSYGROUP" in str(cg_err):
+                        logger.debug("Group already re-created by another instance — continuing")
+                    else:
+                        logger.error("Failed to re-create consumer group: %s", cg_err)
             await asyncio.sleep(2)
 
 
