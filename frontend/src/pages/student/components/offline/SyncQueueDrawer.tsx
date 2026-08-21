@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
-import { Wifi, WifiOff, RefreshCw, CheckCircle2, Cloud, Clock } from 'lucide-react';
+import { Wifi, WifiOff, RefreshCw, CheckCircle2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export interface PendingSyncAction {
