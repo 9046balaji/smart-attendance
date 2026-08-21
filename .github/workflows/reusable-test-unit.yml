@@ -39,7 +39,7 @@ jobs:
 
       - name: Run Unit Tests via Pytest
         env:
-          DATABASE_URL: sqlite+aiosqlite:///:memory:
+          DATABASE_URL: "sqlite+aiosqlite:///:memory:"
           JWT_SECRET_KEY: test-ci-secret-key-012345678901234567890123456789
           PYTHONPATH: .
         run: |
