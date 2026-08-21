@@ -1,0 +1,73 @@
+name: "EAP: Build Base GPU Runtime Image"
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "smartclass_enrollment_augmentation/docker/Dockerfile.base"
+      - "smartclass_enrollment_augmentation/requirements.txt"
+      - ".github/workflows/eap-base-image.yml"
+    tags:
+      - "v*"
+  schedule:
+    - cron: "0 3 * * 0"  # Weekly Sunday 3 AM UTC
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: smartclass_enrollment_augmentation
+
+env:
+  IMAGE_NAME: smartclass/eap-base
+
+jobs:
+  build-base:
+    name: Build EAP Base GPU Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Free Disk Space on Runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /usr/local/share/powershell "$AGENT_TOOLSDIRECTORY"
+          docker system prune -af || true
+          df -h
+
+      - name: Set Up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker Metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and Push EAP Base Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: smartclass_enrollment_augmentation
+          file: smartclass_enrollment_augmentation/docker/Dockerfile.base
+          push: ${{ github.event_name != 'pull_request' }}
+          load: ${{ github.event_name == 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=base
+          cache-to: type=gha,mode=max,scope=base
