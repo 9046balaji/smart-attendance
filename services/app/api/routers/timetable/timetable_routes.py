@@ -1,5 +1,7 @@
 from datetime import date
 
+from pydantic import BaseModel
+
 from app.core.database import get_db
 from app.core.security import get_current_user, require_role, write_audit_log
 from app.models.schemas import (
@@ -174,3 +176,52 @@ async def sync_sessions(
     return await create_sessions_from_timetable(
         db, body.date, body.department, body.year, body.section
     )
+
+
+# B-13: Expose the OR-Tools CP-SAT solver via a route
+class SolveSubstitutionRequest(BaseModel):
+    affected_slots: list[dict]
+    candidate_faculty: list[dict]
+    weekly_workloads: dict[str, int] = {}
+    domain_overlaps: dict[str, dict] = {}
+
+
+class SolveSubstitutionResponse(BaseModel):
+    status: str
+    assignments: dict[str, str]
+    solver_used: str
+
+
+@router.post(
+    "/api/v1/timetable/solve",
+    response_model=SolveSubstitutionResponse,
+    status_code=200,
+    summary="Solve faculty substitution scheduling with OR-Tools CP-SAT",
+)
+async def solve_timetable(
+    body: SolveSubstitutionRequest,
+    current_user=Depends(require_role("superadmin", "admin")),
+):
+    """
+    B-13: Resolve faculty substitution for absent teachers using the
+    Google OR-Tools CP-SAT constraint solver.
+
+    Accepts affected slots and candidate faculty profiles, returns an
+    optimal or feasible assignment mapping slot_id → faculty_id.
+    Falls back to a greedy heuristic if ortools is not installed.
+    """
+    from app.services.timetable.solver import ORToolsTimetableSolver
+
+    solver = ORToolsTimetableSolver()
+    result = solver.solve_substitution(
+        affected_slots=body.affected_slots,
+        candidate_faculty=body.candidate_faculty,
+        weekly_workloads=body.weekly_workloads,
+        domain_overlaps=body.domain_overlaps,
+    )
+    return SolveSubstitutionResponse(
+        status=result.get("status", "UNKNOWN"),
+        assignments=result.get("assignments", {}),
+        solver_used=result.get("solver_used", "cp_sat"),
+    )
+
