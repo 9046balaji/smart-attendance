@@ -25,8 +25,6 @@ import {
   type StudentFeeDues,
   type StudentMOOC,
 } from '@/api/adapters';
-import PageHeader from '@/components/ui/PageHeader';
-import GlassCard from '@/components/ui/GlassCard';
 import { useStudentAcademicAnalytics } from '@/hooks/useStudentAcademicAnalytics';
 import { useUIStore } from '@/store/uiStore';
 import type { StudentAcademicRecord } from '@/types/studentAcademic';
@@ -45,9 +43,7 @@ import {
   Bot,
   Radio,
   Menu,
-  X,
   LogOut,
-  User,
   ShieldCheck,
   Search,
   PanelLeftClose,
@@ -57,7 +53,6 @@ import {
   Moon,
   RefreshCw,
   Settings,
-  AlertTriangle,
   Camera,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -128,6 +123,7 @@ export default function StudentPortal() {
   // Sync theme class on mount
   useEffect(() => {
     setTheme(theme);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Initial Loading progress
