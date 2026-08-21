@@ -23,6 +23,10 @@ defaults:
 env:
   IMAGE_NAME: smartclass/eap
 
+concurrency:
+  group: eap-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # ============================================================================
   # STAGE 1: Validate Code Quality
