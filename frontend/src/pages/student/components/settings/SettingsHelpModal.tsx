@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Modal from '@/components/ui/Modal';
-import { Settings, HelpCircle, Info, Sun, Moon, Database, MessageSquare, ChevronDown, Check, Send } from 'lucide-react';
+import { Settings, HelpCircle, Info, Sun, Moon, ChevronDown, Send } from 'lucide-react';
 import { useUIStore } from '@/store/uiStore';
 import toast from 'react-hot-toast';
 
