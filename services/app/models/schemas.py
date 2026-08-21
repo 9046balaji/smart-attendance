@@ -392,10 +392,11 @@ class LoginForm(BaseModel):
 
 
 class AuditLogOut(BaseModel):
-    id: UUID
+    # audit_log.id is a bigserial, not a UUID (see services/postgres/init.sql).
+    id: int
     user_id: UUID | None = None
     action: str
-    resource: str
+    resource: str | None = None
     resource_id: str | None = None
     details: dict | None = None
     ip_address: str | None = None

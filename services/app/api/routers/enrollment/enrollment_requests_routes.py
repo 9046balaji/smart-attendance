@@ -1,6 +1,8 @@
 import uuid
 
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.rate_limiter import limiter
 from app.core.security import require_role
 from app.models.schemas_phase2 import (
     DashboardStatsOut,
@@ -9,7 +11,7 @@ from app.models.schemas_phase2 import (
     EnrollmentRequestPayload,
     PaginatedStudentListItemResponse,
 )
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -70,10 +72,17 @@ async def get_enrollment_requests(
 
 
 @router.post("/api/v1/enrollment-requests", response_model=EnrollmentRequestOut, status_code=201)
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
 async def submit_enrollment_request(
+    request: Request,
     payload: EnrollmentRequestPayload,
     db: AsyncSession = Depends(get_db)
 ):
+    """Public self-service intake form for prospective students.
+
+    Intentionally unauthenticated — applicants have no account yet — so it is
+    rate limited to prevent bulk submission.
+    """
     req_id = str(uuid.uuid4())
     query = text("""
         INSERT INTO enrollment_requests (
@@ -101,7 +110,13 @@ async def submit_enrollment_request(
 
 
 @router.get("/api/v1/enrollment-requests/{id}", response_model=EnrollmentRequestOut)
-async def get_enrollment_request(id: str, db: AsyncSession = Depends(get_db)):
+async def get_enrollment_request(
+    id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_role("admin", "superadmin")),
+):
+    """Read one enrolment request. Staff only: the row carries applicant PII
+    (mobile number and date of birth)."""
     query = text("SELECT * FROM enrollment_requests WHERE id = :id")
     result = await db.execute(query, {"id": id})
     row = result.fetchone()
@@ -225,14 +240,22 @@ async def request_revision_enrollment_request(
 
 
 @router.get("/api/v1/enrollment-requests/{id}/notifications", response_model=list[EnrollmentNotificationOut])
-async def get_enrollment_notifications(id: str, db: AsyncSession = Depends(get_db)):
+async def get_enrollment_notifications(
+    id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_role("admin", "superadmin")),
+):
     query = text("SELECT * FROM enrollment_notifications WHERE request_id = :id ORDER BY timestamp DESC")
     result = await db.execute(query, {"id": id})
     return [dict(row._mapping) for row in result]
 
 
 @router.post("/api/v1/enrollment-requests/{id}/notifications/read")
-async def mark_notifications_read(id: str, db: AsyncSession = Depends(get_db)):
+async def mark_notifications_read(
+    id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(require_role("admin", "superadmin")),
+):
     query = text("UPDATE enrollment_notifications SET is_read = true WHERE request_id = :id")
     await db.execute(query, {"id": id})
     await db.commit()

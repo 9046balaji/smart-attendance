@@ -47,6 +47,7 @@ export default function Login() {
   const [studentSubmitting, setStudentSubmitting] = useState(false);
   const [staffError, setStaffError] = useState<string | null>(null);
   const [studentError, setStudentError] = useState<string | null>(null);
+  const [studentNotice, setStudentNotice] = useState<string | null>(null);
 
   // DOB Selection state for effortless student login
   const [dobInputMode, setDobInputMode] = useState<'dropdowns' | 'text'>('dropdowns');
@@ -61,6 +62,7 @@ export default function Login() {
     setActiveTab(inferInitialTab());
     setStaffError(null);
     setStudentError(null);
+    setStudentNotice(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
 
@@ -68,6 +70,7 @@ export default function Login() {
     setActiveTab(tab);
     setStaffError(null);
     setStudentError(null);
+    setStudentNotice(null);
   };
 
   const staffForm = useForm<StaffFormValues>({
@@ -80,34 +83,61 @@ export default function Login() {
     mode: 'onSubmit',
   });
 
-  // Keep studentForm `dob` in sync whenever dropdowns change
+  // Normalise "15/05/2004", "15-5-2004" or "2004-05-15" to "YYYY-MM-DD".
+  // Returns null when the text is not yet a complete, valid date.
+  const normalizeDobText = (text: string): string | null => {
+    const raw = text.trim();
+    if (!raw) return null;
+
+    const parts = raw.split(/[/-]/).map((p) => p.trim());
+    if (parts.length !== 3 || parts.some((p) => p === '' || !/^\d+$/.test(p))) {
+      return null;
+    }
+
+    // Year-first when the leading component is a 4-digit year, else day-first.
+    const [y, m, d] = parts[0].length === 4 ? parts : [parts[2], parts[1], parts[0]];
+    if (y.length !== 4) return null;
+
+    const year = Number(y);
+    const month = Number(m);
+    const day = Number(d);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+    const iso = `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    // Reject impossible calendar dates such as 31/02/2004.
+    const parsed = new Date(`${iso}T00:00:00`);
+    if (
+      parsed.getFullYear() !== year ||
+      parsed.getMonth() + 1 !== month ||
+      parsed.getDate() !== day
+    ) {
+      return null;
+    }
+    return iso;
+  };
+
+  // `dob` on the form is the single source of truth for what gets submitted.
+  // Both input modes write to it, so neither can leave a stale value behind.
   const handleDobDropdownChange = (d: string, m: string, y: string) => {
     setDobDay(d);
     setDobMonth(m);
     setDobYear(y);
     const formatted = `${y}-${m}-${d}`;
+    setManualDobText(`${d}/${m}/${y}`);
     studentForm.setValue('dob', formatted);
   };
 
-  // Convert manual text input (e.g. "15/05/2004" or "2004-05-15") to "YYYY-MM-DD"
   const handleManualDobTextChange = (text: string) => {
     setManualDobText(text);
-    const raw = text.trim();
-    if (raw.includes('/')) {
-      const parts = raw.split('/');
-      if (parts.length === 3) {
-        const [d, m, y] = parts;
-        if (d.length === 2 && m.length === 2 && y.length === 4) {
-          studentForm.setValue('dob', `${y}-${m}-${d}`);
-          return;
-        }
-      }
+    const iso = normalizeDobText(text);
+    studentForm.setValue('dob', iso ?? '');
+    if (iso) {
+      const [y, m, d] = iso.split('-');
+      setDobYear(y);
+      setDobMonth(m);
+      setDobDay(d);
+      setStudentError(null);
     }
-    if (raw.includes('-')) {
-      studentForm.setValue('dob', raw);
-      return;
-    }
-    studentForm.setValue('dob', raw);
   };
 
   const onStaffSubmit = async (data: StaffFormValues) => {
@@ -126,18 +156,21 @@ export default function Login() {
   };
 
   const onStudentSubmit = async (data: StudentFormValues) => {
+    // Resolve the DOB from whichever input the student is actually using, and
+    // refuse to submit an incomplete one — sending a blank or half-typed date
+    // just produces an opaque "invalid credentials" error from the server.
+    const finalDob =
+      dobInputMode === 'text'
+        ? normalizeDobText(manualDobText)
+        : normalizeDobText(`${dobYear}-${dobMonth}-${dobDay}`) || data.dob;
+
+    if (!finalDob) {
+      setStudentError('Enter your full date of birth as DD/MM/YYYY.');
+      return;
+    }
+
     setStudentSubmitting(true);
     setStudentError(null);
-
-    // Final safety check for DOB format
-    let finalDob = data.dob || `${dobYear}-${dobMonth}-${dobDay}`;
-    if (manualDobText.includes('/')) {
-      const parts = manualDobText.split('/');
-      if (parts.length === 3) {
-        const [d, m, y] = parts;
-        finalDob = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
-      }
-    }
 
     try {
       await studentLogin(data.rollNumber.trim().toUpperCase(), finalDob);
@@ -151,9 +184,12 @@ export default function Login() {
     }
   };
 
+  // The face scan identifies the roll number only; the student still has to
+  // supply their date of birth. It must never submit a hard-coded one.
   const handleFaceScanSuccess = (studentId: string) => {
     studentForm.setValue('rollNumber', studentId);
-    void onStudentSubmit({ rollNumber: studentId, dob: '2004-05-15' });
+    setStudentError(null);
+    setStudentNotice(`Recognised ${studentId}. Confirm your date of birth to continue.`);
   };
 
   return (
@@ -385,10 +421,16 @@ export default function Login() {
                     )}
 
                     <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono pt-1">
-                      <span>Selected DOB: <strong className="text-[#00E896]">{studentForm.watch('dob') || `${dobYear}-${dobMonth}-${dobDay}`}</strong></span>
+                      <span>Selected DOB: <strong className={studentForm.watch('dob') ? 'text-[#00E896]' : 'text-amber-400'}>{studentForm.watch('dob') || 'incomplete'}</strong></span>
                       <span className="text-slate-500">Format: YYYY-MM-DD</span>
                     </div>
                   </div>
+
+                  {studentNotice && !studentError && (
+                    <div className="rounded-xl border border-[#00D4FF]/30 bg-[#00D4FF]/10 p-3 text-xs text-[#00D4FF] font-mono">
+                      {studentNotice}
+                    </div>
+                  )}
 
                   {studentError && (
                     <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 font-mono">

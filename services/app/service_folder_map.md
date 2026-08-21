@@ -62,8 +62,8 @@
   * `close_redis() -> None`: Gracefully closes the Redis connection pool.
 
 ### 📍 `services/app/core/security.py`
-* **Functionality:** Handles Argon2id password hashing, JWT access/refresh token generation and verification, Redis token blacklisting, role-based access control (RBAC), department scope enforcement, edge API key validation, HMAC signature signing for events, and audit logging.
-* **Key Dependencies:** `jwt`, `fastapi`, `pwdlib`, `sqlalchemy`, `hashlib`, `hmac`, `secrets`
+* **Functionality:** Handles Argon2id password hashing, JWT access/refresh token generation and verification, Redis token blacklisting, brute-force login lockout throttling, role-based access control (RBAC), department scope enforcement, edge API key validation, HMAC signature signing for events, and audit logging.
+* **Key Dependencies:** `jwt`, `fastapi`, `pwdlib`, `sqlalchemy`, `hashlib`, `hmac`, `secrets`, `redis.asyncio`
 * **Functions:**
   * `hash_password(plain: str) -> str`: Hashes plain passwords using Argon2id.
   * `verify_password(plain: str, hashed: str) -> bool`: Verifies a password against an Argon2id hash.
@@ -73,8 +73,11 @@
   * `blacklist_token(jti: str, ttl_seconds: int)`: Adds revoked JWT JTI to Redis blacklist.
   * `is_token_blacklisted(jti: str) -> bool`: Checks if a JWT JTI is revoked.
   * `get_current_user(...)`: Dependency that resolves current user from JWT.
-  * `require_role(*roles: str)`: Dependency factory for RBAC role verification.
-  * `enforce_department_scope(...)`: Enforces department access permissions.
+  * `require_role(*roles: str)`: Dependency factory for RBAC role verification with strict role normalization and aliasing.
+  * `enforce_department_scope(...)`: Enforces department access permissions with fail-closed checks.
+  * `assert_not_locked_out(scope, identity, request)`: Redis-backed rate check raising 429 after exceeding max failed login budget.
+  * `record_login_failure(scope, identity, request)`: Increments failed attempt counter with expiration.
+  * `clear_login_failures(scope, identity, request)`: Clears failed attempt counters upon successful authentication.
   * `verify_edge_api_key(...)`: Validates incoming edge device API keys.
   * `write_audit_log(...)`: Writes security and administrative audit records to PostgreSQL.
 
@@ -87,6 +90,7 @@
 * **Key Dependencies:** `pydantic`, `datetime`, `typing`, `uuid`
 * **Functions / Schemas:**
   * `validate_password_strength(cls, v: str) -> str`: Enforces password complexity rules.
+  * `AuditLogOut`: Pydantic model for audit log API responses (configured with `id: int` to match PostgreSQL `bigserial`).
   * `SessionOut`: Updated with `substitute_faculty_id` to include substitute faculty mapping in session responses.
   * `SessionSubstituteIn`: Schema validating input for substitute faculty assignment.
 

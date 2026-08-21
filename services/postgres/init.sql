@@ -321,6 +321,18 @@ VALUES (
     NULL
 ) ON CONFLICT (username) DO NOTHING;
 
+-- Demo students for the student portal.
+-- The portal authenticates on roll number + date of birth, so a student row
+-- must exist before anyone can sign in; without this seed a fresh database
+-- rejects every portal login with "Invalid student ID or date of birth".
+-- IMPORTANT: remove or replace these rows before a production rollout.
+INSERT INTO students (id, name, department, year, section, dob, is_active)
+VALUES
+    ('22CS1A0541', 'Balaji R',     'CSE', 3, 'A', DATE '2004-05-15', TRUE),
+    ('211FA04001', 'Rahul Sharma', 'CSE', 3, 'A', DATE '2003-05-15', TRUE),
+    ('211FA04002', 'Priya Patel',  'CSE', 3, 'A', DATE '2003-08-22', TRUE)
+ON CONFLICT (id) DO NOTHING;
+
 -- Demo edge node API key (unhashed key: demo-edge-key-001)
 INSERT INTO edge_api_keys (device_id, api_key, is_active)
 VALUES (

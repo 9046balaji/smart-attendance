@@ -17,6 +17,7 @@ import hmac
 import json
 import logging
 import secrets
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -84,13 +85,30 @@ def create_refresh_token(data: dict) -> str:
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=ALGORITHM)
 
 
-def decode_token(token: str) -> dict:
+def decode_token(token: str, expected_type: str | None = None) -> dict:
+    """Verify a JWT and return its claims.
+
+    ``expected_type`` pins the token to ``"access"`` or ``"refresh"`` so an
+    access token can never be redeemed at a refresh endpoint and a long-lived
+    refresh token can never be presented as a session credential.
+    """
     try:
-        return jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(
+            token,
+            settings.JWT_SECRET_KEY,
+            algorithms=[ALGORITHM],
+            options={"require": ["exp", "iat", "sub"]},
+        )
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+    if expected_type is not None and payload.get("type") != expected_type:
+        raise HTTPException(
+            status_code=401, detail=f"Expected a {expected_type} token"
+        )
+    return payload
 
 
 def get_jti_remaining_ttl(payload: dict) -> int:
@@ -125,26 +143,118 @@ async def is_token_blacklisted(jti: str) -> bool:
         return True
 
 
-# ── User dependencies ────────────────────────────────────────────────────────
+# ── Roles ────────────────────────────────────────────────────────────────────
+
+ROLE_SUPERADMIN = "superadmin"
+ROLE_ADMIN = "admin"
+ROLE_FACULTY = "faculty"
+ROLE_VIEWER = "viewer"
+ROLE_STUDENT = "student"
+
+#: Roles that are provisioned in the ``users`` table.
+STAFF_ROLES: frozenset[str] = frozenset(
+    {ROLE_SUPERADMIN, ROLE_ADMIN, ROLE_FACULTY, ROLE_VIEWER}
+)
+#: Every role a principal may carry: staff roles plus the student-portal role.
+ALL_ROLES: frozenset[str] = STAFF_ROLES | {ROLE_STUDENT}
+
+#: Role names used in route decorators that are not real ``users.role`` values.
+#: They are normalised so a decorator keeps its intent instead of silently
+#: matching nobody. Unknown names raise at import time in ``require_role``.
+ROLE_ALIASES: dict[str, str] = {
+    "hod": ROLE_ADMIN,
+    "principal": ROLE_SUPERADMIN,
+    "condonation_committee": ROLE_ADMIN,
+}
+
+#: Prefix marking a JWT subject as belonging to the student portal.
+STUDENT_SUBJECT_PREFIX = "student:"
 
 
-async def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
-):
-    """Decode JWT and return the authenticated user row."""
-    payload = decode_token(token)
-    if payload.get("type") == "refresh":
-        raise HTTPException(status_code=401, detail="Use /auth/refresh")
+def normalize_role(role: str) -> str:
+    """Map a declared role name onto a canonical role."""
+    return ROLE_ALIASES.get(role, role)
+
+
+class Principal:
+    """An authenticated caller: either a staff user or a portal student.
+
+    Wraps the underlying database row and keeps mapping-style access so route
+    handlers that already do ``current_user["id"]`` keep working unchanged.
+    """
+
+    __slots__ = ("kind", "subject", "role", "department", "record", "jti")
+
+    def __init__(
+        self,
+        kind: str,
+        subject: str,
+        role: str,
+        department: str | None,
+        record: Mapping,
+        jti: str | None,
+    ):
+        self.kind = kind
+        self.subject = subject
+        self.role = role
+        self.department = department
+        self.record = record
+        self.jti = jti
+
+    @property
+    def id(self):
+        return self.record["id"]
+
+    @property
+    def is_staff(self) -> bool:
+        return self.kind == "staff"
+
+    @property
+    def is_student(self) -> bool:
+        return self.kind == "student"
+
+    #: Fields answered from the principal itself when the backing row has no
+    #: such column. A student row has no ``role``, but callers legitimately ask
+    #: for ``current_user["role"]`` regardless of which kind of caller it is.
+    _DERIVED = ("role", "department", "subject", "kind")
+
+    def __getitem__(self, key):
+        if key in self.record:
+            return self.record[key]
+        if key in self._DERIVED:
+            return getattr(self, key)
+        raise KeyError(key)
+
+    def get(self, key, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+    def __contains__(self, key) -> bool:
+        return key in self.record or key in self._DERIVED
+
+    def __repr__(self) -> str:  # pragma: no cover - diagnostics only
+        return f"Principal(kind={self.kind!r}, subject={self.subject!r}, role={self.role!r})"
+
+
+# ── Token to principal resolution ────────────────────────────────────────────
+
+
+async def _validated_access_payload(token: str) -> dict:
+    """Decode an access token and enforce its type, claims and revocation."""
+    payload = decode_token(token, expected_type="access")
 
     jti: str | None = payload.get("jti")
-    if jti and await is_token_blacklisted(jti):
+    if not jti:
+        raise HTTPException(status_code=401, detail="Invalid token payload")
+    if await is_token_blacklisted(jti):
         raise HTTPException(status_code=401, detail="Token revoked")
 
-    username: str | None = payload.get("sub")
-    if not username:
-        raise HTTPException(status_code=401, detail="Invalid token payload")
+    return payload
 
+
+async def _load_staff(db: AsyncSession, username: str) -> Mapping:
     result = await db.execute(
         text(
             """
@@ -158,32 +268,220 @@ async def get_current_user(
     user = result.mappings().first()
     if not user or not user["is_active"]:
         raise HTTPException(status_code=401, detail="User not found or inactive")
+    if user["role"] not in STAFF_ROLES:
+        # An unrecognised stored role must never be granted access.
+        logger.error(
+            "Blocking user %s: role %r is not a known staff role", username, user["role"]
+        )
+        raise HTTPException(status_code=403, detail="Role not permitted")
     return user
 
 
-def require_role(*roles: str):
-    """Dependency factory for role-based access control."""
+async def _load_student(db: AsyncSession, student_id: str) -> Mapping:
+    result = await db.execute(
+        text(
+            """
+            SELECT id, name, department, year, section, dob,
+                   is_active, password_hash
+            FROM students WHERE id = :sid
+        """
+        ),
+        {"sid": student_id},
+    )
+    student = result.mappings().first()
+    if not student or not student["is_active"]:
+        raise HTTPException(status_code=401, detail="Student not found or inactive")
+    return student
 
-    async def _check(current_user=Depends(get_current_user)):
-        if current_user["role"] != "superadmin" and current_user["role"] not in roles:
+
+async def get_current_principal(
+    token: str = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> Principal:
+    """Resolve any valid access token into a :class:`Principal`.
+
+    The effective role is always re-read from the database. The ``role`` claim
+    inside the token only selects which table to read and is rejected when it
+    disagrees with stored state, so a tampered claim cannot escalate.
+    """
+    payload = await _validated_access_payload(token)
+
+    subject = str(payload.get("sub") or "")
+    if not subject:
+        raise HTTPException(status_code=401, detail="Invalid token payload")
+
+    claimed_role = payload.get("role")
+
+    if subject.startswith(STUDENT_SUBJECT_PREFIX):
+        student_id = subject[len(STUDENT_SUBJECT_PREFIX) :]
+        if not student_id or claimed_role != ROLE_STUDENT:
+            raise HTTPException(status_code=401, detail="Invalid token payload")
+        student = await _load_student(db, student_id)
+        return Principal(
+            kind="student",
+            subject=student["id"],
+            role=ROLE_STUDENT,
+            department=student["department"],
+            record=student,
+            jti=payload.get("jti"),
+        )
+
+    user = await _load_staff(db, subject)
+    if claimed_role is not None and normalize_role(str(claimed_role)) != user["role"]:
+        # The signed role no longer matches stored state (e.g. the user was
+        # demoted); force re-authentication rather than trusting either value.
+        raise HTTPException(
+            status_code=401, detail="Token role is stale; sign in again"
+        )
+    return Principal(
+        kind="staff",
+        subject=user["username"],
+        role=user["role"],
+        department=user["department"],
+        record=user,
+        jti=payload.get("jti"),
+    )
+
+
+# ── User dependencies ────────────────────────────────────────────────────────
+
+
+async def get_current_user(principal: Principal = Depends(get_current_principal)):
+    """Return the authenticated **staff** user row.
+
+    Student tokens are rejected: staff endpoints must never accept a portal
+    session.
+    """
+    if not principal.is_staff:
+        raise HTTPException(status_code=403, detail="Staff access required")
+    return principal.record
+
+
+async def get_current_student(principal: Principal = Depends(get_current_principal)):
+    """Return the authenticated **student** row for student-portal endpoints."""
+    if not principal.is_student:
+        raise HTTPException(status_code=403, detail="Student access required")
+    return principal.record
+
+
+def require_role(*roles: str):
+    """Dependency factory for role-based access control.
+
+    ``superadmin`` is always allowed. Student tokens are accepted only when
+    ``"student"`` is named explicitly; every other caller must carry a role in
+    the allow-list, with no implicit fallthrough.
+    """
+    if not roles:
+        raise ValueError("require_role() needs at least one role")
+
+    unknown = {r for r in roles if r not in ALL_ROLES and r not in ROLE_ALIASES}
+    if unknown:
+        raise ValueError(
+            f"require_role() got unknown role(s): {sorted(unknown)}. "
+            f"Valid roles: {sorted(ALL_ROLES)}; aliases: {sorted(ROLE_ALIASES)}"
+        )
+
+    allowed = {normalize_role(r) for r in roles} | {ROLE_SUPERADMIN}
+
+    if ROLE_STUDENT in allowed:
+        # Mixed staff/student route: resolve through the shared principal so a
+        # portal session can reach it.
+        async def _check_any(principal: Principal = Depends(get_current_principal)):
+            if principal.role not in allowed:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Required role: {', '.join(sorted(allowed))}",
+                )
+            return principal
+
+        return _check_any
+
+    # Staff-only route. Depending on get_current_user keeps that dependency the
+    # single seam for staff auth (and the one place tests override), and it
+    # already rejects student tokens before any role check runs.
+    async def _check_staff(current_user=Depends(get_current_user)):
+        role = normalize_role(str(current_user["role"]))
+        if role not in allowed:
             raise HTTPException(
                 status_code=403,
-                detail=f"Required role: {', '.join(roles)}",
+                detail=f"Required role: {', '.join(sorted(allowed))}",
             )
         return current_user
 
-    return _check
+    return _check_staff
 
 
 async def enforce_department_scope(current_user, requested_dept: str):
-    """Raise 403 if a faculty/viewer user requests data outside their department."""
-    if current_user["role"] in ("superadmin", "admin"):
+    """Raise 403 if a user requests data outside the department they own.
+
+    Fails closed: a faculty/viewer account with no department set is scoped to
+    nothing rather than to everything.
+    """
+    role = current_user["role"]
+    if role in (ROLE_SUPERADMIN, ROLE_ADMIN):
         return  # unrestricted
-    if current_user["department"] and current_user["department"] != requested_dept:
+
+    user_dept = current_user["department"]
+    if not user_dept:
         raise HTTPException(
-            status_code=403,
-            detail="Access restricted to your department only",
+            status_code=403, detail="No department assigned to this account"
         )
+    if requested_dept and user_dept != requested_dept:
+        raise HTTPException(
+            status_code=403, detail="Access restricted to your department only"
+        )
+
+
+# ── Brute-force throttling ───────────────────────────────────────────────────
+
+LOGIN_MAX_ATTEMPTS = 8
+LOGIN_LOCKOUT_SECONDS = 300
+
+
+def _attempt_key(scope: str, identity: str, request: Request | None) -> str:
+    ip = request.client.host if request and request.client else "unknown"
+    return f"auth:fail:{scope}:{identity.lower()}:{ip}"
+
+
+async def assert_not_locked_out(
+    scope: str, identity: str, request: Request | None = None
+) -> None:
+    """Raise 429 once an identity/IP pair exceeds the failed-attempt budget."""
+    try:
+        redis = await get_redis()
+        attempts = await redis.get(_attempt_key(scope, identity, request))
+    except Exception as exc:  # Redis down: the SlowAPI rate limit still applies
+        logger.warning("Login lockout check unavailable: %s", exc)
+        return
+    if attempts and int(attempts) >= LOGIN_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=429, detail="Too many failed attempts. Try again later."
+        )
+
+
+async def record_login_failure(
+    scope: str, identity: str, request: Request | None = None
+) -> None:
+    """Count a failed authentication against the identity/IP pair."""
+    try:
+        redis = await get_redis()
+        key = _attempt_key(scope, identity, request)
+        count = await redis.incr(key)
+        if count == 1:
+            await redis.expire(key, LOGIN_LOCKOUT_SECONDS)
+    except Exception as exc:
+        logger.warning("Could not record login failure: %s", exc)
+
+
+async def clear_login_failures(
+    scope: str, identity: str, request: Request | None = None
+) -> None:
+    """Reset the failed-attempt counter after a successful sign-in."""
+    try:
+        redis = await get_redis()
+        await redis.delete(_attempt_key(scope, identity, request))
+    except Exception as exc:
+        logger.warning("Could not clear login failures: %s", exc)
 
 
 # ── Edge API-key verification ────────────────────────────────────────────────

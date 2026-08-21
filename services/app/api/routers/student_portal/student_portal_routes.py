@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import date, datetime, timedelta
 
@@ -6,13 +7,18 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limiter import limiter
 from app.core.security import (
+    assert_not_locked_out,
+    blacklist_token,
+    clear_login_failures,
     create_access_token,
     create_refresh_token,
     decode_token,
     derive_session_ble_key,
+    get_current_student,
+    get_jti_remaining_ttl,
     hash_password,
     is_token_blacklisted,
-    oauth2_scheme,
+    record_login_failure,
     verify_password,
 )
 from app.models.schemas_phase2 import (
@@ -28,6 +34,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["Student Portal"])
 
+logger = logging.getLogger(__name__)
+
 
 class StudentChatRequest(BaseModel):
     query: str
@@ -36,14 +44,16 @@ class StudentChatRequest(BaseModel):
 @router.post("/api/v1/student-portal/chat")
 async def student_portal_rag_chat(
     body: StudentChatRequest,
-    current_student=Depends(oauth2_scheme),
+    current_student=Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
 ):
     """Conversational RAG Assistant for students and parents."""
     from app.ai.agents import student_rag_graph
 
+    # Scope the assistant to the caller's own record — the id comes from the
+    # verified token, never from the request body.
     payload = {
-        "student_id": "STU_CURRENT",
+        "student_id": current_student["id"],
         "user_role": "student",
         "raw_query": body.query,
     }
@@ -317,102 +327,104 @@ async def ensure_notifications_seeded(db: AsyncSession, student_id: str):
         await db.commit()
 
 
-async def get_current_student(
-    token: str = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
-):
-    payload = decode_token(token)
-    if payload.get("type") == "refresh":
-        raise HTTPException(status_code=401, detail="Use access token")
+def _parse_dob(dob_str: str) -> date | None:
+    """Parse a date of birth supplied by the portal.
 
-    jti: str | None = payload.get("jti")
-    if jti and await is_token_blacklisted(jti):
-        raise HTTPException(status_code=401, detail="Token revoked")
-
-    if payload.get("role") != "student":
-        raise HTTPException(status_code=403, detail="Student access required")
-
-    subject = str(payload.get("sub") or "")
-    student_id = (
-        subject.split("student:", 1)[1] if subject.startswith("student:") else subject
-    )
-    if not student_id:
-        raise HTTPException(status_code=401, detail="Invalid token payload")
-
-    result = await db.execute(
-        text(
-            """
-            SELECT id, name, department, year, section, dob, is_active, password_hash
-            FROM students
-            WHERE id = :sid
-            """
-        ),
-        {"sid": student_id},
-    )
-    student = result.mappings().first()
-    if not student or not student["is_active"]:
-        raise HTTPException(status_code=401, detail="Student not found or inactive")
-
-    return student
+    Only ``YYYY-MM-DD`` and ``DD-MM-YYYY`` (with ``/`` or ``-`` separators) are
+    accepted. Month-first formats are deliberately not tried: allowing both
+    ``DD-MM`` and ``MM-DD`` would make an ambiguous date match two different
+    birthdays and widen the credential space.
+    """
+    if not dob_str:
+        return None
+    cleaned = dob_str.strip().replace("/", "-")
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(cleaned, fmt).date()
+        except ValueError:
+            continue
+    return None
 
 
 class StudentLoginIn(BaseModel):
-    student_id: str
+    student_id: str = Field(..., min_length=1, max_length=64)
     password: str | None = None
     dob: str | None = None
 
 
+class StudentLogoutRequest(BaseModel):
+    refresh_token: str | None = None
+
+
+class StudentRefreshIn(BaseModel):
+    refresh_token: str
+
+
+#: Single generic failure message. Distinguishing "no such roll number" from
+#: "wrong date of birth" would let anyone enumerate valid roll numbers.
+_LOGIN_FAILED = "Invalid student ID or date of birth"
+
+
 @router.post("/api/v1/student/login")
 @limiter.limit(settings.RATE_LIMIT_LOGIN)
-async def student_login(request: Request, body: StudentLoginIn, db: AsyncSession = Depends(get_db)):
+async def student_login(
+    request: Request, body: StudentLoginIn, db: AsyncSession = Depends(get_db)
+):
+    """Authenticate a student against their stored date of birth or password."""
+    student_id_clean = body.student_id.strip().upper()
+    input_secret = (body.dob or body.password or "").strip()
+
+    await assert_not_locked_out("student", student_id_clean, request)
+
     result = await db.execute(
         text(
             """
-            SELECT id, name, department, is_active, dob, password_hash
+            SELECT id, name, department, year, section, is_active, dob, password_hash
             FROM students
-            WHERE (LOWER(id) = LOWER(:sid) OR LOWER(email) = LOWER(:sid))
-              AND is_active = TRUE
+            WHERE UPPER(id) = :sid
+               OR (email IS NOT NULL AND LOWER(email) = LOWER(:raw))
             """
         ),
-        {"sid": body.student_id.strip()},
+        {"sid": student_id_clean, "raw": body.student_id.strip()},
     )
     student = result.mappings().first()
 
-    if not student:
-        raise HTTPException(status_code=401, detail="Invalid student ID or date of birth")
-
-    input_secret = (body.dob or body.password or "").strip()
     authenticated = False
+    if student is not None and student["is_active"] and input_secret:
+        # Check 1 — date of birth.
+        stored_dob = student["dob"]
+        if stored_dob:
+            if isinstance(stored_dob, str):
+                stored_dob = _parse_dob(stored_dob)
+            supplied_dob = _parse_dob(input_secret)
+            if supplied_dob is not None and stored_dob is not None:
+                authenticated = supplied_dob == stored_dob
 
-    # Check 1: Date of Birth matching (supports YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY)
-    if student.get("dob") and input_secret:
-        dob_str = str(student["dob"])
-        clean_dob = dob_str.replace("/", "-")
-        clean_input = input_secret.replace("/", "-")
-        possible_dob_formats = {dob_str, clean_dob}
-        
-        parts = clean_dob.split("-")
-        if len(parts) == 3:
-            y, m, d = parts
-            possible_dob_formats.update({
-                f"{y}-{m.zfill(2)}-{d.zfill(2)}",
-                f"{d.zfill(2)}-{m.zfill(2)}-{y}",
-                f"{d}-{m}-{y}",
-            })
-        
-        if clean_input in possible_dob_formats or input_secret in possible_dob_formats:
-            authenticated = True
-
-    # Check 2: Password hash matching fallback
-    if not authenticated and student.get("password_hash") and input_secret:
-        try:
-            if verify_password(input_secret, student["password_hash"]):
-                authenticated = True
-        except Exception:
-            pass
+        # Check 2 — password, for students who have set one.
+        if not authenticated and student["password_hash"]:
+            try:
+                authenticated = verify_password(
+                    input_secret, student["password_hash"]
+                )
+            except Exception:  # malformed stored hash
+                logger.warning(
+                    "Unverifiable password hash for student %s", student["id"]
+                )
+                authenticated = False
 
     if not authenticated:
-        raise HTTPException(status_code=401, detail="Invalid student ID or date of birth")
+        # Same amount of work whether or not the roll number exists.
+        if student is None:
+            hash_password(input_secret or "x")
+        await record_login_failure("student", student_id_clean, request)
+        logger.info(
+            "Student login failed for %r from %s",
+            student_id_clean,
+            request.client.host if request.client else "unknown",
+        )
+        raise HTTPException(status_code=401, detail=_LOGIN_FAILED)
+
+    await clear_login_failures("student", student_id_clean, request)
 
     token_data = {
         "sub": f"student:{student['id']}",
@@ -425,6 +437,89 @@ async def student_login(request: Request, body: StudentLoginIn, db: AsyncSession
     return {
         "access_token": access,
         "refresh_token": refresh,
+        "token_type": "bearer",
+    }
+
+
+@router.post("/api/v1/student/logout")
+async def student_logout(
+    request: Request,
+    body: StudentLogoutRequest | None = None,
+):
+    """Revoke the current student access token and any supplied refresh token.
+
+    Logout is idempotent and never fails on a missing or already-expired
+    token, but a token that *is* presented is fully validated before its jti is
+    blacklisted, so this cannot be used to revoke someone else's session.
+    """
+    revoked = {"access": False, "refresh": False}
+
+    authz = request.headers.get("authorization") or ""
+    scheme, _, token = authz.partition(" ")
+    if scheme.lower() == "bearer" and token:
+        try:
+            payload = decode_token(token, expected_type="access")
+        except HTTPException:
+            payload = None
+        if payload and payload.get("jti"):
+            await blacklist_token(payload["jti"], get_jti_remaining_ttl(payload))
+            revoked["access"] = True
+
+    if body and body.refresh_token:
+        try:
+            payload = decode_token(body.refresh_token, expected_type="refresh")
+        except HTTPException:
+            payload = None
+        if payload and payload.get("jti"):
+            await blacklist_token(payload["jti"], get_jti_remaining_ttl(payload))
+            revoked["refresh"] = True
+
+    return {"status": "logged_out", "revoked": revoked}
+
+
+@router.post("/api/v1/student/refresh")
+async def student_refresh(
+    body: StudentRefreshIn,
+    db: AsyncSession = Depends(get_db),
+):
+    """Exchange a student refresh token for a fresh token pair."""
+    payload = decode_token(body.refresh_token, expected_type="refresh")
+
+    if payload.get("role") != "student":
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+
+    old_jti = payload.get("jti")
+    if not old_jti:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    if await is_token_blacklisted(old_jti):
+        raise HTTPException(status_code=401, detail="Refresh token revoked")
+
+    # Rotate: the presented refresh token is single-use.
+    await blacklist_token(old_jti, get_jti_remaining_ttl(payload))
+
+    subject = str(payload.get("sub") or "")
+    if not subject.startswith("student:"):
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    student_id = subject.split("student:", 1)[1]
+    if not student_id:
+        raise HTTPException(status_code=401, detail="Invalid token payload")
+
+    result = await db.execute(
+        text("SELECT id, name, department, is_active FROM students WHERE id = :sid"),
+        {"sid": student_id},
+    )
+    student = result.mappings().first()
+    if not student or not student["is_active"]:
+        raise HTTPException(status_code=401, detail="Student not found or inactive")
+
+    token_data = {
+        "sub": f"student:{student['id']}",
+        "role": "student",
+        "dept": student["department"],
+    }
+    return {
+        "access_token": create_access_token(token_data),
+        "refresh_token": create_refresh_token(token_data),
         "token_type": "bearer",
     }
 
@@ -681,19 +776,17 @@ async def student_change_password(
         {"new_hash": new_hash, "sid": current_student["id"]},
     )
     
-    # Invalidate current session token immediately
+    # Invalidate the current session token immediately: a password change must
+    # not leave the old session usable.
     authz = request.headers.get("authorization") or ""
     scheme, _, token = authz.partition(" ")
     if scheme.lower() == "bearer" and token:
-        try:
-            from app.core.security import blacklist_token, get_jti_remaining_ttl
-            access_payload = decode_token(token)
-            access_jti = access_payload.get("jti")
-            if access_jti:
-                await blacklist_token(access_jti, get_jti_remaining_ttl(access_payload))
-        except Exception:
-            pass
-            
+        access_payload = decode_token(token, expected_type="access")
+        access_jti = access_payload.get("jti")
+        if access_jti:
+            await blacklist_token(access_jti, get_jti_remaining_ttl(access_payload))
+
+
     await db.commit()
 
     return {"status": "password_changed"}

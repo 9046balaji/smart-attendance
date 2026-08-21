@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -31,7 +31,11 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3000",
         "*",
     ]
-    RATE_LIMIT_LOGIN: str = "60/minute"
+    # Coarse per-IP ceiling only. Because every user behind a reverse proxy
+    # shares one source address, this must stay well above what one person
+    # needs; credential stuffing is stopped by the per-account lockout in
+    # app.core.security (LOGIN_MAX_ATTEMPTS), not by this limit.
+    RATE_LIMIT_LOGIN: str = "30/minute"
     RATE_LIMIT_API: str = "60/minute"
     RATE_LIMIT_EVENTS: str = "1000/minute"
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"
@@ -55,6 +59,36 @@ class Settings(BaseSettings):
             if v.startswith("postgresql://"):
                 v = v.replace("postgresql://", "postgresql+asyncpg://", 1)
         return v
+
+    @model_validator(mode="after")
+    def _enforce_production_hardening(self):
+        """Refuse to start a production API with development-grade secrets.
+
+        A weak or shared JWT signing key lets anyone mint tokens for any role,
+        which defeats every authorisation check downstream, so this fails at
+        boot rather than at request time.
+        """
+        if self.ENVIRONMENT != "production":
+            return self
+
+        weak_secrets = {
+            "default_development_secret_key_32_bytes_long",
+            "change_me",
+            "secret",
+        }
+        if self.JWT_SECRET_KEY in weak_secrets or len(self.JWT_SECRET_KEY) < 32:
+            raise ValueError(
+                "JWT_SECRET_KEY must be a unique value of at least 32 characters "
+                "in production. Generate one with: python -c "
+                "\"import secrets; print(secrets.token_urlsafe(48))\""
+            )
+
+        if "*" in self.CORS_ORIGINS:
+            raise ValueError(
+                "CORS_ORIGINS must not contain '*' in production; list the "
+                "exact frontend origins instead."
+            )
+        return self
 
 
 settings = Settings()

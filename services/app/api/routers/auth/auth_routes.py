@@ -4,7 +4,9 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limiter import limiter
 from app.core.security import (
+    assert_not_locked_out,
     blacklist_token,
+    clear_login_failures,
     create_access_token,
     create_refresh_token,
     decode_token,
@@ -12,6 +14,7 @@ from app.core.security import (
     get_jti_remaining_ttl,
     hash_password,
     is_token_blacklisted,
+    record_login_failure,
     require_role,
     verify_password,
     write_audit_log,
@@ -45,6 +48,8 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ):
     """Authenticate user and return JWT tokens."""
+    await assert_not_locked_out("staff", form.username, request)
+
     result = await db.execute(
         text(
             "SELECT id, username, hashed_pwd, role, department, is_active FROM users WHERE username = :u"
@@ -55,14 +60,18 @@ async def login(
     if not user:
         # Dummy verification to prevent timing side-channel attacks
         hash_password(form.password)
+        await record_login_failure("staff", form.username, request)
         raise HTTPException(status_code=401, detail="Invalid username or password")
-        
+
     if not user["is_active"] or not verify_password(form.password, user["hashed_pwd"]):
+        await record_login_failure("staff", form.username, request)
         await write_audit_log(
             db, user["id"], "login_failed", "auth", request=request
         )
         await db.commit()
         raise HTTPException(status_code=401, detail="Invalid username or password")
+
+    await clear_login_failures("staff", form.username, request)
 
     token_data = {
         "sub": user["username"],
@@ -79,16 +88,16 @@ async def login(
 @router.post("/auth/refresh", response_model=Token)
 async def refresh_token(body: TokenRefresh, db: AsyncSession = Depends(get_db)):
     """Issue a new access token using a valid refresh token."""
-    payload = decode_token(body.refresh_token)
-    if payload.get("type") != "refresh":
-        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    payload = decode_token(body.refresh_token, expected_type="refresh")
 
     old_refresh_jti = payload.get("jti")
-    if old_refresh_jti and await is_token_blacklisted(old_refresh_jti):
+    if not old_refresh_jti:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    if await is_token_blacklisted(old_refresh_jti):
         raise HTTPException(status_code=401, detail="Refresh token revoked")
-        
-    if old_refresh_jti:
-        await blacklist_token(old_refresh_jti, get_jti_remaining_ttl(payload))
+
+    # Rotate: the presented refresh token is single-use.
+    await blacklist_token(old_refresh_jti, get_jti_remaining_ttl(payload))
 
     username = payload.get("sub") or ""
     if username.startswith("student:"):
@@ -134,42 +143,68 @@ async def refresh_token(body: TokenRefresh, db: AsyncSession = Depends(get_db)):
 async def logout(
     request: Request,
     body: LogoutRequest | None = None,
-    current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Revoke the current access token and optionally a refresh token."""
+    """Revoke the current access token and any supplied refresh token.
+
+    Logout is idempotent: a missing or already-expired token still returns a
+    clean result so a client can always clear its session. Tokens that *are*
+    presented are fully verified before their jti is blacklisted, so this
+    endpoint cannot be used to revoke someone else's session.
+    """
+    revoked = {"access": False, "refresh": False}
+    subject = None
+
     authz = request.headers.get("authorization") or ""
     scheme, _, token = authz.partition(" ")
-    if scheme.lower() != "bearer" or not token:
-        raise HTTPException(status_code=401, detail="Missing bearer token")
+    if scheme.lower() == "bearer" and token:
+        try:
+            access_payload = decode_token(token, expected_type="access")
+        except HTTPException:
+            access_payload = None
+        if access_payload and access_payload.get("jti"):
+            await blacklist_token(
+                access_payload["jti"], get_jti_remaining_ttl(access_payload)
+            )
+            revoked["access"] = True
+            subject = access_payload.get("sub")
 
-    access_payload = decode_token(token)
-    access_jti = access_payload.get("jti")
-    if access_jti:
-        await blacklist_token(access_jti, get_jti_remaining_ttl(access_payload))
-
-    refresh_revoked = False
     if body and body.refresh_token:
-        refresh_payload = decode_token(body.refresh_token)
-        if refresh_payload.get("type") == "refresh":
-            refresh_jti = refresh_payload.get("jti")
-            if refresh_jti:
-                await blacklist_token(
-                    refresh_jti, get_jti_remaining_ttl(refresh_payload)
-                )
-                refresh_revoked = True
+        try:
+            refresh_payload = decode_token(body.refresh_token, expected_type="refresh")
+        except HTTPException:
+            refresh_payload = None
+        if refresh_payload and refresh_payload.get("jti"):
+            await blacklist_token(
+                refresh_payload["jti"], get_jti_remaining_ttl(refresh_payload)
+            )
+            revoked["refresh"] = True
+            subject = subject or refresh_payload.get("sub")
 
-    await write_audit_log(
-        db=db,
-        user_id=current_user["id"],
-        action="logout",
-        resource="auth",
-        details={"refresh_revoked": refresh_revoked},
-        request=request,
-    )
-    await db.commit()
+    # Audit staff logouts. Students have no row in `users`, and the audit
+    # foreign key points there, so their logout is not recorded here.
+    if subject and not str(subject).startswith("student:"):
+        res = await db.execute(
+            text("SELECT id FROM users WHERE username = :u"), {"u": subject}
+        )
+        user = res.mappings().first()
+        if user:
+            await write_audit_log(
+                db=db,
+                user_id=user["id"],
+                action="logout",
+                resource="auth",
+                details={"revoked": revoked},
+                request=request,
+            )
+            await db.commit()
 
-    return {"status": "logged_out", "refresh_revoked": refresh_revoked}
+    return {
+        "status": "logged_out",
+        "revoked": revoked,
+        # Retained for existing clients that read this field.
+        "refresh_revoked": revoked["refresh"],
+    }
 
 
 @router.get("/auth/me", response_model=UserOut)
