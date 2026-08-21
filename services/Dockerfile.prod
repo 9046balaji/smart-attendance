@@ -97,6 +97,12 @@ USER 65532:65532
 EXPOSE 8000 8001
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
-    CMD python -c "import os, sys, urllib.request; is_worker = os.environ.get('WORKER_MODE','').lower() in ('true','1','yes'); sys.exit(0) if is_worker else sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).getcode() == 200 else 1)"
+    CMD python -c "\
+import os, sys; \
+is_worker = os.environ.get('WORKER_MODE','').lower() in ('true','1','yes'); \
+sys.exit(0) if not is_worker and __import__('urllib.request', fromlist=['urlopen']).urlopen('http://127.0.0.1:8000/health', timeout=3).getcode() == 200 \
+else (__import__('socket').setdefaulttimeout(3) or sys.exit(0) \
+if __import__('socket').create_connection((os.environ.get('REDIS_HOST','sc_redis'), int(os.environ.get('REDIS_PORT','6379')))) \
+else sys.exit(1)) if is_worker else sys.exit(1)"
 
 ENTRYPOINT ["python", "/app/docker-entrypoint.py"]
