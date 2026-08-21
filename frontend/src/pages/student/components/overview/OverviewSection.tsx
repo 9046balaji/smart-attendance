@@ -50,7 +50,6 @@ export function OverviewSection({
   overall,
   sessionStats,
   odSummary,
-  _isLoading,
   onNavigateSection,
   onOpenBleCheckIn,
 }: OverviewSectionProps) {

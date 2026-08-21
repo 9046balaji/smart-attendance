@@ -163,7 +163,7 @@ export default function MarkAppeal() {
   });
 
   const all = data ?? [];
-  const byTab: Record<AppealTab, MarkAppeal[]> = {
+  const byTab: Record<AppealTab, MarkAppealItem[]> = {
     pending: all.filter((a) => a.status === 'pending'),
     under_review: all.filter((a) => a.status === 'under_review'),
     resolved: all.filter((a) => a.status === 'resolved_upheld' || a.status === 'resolved_revised'),
@@ -228,14 +228,16 @@ export default function MarkAppeal() {
             </div>
           ) : (
             <ul className="divide-y divide-white/5">
-              {items.map((appeal) => (
+              {items.map((appeal) => {
+                const statusCfg = STATUS_CONFIG[appeal.status] || STATUS_CONFIG.pending;
+                return (
                 <li key={appeal.id} onClick={() => setSelected(appeal)} className={`px-5 py-4 cursor-pointer transition-colors hover:bg-white/5 ${selected?.id === appeal.id ? 'bg-white/8' : ''}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-slate-200 text-sm">{appeal.student_name}</span>
-                        <span className={`px-2 py-0.5 rounded-full border text-xs font-semibold ${STATUS_CONFIG[appeal.status].color}`}>
-                          {STATUS_CONFIG[appeal.status].label}
+                        <span className={`px-2 py-0.5 rounded-full border text-xs font-semibold ${statusCfg.color}`}>
+                          {statusCfg.label}
                         </span>
                         {!appeal.fee_paid && <span className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded-full">Fee Unpaid</span>}
                       </div>
@@ -250,7 +252,8 @@ export default function MarkAppeal() {
                     </div>
                   )}
                 </li>
-              ))}
+              );
+            })}
             </ul>
           )}
         </GlassCard>

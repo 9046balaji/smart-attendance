@@ -43,18 +43,19 @@ export default function ParentPortal() {
 
   const requestOtp = useMutation({
     mutationFn: async () => {
-      await api.post(ENDPOINTS.PARENT_PORTAL.LOGIN, {
+      const res = await api.post(ENDPOINTS.PARENT_PORTAL.LOGIN, {
         student_id: rollNumber,
         phone: phoneNumber
       });
+      return res.data;
     },
-    onSuccess: () => {
-      toast.success('Verification code sent to guardian phone!');
+    onSuccess: (data) => {
+      toast.success(data?.message || 'Verification code sent to guardian phone!');
       setOtpSent(true);
     },
-    onError: () => {
-      toast.success('Simulation: verification code sent (Use 123456)');
-      setOtpSent(true);
+    onError: (err: any) => {
+      const msg = err.response?.data?.detail || 'Failed to send verification code. Verify student ID and phone.';
+      toast.error(msg);
     }
   });
 
@@ -66,17 +67,16 @@ export default function ParentPortal() {
       });
       return res.data;
     },
-    onSuccess: () => {
-      toast.success('Logged in successfully!');
-      setAuthenticatedStudentId(rollNumber);
-    },
-    onError: () => {
-      if (otpCode === '123456') {
-        toast.success('Authenticated successfully!');
-        setAuthenticatedStudentId(rollNumber);
-      } else {
-        toast.error('Invalid OTP code. Try 123456.');
+    onSuccess: (data) => {
+      if (data?.access_token) {
+        localStorage.setItem('parent_token', data.access_token);
       }
+      toast.success('Authenticated successfully!');
+      setAuthenticatedStudentId(data?.student_id || rollNumber);
+    },
+    onError: (err: any) => {
+      const msg = err.response?.data?.detail || 'Invalid verification code. Access denied.';
+      toast.error(msg);
     }
   });
 
