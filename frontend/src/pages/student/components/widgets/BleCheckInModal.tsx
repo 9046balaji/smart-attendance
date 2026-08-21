@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Radio, ShieldCheck, MapPin, CheckCircle2, RefreshCw, Bluetooth, Sparkles } from 'lucide-react';
+import { Radio, ShieldCheck, MapPin, CheckCircle2, RefreshCw, Bluetooth } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
@@ -29,9 +29,12 @@ export function BleCheckInModal({ isOpen, onClose }: BleCheckInModalProps) {
     setIsScanningBle(true);
     try {
       // Web Bluetooth API scan request
-      const device = await (navigator as any).bluetooth.requestDevice({
+      const nav = navigator as unknown as {
+        bluetooth: { requestDevice: (opts: Record<string, unknown>) => Promise<{ id: string; name?: string }> };
+      };
+      const device = await nav.bluetooth.requestDevice({
         acceptAllDevices: true,
-        optionalServices: ['battery_service', 'device_information']
+        optionalServices: ['battery_service', 'device_information'],
       });
 
       if (device && (device.name || device.id)) {
@@ -40,8 +43,9 @@ export function BleCheckInModal({ isOpen, onClose }: BleCheckInModalProps) {
         setBleToken(`BLE-${name.toUpperCase()}`);
         toast.success(`Paired with Classroom BLE Beacon: ${name}`);
       }
-    } catch (err: any) {
-      if (err?.name !== 'NotFoundError') {
+    } catch (err: unknown) {
+      const errorObj = err as { name?: string };
+      if (errorObj?.name !== 'NotFoundError') {
         toast.error('Bluetooth beacon scan cancelled.');
       }
     } finally {
