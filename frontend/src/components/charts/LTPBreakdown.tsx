@@ -188,7 +188,7 @@ export const LTPBreakdownChart = ({ data, loading }: LTPBreakdownChartProps): JS
     return <SkeletonCard height="300px" />
   }
 
-  const safeData = data.map(item => ({
+  const safeData = (data || []).map(item => ({
     ...item,
     L: toSafeNumber(item.L),
     T: toSafeNumber(item.T),

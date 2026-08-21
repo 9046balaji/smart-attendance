@@ -12,6 +12,8 @@ import {
 import { format, parseISO } from 'date-fns'
 import { SkeletonCard } from '@/components/ui/Skeleton'
 
+import { toSafeNumber } from '@/utils/number'
+
 interface AttendanceTrendData {
   date: string
   today?: number
@@ -36,10 +38,16 @@ const CustomTooltip = ({ active, payload, label }: {
   label?: string
 }) => {
   if (active && payload && payload.length) {
+    let dateStr = label || ''
+    try {
+      if (label) dateStr = format(parseISO(label), 'MMM d, yyyy')
+    } catch {
+      dateStr = label || ''
+    }
     return (
       <div className="glass p-3 rounded-xl border border-cyan-500/30 backdrop-blur-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xl text-xs font-mono">
         <p className="font-bold text-slate-900 dark:text-white font-sora mb-2">
-          {label && format(parseISO(label), 'MMM d, yyyy')}
+          {dateStr}
         </p>
         {payload.map((entry, index) => (
           <div key={index} className="flex items-center gap-2 text-xs">
@@ -48,7 +56,7 @@ const CustomTooltip = ({ active, payload, label }: {
               style={{ backgroundColor: entry.color }}
             />
             <span className="text-slate-500 capitalize">{entry.name}:</span>
-            <span className="text-slate-900 dark:text-white font-bold">{entry.value}%</span>
+            <span className="text-slate-900 dark:text-white font-bold">{toSafeNumber(entry.value)}%</span>
           </div>
         ))}
       </div>
@@ -73,15 +81,26 @@ const CustomLegend = ({ payload }: { payload?: Array<{ color: string; value: str
   )
 }
 
-export const AttendanceTrend = ({ data, loading }: AttendanceTrendProps): JSX.Element => {
+export const AttendanceTrend = ({ data = [], loading }: AttendanceTrendProps): JSX.Element => {
   if (loading) {
     return <SkeletonCard height="300px" />
   }
 
-  const formattedData = data.map(item => ({
-    ...item,
-    date: format(parseISO(item.date), 'MMM d'),
-  }))
+  const formattedData = (data || []).map(item => {
+    let dateLabel = item.date
+    try {
+      dateLabel = format(parseISO(item.date), 'MMM d')
+    } catch {
+      dateLabel = item.date
+    }
+    return {
+      ...item,
+      date: dateLabel,
+      today: toSafeNumber(item.today),
+      week: toSafeNumber(item.week),
+      month: toSafeNumber(item.month),
+    }
+  })
 
   return (
     <div className="h-[300px] w-full">
