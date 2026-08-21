@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import GlassCard from '@/components/ui/GlassCard';
 import Modal from '@/components/ui/Modal';
-import { Camera, CheckCircle2, ShieldAlert, Key, Smartphone, Mail, PhoneCall, Trash2, UserCheck, Lock, Award, BookOpen, ShieldCheck, Download, Laptop, Globe, Check } from 'lucide-react';
+import { Camera, CheckCircle2, ShieldAlert, Key, Smartphone, Mail, PhoneCall, Trash2, UserCheck, Lock, ShieldCheck, Download, Laptop } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function ProfilePage() {
