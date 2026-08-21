@@ -5,8 +5,6 @@ minimum attendance thresholds, and department mappings.
 """
 
 import logging
-from typing import Any
-from collections.abc import Mapping
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field

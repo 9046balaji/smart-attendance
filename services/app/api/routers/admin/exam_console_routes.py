@@ -6,9 +6,8 @@ and hall ticket eligibility verification.
 
 import logging
 from typing import Any
-from collections.abc import Mapping
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

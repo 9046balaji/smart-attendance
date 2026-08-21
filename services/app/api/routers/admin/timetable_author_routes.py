@@ -6,10 +6,8 @@ and publishing draft schedules to production timetable slots.
 
 from datetime import time
 import logging
-from typing import Any
-from collections.abc import Mapping
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

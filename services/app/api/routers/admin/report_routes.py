@@ -4,7 +4,6 @@ NAAC Accreditation & Master Reports Router.
 Provides NAAC criterion metrics, custom report generation, and CSV/XLSX export endpoints.
 """
 
-from typing import Any
 from app.core.security import require_role
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import Response

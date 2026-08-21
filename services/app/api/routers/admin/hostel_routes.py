@@ -4,13 +4,11 @@ Cross-references warden out-passes, turnstile gate events, curfew anomalies,
 and academic session attendance records.
 """
 
-from datetime import date
 import logging
 from typing import Any
-from collections.abc import Mapping
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

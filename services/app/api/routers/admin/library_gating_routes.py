@@ -6,10 +6,9 @@ and manual override controls for university library facilities.
 
 import logging
 from typing import Any
-from collections.abc import Mapping
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

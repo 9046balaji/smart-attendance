@@ -4,13 +4,10 @@ Cross-references corporate recruitment drives, verifies student interview attend
 and flags OD anomalies.
 """
 
-from datetime import date
 import logging
-from typing import Any
-from collections.abc import Mapping
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
