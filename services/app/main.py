@@ -24,6 +24,7 @@ from app.api.routers.admin.campus_config_routes import router as campus_config_r
 from app.api.routers.admin.curriculum_routes import router as curriculum_router
 from app.api.routers.admin.sabbatical_routes import router as sabbatical_router
 from app.api.routers.admin.library_gating_routes import router as library_gating_router
+from app.api.routers.admin.placement_routes import router as placement_router
 from app.api.routers.attendance.phase2_routes import router as phase2_router
 from app.api.routers.attendance.section_attendance_routes import router as section_attendance_router
 from app.api.routers.attendance.v2_routes import router as phase1_router
@@ -184,6 +185,7 @@ app.include_router(campus_config_router)
 app.include_router(curriculum_router)
 app.include_router(sabbatical_router)
 app.include_router(library_gating_router)
+app.include_router(placement_router)
 
 # ── Section-scoped routes ────────────────────────────────────────────────────
 app.include_router(section_enrollment_router)
