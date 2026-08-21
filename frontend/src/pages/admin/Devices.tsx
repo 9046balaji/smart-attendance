@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Activity, RefreshCcw, Server, Wifi, WifiOff } from 'lucide-react';
+import { Activity, RefreshCcw, Server, WifiOff } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useDevices } from '@/hooks/useDevices';
@@ -106,9 +106,21 @@ export default function Devices() {
                   <p className="text-[10px] text-slate-500 font-mono">{device.device_id}</p>
                   <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white">{device.room_name ?? device.room_id}</h3>
                 </div>
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${online ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]' : 'bg-rose-500/20 text-rose-500'}`}>
-                  {online ? <Wifi className="w-3 h-3 mr-1" /> : <WifiOff className="w-3 h-3 mr-1" />}
-                  {online ? 'ONLINE' : 'OFFLINE'}
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${online ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896] border border-emerald-500/30' : 'bg-rose-500/20 text-rose-500 border border-rose-500/30'}`}>
+                  {online ? (
+                    <>
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                      </span>
+                      <span>ONLINE</span>
+                    </>
+                  ) : (
+                    <>
+                      <WifiOff className="w-3 h-3 mr-0.5" />
+                      <span>OFFLINE</span>
+                    </>
+                  )}
                 </span>
               </div>
 
