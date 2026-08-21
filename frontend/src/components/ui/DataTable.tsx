@@ -33,7 +33,7 @@ export default function DataTable<T extends object>({
   data,
   loading = false,
   emptyMessage = 'No data available',
-  theme,
+  theme: _theme,
   onRowClick,
   pagination,
 }: DataTableProps<T>) {
