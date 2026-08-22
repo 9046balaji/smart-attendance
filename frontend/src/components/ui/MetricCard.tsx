@@ -57,38 +57,38 @@ export default function MetricCard({
 
   const colorMap: Record<string, { iconBg: string; iconText: string; iconFloat: string }> = {
     cyan: {
-      iconBg: 'bg-[#0ea5e9]/20 ring-1 ring-[#0ea5e9]/30',
-      iconText: 'text-[#0ea5e9]',
+      iconBg: 'bg-cyan-50 dark:bg-[#0ea5e9]/20 ring-1 ring-cyan-200 dark:ring-[#0ea5e9]/30',
+      iconText: 'text-cyan-700 dark:text-cyan-400',
       iconFloat: 'glow-pulse',
     },
     violet: {
-      iconBg: 'bg-[#6366f1]/20 ring-1 ring-[#6366f1]/30',
-      iconText: 'text-[#6366f1]',
+      iconBg: 'bg-indigo-50 dark:bg-[#6366f1]/20 ring-1 ring-indigo-200 dark:ring-[#6366f1]/30',
+      iconText: 'text-indigo-700 dark:text-indigo-400',
       iconFloat: 'glow-pulse',
     },
     green: {
-      iconBg: 'bg-emerald-500/20 ring-1 ring-emerald-500/30',
-      iconText: 'text-emerald-500',
+      iconBg: 'bg-emerald-50 dark:bg-emerald-500/20 ring-1 ring-emerald-200 dark:ring-emerald-500/30',
+      iconText: 'text-emerald-700 dark:text-emerald-400',
       iconFloat: 'anim-pulse',
     },
     red: {
-      iconBg: 'bg-rose-500/20 ring-1 ring-rose-500/30',
-      iconText: 'text-rose-500',
+      iconBg: 'bg-rose-50 dark:bg-rose-500/20 ring-1 ring-rose-200 dark:ring-rose-500/30',
+      iconText: 'text-rose-700 dark:text-rose-400',
       iconFloat: 'anim-pulse',
     },
     amber: {
-      iconBg: 'bg-amber-500/20 ring-1 ring-amber-500/30',
-      iconText: 'text-amber-500',
+      iconBg: 'bg-amber-50 dark:bg-amber-500/20 ring-1 ring-amber-200 dark:ring-amber-500/30',
+      iconText: 'text-amber-700 dark:text-amber-400',
       iconFloat: 'anim-pulse',
     },
     yellow: {
-      iconBg: 'bg-yellow-500/20 ring-1 ring-yellow-500/30',
-      iconText: 'text-yellow-500',
+      iconBg: 'bg-yellow-50 dark:bg-yellow-500/20 ring-1 ring-yellow-200 dark:ring-yellow-500/30',
+      iconText: 'text-yellow-700 dark:text-yellow-400',
       iconFloat: 'anim-pulse',
     },
     blue: {
-      iconBg: 'bg-blue-500/20 ring-1 ring-blue-500/30',
-      iconText: 'text-blue-500',
+      iconBg: 'bg-blue-50 dark:bg-blue-500/20 ring-1 ring-blue-200 dark:ring-blue-500/30',
+      iconText: 'text-blue-700 dark:text-blue-400',
       iconFloat: 'glow-pulse',
     },
   }
