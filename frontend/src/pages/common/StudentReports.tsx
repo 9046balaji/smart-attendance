@@ -381,8 +381,8 @@ export default function StudentReports() {
 
           {/* Report Type Selection */}
           <section>
-            <h2 className="text-xl font-bold text-black mb-4 flex items-center gap-2">
-              <FileText className="w-5 h-5" />
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 font-sora">
+              <FileText className="w-5 h-5 text-cyan-500" />
               Select Report Type
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -401,7 +401,7 @@ export default function StudentReports() {
                       relative p-6 rounded-xl border-2 cursor-pointer transition-all
                       ${isSelected 
                         ? `${reportColors.border} ${reportColors.light}` 
-                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/60'
                       }
                     `}
                   >
@@ -410,8 +410,8 @@ export default function StudentReports() {
                         {report.icon}
                       </div>
                       <div className="flex-1">
-                        <h3 className="font-bold text-black mb-1">{report.title}</h3>
-                        <p className="text-sm text-slate-600">{report.description}</p>
+                        <h3 className="font-bold text-slate-900 dark:text-white mb-1 font-sora">{report.title}</h3>
+                        <p className="text-sm text-slate-600 dark:text-slate-400 font-mono">{report.description}</p>
                       </div>
                       {isSelected && (
                         <div className={`absolute top-4 right-4 w-6 h-6 ${reportColors.bg} rounded-full flex items-center justify-center`}>
@@ -459,33 +459,33 @@ export default function StudentReports() {
                 exit={{ opacity: 0, height: 0 }}
               >
                 <GlassCard className="overflow-hidden">
-                  <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200">
+                  <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
                     <div>
-                      <h3 className="text-xl font-bold text-black">
+                      <h3 className="text-xl font-bold text-slate-900 dark:text-white font-sora">
                         {selectedReportConfig?.title} Preview
                       </h3>
-                      <p className="text-sm text-slate-600">
+                      <p className="text-sm text-slate-600 dark:text-slate-400 font-mono">
                         Generated on {format(new Date(), 'MMMM dd, yyyy')}
                       </p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 font-sora font-medium text-xs">
                       <button 
                         onClick={handleExportCSV}
-                        className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 flex items-center gap-2"
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl flex items-center gap-2 cursor-pointer transition-all shadow-md"
                       >
                         <Download className="w-4 h-4" />
                         Export CSV
                       </button>
                       <button 
                         onClick={handlePrint}
-                        className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 flex items-center gap-2"
+                        className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl flex items-center gap-2 cursor-pointer transition-all shadow-md"
                       >
                         <Printer className="w-4 h-4" />
                         Print
                       </button>
                       <button 
                         onClick={() => setShowPreview(false)}
-                        className="px-4 py-2 bg-slate-200 text-black rounded-lg hover:bg-slate-300"
+                        className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-700 cursor-pointer transition-all"
                       >
                         Close
                       </button>
@@ -673,20 +673,20 @@ export default function StudentReports() {
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                           <div>
-                            <h4 className="font-bold text-black mb-3">Top Branches</h4>
+                            <h4 className="font-bold text-slate-900 dark:text-white mb-3 font-sora">Top Branches</h4>
                             {reportData.branches.slice(0, 5).map((b) => (
-                              <div key={b.name} className="flex justify-between items-center py-2 border-b border-slate-100">
-                                <span className="text-sm">{b.name}</span>
-                                <span className="text-sm font-medium">{b.count} ({b.percent}%)</span>
+                              <div key={b.name} className="flex justify-between items-center py-2 border-b border-slate-200 dark:border-slate-800">
+                                <span className="text-sm text-slate-700 dark:text-slate-300">{b.name}</span>
+                                <span className="text-sm font-medium text-slate-900 dark:text-white">{b.count} ({b.percent}%)</span>
                               </div>
                             ))}
                           </div>
                           <div>
-                            <h4 className="font-bold text-black mb-3">Year Distribution</h4>
+                            <h4 className="font-bold text-slate-900 dark:text-white mb-3 font-sora">Year Distribution</h4>
                             {reportData.years.map((y) => (
-                              <div key={y.year} className="flex justify-between items-center py-2 border-b border-slate-100">
-                                <span className="text-sm">Year {y.year}</span>
-                                <span className="text-sm font-medium">{y.count} ({y.percent}%)</span>
+                              <div key={y.year} className="flex justify-between items-center py-2 border-b border-slate-200 dark:border-slate-800">
+                                <span className="text-sm text-slate-700 dark:text-slate-300">Year {y.year}</span>
+                                <span className="text-sm font-medium text-slate-900 dark:text-white">{y.count} ({y.percent}%)</span>
                               </div>
                             ))}
                           </div>
@@ -699,14 +699,14 @@ export default function StudentReports() {
                       <div className="space-y-6">
                         {attendanceLoading ? (
                           <div className="flex flex-col items-center justify-center py-12">
-                            <Loader2 className="w-8 h-8 text-blue-500 animate-spin mb-4" />
-                            <p className="text-slate-600">Loading attendance data...</p>
+                            <Loader2 className="w-8 h-8 text-cyan-500 animate-spin mb-4" />
+                            <p className="text-slate-600 dark:text-slate-400">Loading attendance data...</p>
                           </div>
                         ) : !attendanceData || attendanceData.length === 0 ? (
                           <div className="text-center py-12">
-                            <AlertTriangle className="w-16 h-16 text-orange-500 mx-auto mb-4" />
-                            <h3 className="text-xl font-bold text-black mb-2">No Data Available</h3>
-                            <p className="text-slate-600">No attendance records found for the current filters.</p>
+                            <AlertTriangle className="w-16 h-16 text-amber-500 mx-auto mb-4" />
+                            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2 font-sora">No Data Available</h3>
+                            <p className="text-slate-600 dark:text-slate-400">No attendance records found for the current filters.</p>
                           </div>
                         ) : (
                           <>
@@ -834,13 +834,13 @@ export default function StudentReports() {
                                     const barredPct = count > 0 ? ((barred / count) * 100).toFixed(1) : '0.0';
                                     
                                     return (
-                                      <tr key={branch} className="hover:bg-slate-50 border-b border-slate-100">
-                                        <td className="px-4 py-3 font-semibold text-black">{branch}</td>
-                                        <td className="px-4 py-3 text-center text-slate-700">{info.total}</td>
-                                        <td className="px-4 py-3 text-center font-medium font-mono text-slate-700">{bioPct}%</td>
-                                        <td className="px-4 py-3 text-center font-medium font-mono text-slate-700">{avgAtt}%</td>
-                                        <td className="px-4 py-3 text-center text-emerald-600 font-semibold font-mono">{eligiblePct}%</td>
-                                        <td className="px-4 py-3 text-center text-rose-600 font-semibold font-mono">{barredPct}%</td>
+                                      <tr key={branch} className="hover:bg-slate-100 dark:hover:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 transition-colors">
+                                        <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{branch}</td>
+                                        <td className="px-4 py-3 text-center text-slate-700 dark:text-slate-300">{info.total}</td>
+                                        <td className="px-4 py-3 text-center font-medium font-mono text-slate-700 dark:text-slate-300">{bioPct}%</td>
+                                        <td className="px-4 py-3 text-center font-medium font-mono text-slate-700 dark:text-slate-300">{avgAtt}%</td>
+                                        <td className="px-4 py-3 text-center text-emerald-600 dark:text-emerald-400 font-semibold font-mono">{eligiblePct}%</td>
+                                        <td className="px-4 py-3 text-center text-rose-600 dark:text-rose-400 font-semibold font-mono">{barredPct}%</td>
                                       </tr>
                                     );
                                   });
