@@ -144,6 +144,8 @@ class DatabaseManager:
             # create_all() does not add indexes to an existing table either.
             "CREATE INDEX IF NOT EXISTS ix_fe_pool_slot "
             "ON face_embedding (student_id, slot_type, is_active)",
+            "ALTER TABLE face_embedding ADD COLUMN IF NOT EXISTS "
+            "deactivation_reason VARCHAR(32)",
         )
         try:
             with self._engine.begin() as conn:
@@ -246,7 +248,7 @@ class DatabaseManager:
                             FaceEmbedding.is_active == True,  # noqa: E712
                         )
                     )
-                    .values(is_active=False)
+                    .values(is_active=False, deactivation_reason="slot_evicted")
                 )
                 result = session.execute(stmt)
                 session.commit()
@@ -461,7 +463,7 @@ class DatabaseManager:
                                 FaceEmbedding.is_active == True,  # noqa: E712
                             )
                         )
-                        .values(is_active=False)
+                        .values(is_active=False, deactivation_reason="superseded")
                     ).rowcount
                     if superseded:
                         logger.debug(
@@ -494,6 +496,7 @@ class DatabaseManager:
                         model_version=model_version,
                         session_version=session_version,
                         is_active=True,
+                        deactivation_reason=None,
                     )
                     session.add(entry)
                     count += 1
@@ -744,7 +747,7 @@ class DatabaseManager:
                             FaceEmbedding.is_active == True,  # noqa: E712
                         )
                     )
-                    .values(is_active=False)
+                    .values(is_active=False, deactivation_reason="drift_healed")
                 )
                 result = session.execute(stmt)
                 session.commit()
@@ -830,7 +833,10 @@ class DatabaseManager:
                                 FaceEmbedding.is_active == True,  # noqa: E712
                             )
                         )
-                        .values(is_active=False)
+                        .values(
+                            is_active=False,
+                            deactivation_reason="student_deactivated",
+                        )
                     )
                     emb_result = session.execute(emb_stmt)
                     emb_count = emb_result.rowcount
@@ -847,7 +853,13 @@ class DatabaseManager:
         student_id: str,
         reactivate_embeddings: bool = False,
     ) -> dict:
-        """Reactivate a student; optionally reactivate all embeddings."""
+        """Reactivate a student, optionally restoring its deactivated embeddings.
+
+        Only embeddings retired by ``deactivate_student`` are restored. Rows
+        retired for other reasons — superseded, drift_healed, slot_evicted —
+        stay retired, because reactivating a student is not a mandate to undo
+        every unrelated data-quality decision made since.
+        """
         with self._lock:
             with Session(self._engine) as session:
                 stmt = select(Student).where(Student.student_id == student_id)
@@ -858,10 +870,25 @@ class DatabaseManager:
                 student.is_active = True
                 emb_count = 0
                 if reactivate_embeddings:
+                    # Restore only rows retired *by this student's own
+                    # deactivation*. An unfiltered update here resurrected every
+                    # row ever deactivated for the student — stale duplicates
+                    # superseded by later enrollment runs, and outliers the
+                    # drift healer had deliberately removed. On a real hub that
+                    # turned 47 legitimate embeddings back into 995, silently
+                    # undoing drift healing and pushing discarded vectors back
+                    # into the next edge bundle.
                     emb_stmt = (
                         update(FaceEmbedding)
-                        .where(FaceEmbedding.student_id == student_id)
-                        .values(is_active=True)
+                        .where(
+                            and_(
+                                FaceEmbedding.student_id == student_id,
+                                FaceEmbedding.is_active == False,  # noqa: E712
+                                FaceEmbedding.deactivation_reason
+                                == "student_deactivated",
+                            )
+                        )
+                        .values(is_active=True, deactivation_reason=None)
                     )
                     emb_result = session.execute(emb_stmt)
                     emb_count = emb_result.rowcount
