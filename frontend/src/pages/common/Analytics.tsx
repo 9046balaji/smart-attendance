@@ -288,22 +288,22 @@ export default function Analytics() {
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <motion.div
-        className="space-y-8"
+        className="space-y-6"
         initial="hidden"
         animate="visible"
         variants={containerVariants}
       >
         {/* Header */}
         <PageHeader
-          title="Advanced Academic Analytics"
+          title="Advanced Academic Analytics & Predictive Insights"
           subtitle="Intelligence-driven performance & correlation insights across cohorts"
           actions={
-            <div className="flex gap-2">
-              <button className="px-4 py-2 text-xs font-sora font-semibold rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors flex items-center gap-2 cursor-pointer">
-                <TrendingUp className="w-4 h-4 text-[#0ea5e9]" />
+            <div className="flex gap-2 font-sora">
+              <button className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors flex items-center gap-2 cursor-pointer">
+                <TrendingUp className="w-4 h-4 text-cyan-400" />
                 View ROI Reports
               </button>
-              <button className="px-4 py-2 text-xs font-sora font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white shadow-md cursor-pointer flex items-center gap-2">
+              <button className="px-4 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white shadow-md cursor-pointer flex items-center gap-2 hover:scale-[1.02] transition-all">
                 <BrainCircuit className="w-4 h-4" />
                 AI Prediction
               </button>
@@ -311,10 +311,80 @@ export default function Analytics() {
           }
         />
 
+        {/* ── 1. Hero AI Analytics Banner ── */}
+        <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+          <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="flex items-start sm:items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-xl shadow-cyan-500/20 shrink-0">
+                <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-cyan-600 dark:text-white">
+                  <BrainCircuit className="w-7 h-7 text-cyan-400" />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-500/30 flex items-center gap-1.5 shadow-xs">
+                    <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
+                    Neural Correlation Engine Active
+                  </span>
+                  <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                    R22 Predictive Modeling
+                  </span>
+                </div>
+
+                <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                  Academic Intelligence & Correlation Console
+                </h1>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                  Synthesize attendance velocity with exam grades, identify early warning patterns, and benchmark section performances.
+                </p>
+              </div>
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* ── 2. Top Metric KPI Summary Cards ── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Cohort Population</span>
+              <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><Users className="w-4 h-4" /></div>
+            </div>
+            <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{stats?.totalStudents ?? 0}</p>
+          </GlassCard>
+
+          <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Mean Attendance</span>
+              <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><ShieldCheck className="w-4 h-4" /></div>
+            </div>
+            <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{stats?.overallAvgAtt ?? 0}%</p>
+          </GlassCard>
+
+          <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Mean Internal Score</span>
+              <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400"><BarChart3 className="w-4 h-4" /></div>
+            </div>
+            <p className="text-xl sm:text-2xl font-bold font-sora text-indigo-400">{stats?.overallAvgMarks ?? 0}%</p>
+          </GlassCard>
+
+          <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">At-Risk Interventions</span>
+              <div className="p-2 rounded-xl bg-rose-500/20 text-rose-500"><AlertCircle className="w-4 h-4" /></div>
+            </div>
+            <p className="text-xl sm:text-2xl font-bold font-sora text-rose-500">{stats?.riskyCount ?? 0}</p>
+          </GlassCard>
+        </div>
+
         {/* Filters */}
         <FilterBar onReset={() => setFilters({ semester: 'Spring 2024', department: '', year: '', section: '' })}>
           <select
-            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-xs px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer"
+            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-xs px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer focus:border-cyan-400 transition-colors"
             value={filters.department}
             onChange={(e) => setFilters({ ...filters, department: e.target.value })}
           >

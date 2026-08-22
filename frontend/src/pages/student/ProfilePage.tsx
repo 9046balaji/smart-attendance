@@ -60,7 +60,7 @@ export default function ProfilePage() {
           {/* Student Profile Info */}
           <div className="flex-1 text-center md:text-left space-y-2">
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
-              <h2 className="text-2xl sm:text-3xl font-extrabold font-sora text-slate-900 dark:text-white">Balaji R</h2>
+              <h2 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white">Balaji R</h2>
               <span className="px-3 py-1 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-700 dark:text-[#00E896] border border-emerald-500/30 flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Enrolled Student (R22)
               </span>

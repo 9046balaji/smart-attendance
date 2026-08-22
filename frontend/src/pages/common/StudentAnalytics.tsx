@@ -213,9 +213,44 @@ export default function StudentAnalytics() {
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="Student Performance Analytics & Risk Engine"
-        subtitle="Individual student academic standing, attendance metrics, and risk tiering"
+        title="Student Performance Analytics & Risk Prediction Engine"
+        subtitle="Individual student academic standing, attendance metrics, and multi-tier risk classification"
       />
+
+      {/* ── 1. Hero Student Analytics Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-xl shadow-cyan-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-cyan-600 dark:text-white">
+                <GraduationCap className="w-7 h-7 text-cyan-400" />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-500/30 flex items-center gap-1.5 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                  R22 Risk Model Active
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  Safe • Watchlist • Critical Cohorts
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                Student Risk Classification Desk
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Inspect individualized student attendance curves, evaluate grade distributions, and trigger early remediation alerts.
+              </p>
+            </div>
+          </div>
+        </div>
+      </GlassCard>
 
       <FilterBar
         onReset={() => {
@@ -228,7 +263,7 @@ export default function StudentAnalytics() {
       >
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           <select
-            className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer"
+            className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer focus:border-cyan-400 transition-colors"
             value={department}
             onChange={(event) => setDepartment(event.target.value)}
           >
@@ -241,7 +276,7 @@ export default function StudentAnalytics() {
           </select>
 
           <select
-            className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer"
+            className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer focus:border-cyan-400 transition-colors"
             value={year}
             onChange={(event) => setYear(event.target.value)}
           >
@@ -254,7 +289,7 @@ export default function StudentAnalytics() {
           </select>
 
           <select
-            className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer"
+            className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer focus:border-cyan-400 transition-colors"
             value={section}
             onChange={(event) => setSection(event.target.value)}
           >
@@ -269,7 +304,7 @@ export default function StudentAnalytics() {
           <div className="relative flex-1 min-w-[260px]">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
-              className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 py-2 pl-9 pr-3 text-slate-900 dark:text-white outline-none focus:border-[#0ea5e9]"
+              className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 py-2 pl-9 pr-3 text-slate-900 dark:text-white outline-none focus:border-cyan-400 transition-colors"
               placeholder="Search by roll no, name, section..."
               value={query}
               onChange={(event) => setQuery(event.target.value)}

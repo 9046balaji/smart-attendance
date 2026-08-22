@@ -107,7 +107,7 @@ export default function DashboardPage({
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
                 Welcome back, {studentName} 👋
               </h1>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono flex items-center gap-2">
@@ -165,7 +165,7 @@ export default function DashboardPage({
             </div>
 
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
+              <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
                 {animatedPct}%
               </span>
               <span
@@ -204,7 +204,7 @@ export default function DashboardPage({
             </div>
 
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
+              <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
                 {animatedPresent}/4
               </span>
               <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
@@ -234,7 +234,7 @@ export default function DashboardPage({
             </div>
 
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
+              <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
                 8.85
               </span>
               <span className="text-xs font-mono font-bold text-indigo-400">
@@ -263,7 +263,7 @@ export default function DashboardPage({
             </div>
 
             <div className="flex items-baseline gap-2">
-              <span className="text-xl font-extrabold font-sora text-emerald-600 dark:text-emerald-400 tracking-tight">
+              <span className="text-base sm:text-lg font-bold font-sora text-emerald-600 dark:text-emerald-400 tracking-tight">
                 GENERATED
               </span>
             </div>

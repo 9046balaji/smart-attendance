@@ -379,11 +379,11 @@ export default function StudentReports() {
   const selectedReportConfig = REPORT_TYPES.find(r => r.id === selectedReport);
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-dmsans">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
         <PageHeader
-          title="Student Reports Dashboard"
-          subtitle="Generate, preview, and export statutory accreditation & biometric compliance reports"
+          title="Student Reports & Statutory Accreditation Ledger"
+          subtitle="Generate, preview, and export statutory NAAC/NBA accreditation and biometric compliance reports"
           actions={
             <div className="flex gap-3 font-sora text-xs">
               <button 
@@ -414,33 +414,68 @@ export default function StudentReports() {
           }
         />
 
-        {/* Filters */}
-        <FilterBar onReset={() => setFilters({ department: '', year: 0, section: '', search: '', page: 1, per_page: 1000 })}>
-          <select 
-            className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-            value={filters.department}
-            onChange={(e) => setFilters({ ...filters, department: e.target.value })}
-          >
-            <option value="">All Branches</option>
-            {branches.map(b => <option key={b} value={b}>{b}</option>)}
-          </select>
-          <select 
-            className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-            value={filters.year}
-            onChange={(e) => setFilters({ ...filters, year: parseInt(e.target.value) })}
-          >
-            <option value="0">All Years</option>
-            {years.map(y => <option key={y} value={y}>Year {y}</option>)}
-          </select>
-          <select 
-            className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-            value={filters.section}
-            onChange={(e) => setFilters({ ...filters, section: e.target.value })}
-          >
-            <option value="">All Sections</option>
-            {sections.map(s => <option key={s} value={s}>Section {s}</option>)}
-          </select>
-        </FilterBar>
+        {/* ── 1. Hero Student Reports Banner ── */}
+        <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+          <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="flex items-start sm:items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-emerald-500 p-0.5 shadow-xl shadow-cyan-500/20 shrink-0">
+                <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-cyan-600 dark:text-white">
+                  <Award className="w-7 h-7 text-cyan-400" />
+                </div>
+              </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1.5 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Statutory Ledger Compiler Ready
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  NAAC Criteria 2.2.1 & NBA Compliance
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                Institutional Reports & Audit Desk
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Compile institutional condonation summaries, branch-wise capacity utilization maps, and cohort graduation readiness ledgers.
+              </p>
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+
+      {/* Filters */}
+      <FilterBar onReset={() => setFilters({ department: '', year: 0, section: '', search: '', page: 1, per_page: 1000 })}>
+        <select 
+          className="px-3 py-2 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-cyan-400 cursor-pointer transition-colors"
+          value={filters.department}
+          onChange={(e) => setFilters({ ...filters, department: e.target.value })}
+        >
+          <option value="" className="bg-white dark:bg-slate-900">All Branches</option>
+          {branches.map(b => <option key={b} value={b} className="bg-white dark:bg-slate-900">{b}</option>)}
+        </select>
+        <select 
+          className="px-3 py-2 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-cyan-400 cursor-pointer transition-colors"
+          value={filters.year}
+          onChange={(e) => setFilters({ ...filters, year: parseInt(e.target.value) })}
+        >
+          <option value="0" className="bg-white dark:bg-slate-900">All Years</option>
+          {years.map(y => <option key={y} value={y} className="bg-white dark:bg-slate-900">Year {y}</option>)}
+        </select>
+        <select 
+          className="px-3 py-2 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-cyan-400 cursor-pointer transition-colors"
+          value={filters.section}
+          onChange={(e) => setFilters({ ...filters, section: e.target.value })}
+        >
+          <option value="" className="bg-white dark:bg-slate-900">All Sections</option>
+          {sections.map(s => <option key={s} value={s} className="bg-white dark:bg-slate-900">Section {s}</option>)}
+        </select>
+      </FilterBar>
 
         {/* Executive Overview KPI Grid */}
         <section className="grid grid-cols-1 md:grid-cols-4 gap-4">

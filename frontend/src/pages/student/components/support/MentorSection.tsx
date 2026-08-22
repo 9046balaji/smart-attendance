@@ -49,7 +49,7 @@ export function MentorSection({ mentorData, isLoading, cardToneClass, inputClass
       {/* Mentor Profile Banner */}
       <GlassCard className={`p-6 ${cardToneClass}`}>
         <div className="flex flex-col md:flex-row items-center md:items-start gap-6 text-center md:text-left">
-          <div className="w-24 h-24 rounded-2xl bg-gradient-to-tr from-[#6366f1] to-[#0ea5e9] flex items-center justify-center font-sora text-3xl font-bold text-white shadow-xl shadow-indigo-500/20 shrink-0">
+          <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-[#6366f1] to-[#0ea5e9] flex items-center justify-center font-sora text-xl font-bold text-white shadow-xl shadow-indigo-500/20 shrink-0">
             {mentor.mentor_name
               .split(' ')
               .map((n) => n[0])
@@ -59,7 +59,7 @@ export function MentorSection({ mentorData, isLoading, cardToneClass, inputClass
           <div className="flex-1 space-y-2 font-mono">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h2 className="text-2xl font-sora font-bold text-slate-900 dark:text-white flex items-center gap-2 justify-center md:justify-start">
+                <h2 className="text-lg sm:text-xl font-sora font-bold text-slate-900 dark:text-white flex items-center gap-2 justify-center md:justify-start">
                   <UserCheck className="w-6 h-6 text-[#0ea5e9]" />
                   {mentor.mentor_name}
                 </h2>

@@ -315,7 +315,7 @@ export function AcademicsSection({
 
           <GlassCard className={`p-6 text-center ${cardToneClass}`}>
             <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider font-mono font-semibold">Simulated Semester SGPA</p>
-            <p className="text-4xl font-sora font-bold text-[#0ea5e9] mt-2">{calculatedSgpa}</p>
+            <p className="text-2xl font-sora font-bold text-[#0ea5e9] mt-2">{calculatedSgpa}</p>
           </GlassCard>
         </div>
       )}

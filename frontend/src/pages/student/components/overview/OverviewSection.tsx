@@ -84,10 +84,10 @@ export function OverviewSection({
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-extrabold font-sora text-white tracking-tight">
+            <h1 className="text-lg sm:text-xl font-bold font-sora text-white tracking-tight">
               Good morning, {studentName} 👋
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 font-mono">
+            <p className="text-xs text-slate-300 font-mono">
               Roll: <strong className="text-white">{rollNumber}</strong> • {currentDateStr} • All AI Edge Vision Cameras Active
             </p>
           </div>
@@ -124,7 +124,7 @@ export function OverviewSection({
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-extrabold font-mono text-white tracking-tight">{overall}%</span>
+            <span className="text-xl sm:text-2xl font-bold font-sora text-white tracking-tight">{overall}%</span>
             <span className={`text-xs font-mono font-semibold ${isRisk ? 'text-[#FF6B6B]' : 'text-[#00E896]'}`}>
               {isRisk ? '▼ Below Threshold' : '▲ Safe (≥75%)'}
             </span>
@@ -142,7 +142,7 @@ export function OverviewSection({
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-extrabold font-mono text-white tracking-tight">{sessionStats.attendedSessions}</span>
+            <span className="text-xl sm:text-2xl font-bold font-sora text-white tracking-tight">{sessionStats.attendedSessions}</span>
             <span className="text-xs font-mono font-semibold text-[#00E896]">Verified</span>
           </div>
           <p className="text-[11px] text-slate-400 mt-2 font-mono">Biometric face recognition verified</p>
@@ -156,7 +156,7 @@ export function OverviewSection({
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-extrabold font-mono text-white tracking-tight">{schedule.length || 4}</span>
+            <span className="text-xl sm:text-2xl font-bold font-sora text-white tracking-tight">{schedule.length || 4}</span>
             <span className="text-xs font-mono font-medium text-slate-300">Scheduled</span>
           </div>
           <p className="text-[11px] text-slate-400 mt-2 font-mono">Next: Computer Vision @ 10:15 AM</p>
@@ -170,7 +170,7 @@ export function OverviewSection({
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-extrabold font-mono text-white tracking-tight">{odSummary.pending}</span>
+            <span className="text-xl sm:text-2xl font-bold font-sora text-white tracking-tight">{odSummary.pending}</span>
             <span className="text-xs font-mono font-semibold text-amber-400">Under Review</span>
           </div>
           <p className="text-[11px] text-slate-400 mt-2 font-mono">{odSummary.approved} Approved requests this term</p>
