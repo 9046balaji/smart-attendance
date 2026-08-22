@@ -1,0 +1,42 @@
+# Enrollment image + CodeFormer face restoration.
+#
+# Restoration is kept in a separate image because its dependency tree (torch,
+# torchvision, and the CodeFormer architecture package) adds roughly 3 GB to a
+# 7.8 GB base and is not needed for a normal enrollment run. Building it here
+# means the lean enrollment image stays lean while restoration remains a
+# supported, reproducible configuration rather than a documented aspiration.
+#
+# The architecture comes from `codeformer-pip`, which publishes the upstream
+# CodeFormer arch as `codeformer.basicsr.archs.codeformer_arch` — the first
+# module path pipeline/restoration.py probes. Verified against this image:
+# the shipped models/codeformer.pth loads with 0 missing and 0 unexpected keys,
+# and a 512x512 forward pass runs. The package vendors its own BasicSR subset,
+# so it does not pull the unmaintained `basicsr` distribution and contains no
+# reference to torchvision.transforms.functional_tensor (removed in
+# torchvision 0.17), which is what broke the previously documented install.
+#
+# Build:
+#   docker compose --profile restoration build enrollment-restoration
+# Run:
+#   docker compose run --rm enrollment-restoration enroll.py \
+#       --input /input/students.csv --output /output/faiss_bundle --gpu
+
+ARG VERSION=1.0.0
+FROM smartclass/eap-enrollment:${VERSION}
+
+USER root
+
+# CUDA build so restoration can honour `restoration.device: cuda`.
+# torchvision is pinned alongside torch because CodeFormer's transforms follow
+# torchvision's API, and a mismatched pair fails at import rather than at use.
+RUN pip install --no-cache-dir --target=/app/deps \
+        torch==2.4.1 torchvision==0.19.1 \
+        --index-url https://download.pytorch.org/whl/cu121 && \
+    pip install --no-cache-dir --target=/app/deps codeformer-pip==0.0.4 && \
+    find /app/deps -name '__pycache__' -type d -prune -exec rm -rf {} + && \
+    chown -R 65532:65532 /app/deps
+
+USER 65532:65532
+
+ENTRYPOINT ["python"]
+CMD ["enroll.py"]
