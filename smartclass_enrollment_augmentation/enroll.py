@@ -6,7 +6,8 @@ Usage:
     python enroll.py --input students.csv --output ./faiss_bundle/
 
     # Incremental: only enroll students not yet in the Hub database
-    python enroll.py --input students.csv --output ./faiss_bundle/ --mode incremental
+    python enroll.py --input students.csv --output ./faiss_bundle/ --mode incremental \\
+                     --compile-edge --target 2026/CSE/A
 
     # Update a single student's photo (temporal face versioning)
     python enroll.py --input students.csv --output ./faiss_bundle/ \\
@@ -113,7 +114,8 @@ Examples:
   python enroll.py --input students.csv --output ./faiss_bundle/
 
   # Incremental: only new students not yet in Hub DB
-  python enroll.py --input students.csv --output ./faiss_bundle/ --mode incremental
+  python enroll.py --input students.csv --output ./faiss_bundle/ --mode incremental \\
+                   --compile-edge --target 2026/CSE/A
 
   # Update a single student's appearance image
   python enroll.py --input all_students.csv --output ./faiss_bundle/ \\
@@ -298,7 +300,10 @@ Examples:
     edge_group.add_argument(
         "--compile-edge",
         action="store_true",
-        default=False,
+        # Default is None, not False, so we can tell "operator did not decide"
+        # apart from "operator explicitly opted out with --no-compile-edge".
+        # --mode incremental requires an explicit decision (see validation below).
+        default=None,
         dest="compile_edge",
         help=(
             "Compile a FAISS edge bundle from the Hub DB after enrollment. "
@@ -344,6 +349,34 @@ Examples:
         )
     ):
         parser.error("--compile-edge requires --target (e.g. '2026/CSE/A')")
+
+    # Safety invariant: incremental enrollment can only ever build a FAISS
+    # fragment containing the students it just processed. Deploying that
+    # fragment wipes recognition for the whole existing cohort. The deployable
+    # bundle must be compiled from the Hub DB.
+    #
+    # Enforcement choice: a hard parser.error demanding an explicit decision,
+    # rather than silently auto-enabling --compile-edge. Auto-enabling would
+    # fail late and confusingly when DATABASE_URL or --target is missing, and
+    # would quietly write to a directory the operator never asked for. Forcing
+    # the choice up front means nobody can walk away holding a partial bundle
+    # without having read the words "not deployable". --no-compile-edge remains
+    # a valid answer (e.g. CI, or compiling later) and still yields only a
+    # clearly-marked partial_bundle/.
+    if args.mode == "incremental" and args.compile_edge is None:
+        parser.error(
+            "--mode incremental never produces a deployable edge bundle: its output "
+            "contains ONLY the newly-added students, so deploying it would erase "
+            "recognition for every already-enrolled student.\n"
+            "  Choose one explicitly:\n"
+            "    --compile-edge --target <YEAR/BRANCH/SECTION>   build the deployable "
+            "bundle from the Hub DB after enrolling (recommended)\n"
+            "    --no-compile-edge                               enrol only; you must "
+            "later run: python compile_edge.py --target <YEAR/BRANCH/SECTION> --output <dir>"
+        )
+
+    # Normalise the tri-state back to a bool for the rest of the program.
+    args.compile_edge = bool(args.compile_edge)
 
     # Load configuration
     try:
@@ -399,6 +432,10 @@ Examples:
     print(f"[EAP] Session : v{args.session_version}")
     if args.mode == "incremental":
         print("[EAP] Incremental: skipping already-enrolled students")
+        print(
+            "[EAP]           output is a PARTIAL bundle (new students only) — "
+            "not deployable"
+        )
     if args.mode == "update_student":
         print(f"[EAP] Updating student: {args.student_id}")
     if args.mode == "move_student":
@@ -961,7 +998,20 @@ Examples:
             print(f"[ERROR] Unknown mode: {args.mode}", file=sys.stderr)
             sys.exit(1)
 
-        print(f"[EAP] FAISS bundle ready at : {bundle_path}")
+        if args.mode == "incremental":
+            # Never call incremental output a "ready" bundle — that phrasing is
+            # what invited operators to deploy a 2-student fragment over a
+            # 339-student cohort.
+            print(f"[EAP] PARTIAL bundle (new students only) : {bundle_path}")
+            print(
+                "[EAP] This output is NOT deployable — it omits every previously "
+                "enrolled student."
+            )
+            print(
+                "[EAP] The deployable bundle is built from the Hub DB by compile_edge."
+            )
+        else:
+            print(f"[EAP] FAISS bundle ready at : {bundle_path}")
         if args.save_variants:
             print(
                 f"[EAP] Variant images saved  : {os.path.abspath(args.save_variants)}"
@@ -971,6 +1021,26 @@ Examples:
             print("\n" + orchestrator.profiler.format_markdown_table())
 
         # ── Post-enrollment edge compilation ──────────────────────────────────
+        if args.mode == "incremental" and not args.compile_edge:
+            # The operator explicitly chose --no-compile-edge. Make sure the last
+            # thing on screen is the command they still owe the system.
+            target_hint = args.target or "<YEAR/BRANCH/SECTION>"
+            print(
+                "\n"
+                "!!! ==================================================================\n"
+                "!!! WARNING: NO DEPLOYABLE BUNDLE WAS PRODUCED\n"
+                "!!! ==================================================================\n"
+                f"!!! Only a partial bundle was written to: {bundle_path}\n"
+                "!!! It contains ONLY the students added by this run. Deploying it to\n"
+                "!!! an edge node will ERASE recognition for the existing cohort.\n"
+                "!!!\n"
+                "!!! Run this next to build the real bundle from the Hub DB:\n"
+                f"!!!     python compile_edge.py --target {target_hint} --output <dir>\n"
+                "!!! (or re-run enroll.py with --compile-edge --target ...)\n"
+                "!!! ==================================================================",
+                file=sys.stderr,
+            )
+
         if args.compile_edge:
             edge_out = args.edge_output or os.path.join(args.output, "edge_bundle")
             print(f"[EAP] Compiling edge bundle for '{args.target}' -> {edge_out}")
