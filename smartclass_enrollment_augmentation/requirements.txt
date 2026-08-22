@@ -17,8 +17,13 @@ nvidia-cufft-cu12
 # Face Detection & Alignment
 insightface==0.7.3
 
-# Face Mesh (Tier-2 pose synthesis)
-mediapipe>=0.10.18
+# Face Mesh (Tier-2 pose synthesis) + quality guardrails (blink/yawn/occlusion).
+# Floor is 1.0.0: releases <=0.10.14 call MessageFactory.GetPrototype, which
+# protobuf>=5 removed, so the FaceLandmarker fails to construct at runtime and
+# both Tier-2 synthesis and the quality guardrail silently disable themselves.
+# mediapipe 1.x drops the protobuf dependency entirely, so it does not constrain
+# onnx / onnxruntime-gpu / ortools, which share protobuf in this environment.
+mediapipe>=1.0.0
 
 # FAISS Vector Search
 faiss-cpu==1.7.4
@@ -45,11 +50,15 @@ pytest-cov==5.0.0
 #   onnxruntime -> onnxruntime-gpu==1.17.1
 #   faiss-cpu   -> faiss-gpu==1.7.4
 #
-# Face Restoration — CodeFormer (optional — restoration disabled when absent):
-#   codeformer-pytorch==0.1.1
-#   basicsr==1.4.2
+# Face Restoration — CodeFormer (optional — restoration disabled when absent).
+# WARNING: the previously-listed "codeformer-pytorch" package does not exist on
+# PyPI, and basicsr==1.4.2 imports torchvision.transforms.functional_tensor,
+# which torchvision removed in 0.17. Neither line installs on a current stack.
+# To enable restoration you currently have to vendor the CodeFormer arch from
+# https://github.com/sczhou/CodeFormer and expose it as one of the module paths
+# pipeline/restoration.py probes. Weights (models/codeformer.pth) ship already.
+#   torch>=2.2  (required)
 #   facexlib==0.3.0
-#   torch==2.2.0  (required)
 #
 # P2 Research Dependencies (optional):
 #   # P2-2: GhostFaceNetV2 edge backbone
