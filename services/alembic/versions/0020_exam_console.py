@@ -59,7 +59,7 @@ def upgrade() -> None:
             id SERIAL PRIMARY KEY,
             exam_id INT NOT NULL REFERENCES exam_schedules(id) ON DELETE CASCADE,
             room_no VARCHAR(50) NOT NULL,
-            faculty_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            faculty_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             role VARCHAR(50) NOT NULL DEFAULT 'INVIGILATOR',
             CONSTRAINT uq_duty_assignment UNIQUE (exam_id, room_no, faculty_id)
         );

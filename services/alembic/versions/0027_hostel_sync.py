@@ -25,7 +25,7 @@ def upgrade() -> None:
             expected_in_time TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '4 hours',
             destination VARCHAR(150) DEFAULT 'Guntur City',
             status VARCHAR(20) NOT NULL DEFAULT 'APPROVED',
-            approved_by TEXT REFERENCES users(id),
+            approved_by UUID REFERENCES users(id),
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
         """

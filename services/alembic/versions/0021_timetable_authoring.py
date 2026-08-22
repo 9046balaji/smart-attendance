@@ -24,7 +24,7 @@ def upgrade() -> None:
             start_time TIME NOT NULL,
             end_time TIME NOT NULL,
             subject_code VARCHAR(20) NOT NULL,
-            faculty_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+            faculty_id UUID REFERENCES users(id) ON DELETE SET NULL,
             room_no VARCHAR(50),
             section VARCHAR(50) NOT NULL DEFAULT 'AIML-3-A',
             year VARCHAR(10) NOT NULL DEFAULT '2',

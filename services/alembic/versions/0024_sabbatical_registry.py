@@ -19,14 +19,14 @@ def upgrade() -> None:
         """
         CREATE TABLE IF NOT EXISTS sabbatical_requests (
             id SERIAL PRIMARY KEY,
-            faculty_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            faculty_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             leave_type VARCHAR(50) NOT NULL DEFAULT 'Research Sabbatical',
             start_date DATE NOT NULL,
             end_date DATE NOT NULL,
             institution_host VARCHAR(150),
             research_title TEXT,
             status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
-            approved_by TEXT REFERENCES users(id),
+            approved_by UUID REFERENCES users(id),
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
         """
@@ -35,7 +35,7 @@ def upgrade() -> None:
         """
         CREATE TABLE IF NOT EXISTS faculty_credit_ledger (
             id SERIAL PRIMARY KEY,
-            faculty_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            faculty_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             credit_type VARCHAR(50) NOT NULL DEFAULT 'RESEARCH_PUBLICATION',
             credits_earned FLOAT NOT NULL DEFAULT 0.0,
             description TEXT,

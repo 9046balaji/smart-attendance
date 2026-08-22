@@ -26,7 +26,7 @@ def upgrade() -> None:
             description TEXT NOT NULL,
             status VARCHAR(30) NOT NULL DEFAULT 'OPEN',
             priority VARCHAR(20) NOT NULL DEFAULT 'MEDIUM',
-            assigned_to TEXT REFERENCES users(id),
+            assigned_to UUID REFERENCES users(id),
             resolution TEXT,
             created_at TIMESTAMPTZ DEFAULT NOW(),
             resolved_at TIMESTAMPTZ
