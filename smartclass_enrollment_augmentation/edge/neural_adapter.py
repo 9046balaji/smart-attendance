@@ -428,13 +428,18 @@ class NeuralAdapter:
             anchors.append(anchor_label.face_embedding)
             positives.append(anchor_label.enrolled_template)
 
-            # Hard negative: enrolled template from closest different student
-            neg_student = anchor_student
-            while neg_student == anchor_student:
-                neg_student = student_ids[np.random.randint(len(student_ids))]
-            neg_labels = student_groups[neg_student]
-            neg_label = neg_labels[np.random.randint(len(neg_labels))]
-            negatives.append(neg_label.enrolled_template)
+            # Hard negative: the *most similar* enrolled template belonging to
+            # a different student. A uniformly random negative is almost always
+            # trivially separable, so the triplet loss saturates near zero and
+            # the adapter learns nothing. Mining the nearest impostor is what
+            # makes the margin informative.
+            negatives.append(
+                self._mine_hard_negative(
+                    anchor_label.face_embedding,
+                    anchor_student,
+                    student_groups,
+                )
+            )
 
         # Convert to tensors
         anchor_t = torch.tensor(
@@ -502,6 +507,36 @@ class NeuralAdapter:
 
         return result
 
+    @staticmethod
+    def _mine_hard_negative(
+        anchor_embedding: np.ndarray,
+        anchor_student: str,
+        student_groups: dict[str, list[PseudoLabel]],
+    ) -> np.ndarray:
+        """Return the enrolled template of the nearest impostor.
+
+        Scans every template belonging to a student other than ``anchor_student``
+        and returns the one with the highest cosine similarity to the anchor —
+        the hardest negative currently available in the buffer.
+        """
+        best_template: np.ndarray | None = None
+        best_sim = -np.inf
+
+        for student_id, labels in student_groups.items():
+            if student_id == anchor_student:
+                continue
+            for label in labels:
+                sim = float(np.dot(anchor_embedding, label.enrolled_template))
+                if sim > best_sim:
+                    best_sim = sim
+                    best_template = label.enrolled_template
+
+        if best_template is None:
+            # Caller guarantees >= 2 distinct students, so this is unreachable;
+            # returning the anchor keeps the triplet well-formed if it ever is.
+            return anchor_embedding
+        return best_template
+
     # ─────────────────────────────────────────────────────────────────────────
     # CHECKPOINTING
     # ─────────────────────────────────────────────────────────────────────────
@@ -549,7 +584,15 @@ class NeuralAdapter:
             return
 
         try:
-            checkpoint = torch.load(path, map_location=self._device)
+            # weights_only=True refuses to execute pickled code during load.
+            # Adapter checkpoints live on the edge node's filesystem, so an
+            # attacker who can drop a file there would otherwise get arbitrary
+            # code execution the next time the camera process restarts.
+            checkpoint = torch.load(
+                path,
+                map_location=self._device,
+                weights_only=True,
+            )
 
             # Verify architecture compatibility
             saved_config = checkpoint.get("config", {})
