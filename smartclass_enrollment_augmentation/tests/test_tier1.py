@@ -187,3 +187,21 @@ class TestTier1InputValidation:
         wrong = np.zeros((112, 112, 3), dtype=np.float32)
         with pytest.raises(ValueError, match=r"dtype"):
             augmentor.augment(wrong)
+
+
+class TestAdvertisedVariantCount:
+    """The startup log previously hardcoded '17 variants' while augment()
+    built 21, so the pipeline misreported its own capacity."""
+
+    def test_declared_count_matches_op_table(self) -> None:
+        from pipeline.tier1_classical import Tier1Augmentor
+
+        assert Tier1Augmentor(random_seed=42).variant_count == len(Tier1Augmentor._OP_NAMES)
+
+    def test_augment_emits_every_declared_variant(self, synthetic_face_112) -> None:
+        from pipeline.tier1_classical import Tier1Augmentor
+
+        aug = Tier1Augmentor(random_seed=42)
+        produced = {name for name, _ in aug.augment(synthetic_face_112)}
+        assert produced == set(Tier1Augmentor._OP_NAMES)
+        assert len(produced) == aug.variant_count
