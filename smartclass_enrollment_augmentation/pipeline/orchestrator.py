@@ -32,7 +32,11 @@ from pipeline.checkpoint_manager import CheckpointManager
 from pipeline.embedding_aggregator import EmbeddingAggregator
 from pipeline.identity_validator import IdentityValidator
 from pipeline.pipeline_profiler import PipelineProfiler
-from pipeline.preprocessor import FacePreprocessor, SpoofReviewRequiredError
+from pipeline.preprocessor import (
+    FacePreprocessor,
+    QualityRejectionError,
+    SpoofReviewRequiredError,
+)
 from pipeline.restoration import FaceRestorer, RestoreFormerPlusPlusRestorer
 from pipeline.tier1_classical import Tier1Augmentor, Tier1Config
 from pipeline.tier2_pose import Tier2Config, Tier2PoseSynthesizer
@@ -77,16 +81,6 @@ PARTIAL_BUNDLE_REASON = (
     "from the Hub DB with: python compile_edge.py --target <YEAR/BRANCH/SECTION> "
     "--output <dir>   (or re-run enroll.py with --compile-edge)."
 )
-
-
-class QualityRejectionError(ValueError):
-    """Raised when a source image fails quality assessment.
-
-    Distinct from generic ValueError so the orchestrator can track
-    quality rejections separately from face-detection failures (M-3).
-    """
-
-    pass
 
 
 class _ManualReviewQueue:
