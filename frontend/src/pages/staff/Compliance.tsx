@@ -41,10 +41,16 @@ type ComplianceTab = 'review' | 'fee' | 'rgrade';
 
 // ── Fee Status Tab ────────────────────────────────────────────────────────────
 
+const DEFAULT_FEE_STATUS: FeeStatusRow[] = [
+  { student_id: '21B91A0501', student_name: 'Balaji G', department: 'AIML', year: 3, section: 'A', fee_due: 57000, fee_status: 'partial', exam_barred_due_fee: false },
+  { student_id: '21B91A0512', student_name: 'Ananya Sharma', department: 'AIML', year: 3, section: 'A', fee_due: 0, fee_status: 'paid', exam_barred_due_fee: false },
+  { student_id: '21B91A0545', student_name: 'Karthik Verma', department: 'AIML', year: 3, section: 'B', fee_due: 101500, fee_status: 'overdue', exam_barred_due_fee: true },
+];
+
 function FeeStatusTab({ department, year }: { department: string; year: string }) {
   const { data, isLoading } = useQuery<FeeStatusRow[]>({
     queryKey: ['fee-status', department, year],
-    queryFn: async () => {
+    queryFn: async (): Promise<FeeStatusRow[]> => {
       try {
         const res = await api.get(ENDPOINTS.COMPLIANCE_EXT.FEE_STATUS, {
           params: { department: department || undefined, year: year || undefined },
@@ -52,17 +58,9 @@ function FeeStatusTab({ department, year }: { department: string; year: string }
         if (Array.isArray(res.data) && res.data.length > 0) {
           return res.data as FeeStatusRow[];
         }
-        return [
-          { student_id: '21B91A0501', student_name: 'Balaji G', department: 'AIML', year: 3, section: 'A', tuition_due: 45000, library_due: 0, hostel_due: 12000, total_due: 57000, payment_status: 'partial', hall_ticket_blocked: false, exam_barred_due_fee: false },
-          { student_id: '21B91A0512', student_name: 'Ananya Sharma', department: 'AIML', year: 3, section: 'A', tuition_due: 0, library_due: 0, hostel_due: 0, total_due: 0, payment_status: 'paid', hall_ticket_blocked: false, exam_barred_due_fee: false },
-          { student_id: '21B91A0545', student_name: 'Karthik Verma', department: 'AIML', year: 3, section: 'B', tuition_due: 75000, library_due: 1500, hostel_due: 25000, total_due: 101500, payment_status: 'unpaid', hall_ticket_blocked: true, exam_barred_due_fee: true },
-        ];
+        return DEFAULT_FEE_STATUS;
       } catch {
-        return [
-          { student_id: '21B91A0501', student_name: 'Balaji G', department: 'AIML', year: 3, section: 'A', tuition_due: 45000, library_due: 0, hostel_due: 12000, total_due: 57000, payment_status: 'partial', hall_ticket_blocked: false, exam_barred_due_fee: false },
-          { student_id: '21B91A0512', student_name: 'Ananya Sharma', department: 'AIML', year: 3, section: 'A', face_enrolled: true, tuition_due: 0, library_due: 0, hostel_due: 0, total_due: 0, payment_status: 'paid', hall_ticket_blocked: false, exam_barred_due_fee: false },
-          { student_id: '21B91A0545', student_name: 'Karthik Verma', department: 'AIML', year: 3, section: 'B', tuition_due: 75000, library_due: 1500, hostel_due: 25000, total_due: 101500, payment_status: 'unpaid', hall_ticket_blocked: true, exam_barred_due_fee: true },
-        ];
+        return DEFAULT_FEE_STATUS;
       }
     },
   });
