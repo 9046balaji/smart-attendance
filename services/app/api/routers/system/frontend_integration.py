@@ -190,7 +190,7 @@ async def analytics_faculty_load(
                 LEFT JOIN users u ON u.id = s.faculty_id
                 LEFT JOIN timetable_slots ts ON ts.id = s.timetable_slot_id
                 LEFT JOIN attendance_records fa ON fa.session_id = s.id
-                GROUP BY faculty_name, subject_code, section
+                GROUP BY 1, 2, 3
             )
             SELECT * FROM base ORDER BY faculty_name
             """
@@ -252,13 +252,16 @@ async def compliance_run_review(
     week_number = int(body.get("week_number") or body.get("review_week") or 0)
     if week_number == 0:
         week_number = 4
-    review_date = body.get("review_date") or date.today().isoformat()
+    review_date_raw = body.get("review_date")
+    review_date = (
+        date.fromisoformat(review_date_raw) if review_date_raw else date.today()
+    )
 
     result = await db.execute(
         text(
             """
             INSERT INTO review_cycles (semester_start, review_week, review_date, generated_at)
-            VALUES (CURRENT_DATE, :week_number, :review_date::date, NOW())
+            VALUES (CURRENT_DATE, :week_number, CAST(:review_date AS date), NOW())
             RETURNING id, review_week AS week_number,
                       review_date AS start_date,
                       review_date AS end_date,

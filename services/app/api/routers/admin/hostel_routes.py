@@ -5,6 +5,7 @@ and academic session attendance records.
 """
 
 import logging
+from datetime import date as date_cls
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
@@ -59,13 +60,13 @@ async def list_hostel_anomalies(
     query_str = """
         SELECT 
             p.id, p.student_id, COALESCE(s.name, p.student_id) as student_name,
-            COALESCE(s.branch, 'CS') as department, 3 as year,
+            COALESCE(s.department, 'CS') as department, 3 as year,
             p.out_time::date::text as date,
             LOWER(p.pass_type) as hostel_status,
             'present' as attendance_status,
             p.out_time::text as out_time,
             p.expected_in_time::text as expected_in_time,
-            COALESCE(u.name, 'Chief Warden') as gate_approved_by
+            COALESCE(u.full_name, 'Chief Warden') as gate_approved_by
         FROM hostel_outing_passes p
         LEFT JOIN students s ON p.student_id = s.id
         LEFT JOIN users u ON p.approved_by = u.id
@@ -73,8 +74,8 @@ async def list_hostel_anomalies(
     """
     params: dict[str, Any] = {}
     if date:
-        query_str += " AND p.out_time::date = :d::date"
-        params["d"] = date
+        query_str += " AND p.out_time::date = CAST(:d AS date)"
+        params["d"] = date_cls.fromisoformat(date)
 
     res = await db.execute(text(query_str), params)
     rows = res.mappings().all()

@@ -103,14 +103,14 @@ async def list_grievances(
             s.name as student_name,
             sub.name as subject_name,
             g.category,
-            g.title,
+            g.category as title,
             g.description,
             g.status,
             g.priority,
             g.resolution,
             g.created_at,
             g.resolved_at,
-            u.name as assigned_staff_name
+            u.full_name as assigned_staff_name
         FROM grievances g
         LEFT JOIN students s ON g.student_id = s.id
         LEFT JOIN subjects sub ON g.subject_code = sub.code
@@ -185,11 +185,17 @@ async def create_grievance(
         {"sid": body.student_id, "name": current_user.get("name", body.student_id)},
     )
 
+    # NOTE: the `grievances` table has no `title` column (schema at head has
+    # id/ticket_no/student_id/category/subject_code/description/status/priority/
+    # assigned_to/resolution/created_at/resolved_at only). Fold the title into
+    # description so it isn't silently dropped; reads fall back to `category`
+    # as a display title (see _serialize_grievance / list query).
+    stored_description = f"{body.title}\n\n{body.description}" if body.title else body.description
     await db.execute(
         text(
             """
-            INSERT INTO grievances (ticket_no, student_id, category, subject_code, title, description, priority, status)
-            VALUES (:ticket_no, :student_id, :category, :subject_code, :title, :description, :priority, 'open')
+            INSERT INTO grievances (ticket_no, student_id, category, subject_code, description, priority, status)
+            VALUES (:ticket_no, :student_id, :category, :subject_code, :description, :priority, 'open')
             """
         ),
         {
@@ -197,8 +203,7 @@ async def create_grievance(
             "student_id": body.student_id,
             "category": body.category,
             "subject_code": body.subject_code,
-            "title": body.title,
-            "description": body.description,
+            "description": stored_description,
             "priority": body.priority,
         },
     )
@@ -232,8 +237,8 @@ async def get_grievance(
     rec = await db.execute(
         text(
             """
-            SELECT 
-                g.*, s.name as student_name, sub.name as subject_name, u.name as assigned_staff_name
+            SELECT
+                g.*, s.name as student_name, sub.name as subject_name, u.full_name as assigned_staff_name
             FROM grievances g
             LEFT JOIN students s ON g.student_id = s.id
             LEFT JOIN subjects sub ON g.subject_code = sub.code

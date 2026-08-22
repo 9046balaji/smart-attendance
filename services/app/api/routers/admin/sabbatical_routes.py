@@ -65,23 +65,23 @@ async def list_sabbaticals(
     """List sabbatical and semester drop records."""
     query_str = """
         SELECT 
-            sr.id, sr.faculty_id as student_id,
-            COALESCE(s.name, sr.faculty_id) as student_name,
-            COALESCE(s.branch, 'CS') as department,
+            sr.id, sr.faculty_id::text as student_id,
+            COALESCE(s.name, sr.faculty_id::text) as student_name,
+            COALESCE(s.department, 'CS') as department,
             4 as year,
             sr.leave_type as dropped_semester,
             sr.research_title as reason,
-            COALESCE(u.name, 'Dean Academics') as approved_by,
+            COALESCE(u.full_name, 'Dean Academics') as approved_by,
             sr.start_date::text as effective_date,
             LOWER(sr.status) as status
         FROM sabbatical_requests sr
-        LEFT JOIN students s ON sr.faculty_id = s.id
+        LEFT JOIN students s ON sr.faculty_id::text = s.id
         LEFT JOIN users u ON sr.approved_by = u.id
         WHERE 1=1
     """
     params: dict[str, Any] = {}
     if student_id and student_id != "all":
-        query_str += " AND sr.faculty_id = :sid"
+        query_str += " AND sr.faculty_id::text = :sid"
         params["sid"] = student_id
 
     res = await db.execute(text(query_str), params)
@@ -191,16 +191,16 @@ async def get_credit_ledger(
     res = await db.execute(
         text(
             """
-            SELECT 
-                l.faculty_id as student_id,
-                COALESCE(s.name, l.faculty_id) as student_name,
+            SELECT
+                l.faculty_id::text as student_id,
+                COALESCE(s.name, l.faculty_id::text) as student_name,
                 SUM(l.credits_earned)::int as total_credits_earned,
                 80 as credits_vfstr,
                 30 as credits_transferred,
                 'JNTU Hyderabad' as institutes_transferred_from,
                 true as credit_compliance_check
             FROM faculty_credit_ledger l
-            LEFT JOIN students s ON l.faculty_id = s.id
+            LEFT JOIN students s ON l.faculty_id::text = s.id
             GROUP BY l.faculty_id, s.name
             """
         )

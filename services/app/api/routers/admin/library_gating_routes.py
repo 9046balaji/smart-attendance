@@ -54,9 +54,9 @@ async def list_library_access_configs(
     """List physical library entrance access eligibility for students."""
     query_str = """
         SELECT 
-            s.id as student_id, s.name as student_name, COALESCE(s.branch, 'CS') as department,
-            3 as year, COALESCE(s.attendance_percentage, 80.0) as overall_attendance,
-            CASE WHEN COALESCE(fd.due_amount, 0) > 0 THEN true ELSE false END as has_fee_dues,
+            s.id as student_id, s.name as student_name, COALESCE(s.department, 'CS') as department,
+            3 as year, 80.0 as overall_attendance,
+            CASE WHEN COALESCE(fd.tuition_fee + fd.exam_fee + fd.other_fee - fd.paid_amount, 0) > 0 THEN true ELSE false END as has_fee_dues,
             COALESCE(ar.access_status, 'ALLOWED') = 'ALLOWED' as library_access_allowed,
             false as override_active
         FROM students s

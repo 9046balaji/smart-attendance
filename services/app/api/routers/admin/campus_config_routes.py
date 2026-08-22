@@ -50,7 +50,22 @@ async def list_campuses(
     db: AsyncSession = Depends(get_db),
 ):
     """List all registered campus organizational structures."""
-    res = await db.execute(text("SELECT id, code, name, address as location, status FROM campuses ORDER BY id ASC"))
+    # `campuses` has no address/status/location columns in the live schema (only
+    # id/code/name/created_at); campus-level extra attributes are stored as
+    # key/value rows in the `campus_configs` table instead.
+    res = await db.execute(
+        text(
+            """
+            SELECT c.id, c.code, c.name,
+                   COALESCE(loc.value, 'Vadlamudi, AP') as location,
+                   COALESCE(st.value, 'ACTIVE') as status
+            FROM campuses c
+            LEFT JOIN campus_configs loc ON loc.campus_id = c.id AND loc.key = 'location'
+            LEFT JOIN campus_configs st ON st.campus_id = c.id AND st.key = 'status'
+            ORDER BY c.id ASC
+            """
+        )
+    )
     rows = res.mappings().all()
 
     if rows:
@@ -118,15 +133,26 @@ async def create_campus(
     res = await db.execute(
         text(
             """
-            INSERT INTO campuses (code, name, address, status)
-            VALUES (:code, :name, :loc, 'ACTIVE')
-            ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, address = EXCLUDED.address
+            INSERT INTO campuses (code, name)
+            VALUES (:code, :name)
+            ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name
             RETURNING id
             """
         ),
-        {"code": body.code, "name": body.name, "loc": body.location},
+        {"code": body.code, "name": body.name},
     )
     cid = res.scalar()
+
+    await db.execute(
+        text(
+            """
+            INSERT INTO campus_configs (campus_id, key, value)
+            VALUES (:cid, 'location', :loc)
+            ON CONFLICT (campus_id, key) DO UPDATE SET value = EXCLUDED.value
+            """
+        ),
+        {"cid": cid, "loc": body.location},
+    )
     await db.commit()
 
     await write_audit_log(
@@ -158,16 +184,29 @@ async def update_campus(
     db: AsyncSession = Depends(get_db),
 ):
     """Update an existing campus organizational structure."""
-    await db.execute(
+    res = await db.execute(
         text(
             """
             UPDATE campuses
-            SET name = :name, code = :code, address = :loc
+            SET name = :name, code = :code
             WHERE id::text = :cid OR code = :cid
+            RETURNING id
             """
         ),
-        {"cid": campus_id, "name": body.name, "code": body.code, "loc": body.location},
+        {"cid": campus_id, "name": body.name, "code": body.code},
     )
+    row_id = res.scalar()
+    if row_id is not None:
+        await db.execute(
+            text(
+                """
+                INSERT INTO campus_configs (campus_id, key, value)
+                VALUES (:cid, 'location', :loc)
+                ON CONFLICT (campus_id, key) DO UPDATE SET value = EXCLUDED.value
+                """
+            ),
+            {"cid": row_id, "loc": body.location},
+        )
     await db.commit()
 
     await write_audit_log(

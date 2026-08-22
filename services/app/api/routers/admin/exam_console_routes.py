@@ -69,8 +69,8 @@ async def list_exam_seating(
             h.id,
             h.room_no as room_name,
             h.capacity,
-            COALESCE(u.id, '') as assigned_invigilator_id,
-            COALESCE(u.name, 'Unassigned') as assigned_invigilator_name,
+            COALESCE(u.id::text, '') as assigned_invigilator_id,
+            COALESCE(u.full_name, 'Unassigned') as assigned_invigilator_name,
             'FN (09:30 AM - 12:30 PM)' as session_time,
             COALESCE(COUNT(p.id), 0) as total_assigned_students,
             'published' as status
@@ -78,7 +78,7 @@ async def list_exam_seating(
         LEFT JOIN invigilator_duties d ON h.room_no = d.room_no
         LEFT JOIN users u ON d.faculty_id = u.id
         LEFT JOIN exam_seating_plans p ON h.room_no = p.room_no
-        GROUP BY h.id, h.room_no, h.capacity, u.id, u.name
+        GROUP BY h.id, h.room_no, h.capacity, u.id, u.full_name
         ORDER BY h.room_no ASC
     """
     res = await db.execute(text(query_str))
@@ -201,13 +201,13 @@ async def list_invigilators(
     res = await db.execute(
         text(
             """
-            SELECT 
-                u.id, u.name, COALESCE(u.department, 'CS') as department,
+            SELECT
+                u.id, u.full_name as name, COALESCE(u.department, 'CS') as department,
                 ARRAY_AGG(d.room_no) FILTER (WHERE d.room_no IS NOT NULL) as assigned_halls
             FROM users u
             LEFT JOIN invigilator_duties d ON u.id = d.faculty_id
             WHERE u.role IN ('faculty', 'admin', 'superadmin')
-            GROUP BY u.id, u.name, u.department
+            GROUP BY u.id, u.full_name, u.department
             """
         )
     )

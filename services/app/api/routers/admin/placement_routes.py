@@ -46,7 +46,7 @@ async def list_placement_anomalies(
             """
             SELECT 
                 pr.student_id, COALESCE(s.name, pr.student_id) as student_name,
-                COALESCE(s.branch, 'CS') as department, 4 as year,
+                COALESCE(s.department, 'CS') as department, 4 as year,
                 pd.company_name as event_name, pd.drive_date::text as date,
                 CASE WHEN pr.od_generated THEN 'APPROVED' ELSE 'NONE' END as od_request_status,
                 true as officially_participated,
