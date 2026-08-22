@@ -69,8 +69,15 @@ cvlface:
 # --------------------------------------------------------------------------
 # Restoration — optional face quality enhancement for FLAG-status sources
 # --------------------------------------------------------------------------
+# NOTE: disabled by default because the dependency is not installable as
+# documented. requirements.txt pointed at "codeformer-pytorch", which does not
+# exist on PyPI; the remaining route is basicsr, whose released versions import
+# torchvision.transforms.functional_tensor (removed in torchvision >= 0.17) and
+# so fail on any current torch stack. models/codeformer.pth IS shipped, so this
+# only needs a working CodeFormer arch import to switch on. Leaving it "true"
+# in an image without torch makes enrollment abort on the stage-activation gate.
 restoration:
-  enabled: true                         # Set to true to enable restoration
+  enabled: false                        # Set to true once a CodeFormer arch import resolves
   model_path: "models/codeformer.pth"         # Path to CodeFormer weights
   apply_on_status: "FLAG"               # Only restore when quality status matches
   max_similarity_drop: 0.03             # Rollback if identity sim drops more than this
@@ -88,7 +95,14 @@ detector:
 # facenet: PyTorch native backend, bypasses ONNX CUDA linking issues
 # --------------------------------------------------------------------------
 embedding:
-  backend: "mobilefacenet"              # Edge-safe MobileFaceNet ONNX model (default)
+  # NOTE: this selects the backend *class*, which then loads whatever
+  # models.recognizer points at. That is currently w600k_r50.onnx (ResNet-50,
+  # 166 MB) — NOT MobileFaceNet (w600k_mbf.onnx, 13 MB), despite the name.
+  # ResNet-50 is the accuracy-first choice and is reasonable for offline
+  # enrollment, but it dominates runtime: gpu_batch_validate was 87.8% of
+  # wall-clock on a 360-student GPU run. Point models.recognizer at
+  # w600k_mbf.onnx to trade some accuracy for a large speedup.
+  backend: "mobilefacenet"              # Backend class; weights come from models.recognizer
                                         # Alternative: "ghostfacenet_v2" for +2% IJB-C accuracy
                                         # (GhostFaceNetV2 P2-2 is implemented in edge/ghostfacenet_backbone.py)
                                         # Switch: set backend to "ghostfacenet_v2" and ensure model weights
@@ -105,8 +119,12 @@ aggregation:
 
 # Background compositor (Vignan classroom reference compositing)
 # No GPU required — uses your actual classroom photos
+# NOTE: disabled by default because it needs operator-supplied data —
+# real Vignan classroom photographs in assets/classroom_refs/. Set enabled:true
+# after populating that directory; leaving it on with an empty refs dir aborts
+# enrollment on the stage-activation gate.
 compositor:
-  enabled: true
+  enabled: false
   refs_dir: "assets/classroom_refs/"
   seat_config: "assets/seat_configs.json"
   max_variants: 12      # Adjust: 6 for speed, 12 for coverage, 18 for maximum
