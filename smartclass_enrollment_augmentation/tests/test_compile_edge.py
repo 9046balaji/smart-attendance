@@ -35,6 +35,9 @@ def test_compile_edge_bundle_flat(tmp_path):
         target_path="2026/CSE/A",
         output_dir=str(output_dir),
         db=db,
+        # Pinned explicitly: this test asserts one-vector-per-session layout,
+        # which is the legacy mode. The default is now "sub-center" (3 vectors).
+        aggregation_mode="session-centroid",
         use_hnsw=False
     )
 
@@ -79,6 +82,7 @@ def test_compile_edge_bundle_hnsw(tmp_path):
         target_path="ALL",
         output_dir=str(output_dir),
         db=db,
+        aggregation_mode="session-centroid",
         use_hnsw=True,
         hnsw_M=16
     )
