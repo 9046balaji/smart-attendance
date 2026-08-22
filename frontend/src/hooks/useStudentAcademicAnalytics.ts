@@ -6,7 +6,8 @@ export function useStudentAcademicAnalytics() {
   return useQuery<StudentAcademicDataset>({
     queryKey: ['student-academics', 'xlsx-dataset'],
     queryFn: loadStudentAcademicDataset,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
 }
