@@ -204,7 +204,7 @@ export default function MarkAppeal() {
   const [selected, setSelected] = useState<MarkAppealItem | null>(null);
   const [resolving, setResolving] = useState<MarkAppealItem | null>(null);
 
-  const { data } = useQuery<MarkAppealItem[]>({
+  const { data, isLoading } = useQuery<MarkAppealItem[]>({
     queryKey: ['mark-appeals'],
     queryFn: async () => {
       try {
