@@ -323,43 +323,130 @@ export default function Compliance() {
         subtitle="Live attendance review cycles, fee barring, and R-grade repeat tracking"
       />
 
+      {/* ── 1. Hero Compliance & Governance Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-indigo-600 p-0.5 shadow-xl shadow-emerald-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-emerald-600 dark:text-white">
+                <CheckCircle className="w-7 h-7 text-emerald-400" />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1.5 shadow-xs">
+                  <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
+                  R22 Regulation Enforcement Engine
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-cyan-400" />
+                  Semester V • Bi-weekly Audit Active
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                Academic Compliance & Review Ledger
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Institutional R22 attendance threshold gating (75% Cutoff), fee clearance verification, and R-grade repeat registrations.
+              </p>
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+
       <div className="sticky top-16 z-20">
         <ReviewWeekBadge semesterStartDate={semesterStartDate} completedWeeks={completedWeeks} />
       </div>
 
-      {/* Summary stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Eligible Students</p>
-          <p className="text-2xl font-sora font-extrabold text-emerald-600 dark:text-[#00E896] mt-1">{stats.eligible}</p>
+      {/* ── 2. Summary stats with Glowing Metric Cards ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+              Eligible Students (≥75%)
+            </span>
+            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
+              <CheckCircle className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+              {stats.eligible}
+            </span>
+            <span className="text-xs font-mono font-bold text-emerald-400">Hall Ticket Clear</span>
+          </div>
         </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Conditional (OD/Condonation)</p>
-          <p className="text-2xl font-sora font-extrabold text-amber-500 mt-1">{stats.conditional}</p>
+
+        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+              Conditional (65-74%)
+            </span>
+            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400">
+              <Clock className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+              {stats.conditional}
+            </span>
+            <span className="text-xs font-mono font-bold text-amber-400">OD / Condonation</span>
+          </div>
         </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Barred (&lt;75%)</p>
-          <p className="text-2xl font-sora font-extrabold text-rose-500 mt-1">{stats.barred}</p>
+
+        <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+              Barred Detained (&lt;65%)
+            </span>
+            <div className="p-2 rounded-xl bg-rose-500/20 text-rose-500">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+              {stats.barred}
+            </span>
+            <span className="text-xs font-mono font-bold text-rose-500">R-Grade Risk</span>
+          </div>
         </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Defaulter Audit Rows</p>
-          <p className="text-2xl font-sora font-extrabold text-[#0ea5e9] mt-1">{defaulters.length}</p>
+
+        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+              Defaulter Audit Ledger
+            </span>
+            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
+              <BookOpen className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+              {defaulters.length}
+            </span>
+            <span className="text-xs font-mono font-bold text-cyan-400">Logged Incidents</span>
+          </div>
         </GlassCard>
       </div>
 
-      {/* Shared filters */}
+      {/* ── 3. Shared filters ── */}
       <GlassCard className="p-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <select value={filters.department} onChange={(e) => setFilters((prev) => ({ ...prev, department: e.target.value }))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white cursor-pointer">
+          <select value={filters.department} onChange={(e) => setFilters((prev) => ({ ...prev, department: e.target.value }))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white cursor-pointer focus:outline-none focus:border-cyan-400 transition-colors">
             <option value="" className="bg-white dark:bg-slate-900">All Departments</option>
             {VFSTR_BRANCHES.map((branch) => (<option key={branch.code} value={branch.code} className="bg-white dark:bg-slate-900">{branch.name}</option>))}
           </select>
-          <select value={filters.year} onChange={(e) => setFilters((prev) => ({ ...prev, year: e.target.value }))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white cursor-pointer">
+          <select value={filters.year} onChange={(e) => setFilters((prev) => ({ ...prev, year: e.target.value }))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white cursor-pointer focus:outline-none focus:border-cyan-400 transition-colors">
             <option value="" className="bg-white dark:bg-slate-900">All Academic Years</option>
             {YEARS.map((year) => (<option key={year} value={year.toString()} className="bg-white dark:bg-slate-900">Year {year}</option>))}
           </select>
-          <input value={filters.section} onChange={(e) => setFilters((prev) => ({ ...prev, section: e.target.value }))} placeholder="Filter Section (e.g. A)" className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white" />
-          <select value={filters.semester} onChange={(e) => setFilters((prev) => ({ ...prev, semester: e.target.value }))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white cursor-pointer">
+          <input value={filters.section} onChange={(e) => setFilters((prev) => ({ ...prev, section: e.target.value }))} placeholder="Filter Section (e.g. A)" className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-cyan-400 transition-colors" />
+          <select value={filters.semester} onChange={(e) => setFilters((prev) => ({ ...prev, semester: e.target.value }))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white cursor-pointer focus:outline-none focus:border-cyan-400 transition-colors">
             <option value="5" className="bg-white dark:bg-slate-900">Semester V</option>
             <option value="6" className="bg-white dark:bg-slate-900">Semester VI</option>
             <option value="7" className="bg-white dark:bg-slate-900">Semester VII</option>
@@ -368,14 +455,14 @@ export default function Compliance() {
         </div>
       </GlassCard>
 
-      {/* Tab bar */}
+      {/* ── 4. Tab Segmented Bar ── */}
       <div className="flex gap-1 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-1 rounded-xl w-fit flex-wrap">
         {([
           { id: 'review' as ComplianceTab, label: '📋 Review Cycles & Defaulters' },
           { id: 'fee' as ComplianceTab, label: '💳 Fee Barring (P2-11)' },
           { id: 'rgrade' as ComplianceTab, label: '📖 R-Grade Repeat Ledger (P2-8)' },
         ]).map(({ id, label }) => (
-          <button key={id} onClick={() => setActiveTab(id)} className={`px-4 py-2 rounded-lg text-xs font-mono cursor-pointer transition-all ${activeTab === id ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold shadow-xs' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}>
+          <button key={id} onClick={() => setActiveTab(id)} className={`px-4 py-2 rounded-lg text-xs font-sora font-semibold cursor-pointer transition-all ${activeTab === id ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}>
             {label}
           </button>
         ))}

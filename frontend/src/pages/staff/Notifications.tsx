@@ -107,23 +107,62 @@ export default function Notifications() {
   const activeTabLabel = TAB_CONFIG.find((tab) => tab.key === activeTab)?.label ?? 'Notification Log'
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="Parent Notification System"
-        subtitle="Manage guardian contacts and send attendance notifications"
+        title="Parent Notification & Gateway Desk"
+        subtitle="Automated low-attendance alerts, SMS & email guardian dispatches, and delivery logs"
         badge={activeTabLabel}
       />
 
-      <div className="inline-flex flex-wrap gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
+      {/* ── 1. Hero Gateway Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-xl shadow-cyan-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-cyan-600 dark:text-white">
+                <span className="text-2xl">📡</span>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1.5 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  SMS & Email Gateway Online
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  DPDP Act 2023 Compliant
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                Guardian Communication Hub
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Automated attendance warnings (85% warning / 75% critical cutoff), custom broadcasts, and verified guardian directories.
+              </p>
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+
+      {/* ── 2. Tab Segmented Bar ── */}
+      <div className="flex gap-1 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-1 rounded-xl w-fit">
         {TAB_CONFIG.map((tab) => (
-          <Button
+          <button
             key={tab.key}
-            variant={activeTab === tab.key ? 'primary' : 'secondary'}
-            size="sm"
             onClick={() => handleTabChange(tab.key)}
+            className={`px-4 py-2 rounded-lg text-xs font-sora font-semibold transition-all cursor-pointer ${
+              activeTab === tab.key
+                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
+                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+            }`}
           >
             {tab.label}
-          </Button>
+          </button>
         ))}
       </div>
 
@@ -202,22 +241,30 @@ const NotificationLogTab = ({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-        <GlassCard className="p-4">
-          <p className="text-sm text-muted">Total Notifications</p>
-          <p className="mt-1 text-2xl font-sora font-semibold text-primary">{stats.total}</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Total Notifications</span>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{stats.total}</p>
         </GlassCard>
-        <GlassCard className="p-4">
-          <p className="text-sm text-muted">Delivered</p>
-          <p className="mt-1 text-2xl font-sora font-semibold text-success">{stats.delivered}</p>
+        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Delivered</span>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{stats.delivered}</p>
         </GlassCard>
-        <GlassCard className="p-4">
-          <p className="text-sm text-muted">Failed</p>
-          <p className="mt-1 text-2xl font-sora font-semibold text-danger">{stats.failed}</p>
+        <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Failed Delivery</span>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-rose-500">{stats.failed}</p>
         </GlassCard>
-        <GlassCard className="p-4">
-          <p className="text-sm text-muted">Pending</p>
-          <p className="mt-1 text-2xl font-sora font-semibold text-warning">{stats.pending}</p>
+        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Queued / Pending</span>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-amber-500">{stats.pending}</p>
         </GlassCard>
       </div>
 

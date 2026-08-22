@@ -583,33 +583,121 @@ export default function LeaveOD() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Leave & OD Requests" subtitle="Review OD, condonation, holiday-aware scheduling, and VC committee queue" />
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <PageHeader
+        title="Leave & On-Duty (OD) Governance Desk"
+        subtitle="Review student On-Duty approvals, official university condonation requests, and VC committee escalations"
+      />
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <GlassCard className="p-4">
-          <p className="text-sm text-muted">OD Requests</p>
-          <p className="text-2xl font-sora font-semibold text-primary">{odQuery.data?.total ?? 0}</p>
+      {/* ── 1. Hero Governance Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-cyan-500 p-0.5 shadow-xl shadow-indigo-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-indigo-600 dark:text-white">
+                <GraduationCap className="w-7 h-7 text-indigo-400" />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-400/30 flex items-center gap-1.5 shadow-xs">
+                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+                  R22 Regulation Compliant
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-cyan-400" />
+                  Live Review Queue Active
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                Attendance Leave & Condonation Workflow
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Authorize verified academic duty exemptions, evaluate medical condonations, and submit high-priority cases to the Vice-Chancellor committee.
+              </p>
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+
+      {/* ── 2. Top Metric KPI Cards ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+              Active OD Requests
+            </span>
+            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+              {odQuery.data?.total ?? 0}
+            </span>
+            <span className="text-xs font-mono font-bold text-cyan-400">Pending Review</span>
+          </div>
         </GlassCard>
-        <GlassCard className="p-4">
-          <p className="text-sm text-muted">Condonation Requests</p>
-          <p className="text-2xl font-sora font-semibold text-primary">{condonationQuery.data?.total ?? 0}</p>
+
+        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+              Condonation Petitions
+            </span>
+            <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400">
+              <GraduationCap className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+              {condonationQuery.data?.total ?? 0}
+            </span>
+            <span className="text-xs font-mono font-bold text-indigo-400">Under Evaluation</span>
+          </div>
         </GlassCard>
-        <GlassCard className="p-4">
-          <p className="text-sm text-muted">Holidays</p>
-          <p className="text-2xl font-sora font-semibold text-primary">{holidaysQuery.data?.length ?? 0}</p>
+
+        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+              VC Escalation Queue
+            </span>
+            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+              {condonationItems.filter((c) => c.status === 'hod_approved').length}
+            </span>
+            <span className="text-xs font-mono font-bold text-amber-500">Awaiting Final Order</span>
+          </div>
         </GlassCard>
-        <GlassCard className="p-4 border-indigo-500/20 bg-indigo-500/5">
-          <p className="text-sm text-muted">Awaiting VC Decision</p>
-          <p className="text-2xl font-sora font-semibold text-indigo-400">
-            {condonationItems.filter((c) => c.status === 'hod_approved').length}
-          </p>
+
+        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+              Academic Holidays
+            </span>
+            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
+              <Clock className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+              {holidaysQuery.data?.length ?? 0}
+            </span>
+            <span className="text-xs font-mono font-bold text-emerald-400">Approved Dates</span>
+          </div>
         </GlassCard>
       </div>
 
-      {/* Tab bar */}
-      <div className="flex gap-1 bg-white/5 border border-white/10 p-1 rounded-xl w-fit">
+      {/* ── 3. Tab Segmented Bar ── */}
+      <div className="flex gap-1 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-1 rounded-xl w-fit">
         {([
           { id: 'od' as LeaveTab, label: 'OD Requests' },
           { id: 'condonation' as LeaveTab, label: 'Condonation Requests' },
@@ -618,12 +706,10 @@ export default function LeaveOD() {
           <button
             key={id}
             onClick={() => handleTabChange(id)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            className={`px-4 py-2 rounded-lg text-xs font-sora font-semibold transition-all cursor-pointer ${
               tab === id
-                ? id === 'vc_queue'
-                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                  : 'bg-white/10 text-slate-100 border border-white/10'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
+                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             {label}

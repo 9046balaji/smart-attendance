@@ -8,6 +8,7 @@ import {
   ClipboardList, CheckSquare, Square, Send, AlertTriangle, Loader2,
 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
+import GlassCard from '@/components/ui/GlassCard';
 import { ENDPOINTS } from '@/api/endpoints';
 import { useStudents } from '@/hooks/useStudents';
 import toast from 'react-hot-toast';
@@ -446,8 +447,8 @@ export default function SectionAttendanceScannerPage() {
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="Section Attendance Scanner"
-        subtitle="Face recognition attendance for specific sections"
+        title="Live Section Attendance Biometric Scanner"
+        subtitle="Edge camera face recognition and offline QR checklist fallback console"
         actions={[
           !fallbackForced && (
             <button
@@ -455,7 +456,7 @@ export default function SectionAttendanceScannerPage() {
               type="button"
               onClick={() => setFallbackForced(true)}
               title="Switch to manual fallback mode (QR or checklist)"
-              className="flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-300 px-4 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-100 transition-colors"
+              className="flex items-center gap-2 rounded-xl bg-amber-500/15 border border-amber-500/30 px-4 py-2 text-xs font-sora font-semibold text-amber-500 hover:bg-amber-500/25 transition-all cursor-pointer shadow-xs"
             >
               <WifiOff className="h-4 w-4" />
               Manual Fallback
@@ -465,28 +466,28 @@ export default function SectionAttendanceScannerPage() {
             key="back"
             type="button"
             onClick={goBack}
-            className="flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50"
+            className="flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 px-4 py-2 text-xs font-sora font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer transition-all"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 text-cyan-400" />
             Back
           </button>,
         ].filter(Boolean)}
       />
 
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+      <div className="mx-auto max-w-7xl space-y-6">
 
         {/* Session status banners — only shown when NOT in forced fallback */}
         {!fallbackForced && (
           <>
             {sessionLoading && (
-              <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 flex items-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                Checking for active session…
+              <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-xs font-mono text-cyan-400 flex items-center gap-2 shadow-xs">
+                <Loader2 className="w-4 h-4 animate-spin shrink-0 text-cyan-400" />
+                Connecting to edge biometric inference session…
               </div>
             )}
             {sessionError && (
-              <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                Could not reach server to check session status. Please check your connection.
+              <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-mono text-rose-500">
+                Could not reach server to check session status. Please check network connection.
               </div>
             )}
           </>
@@ -518,43 +519,56 @@ export default function SectionAttendanceScannerPage() {
 
             {/* Last Attendance Display */}
             {lastAttendance && (
-              <div className="rounded-2xl bg-white p-6 shadow-lg ring-1 ring-slate-200">
-                <h3 className="text-lg font-bold text-slate-900">Last Attendance Marked</h3>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div className="flex items-center gap-3">
-                    <CheckCircle2 className="h-6 w-6 text-emerald-500" />
-                    <div>
-                      <p className="text-sm text-slate-500">Student</p>
-                      <p className="font-semibold text-slate-900">{lastAttendance.student_name}</p>
+              <GlassCard glow="green" animate className="p-6">
+                <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-white/10 pb-3">
+                  <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-500" /> Most Recent Biometric Recognition
+                  </h3>
+                  <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
+                    MATCH CONFIRMED
+                  </span>
+                </div>
+
+                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 font-mono text-xs">
+                  <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-500 flex items-center justify-center font-sora font-extrabold text-sm">
+                      {lastAttendance.student_name ? lastAttendance.student_name.slice(0, 2).toUpperCase() : 'ST'}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] text-slate-500 uppercase">Verified Student</p>
+                      <p className="font-bold font-sora text-slate-900 dark:text-white truncate">{lastAttendance.student_name}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <Clock className="h-6 w-6 text-cyan-500" />
+
+                  <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center gap-3">
+                    <Clock className="h-5 w-5 text-cyan-400 shrink-0" />
                     <div>
-                      <p className="text-sm text-slate-500">Time</p>
-                      <p className="font-semibold text-slate-900">{new Date().toLocaleTimeString()}</p>
+                      <p className="text-[10px] text-slate-500 uppercase">Capture Time</p>
+                      <p className="font-bold text-slate-900 dark:text-white">{new Date().toLocaleTimeString()}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <Calendar className="h-6 w-6 text-purple-500" />
+
+                  <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center gap-3">
+                    <Calendar className="h-5 w-5 text-indigo-400 shrink-0" />
                     <div>
-                      <p className="text-sm text-slate-500">Date</p>
-                      <p className="font-semibold text-slate-900">{new Date().toLocaleDateString()}</p>
+                      <p className="text-[10px] text-slate-500 uppercase">Timestamp</p>
+                      <p className="font-bold text-slate-900 dark:text-white">{new Date().toLocaleDateString()}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="h-6 w-6 rounded-full bg-emerald-500 flex items-center justify-center text-white text-xs">
+
+                  <div className="p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center gap-3">
+                    <div className="h-8 w-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs">
                       {lastAttendance.confidence ? (lastAttendance.confidence * 100).toFixed(0) : 0}%
                     </div>
                     <div>
-                      <p className="text-sm text-slate-500">Confidence</p>
-                      <p className="font-semibold text-slate-900">
+                      <p className="text-[10px] text-slate-500 uppercase">AdaFace Confidence</p>
+                      <p className="font-bold text-emerald-600 dark:text-[#00E896]">
                         {lastAttendance.confidence ? (lastAttendance.confidence * 100).toFixed(1) : 'N/A'}%
                       </p>
                     </div>
                   </div>
                 </div>
-              </div>
+              </GlassCard>
             )}
           </>
         )}
