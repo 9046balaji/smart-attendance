@@ -373,7 +373,9 @@ class SubCenterEmbeddingAggregator:
         """Return per-student enrollment statistics for reporting."""
         return self._student_stats.copy()
 
-    def save_bundle(self, output_dir: str) -> str:
+    def save_bundle(
+        self, output_dir: str, extra_manifest: dict | None = None
+    ) -> str:
         """
         Save the complete FAISS bundle with schema v2 support.
 
@@ -445,7 +447,10 @@ class SubCenterEmbeddingAggregator:
             "embedding_dim": self.dim,
             "sub_centers_per_student": self.k,
             "total_vectors": total_vectors,
-            "index_type": "IndexFlatIP",
+            # Report the index actually built, not a hardcoded guess. When HNSW
+            # is enabled this is "IndexHNSWFlat"; consumers rely on it to decide
+            # how to load and tune the index (e.g. efSearch).
+            "index_type": self._index_type,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "faiss_index_size_bytes": os.path.getsize(index_path),
             "checksums": {
@@ -453,6 +458,12 @@ class SubCenterEmbeddingAggregator:
                 "student_map_json_sha256": map_checksum,
             },
         }
+        # Pipeline-level provenance (which stages actually ran, which
+        # models were used). Recorded so a bundle is self-describing and
+        # a degraded build is identifiable after the fact.
+        if extra_manifest:
+            manifest.update(extra_manifest)
+
         manifest_path = os.path.join(output_dir, "bundle_manifest.json")
         try:
             with open(manifest_path, "w", encoding="utf-8") as f:
