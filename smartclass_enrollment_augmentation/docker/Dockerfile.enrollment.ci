@@ -78,7 +78,10 @@ ENV PATH="/app/deps/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONHASHSEED=random \
-    MPLCONFIGDIR=/tmp/matplotlib
+    MPLCONFIGDIR=/tmp/matplotlib \
+    # albumentations contacts PyPI on import to check for a newer version.
+    # In CI that call blocks until it times out, slowing every job.
+    NO_ALBUMENTATIONS_UPDATE=1
 
 # Copy application source code
 COPY --chown=65532:65532 . /app/
