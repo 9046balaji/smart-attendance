@@ -3,7 +3,7 @@
 **Scope:** student lifecycle operations (add / move / delete / reactivate), database integrity, variant generation, image resolution & filters, bottlenecks
 **Date:** 2026-08-22
 **Method:** every operation exercised against the **live** `eap-hub-db` Postgres and the running Docker stack — not read-only code review
-**Status:** 258 tests passing, ruff clean, 3 defects fixed and verified, 2 open design decisions for your call
+**Status:** 277 tests passing, ruff clean, all defects fixed and verified. The two open design decisions have now been implemented (§2, §3).
 
 ---
 
@@ -15,8 +15,8 @@
 | Soft delete | ✅ Works |
 | Reactivate student | 🔴 Was corrupt → **fixed & verified** |
 | Hard delete | 🔴 Was completely broken → **fixed & verified** |
-| Incremental add (new students after build) | 🔴 **Broken — produces a truncated bundle. Needs your decision.** |
-| Bundle production consistency | 🔴 **Two paths disagree structurally. Needs your decision.** |
+| Incremental add (new students after build) | 🔴 Was broken → **fixed & verified** (§2) |
+| Bundle production consistency | 🔴 Was divergent → **unified & verified identical** (§3) |
 | Variant generation | ✅ Works; 2 reporting defects fixed |
 | Image resolution / filters | ⚠️ Source photos are WhatsApp-degraded — biggest free win available |
 | Database schema & integrity | ✅ Sound after fixes; 0 orphan rows |
@@ -79,9 +79,9 @@ Visible in a live run: `check_version.py ... UserWarning: Error fetching version
 
 ---
 
-## 2. 🔴 OPEN — Incremental enrollment produces a truncated bundle
+## 2. ✅ RESOLVED — Incremental enrollment can no longer produce a deployable bundle
 
-**This is the most dangerous issue in this report and I want your decision before changing it.**
+**This was the most dangerous issue in this report. It is now fixed.** The original finding is kept below for the record, followed by what was implemented.
 
 **Test:** hub already had 337 students. Ran incremental enrollment with 2 new students:
 
@@ -114,11 +114,51 @@ The database is correct — dual-write appended, and `SELECT count(*) FROM stude
 | **B. Make `--compile-edge` mandatory for incremental** | Refuse to write `--output` in incremental mode; force the hub-backed compile. Smallest change, honest, but changes the CLI contract. |
 | **C. Keep behaviour, fix only the messaging** | Rename the output to `partial_bundle/` and warn loudly. Cheapest; still leaves a foot-gun. |
 
-I lean **B**, because the hub is already the source of truth and option A duplicates that role — but see §3, which interacts with this.
+**Option B was implemented**, on the reasoning that the hub is already the source of
+truth and option A duplicates that role.
+
+The invariant is now self-enforcing rather than documented:
+
+- Incremental output is quarantined in `partial_bundle/`, stamped with an
+  `INCOMPLETE_DO_NOT_DEPLOY.txt` marker and top-level `"partial": true` /
+  `"deployable": false` manifest flags. Those flags sit at the manifest root
+  deliberately, so a consumer trips over them without needing to know the
+  provenance schema.
+- `enroll.py` no longer prints "FAISS bundle ready at" for incremental runs. It
+  states plainly that the output is not deployable and names the recovery command.
+- `--mode incremental` now **refuses to run** unless the operator explicitly
+  chooses `--compile-edge` or `--no-compile-edge`. A hard `parser.error` was
+  preferred over silently auto-enabling compile-edge, which would fail late and
+  confusingly when `DATABASE_URL` or `--target` is missing.
+
+**Verified in Docker:**
+
+```
+$ enroll.py --mode incremental --input ... --output ...
+enroll.py: error: --mode incremental never produces a deployable edge bundle: its
+output contains ONLY the newly-added students, so deploying it would erase
+recognition for every already-enrolled student.
+  Choose one explicitly:
+    --compile-edge --target <YEAR/BRANCH/SECTION>   ...
+    --no-compile-edge                               ...
+(exit 2)
+```
+
+And the safe path end to end:
+
+```
+[EAP] This output is NOT deployable — it omits every previously enrolled student.
+[EAP] Compiling edge bundle for 'ALL' -> /output/faiss_bundle/edge_ALL
+[INFO] Embedding aggregation mode: sub-center
+[INFO] FAISS index built: 1011 vectors for 337 students (IndexHNSWFlat)
+```
+
+`partial_bundle/` manifest: `partial: True`, `deployable: False`.
+`edge_ALL/` manifest: `aggregation_mode: sub-center`, 337 students, 1011 vectors, no partial flag.
 
 ---
 
-## 3. 🔴 OPEN — The two bundle producers disagree structurally
+## 3. ✅ RESOLVED — The two bundle producers now agree, bit for bit
 
 The system builds edge bundles two different ways, and they are **not equivalent**:
 
@@ -141,7 +181,59 @@ So the workaround for §2 (use `compile_edge`) silently downgrades the index des
 | **Session-centroid (1/student)** — drop sub-centers | Smallest index, fastest search, weakest on profile poses. |
 | **All variants (~45/student)** | Best recall, ~45× index size (would be ~15k vectors here — still trivial at this scale). |
 
-I have not changed this — it is an architecture decision with accuracy implications, and I would want your input plus a measured comparison before picking.
+**Sub-centers were made canonical, and the two producers were unified.**
+
+- The spherical k-means was extracted into `pipeline/spherical_kmeans.py` as the
+  single implementation both producers call.
+- `compile_edge_bundle` gained `aggregation_mode="sub-center"` and it is now the
+  default. `session-centroid` and `all` remain available.
+
+### The subtle bug this exposed
+
+Unifying the code was not sufficient. A live comparison of the two producers came
+back **DIVERGENT**, with per-sub-center cosines of 0.61-0.99.
+
+Cause: `FaceEmbedding.id` is a `uuid4`, so the hub returns rows in an order that is
+effectively random relative to the order enrollment generated the variants in. The
+old k-means seeded its initial centroids by picking random *indices*
+(`rng.choice`), which makes the result depend on row order. Measured directly: a
+mere permutation of the same vectors moved sub-centers by cosine 0.79-0.99.
+
+This was worse than a cosmetic mismatch. It meant a database restore that
+reassigned ids would silently change the deployed bundle.
+
+**Fix:** initialization is now content-derived — farthest-point (maximin) selection
+seeded from the direction least aligned with the cohort mean — and empty-cluster
+reseeding picks the least-covered row rather than a random one. The routine is now
+a function of the vector *set*, not its order. `random_state` is retained for API
+compatibility but no longer influences the outcome.
+
+**Verified against the live hub:**
+
+```
+enrollment  : 1011 vectors, 337 students, IndexHNSWFlat
+compile_edge: 1011 vectors, 337 students, IndexHNSWFlat
+same shape       : 337/337
+within 1e-5      : 337/337
+max abs elem diff: 7.451e-08        (float32 epsilon)
+VERDICT: IDENTICAL
+```
+
+**No recognition regression** from the init change — rank-1 re-verified on all 337
+enrollment portraits:
+
+| | before | after |
+|---|---|---|
+| rank-1 accuracy | 100.00% | **100.00%** |
+| mean top-1 cosine | 0.9455 | 0.9449 |
+| min top-1 cosine | 0.8951 | **0.8995** |
+
+### Also found while verifying
+
+`./edge` was never bind-mounted in `docker-compose.yml`, unlike `pipeline/`,
+`utils/` and `hub/`. The container therefore ran the edge compiler baked into the
+image at build time, which is what produced a misleading "337 vectors" result from
+code that should have produced 1011. The mount has been added.
 
 ---
 
@@ -257,8 +349,8 @@ I already **withdrew** an earlier `batch_chunk_size` recommendation — measurem
 
 ## 9. Problems I do not have a clean solution for — your input wanted
 
-1. **Canonical bundle layout** (§3). Sub-centers vs session-centroid vs all-variants. Accuracy/size trade-off; needs a measured comparison on your data and a product decision.
-2. **Incremental bundle semantics** (§2). Options A/B/C above. I lean B but it changes the CLI contract.
+1. ~~**Canonical bundle layout** (§3).~~ **Resolved** — sub-centers are canonical and both producers now emit them identically. Whether `all`-variants (~45/student) would beat 3 sub-centers on FAR/FRR is still an open measurement, but it is now a tuning question rather than an inconsistency.
+2. ~~**Incremental bundle semantics** (§2).~~ **Resolved** — option B implemented and enforced.
 3. **Deleted-student propagation latency** (§4). How long may a departed student remain recognisable at the edge? That is a policy question that determines whether recompile-and-push must be automatic.
 4. **Hierarchy year semantics** (§5). `3/AIML/A` is year-of-study, so paths collide across cohorts. Migrating to `2026/AIML/A` (intake year) is a schema change affecting existing data.
 5. **Restoration** — I was building an image adding torch + `codeformer-pip` when you stopped it. It is verified to work (weights load with 0 missing keys, forward pass runs), but it costs ~3 GB and, per §7, cannot recover detail that was never captured. **My advice: do not build it until the WhatsApp/resolution question is settled** — it is unlikely to be the lever that matters.
