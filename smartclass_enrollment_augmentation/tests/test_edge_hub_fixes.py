@@ -429,3 +429,156 @@ class TestEdgeBundleServer:
         body = client.get("/api/v1/status").json()
         assert body["service"] == "edge-bundle-server"
         assert body["bundle_count"] == 1
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# EDGE COMPILER — SUB-CENTER AGGREGATION (must equal the enrollment path)
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+class _PosedFakeDB(_FakeDB):
+    """Fake DB whose students have many pose-spread variants, like real enrollment.
+
+    Three well-separated pose clusters per student so spherical k-means has
+    something meaningful to find; a single tight blob would make the
+    equivalence test pass even if clustering were broken.
+    """
+
+    def __init__(self, n_students: int = 3, per_cluster: int = 5) -> None:
+        rng = np.random.RandomState(11)
+        self._students = [_FakeStudent(f"P{i:03d}") for i in range(n_students)]
+        self._rows = {}
+        for s in self._students:
+            poses = _unit(rng, 3)
+            rows = []
+            for pose in poses:
+                for _ in range(per_cluster):
+                    v = pose + rng.randn(512).astype(np.float32) * 0.15
+                    v /= np.linalg.norm(v)
+                    rows.append({"vector": v, "session_version": 1, "timestamp": ""})
+            self._rows[s.student_id] = rows
+
+    def variants(self, student_id: str) -> list:
+        return [r["vector"] for r in self._rows[student_id]]
+
+
+class TestSubCenterAggregation:
+    def test_produces_three_vectors_per_student(self, tmp_path: Path) -> None:
+        out = compile_edge_bundle("ALL", str(tmp_path), _PosedFakeDB())
+        with open(Path(out) / "student_map.json", encoding="utf-8") as f:
+            smap = json.load(f)
+        assert smap["aggregation_mode"] == "sub-center"
+        assert smap["sub_center_count"] == 3
+        assert smap["total_vectors"] == 3 * smap["total_students"]
+        for rec in smap["students"]:
+            assert len(rec["embedding_indices"]) == 3
+            assert rec["sub_center_count"] == 3
+
+    def test_sub_center_is_the_default_mode(self, tmp_path: Path) -> None:
+        manifest = _compile(tmp_path)
+        assert manifest["aggregation_mode"] == "sub-center"
+        assert manifest["sub_center_count"] == 3
+
+    def test_manifest_index_block_survives(self, tmp_path: Path) -> None:
+        """Adding sub_center_count must not displace the existing index block."""
+        manifest = _compile(tmp_path, hnsw_efSearch=96)
+        assert manifest["index"]["type"] == "IndexHNSWFlat"
+        assert manifest["index"]["hnsw_efSearch"] == 96
+
+    def test_legacy_modes_still_work(self, tmp_path: Path) -> None:
+        centroid = _compile(tmp_path / "c", aggregation_mode="session-centroid")
+        assert centroid["total_vectors"] == 4  # one per student, one session each
+        assert centroid["sub_center_count"] is None
+        every = _compile(tmp_path / "a", aggregation_mode="all")
+        assert every["total_vectors"] == 12
+
+    def test_unknown_mode_rejected(self, tmp_path: Path) -> None:
+        with pytest.raises(ValueError, match="sub-center"):
+            compile_edge_bundle("ALL", str(tmp_path), _FakeDB(), aggregation_mode="bogus")
+
+    def test_matches_enrollment_aggregator_exactly(self, tmp_path: Path) -> None:
+        """THE correctness property: recompiling from the Hub must reproduce
+        the vectors enrollment put in the bundle, bit for bit.
+
+        If these ever diverge, a recompiled bundle silently changes every
+        accept/reject decision at the door while looking healthy.
+        """
+        from pipeline.embedding_aggregator_v2_subcenter import SubCenterEmbeddingAggregator
+
+        db = _PosedFakeDB()
+        out = compile_edge_bundle("ALL", str(tmp_path), db)
+        compiled = faiss.read_index(str(Path(out) / "faiss_index.bin"))
+        with open(Path(out) / "student_map.json", encoding="utf-8") as f:
+            smap = json.load(f)
+
+        aggregator = SubCenterEmbeddingAggregator(k_sub_centers=3, use_hnsw=False)
+        for rec in smap["students"]:
+            expected, _labels = aggregator._apply_spherical_kmeans(
+                np.vstack(db.variants(rec["id"])).astype(np.float32)
+            )
+            actual = np.vstack(
+                [compiled.reconstruct(int(i)) for i in rec["embedding_indices"]]
+            )
+            np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-6)
+
+
+class TestSubCenterOrderInvariance:
+    """The property that makes the equivalence real.
+
+    ``test_matches_enrollment_aggregator_exactly`` feeds both producers the
+    same rows in the same order, so it only proves they call the same
+    function. In production they do NOT see the same order: enrollment
+    clusters variants in generation order, while the Hub returns them ordered
+    by ``FaceEmbedding.id`` — a uuid4, effectively random.
+
+    Measured against the live hub before this was fixed, that permutation
+    alone moved sub-centers by cosine 0.79-0.99, so a recompiled bundle was
+    quietly different from the enrolled one. Clustering must therefore depend
+    on the vector *set*, never on row order.
+    """
+
+    def _rows_permuted(self, db: "_PosedFakeDB", seed: int) -> "_PosedFakeDB":
+        rng = np.random.RandomState(seed)
+        for sid in db._rows:
+            rows = db._rows[sid]
+            db._rows[sid] = [rows[i] for i in rng.permutation(len(rows))]
+        return db
+
+    def test_bundle_is_identical_under_row_permutation(self, tmp_path: Path) -> None:
+        base = compile_edge_bundle("ALL", str(tmp_path / "base"), _PosedFakeDB())
+        idx_a = faiss.read_index(str(Path(base) / "faiss_index.bin"))
+        vecs_a = idx_a.reconstruct_n(0, idx_a.ntotal)
+
+        for seed in (1, 2, 3):
+            shuffled = self._rows_permuted(_PosedFakeDB(), seed)
+            out = compile_edge_bundle("ALL", str(tmp_path / f"p{seed}"), shuffled)
+            idx_b = faiss.read_index(str(Path(out) / "faiss_index.bin"))
+            vecs_b = idx_b.reconstruct_n(0, idx_b.ntotal)
+            np.testing.assert_allclose(vecs_b, vecs_a, rtol=0, atol=1e-5)
+
+    def test_kmeans_itself_is_order_invariant(self) -> None:
+        from pipeline.spherical_kmeans import spherical_kmeans
+
+        rng = np.random.RandomState(5)
+        mat = rng.randn(45, 512).astype(np.float32)
+        mat /= np.linalg.norm(mat, axis=1, keepdims=True)
+
+        expected, _ = spherical_kmeans(mat, 3)
+        for seed in range(5):
+            perm = np.random.RandomState(seed).permutation(len(mat))
+            got, _ = spherical_kmeans(mat[perm], 3)
+            # Same set of sub-centers, allowing for cluster ordering.
+            best = (expected @ got.T).max(axis=1)
+            assert best.min() > 1 - 1e-5, f"seed {seed}: best-match {best}"
+
+    def test_result_does_not_depend_on_random_state(self) -> None:
+        """Init is now content-derived, so the seed cannot change the outcome."""
+        from pipeline.spherical_kmeans import spherical_kmeans
+
+        rng = np.random.RandomState(6)
+        mat = rng.randn(40, 512).astype(np.float32)
+        mat /= np.linalg.norm(mat, axis=1, keepdims=True)
+
+        a, _ = spherical_kmeans(mat, 3, random_state=42)
+        b, _ = spherical_kmeans(mat, 3, random_state=1234)
+        np.testing.assert_allclose(a, b, rtol=0, atol=1e-6)
