@@ -18,13 +18,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       gradient:
         'bg-gradient-to-r from-[#6C63FF] via-[#8B5CF6] to-[#00D4FF] text-white shadow-xl hover:shadow-[0_0_25px_rgba(0,212,255,0.5)] border border-white/20 btn-shimmer',
       secondary:
-        'bg-white/5 backdrop-blur-md text-slate-200 border border-white/10 hover:bg-white/10 hover:border-white/20 hover:text-white',
+        'bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-white/15 hover:bg-slate-200 dark:hover:bg-white/20 hover:text-slate-900 dark:hover:text-white',
       danger:
-        'bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 hover:border-rose-500/60 hover:shadow-[0_0_20px_rgba(255,107,107,0.4)]',
+        'bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-500/40 hover:bg-rose-100 dark:hover:bg-rose-500/30 hover:shadow-[0_0_20px_rgba(244,63,94,0.3)]',
       outline:
-        'bg-transparent text-[#00D4FF] border border-[#00D4FF]/40 hover:bg-[#00D4FF]/10 hover:border-[#00D4FF]',
+        'bg-transparent text-cyan-700 dark:text-[#00D4FF] border border-cyan-500/40 hover:bg-cyan-50 dark:hover:bg-[#00D4FF]/10 hover:border-cyan-500',
       ghost:
-        'text-slate-400 hover:text-slate-100 hover:bg-white/5',
+        'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/5',
     };
 
     const sizes = {
