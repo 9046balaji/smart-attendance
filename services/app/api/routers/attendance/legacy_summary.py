@@ -40,10 +40,15 @@ async def attendance_summary(
     db: AsyncSession = Depends(get_db),
 ):
     """Subject-wise attendance percentages for a section in a date range."""
+    # Only enforce department scope when a specific department is requested.
+    # When called without a department (e.g. for aggregate dashboards), skip scoping.
+    if department:
+        await enforce_department_scope(current_user, department)
+
     dept_code = department or "AIML"
     year_val = year or 3
     section_code = section or "A"
-    await enforce_department_scope(current_user, dept_code)
+
     if from_date is None:
         from_date = date.today() - timedelta(days=90)
     if to_date is None:
