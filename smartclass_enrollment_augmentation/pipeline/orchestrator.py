@@ -56,6 +56,28 @@ logger = logging.getLogger(__name__)
 # Maximum length of the sanitised name segment in folder names
 _MAX_NAME_LEN = 30
 
+# ---------------------------------------------------------------------------
+# Partial-bundle safety invariant
+# ---------------------------------------------------------------------------
+# Incremental enrollment only ever processes the students that are NOT yet in
+# the Hub DB, so the in-memory aggregator of a fresh process holds ONLY those
+# students. Anything it writes is therefore a *fragment*, not a cohort bundle.
+# Deploying such a fragment to an edge node silently wipes recognition for
+# every previously-enrolled student. To make that mistake impossible rather
+# than merely documented, incremental output is quarantined in a clearly-named
+# sub-directory and stamped with a marker file plus a manifest flag.
+# The Hub DB is the single source of truth; only compile_edge (which reads the
+# hub, and therefore sees ALL students) may produce a deployable bundle.
+PARTIAL_BUNDLE_SUBDIR = "partial_bundle"
+PARTIAL_BUNDLE_MARKER = "INCOMPLETE_DO_NOT_DEPLOY.txt"
+PARTIAL_BUNDLE_REASON = (
+    "Contains ONLY students added by this incremental run. Previously-enrolled "
+    "students are absent from this index. Deploying it to an edge node would "
+    "erase recognition for the existing cohort. Build the deployable bundle "
+    "from the Hub DB with: python compile_edge.py --target <YEAR/BRANCH/SECTION> "
+    "--output <dir>   (or re-run enroll.py with --compile-edge)."
+)
+
 
 class QualityRejectionError(ValueError):
     """Raised when a source image fails quality assessment.
@@ -192,6 +214,10 @@ class EnrollmentOrchestrator:
         # Retained so stage-activation reporting can compare what the config
         # requested against what actually initialized.
         self._config = config
+
+        # Set only by enroll_batch_incremental. When True the bundle written by
+        # enroll_batch is a fragment and must be stamped as undeployable.
+        self._partial_bundle: bool = False
 
         # Seed global numpy RNG for reproducibility (hard constraint)
         self._seed = pipeline_cfg["random_seed"]
@@ -474,7 +500,7 @@ class EnrollmentOrchestrator:
         pipeline_cfg = self._config.get("pipeline", {})
         degraded = self.degraded_stages()
 
-        return {
+        provenance: dict = {
             "pipeline_provenance": {
                 "stages": self.stage_activation,
                 "degraded_stages": degraded,
@@ -496,6 +522,15 @@ class EnrollmentOrchestrator:
                 "low_variant_count": self.stats.get("low_variant_count", 0),
             }
         }
+
+        if self._partial_bundle:
+            # Top-level so any consumer reading bundle_manifest.json trips over
+            # it without needing to know the provenance schema.
+            provenance["partial"] = True
+            provenance["reason"] = PARTIAL_BUNDLE_REASON
+            provenance["deployable"] = False
+
+        return provenance
 
     def degraded_stages(self) -> list[str]:
         """Return stages the config requested that did not come up."""
@@ -733,6 +768,29 @@ class EnrollmentOrchestrator:
 
         return bundle_path
 
+    def _write_partial_marker(self, partial_dir: str, student_count: int) -> str:
+        """Stamp a partial bundle directory with a human-readable warning file.
+
+        The manifest flag is for tooling; this file is for the operator who
+        lists the directory and is about to ``scp`` it to an edge node.
+
+        Args:
+            partial_dir: Directory holding the partial bundle.
+            student_count: Number of newly-processed students in the fragment.
+
+        Returns:
+            Absolute path to the marker file.
+        """
+        marker_path = os.path.join(partial_dir, PARTIAL_BUNDLE_MARKER)
+        with open(marker_path, "w", encoding="utf-8") as f:
+            f.write(
+                "INCOMPLETE BUNDLE - DO NOT DEPLOY\n"
+                "=================================\n\n"
+                f"Students in this index : {student_count} (newly enrolled only)\n\n"
+                f"{PARTIAL_BUNDLE_REASON}\n"
+            )
+        return os.path.abspath(marker_path)
+
     def enroll_batch_incremental(
         self,
         csv_path: str,
@@ -740,7 +798,30 @@ class EnrollmentOrchestrator:
         save_variants_dir: str | None = None,
         session_version: int = 1,
     ) -> str:
-        """Process all students from a CSV manifest, skipping already-enrolled students."""
+        """Enroll only the students not already present in the Hub DB.
+
+        The FAISS artefacts produced here cover ONLY the newly-added students,
+        because a fresh process starts with an empty aggregator and nothing
+        seeds it from the hub. They are therefore written to a
+        ``partial_bundle/`` sub-directory of ``output_dir`` and stamped both
+        with a marker file and a ``"partial": true`` manifest flag, so an
+        operator cannot mistake the fragment for a deployable cohort bundle.
+        The deployable bundle must come from ``compile_edge``, which reads the
+        Hub DB and therefore sees every enrolled student.
+
+        Args:
+            csv_path: Path to the students.csv manifest.
+            output_dir: Directory to write into; the partial bundle lands in
+                ``<output_dir>/partial_bundle/``.
+            save_variants_dir: Optional directory for augmented variant images.
+            session_version: Temporal session number for Hub dual-write.
+
+        Returns:
+            Absolute path to the ``partial_bundle/`` directory. Never a
+            deployable bundle path.
+        """
+        self._session_version = session_version
+
         enrolled_ids = set()
         if self._db is not None:
             try:
@@ -765,10 +846,22 @@ class EnrollmentOrchestrator:
                 continue
             filtered_students.append(s)
 
+        # Quarantine directory: never write incremental artefacts to the path
+        # the operator passed as --output, because that is the path they will
+        # deploy from.
+        partial_dir = os.path.join(output_dir, PARTIAL_BUNDLE_SUBDIR)
+        os.makedirs(partial_dir, exist_ok=True)
+        self._partial_bundle = True
+
         if not filtered_students:
             logger.info("All students in manifest are already enrolled. Nothing to process.")
-            # Still rebuild/save the FAISS index to ensure it is flushed
-            return self.aggregator.save_bundle(output_dir)
+            # Flush the (empty) index so the directory is self-consistent, then
+            # mark it — an empty fragment is the most dangerous one to deploy.
+            bundle_path = self.aggregator.save_bundle(
+                partial_dir, extra_manifest=self.build_provenance()
+            )
+            self._write_partial_marker(partial_dir, 0)
+            return bundle_path
 
         # Dump filtered students to a temporary CSV file and run enroll_batch
         import csv
@@ -780,9 +873,9 @@ class EnrollmentOrchestrator:
             writer.writerows(filtered_students)
 
         try:
-            return self.enroll_batch(
+            bundle_path = self.enroll_batch(
                 csv_path=tmp_path,
-                output_dir=output_dir,
+                output_dir=partial_dir,
                 resume=False,
                 save_variants_dir=save_variants_dir
             )
@@ -791,6 +884,17 @@ class EnrollmentOrchestrator:
                 os.unlink(tmp_path)
             except OSError:
                 pass
+
+        marker_path = self._write_partial_marker(partial_dir, len(filtered_students))
+        logger.warning(
+            "Incremental run produced a PARTIAL bundle (%d student(s)) at %s — "
+            "not deployable. See %s. Build the edge bundle from the Hub DB with "
+            "compile_edge.py.",
+            len(filtered_students),
+            os.path.abspath(partial_dir),
+            marker_path,
+        )
+        return bundle_path
 
     def update_student(
         self,
