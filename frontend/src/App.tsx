@@ -64,12 +64,22 @@ const ParentPortal = lazy(() => import('@/pages/student/ParentPortal'));
 const LibraryGating = lazy(() => import('@/pages/admin/LibraryGating'));
 const CampusConfig = lazy(() => import('@/pages/admin/CampusConfig'));
 
-// Loading fallback for Suspense
-const LoadingFallback = () => (
+// Loading fallback for Suspense — used when the whole app is loading (pre-auth)
+const AppLoadingFallback = () => (
   <div className="bg-[#0a0f1e] min-h-screen flex items-center justify-center">
     <div className="text-center">
-      <div className="w-12 h-12 border-4 border-cyan/50 border-t-transparent rounded-full animate-spin" />
-      <p className="mt-4 text-muted">Loading SmartClass...</p>
+      <div className="w-12 h-12 border-4 border-cyan-500/50 border-t-transparent rounded-full animate-spin" />
+      <p className="mt-4 text-slate-400 text-sm font-medium">Loading SmartClass...</p>
+    </div>
+  </div>
+);
+
+// Page-level loading fallback — used inside AppLayout so sidebar stays visible
+const PageLoadingFallback = () => (
+  <div className="flex items-center justify-center min-h-[60vh]">
+    <div className="text-center">
+      <div className="w-10 h-10 border-4 border-cyan-500/40 border-t-cyan-500 rounded-full animate-spin mx-auto" />
+      <p className="mt-3 text-slate-500 dark:text-slate-400 text-sm">Loading page...</p>
     </div>
   </div>
 );
@@ -208,7 +218,7 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <AuthListener />
         <ErrorBoundary>
-          <Suspense fallback={<LoadingFallback />}>
+          <Suspense fallback={<AppLoadingFallback />}>
             <Routes>
               {/* ── Public Routes ── */}
               <Route path="/login" element={
@@ -229,145 +239,143 @@ function App() {
               
               {/* ── Main App (with AppLayout sidebar shell) ── */}
               <Route element={<PrivateRoute><AppLayout /></PrivateRoute>}>
-                
-                {/* Default redirect */}
                 <Route index element={<Navigate to="/overview" replace />} />
                 <Route path="/" element={<Navigate to="/overview" replace />} />
                 
-                {/* All authenticated users */}
-                <Route path="/overview" element={<Overview />} />
+                {/* All authenticated users — wrapped in per-page Suspense so sidebar stays visible */}
+                <Route path="/overview" element={<Suspense fallback={<PageLoadingFallback />}><Overview /></Suspense>} />
                 <Route path="/attendance" element={
                   <PrivateRoute pageId="attendance">
-                    <Attendance />
+                    <Suspense fallback={<PageLoadingFallback />}><Attendance /></Suspense>
                   </PrivateRoute>
                 } />
-                <Route path="/timetable" element={<Timetable />} />
-                <Route path="/summary" element={<Summary />} />
-                <Route path="/analytics" element={<Analytics />} />
-                <Route path="/student-analytics" element={<StudentAnalytics />} />
-                <Route path="/student-reports" element={<StudentReports />} />
+                <Route path="/timetable" element={<Suspense fallback={<PageLoadingFallback />}><Timetable /></Suspense>} />
+                <Route path="/summary" element={<Suspense fallback={<PageLoadingFallback />}><Summary /></Suspense>} />
+                <Route path="/analytics" element={<Suspense fallback={<PageLoadingFallback />}><Analytics /></Suspense>} />
+                <Route path="/student-analytics" element={<Suspense fallback={<PageLoadingFallback />}><StudentAnalytics /></Suspense>} />
+                <Route path="/student-reports" element={<Suspense fallback={<PageLoadingFallback />}><StudentReports /></Suspense>} />
                 
                 {/* Faculty + admin + superadmin */}
                 <Route path="/sessions" element={
                   <PrivateRoute pageId="sessions">
-                    <Sessions />
+                    <Suspense fallback={<PageLoadingFallback />}><Sessions /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/mark-appeal" element={
                   <PrivateRoute pageId="mark-appeal">
-                    <MarkAppeal />
+                    <Suspense fallback={<PageLoadingFallback />}><MarkAppeal /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/override" element={
                   <PrivateRoute pageId="override">
-                    <Override />
+                    <Suspense fallback={<PageLoadingFallback />}><Override /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/leave-od" element={
                   <PrivateRoute pageId="leave-od">
-                    <LeaveOD />
+                    <Suspense fallback={<PageLoadingFallback />}><LeaveOD /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/section-attendance" element={
                   <PrivateRoute pageId="section-attendance">
-                    <SectionAttendanceScannerPage />
+                    <Suspense fallback={<PageLoadingFallback />}><SectionAttendanceScannerPage /></Suspense>
                   </PrivateRoute>
                 } />
                   <Route path="/attendance/scan" element={
                     <PrivateRoute pageId="section-attendance">
-                      <SectionAttendanceScannerPage />
+                      <Suspense fallback={<PageLoadingFallback />}><SectionAttendanceScannerPage /></Suspense>
                     </PrivateRoute>
                   } />
                 
                 {/* Admin + superadmin only */}
                 <Route path="/students" element={
                   <PrivateRoute pageId="students">
-                    <Students />
+                    <Suspense fallback={<PageLoadingFallback />}><Students /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/student-hierarchy" element={
                   <PrivateRoute pageId="student-hierarchy">
-                    <StudentHierarchy />
+                    <Suspense fallback={<PageLoadingFallback />}><StudentHierarchy /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/devices" element={
                   <PrivateRoute pageId="devices">
-                    <Devices />
+                    <Suspense fallback={<PageLoadingFallback />}><Devices /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/compliance" element={
                   <PrivateRoute pageId="compliance">
-                    <Compliance />
+                    <Suspense fallback={<PageLoadingFallback />}><Compliance /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/notifications" element={
                   <PrivateRoute pageId="notifications">
-                    <Notifications />
+                    <Suspense fallback={<PageLoadingFallback />}><Notifications /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/mooc" element={
                   <PrivateRoute pageId="mooc">
-                    <MOOC />
+                    <Suspense fallback={<PageLoadingFallback />}><MOOC /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/agents" element={
                   <PrivateRoute pageId="agents">
-                    <AgentOps />
+                    <Suspense fallback={<PageLoadingFallback />}><AgentOps /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/timetable-author" element={
                   <PrivateRoute pageId="timetable-author">
-                    <TimetableAuthor />
+                    <Suspense fallback={<PageLoadingFallback />}><TimetableAuthor /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/faculty-workload" element={
                   <PrivateRoute pageId="faculty-workload">
-                    <FacultyWorkload />
+                    <Suspense fallback={<PageLoadingFallback />}><FacultyWorkload /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/placement-sync" element={
                   <PrivateRoute pageId="placement-sync">
-                    <PlacementSync />
+                    <Suspense fallback={<PageLoadingFallback />}><PlacementSync /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/hostel-sync" element={
                   <PrivateRoute pageId="hostel-sync">
-                    <HostelSync />
+                    <Suspense fallback={<PageLoadingFallback />}><HostelSync /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/archival" element={
                   <PrivateRoute pageId="archival">
-                    <ArchivalConsole />
+                    <Suspense fallback={<PageLoadingFallback />}><ArchivalConsole /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/curriculum" element={
                   <PrivateRoute pageId="curriculum">
-                    <CurriculumRegistry />
+                    <Suspense fallback={<PageLoadingFallback />}><CurriculumRegistry /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/sabbatical" element={
                   <PrivateRoute pageId="sabbatical">
-                    <SabbaticalRegistry />
+                    <Suspense fallback={<PageLoadingFallback />}><SabbaticalRegistry /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/exam-console" element={
                   <PrivateRoute pageId="exam-console">
-                    <ExamConsole />
+                    <Suspense fallback={<PageLoadingFallback />}><ExamConsole /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/grievances" element={
                   <PrivateRoute pageId="grievances">
-                    <GrievanceDesk />
+                    <Suspense fallback={<PageLoadingFallback />}><GrievanceDesk /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/library-gating" element={
                   <PrivateRoute pageId="library-gating">
-                    <LibraryGating />
+                    <Suspense fallback={<PageLoadingFallback />}><LibraryGating /></Suspense>
                   </PrivateRoute>
                 } />
                 <Route path="/campus-config" element={
                   <PrivateRoute pageId="campus-config">
-                    <CampusConfig />
+                    <Suspense fallback={<PageLoadingFallback />}><CampusConfig /></Suspense>
                   </PrivateRoute>
                 } />
                 

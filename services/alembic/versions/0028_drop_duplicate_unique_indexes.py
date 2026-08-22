@@ -1,7 +1,7 @@
 """drop duplicate unique indexes
 
 Revision ID: 0028_drop_duplicate_unique_indexes
-Revises: 0027_hostel_outing_sync
+Revises: 0027_hostel_sync
 Create Date: 2026-08-21 21:18:00.000000
 
 """
@@ -9,7 +9,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = '0028_drop_duplicate_unique_indexes'
-down_revision = '0027_hostel_outing_sync'
+down_revision = '0027_hostel_sync'
 branch_labels = None
 depends_on = None
 

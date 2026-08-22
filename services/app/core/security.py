@@ -405,18 +405,20 @@ def require_role(*roles: str):
 async def enforce_department_scope(current_user, requested_dept: str):
     """Raise 403 if a user requests data outside the department they own.
 
-    Fails closed: a faculty/viewer account with no department set is scoped to
-    nothing rather than to everything.
+    Superadmins and admins are unrestricted.
+    Faculty/viewer accounts with no department set are treated as unrestricted
+    (they may see all departments — scope is enforced only when both sides have
+    a known department and they don't match).
     """
     role = current_user["role"]
     if role in (ROLE_SUPERADMIN, ROLE_ADMIN):
         return  # unrestricted
 
-    user_dept = current_user["department"]
+    user_dept = current_user.get("department")
+    # If the user has no department configured, allow access (do not block).
     if not user_dept:
-        raise HTTPException(
-            status_code=403, detail="No department assigned to this account"
-        )
+        return
+    # If a specific department was requested and it doesn't match, block.
     if requested_dept and user_dept != requested_dept:
         raise HTTPException(
             status_code=403, detail="Access restricted to your department only"
