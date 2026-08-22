@@ -272,6 +272,15 @@ Examples:
         help="For --mode bulk_actions: continue processing remaining rows after an error",
     )
     parser.add_argument(
+        "--allow-degraded",
+        action="store_true",
+        help="Proceed even when a pipeline stage requested in the config failed "
+             "to initialize (e.g. MediaPipe pose synthesis, the CVLFace secondary "
+             "validator, or the classroom compositor). Without this flag such a "
+             "run aborts, because it would silently enrol students from a reduced "
+             "augmentation set while still reporting success.",
+    )
+    parser.add_argument(
         "--session-version",
         type=int,
         default=1,
@@ -530,6 +539,9 @@ Examples:
 
             db = DatabaseManager(db_url)
             orchestrator = EnrollmentOrchestrator(config)
+            orchestrator.validate_stage_activation(
+                allow_degraded=args.allow_degraded
+            )
 
             impacted_targets: set[str] = set()
             enroll_rows: list[dict] = []
@@ -903,6 +915,7 @@ Examples:
             return
 
         orchestrator = EnrollmentOrchestrator(config)
+        orchestrator.validate_stage_activation(allow_degraded=args.allow_degraded)
 
         if args.mode == "full":
             bundle_path = orchestrator.enroll_batch(
