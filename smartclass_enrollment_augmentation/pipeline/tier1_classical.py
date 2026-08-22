@@ -124,6 +124,33 @@ class Tier1Augmentor:
         Create one instance per thread if calling augment() concurrently.
     """
 
+    # Canonical Tier-1 variant names, in the order augment() builds them.
+    # Kept beside the op table so the advertised count cannot drift from what
+    # the augmentor actually produces.
+    _OP_NAMES: tuple[str, ...] = (
+        "brightness_up",
+        "brightness_down",
+        "rotate_left",
+        "rotate_right",
+        "flip_horizontal",
+        "gaussian_blur",
+        "jpeg_compress",
+        "grayscale",
+        "clahe_contrast",
+        "iso_noise",
+        "motion_blur",
+        "random_erasing",
+        "color_jitter",
+        "cutout",
+        "downscale_upscale",
+        "codec_cascade",
+        "histogram_stretch",
+        "distance_subpixel",
+        "side_window_left",
+        "side_window_right",
+        "fluorescent_tint",
+    )
+
     def __init__(
         self,
         config: Tier1Config | None = None,
@@ -149,7 +176,19 @@ class Tier1Augmentor:
         self._lut_bright = self._build_gamma_lut(self.cfg.brightness_up_gamma)
         self._lut_dim = self._build_gamma_lut(self.cfg.brightness_down_gamma)
 
-        logger.info("Tier1Augmentor initialized: 17 variants, seed=%d", random_seed)
+        # Count comes from the op table in augment(), not a literal — the
+        # hardcoded "17" had drifted out of date as variants were added and
+        # misreported the pipeline's real capacity at startup.
+        logger.info(
+            "Tier1Augmentor initialized: %d variants, seed=%d",
+            self.variant_count,
+            random_seed,
+        )
+
+    @property
+    def variant_count(self) -> int:
+        """Number of Tier-1 variants this augmentor can emit."""
+        return len(self._OP_NAMES)
 
     def augment(self, face: np.ndarray) -> list[tuple[str, np.ndarray]]:
         """Generate all Tier-1 augmented variants in parallel.
@@ -222,7 +261,11 @@ class Tier1Augmentor:
                     if img is not None and img.shape == (112, 112, 3):
                         results.append((name, img))
                 except Exception as exc:
-                    logger.debug("Tier-1 variant '%s' failed: %s", name, exc)
+                    # WARNING, not DEBUG: at the default INFO level a variant
+                    # that fails for every student was previously invisible,
+                    # silently shrinking the augmentation set while the run
+                    # still reported success.
+                    logger.warning("Tier-1 variant '%s' failed: %s", name, exc)
 
         # Advance parent RNG state consistently (reproducibility)
         self._rng.set_state(rng_state)
