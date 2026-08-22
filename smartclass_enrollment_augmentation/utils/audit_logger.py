@@ -6,6 +6,7 @@ No PII (names, images, raw biometrics) ever appears in the audit trail.
 """
 
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -27,18 +28,29 @@ class AuditLogger:
         log_path: Absolute path to the audit log file (.jsonl).
     """
 
-    def __init__(self, log_path: str) -> None:
+    # Emit the unkeyed-pseudonymization warning at most once per process.
+    _unkeyed_warning_emitted = False
+
+    def __init__(self, log_path: str, pseudonym_key: str | None = None) -> None:
         """Initialize the audit logger.
 
         Args:
             log_path: Path to the .jsonl audit log file. Parent dirs created
                       automatically if they don't exist.
+            pseudonym_key: Secret used to key HMAC pseudonymization of student
+                      IDs. Defaults to the EAP_AUDIT_PSEUDONYM_KEY environment
+                      variable. When absent, unkeyed SHA-256 is used and a
+                      warning is emitted.
 
         Raises:
             OSError: If the log file cannot be created or opened.
         """
         self.log_path = log_path
         self._file_handle = None
+        _key = pseudonym_key if pseudonym_key is not None else os.environ.get(
+            "EAP_AUDIT_PSEUDONYM_KEY", ""
+        )
+        self._pseudonym_key = _key.encode("utf-8") if _key else None
         # M-6: os.path.dirname returns '' for bare filenames like 'audit.jsonl'
         log_dir = os.path.dirname(log_path)
         if log_dir:
@@ -54,16 +66,40 @@ class AuditLogger:
         except OSError as e:
             raise OSError(f"Cannot open audit log file: {e}") from e
 
-    @staticmethod
-    def _hash_id(student_id: str) -> str:
-        """Compute SHA-256 hash of a student ID for pseudonymization.
+    def _hash_id(self, student_id: str) -> str:
+        """Pseudonymize a student ID for the audit trail.
+
+        Uses HMAC-SHA256 keyed with ``EAP_AUDIT_PSEUDONYM_KEY`` when available.
+        A plain SHA-256 digest is *not* adequate here: institutional roll
+        numbers are short and highly structured (e.g. ``221FA18101``), so the
+        entire ID space can be enumerated and matched against unkeyed hashes in
+        seconds, which defeats the pseudonymization. The HMAC key is held
+        outside the log, so possession of the log alone does not permit
+        re-identification.
+
+        Falls back to unkeyed SHA-256 when no key is configured, so existing
+        deployments keep working — but warns once, because that mode provides
+        no real protection.
 
         Args:
             student_id: Raw student identifier.
 
         Returns:
-            Hex-encoded SHA-256 hash string.
+            Hex-encoded digest string.
         """
+        if self._pseudonym_key:
+            return hmac.new(
+                self._pseudonym_key, student_id.encode("utf-8"), hashlib.sha256
+            ).hexdigest()
+
+        if not AuditLogger._unkeyed_warning_emitted:
+            logger.warning(
+                "Audit pseudonymization is UNKEYED (EAP_AUDIT_PSEUDONYM_KEY not set). "
+                "Student IDs are a small structured space, so unkeyed SHA-256 digests "
+                "are trivially reversible by enumeration. Set EAP_AUDIT_PSEUDONYM_KEY "
+                "to a secret value for DPDP-grade pseudonymization."
+            )
+            AuditLogger._unkeyed_warning_emitted = True
         return hashlib.sha256(student_id.encode("utf-8")).hexdigest()
 
     @staticmethod
