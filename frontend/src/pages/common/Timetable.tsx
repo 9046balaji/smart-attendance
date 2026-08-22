@@ -509,18 +509,18 @@ export const Timetable = () => {
 
       <GlassCard className="space-y-5">
         <div>
-          <h3 className="font-sora text-base font-semibold text-black">Staff Section Academic Snapshot</h3>
-          <p className="text-xs text-slate-600 mt-1">
+          <h3 className="font-sora text-base font-semibold text-slate-900 dark:text-white">Staff Section Academic Snapshot</h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
             {department} Year {year} Section {section} combined attendance + marks from uploaded workbooks.
           </p>
         </div>
 
         {academicQuery.isLoading ? (
-          <p className="text-sm text-slate-500">Loading academic workbook data...</p>
+          <p className="text-sm text-slate-500 font-mono">Loading academic workbook data...</p>
         ) : null}
 
         {academicQuery.error ? (
-          <p className="text-sm text-red-600">Unable to load academic workbook data for staff snapshot.</p>
+          <p className="text-sm text-rose-500 font-mono">Unable to load academic workbook data for staff snapshot.</p>
         ) : null}
 
         {!academicQuery.isLoading && !academicQuery.error ? (
@@ -533,26 +533,26 @@ export const Timetable = () => {
             </div>
 
             {sectionMetrics.students === 0 ? (
-              <p className="text-sm text-slate-600 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+              <p className="text-sm text-slate-600 dark:text-slate-300 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-4 py-3 font-mono">
                 No workbook rows found for {department} Year {year} Section {section}. Change the filters or verify the uploaded files.
               </p>
             ) : (
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 <div>
-                  <p className="text-sm font-semibold text-black mb-2">Lowest Attendance (Below 75%)</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white mb-2 font-sora">Lowest Attendance (Below 75%)</p>
                   {lowAttendanceRows.length === 0 ? (
-                    <p className="text-xs text-slate-600 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-4 py-3 font-mono">
                       No students below 75% attendance in this section.
                     </p>
                   ) : (
                     <div className="h-[260px]">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={lowAttendanceRows} margin={{ top: 8, right: 8, left: 0, bottom: 68 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                          <XAxis dataKey="rollNumber" angle={-25} textAnchor="end" interval={0} height={76} tick={{ fontSize: 10 }} />
-                          <YAxis domain={[0, 100]} />
+                          <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                          <XAxis dataKey="rollNumber" angle={-25} textAnchor="end" interval={0} height={76} tick={{ fontSize: 10, fill: '#94a3b8' }} />
+                          <YAxis domain={[0, 100]} tick={{ fill: '#94a3b8' }} />
                           <RechartsTooltip />
-                          <Bar dataKey="attendance" fill="#0891b2" radius={[6, 6, 0, 0]} />
+                          <Bar dataKey="attendance" fill="#06b6d4" radius={[6, 6, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -560,9 +560,9 @@ export const Timetable = () => {
                 </div>
 
                 <div>
-                  <p className="text-sm font-semibold text-black mb-2">Lowest Marks (Below 70)</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white mb-2 font-sora">Lowest Marks (Below 70)</p>
                   {lowMarksRows.length === 0 ? (
-                    <p className="text-xs text-slate-600 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-4 py-3 font-mono">
                       No students below 70 marks in this section.
                     </p>
                   ) : (
