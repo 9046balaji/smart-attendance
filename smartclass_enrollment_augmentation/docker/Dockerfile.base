@@ -33,6 +33,7 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     libgl1 \
     libegl1 \
     libopengl0 \
+    libgles2 \
     libsm6 \
     libxext6 \
     libxrender1 \
