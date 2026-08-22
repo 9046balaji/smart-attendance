@@ -171,7 +171,7 @@ export function AIAssistantSection({ cardToneClass, inputClass }: AIAssistantSec
               key={idx}
               type="button"
               onClick={() => handleSendMessage(prompt)}
-              className="text-xs text-[#0ea5e9] bg-[#0ea5e9]/10 border border-[#0ea5e9]/20 px-3 py-1.5 rounded-full whitespace-nowrap cursor-pointer hover:bg-[#0ea5e9]/20 transition-all shrink-0"
+              className="text-xs text-cyan-700 dark:text-cyan-300 font-semibold bg-cyan-100 dark:bg-cyan-950/60 border border-cyan-300 dark:border-cyan-500/30 px-3 py-1.5 rounded-full whitespace-nowrap cursor-pointer hover:bg-cyan-200 dark:hover:bg-cyan-900/60 transition-all shrink-0"
             >
               {prompt}
             </button>

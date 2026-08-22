@@ -10,31 +10,38 @@ import {
   Calendar,
   CheckCircle2,
   Bell,
-  Clock,
   Sparkles,
   CloudSun,
+  ShieldCheck,
+  Award,
+  FileText,
+  Bot,
+  Zap,
 } from 'lucide-react';
 
 interface DashboardPageProps {
   studentName?: string;
   overallAttendance?: number;
   onNavigateNotifications?: () => void;
+  onNavigateSection?: (section: string) => void;
 }
 
 export default function DashboardPage({
   studentName = 'Balaji R',
   overallAttendance = 84.5,
   onNavigateNotifications,
+  onNavigateSection,
 }: DashboardPageProps) {
   const { data: schedule = [] } = useTodaySchedule();
   const isRisk = overallAttendance < 75;
+  const isWarning = overallAttendance >= 75 && overallAttendance < 80;
 
   const [animatedPct, setAnimatedPct] = useState(0);
   const [animatedPresent, setAnimatedPresent] = useState(0);
 
   useEffect(() => {
-    const duration = 1200;
-    const steps = 30;
+    const duration = 1000;
+    const steps = 25;
     const stepTime = duration / steps;
     let currentStep = 0;
 
@@ -59,38 +66,70 @@ export default function DashboardPage({
     year: 'numeric',
   });
 
+  // Calculate buffer classes or classes needed to hit 75%
+  const totalEstimatedConducted = 120;
+  const attendedCount = Math.round((overallAttendance / 100) * totalEstimatedConducted);
+  const bufferClasses = overallAttendance >= 75 
+    ? Math.max(0, Math.floor((attendedCount - 0.75 * totalEstimatedConducted) / 0.75))
+    : 0;
+  const classesNeeded = overallAttendance < 75
+    ? Math.ceil((0.75 * totalEstimatedConducted - attendedCount) / (1 - 0.75))
+    : 0;
+
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
-      <GlassCard className="p-6 relative overflow-hidden">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-[#6366f1]/20 text-[#0ea5e9] border border-[#0ea5e9]/30 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#0ea5e9]" />
-                Semester 4 • CSE-AI/ML
-              </span>
-              <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
-                <CloudSun className="w-3.5 h-3.5 text-amber-500" />
-                VFSTR Campus • 28°C Clear
-              </span>
+      {/* ── 1. Hero Student Welcome Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-xl shadow-cyan-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-cyan-600 dark:text-white">
+                {studentName ? studentName.charAt(0).toUpperCase() : 'B'}
+              </div>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
-              Good morning, {studentName} 👋
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">
-              {currentDateStr} • All AI Edge Sensors Active
-            </p>
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-cyan-100 dark:bg-indigo-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-400/30 flex items-center gap-1.5 shadow-xs">
+                  <Sparkles className="w-3.5 h-3.5 text-cyan-500 dark:text-cyan-400" />
+                  Semester 4 • CSE-AI/ML
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  <CloudSun className="w-3.5 h-3.5 text-amber-500" />
+                  VFSTR Campus • 28°C Clear
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-500" />
+                  R22 Regulation Compliant
+                </span>
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
+                Welcome back, {studentName} 👋
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono flex items-center gap-2">
+                <span>{currentDateStr}</span>
+                <span>•</span>
+                <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  All AI Edge Sensors Active
+                </span>
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={onNavigateNotifications}
-              className="relative p-3 rounded-xl bg-slate-100 dark:bg-white/10 border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-white/20 transition-all cursor-pointer shadow-xs group"
+              className="relative p-3 rounded-2xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all cursor-pointer shadow-sm group"
+              title="View Circulars & Notifications"
             >
-              <Bell className="w-5 h-5 text-[#0ea5e9] group-hover:scale-110 transition-transform" />
-              <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold flex items-center justify-center border-2 border-white dark:border-[#0A0E1A]">
+              <Bell className="w-5 h-5 text-amber-500 dark:text-amber-400 group-hover:scale-110 transition-transform" />
+              <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold flex items-center justify-center border-2 border-white dark:border-[#0A0E1A] shadow-md animate-pulse">
                 3
               </span>
             </button>
@@ -98,108 +137,206 @@ export default function DashboardPage({
         </div>
       </GlassCard>
 
+      {/* ── 2. Top 4 Metric KPI Cards with Radial Ring & Badges ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <GlassCard isRisk={isRisk} glow={isRisk ? 'red' : 'violet'} animate className="p-6">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
-              Total Attendance
-            </span>
-            <div
-              className={`p-2 rounded-xl ${
-                isRisk ? 'bg-rose-500/20 text-rose-500' : 'bg-[#6366f1]/20 text-[#6366f1]'
-              }`}
-            >
-              {isRisk ? <AlertTriangle className="w-5 h-5" /> : <TrendingUp className="w-5 h-5" />}
+        {/* Metric 1: Overall Attendance */}
+        <GlassCard
+          isRisk={isRisk}
+          glow={isRisk ? 'red' : isWarning ? 'amber' : 'green'}
+          animate
+          className="p-6 flex flex-col justify-between"
+        >
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+                Overall Attendance
+              </span>
+              <div
+                className={`p-2 rounded-xl ${
+                  isRisk
+                    ? 'bg-rose-500/20 text-rose-500'
+                    : isWarning
+                    ? 'bg-amber-500/20 text-amber-500'
+                    : 'bg-emerald-500/20 text-emerald-400'
+                }`}
+              >
+                {isRisk ? <AlertTriangle className="w-5 h-5" /> : <TrendingUp className="w-5 h-5" />}
+              </div>
+            </div>
+
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
+                {animatedPct}%
+              </span>
+              <span
+                className={`text-xs font-mono font-bold flex items-center ${
+                  isRisk
+                    ? 'text-rose-500'
+                    : isWarning
+                    ? 'text-amber-500'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {isRisk ? '▼ Below 75%' : isWarning ? '▲ Marginal' : '✓ Safe (+9.5%)'}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
-              {animatedPct}%
-            </span>
-            <span
-              className={`text-xs font-mono font-bold flex items-center ${
-                isRisk ? 'text-rose-500' : 'text-emerald-600 dark:text-[#00E896]'
-              }`}
-            >
-              {isRisk ? '▼ -2.1% (At Risk)' : '▲ +1.4% this month'}
-            </span>
+          <div className="mt-4 pt-3 border-t border-slate-200 dark:border-white/10">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
+              {isRisk
+                ? `⚠️ Defaulter alert: Attend next ${classesNeeded} classes consecutively to clear shortage.`
+                : `✓ Buffer available: You can safely miss ${bufferClasses} classes while staying ≥75%.`}
+            </p>
           </div>
-
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-mono">
-            {isRisk
-              ? '⚠️ Warning: Attendance below 75% threshold'
-              : '✓ Eligible for end-semester examinations'}
-          </p>
         </GlassCard>
 
-        <GlassCard glow="cyan" animate className="p-6">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
-              Present Today
-            </span>
-            <div className="p-2 rounded-xl bg-[#0ea5e9]/20 text-[#0ea5e9]">
-              <CheckCircle2 className="w-5 h-5" />
+        {/* Metric 2: Present Today */}
+        <GlassCard glow="cyan" animate className="p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+                Today's Presence
+              </span>
+              <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
+                {animatedPresent}/4
+              </span>
+              <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                100% Attended
+              </span>
             </div>
           </div>
 
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
-              {animatedPresent}/4
-            </span>
-            <span className="text-xs font-mono font-bold text-emerald-600 dark:text-[#00E896]">100% Attended</span>
+          <div className="mt-4 pt-3 border-t border-slate-200 dark:border-white/10">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
+              Verified via SCRFD AdaFace Edge Node
+            </p>
           </div>
-
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-mono">
-            Face Recognition verified via SCRFD AdaFace
-          </p>
         </GlassCard>
 
-        <GlassCard glow="green" animate className="p-6">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
-              Classes Today
-            </span>
-            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]">
-              <Clock className="w-5 h-5" />
+        {/* Metric 3: Academic CGPA */}
+        <GlassCard glow="violet" animate className="p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+                Academic Performance
+              </span>
+              <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400">
+                <Award className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
+                8.85
+              </span>
+              <span className="text-xs font-mono font-bold text-indigo-400">
+                CGPA (Top 10%)
+              </span>
             </div>
           </div>
 
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
-              4
-            </span>
-            <span className="text-xs font-mono font-bold text-slate-500">Scheduled</span>
+          <div className="mt-4 pt-3 border-t border-slate-200 dark:border-white/10">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
+              0 Active Backlogs • S4 Theory Avg 84.2%
+            </p>
           </div>
-
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-mono">
-            Next: Computer Vision @ 10:15 AM
-          </p>
         </GlassCard>
 
-        <GlassCard glow="amber" animate className="p-6">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
-              Upcoming Alerts
-            </span>
-            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-500">
-              <Bell className="w-5 h-5" />
+        {/* Metric 4: Hall Ticket Status */}
+        <GlassCard glow="green" animate className="p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+                Exam Hall Ticket
+              </span>
+              <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
+                <FileText className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div className="flex items-baseline gap-2">
+              <span className="text-xl font-extrabold font-sora text-emerald-600 dark:text-emerald-400 tracking-tight">
+                GENERATED
+              </span>
             </div>
           </div>
 
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white tracking-tight">
-              1
-            </span>
-            <span className="text-xs font-mono font-bold text-amber-500">Low Attendance</span>
+          <div className="mt-4 pt-3 border-t border-slate-200 dark:border-white/10 flex items-center justify-between">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
+              Main Block Hall 204 • Seat L-12
+            </p>
           </div>
-
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-mono">
-            NLP & LLMs at 61% (Requires 4 sessions)
-          </p>
         </GlassCard>
       </div>
 
+      {/* ── 3. Quick Action Shortcut Pills ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigateSection?.('hall-ticket')}
+          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 hover:border-cyan-400/40 text-slate-800 dark:text-slate-200 flex items-center gap-3 transition-all cursor-pointer shadow-xs group"
+        >
+          <div className="w-8 h-8 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <FileText className="w-4 h-4" />
+          </div>
+          <div className="text-left truncate">
+            <div className="font-sora font-bold text-xs truncate text-slate-900 dark:text-white">Hall Ticket</div>
+            <div className="text-[10px] text-slate-500 font-mono">Download PDF</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateSection?.('od-requests')}
+          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 hover:border-amber-400/40 text-slate-800 dark:text-slate-200 flex items-center gap-3 transition-all cursor-pointer shadow-xs group"
+        >
+          <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <Calendar className="w-4 h-4" />
+          </div>
+          <div className="text-left truncate">
+            <div className="font-sora font-bold text-xs truncate text-slate-900 dark:text-white">Apply OD / Leave</div>
+            <div className="text-[10px] text-slate-500 font-mono">Duty approval</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateSection?.('ai-assistant')}
+          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 hover:border-indigo-400/40 text-slate-800 dark:text-slate-200 flex items-center gap-3 transition-all cursor-pointer shadow-xs group"
+        >
+          <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <Bot className="w-4 h-4" />
+          </div>
+          <div className="text-left truncate">
+            <div className="font-sora font-bold text-xs truncate text-slate-900 dark:text-white">AI Academic Bot</div>
+            <div className="text-[10px] text-slate-500 font-mono">Attendance forecast</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateSection?.('fees')}
+          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 hover:border-emerald-400/40 text-slate-800 dark:text-slate-200 flex items-center gap-3 transition-all cursor-pointer shadow-xs group"
+        >
+          <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <Zap className="w-4 h-4" />
+          </div>
+          <div className="text-left truncate">
+            <div className="font-sora font-bold text-xs truncate text-slate-900 dark:text-white">Fee Status</div>
+            <div className="text-[10px] text-slate-500 font-mono">All Dues Cleared</div>
+          </div>
+        </button>
+      </div>
+
+      {/* ── 4. Main Grid: Analytics & Live Schedule ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-6">
           <HeatmapCalendar />
@@ -210,10 +347,10 @@ export default function DashboardPage({
           <GlassCard className="p-6">
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-[#0ea5e9]" />
+                <Calendar className="w-5 h-5 text-cyan-400" />
                 <h3 className="text-base font-sora font-bold text-slate-900 dark:text-white">Today's Schedule</h3>
               </div>
-              <span className="text-[10px] font-bold font-mono text-emerald-600 dark:text-[#00E896] bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/30">
+              <span className="text-[10px] font-bold font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/20 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
                 4 Sessions
               </span>
             </div>
