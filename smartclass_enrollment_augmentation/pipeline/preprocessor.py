@@ -68,6 +68,25 @@ class SpoofReviewRequiredError(ValueError):
     pass
 
 
+class QualityRejectionError(ValueError):
+    """Raised when a source image fails the quality assessment.
+
+    Distinct from a plain ValueError so the orchestrator can separate
+    "the photo was unusable" from "no face could be detected". Those need
+    different operator responses — a re-shoot under better conditions versus
+    a different photo entirely — and the manual review queue records the
+    distinction as `source_quality` rather than `detection_failed`.
+
+    Lives here rather than in the orchestrator because the preprocessor is
+    what detects the condition; defining it in the orchestrator made it
+    unraisable from this module without a circular import, so every quality
+    rejection fell through to the generic ValueError bucket and the
+    `source_quality_reject` counter never left zero.
+    """
+
+    pass
+
+
 def _select_onnx_providers(use_gpu: bool) -> list[str]:
     """Return a provider chain that only includes CUDA when available."""
     providers = ["CPUExecutionProvider"]
@@ -325,7 +344,7 @@ class FacePreprocessor:
             logger.debug("Retry-mode result forced to FLAG status for dual-validator gate")
 
         if quality.status == "REJECT":
-            raise ValueError(
+            raise QualityRejectionError(
                 f"Source image rejected: {quality.reason} "
                 f"(confidence={quality.confidence:.2f}, "
                 f"face_ratio={quality.face_ratio:.3f})"
