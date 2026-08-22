@@ -38,7 +38,10 @@ export default function Login() {
     if (tabParam === 'student' || fromPath.startsWith('/student')) {
       return 'student';
     }
-    return 'student';
+    if (tabParam === 'staff') {
+      return 'staff';
+    }
+    return 'staff';
   };
 
   const [activeTab, setActiveTab] = useState<'staff' | 'student'>(inferInitialTab);
