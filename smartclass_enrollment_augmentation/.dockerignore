@@ -2,7 +2,8 @@
 # Prevents sending photos, models, logs, test artifacts, and build outputs as Docker context
 
 photos/
-models/
+models/*
+!models/*.py
 input/
 output/
 logs/
