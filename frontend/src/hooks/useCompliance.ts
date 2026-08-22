@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
 import type { ReviewCycle } from '@/types/api';
+import { useAuthStore } from '@/store/authStore';
 
 export interface ComplianceStatus {
   student_id: string;
@@ -19,9 +20,11 @@ export interface ComplianceStatus {
 }
 
 export function useReviewCycles(params: Record<string, unknown>) {
+  const { hasHydrated } = useAuthStore();
   return useQuery<ReviewCycle[]>({
     queryKey: ['compliance', 'cycles', params],
     queryFn: async () => (await api.get<ReviewCycle[]>(ENDPOINTS.COMPLIANCE.REVIEW_CYCLES, { params })).data,
+    enabled: hasHydrated,
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
