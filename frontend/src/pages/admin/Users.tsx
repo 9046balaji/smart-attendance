@@ -19,8 +19,8 @@ export const Users = () => {
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="User & Access Management"
-        subtitle="Superadmin & Admin portal access: Manage user accounts and role permissions"
+        title="User & Access Governance Console"
+        subtitle="Superadmin & Admin portal access: Manage user accounts, role permissions, and token policies"
         actions={[
           <button
             key="add-user"
@@ -30,6 +30,82 @@ export const Users = () => {
           </button>
         ]}
       />
+
+      {/* ── 1. Hero User Governance Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-xl shadow-cyan-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-cyan-600 dark:text-white">
+                <Shield className="w-7 h-7 text-cyan-400" />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1.5 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  RBAC Policy Engine Enforced
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  JWT Session Security
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                IAM Role & Permission Management
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Manage administrative security privileges, provision departmental faculty logins, and audit active sessions.
+              </p>
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+
+      {/* ── 2. Top Metric KPI Summary Cards ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Total Users</span>
+            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><UserCog className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{usersList?.length ?? 0}</p>
+        </GlassCard>
+
+        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Active Accounts</span>
+            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><UserCheck className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">
+            {usersList?.filter(u => u.is_active).length ?? 0}
+          </p>
+        </GlassCard>
+
+        <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Administrators</span>
+            <div className="p-2 rounded-xl bg-rose-500/20 text-rose-500"><Shield className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-rose-500">
+            {usersList?.filter(u => u.role === 'admin' || u.role === 'superadmin').length ?? 0}
+          </p>
+        </GlassCard>
+
+        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Faculty Logins</span>
+            <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400"><UserCog className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-indigo-400">
+            {usersList?.filter(u => u.role === 'faculty').length ?? 0}
+          </p>
+        </GlassCard>
+      </div>
       
       <GlassCard className="p-4">
         <div className="flex gap-4 flex-wrap">
@@ -40,13 +116,13 @@ export const Users = () => {
               placeholder="Search users by name or email..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl pl-9 pr-4 py-2 text-slate-900 dark:text-white text-xs outline-none focus:border-[#0ea5e9]"
+              className="w-full bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl pl-9 pr-4 py-2 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-400 transition-colors"
             />
           </div>
           <select
             value={roleFilter}
             onChange={e => setRoleFilter(e.target.value)}
-            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-4 py-2 text-slate-900 dark:text-white text-xs outline-none cursor-pointer"
+            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-4 py-2 text-slate-900 dark:text-white text-xs outline-none cursor-pointer focus:border-cyan-400 transition-colors"
           >
             <option value="" className="bg-white dark:bg-slate-900">All System Roles</option>
             <option value="admin" className="bg-white dark:bg-slate-900">Administrator</option>

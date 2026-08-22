@@ -147,37 +147,6 @@ const CertificateLink = ({ url }: { url?: string }) => {
   )
 }
 
-// Stats Card Component
-const StatCard = ({
-  title,
-  value,
-  subtitle,
-  icon: Icon,
-  color,
-}: {
-  title: string
-  value: string | number
-  subtitle?: string
-  icon: React.ElementType
-  color: string
-}) => (
-  <GlassCard className="p-5">
-    <div className="flex items-start justify-between">
-      <div>
-        <p className="text-muted text-sm mb-1">{title}</p>
-        <h3 className="text-2xl font-sora font-bold text-primary">{value}</h3>
-        {subtitle && <p className="text-xs text-muted mt-1">{subtitle}</p>}
-      </div>
-      <div
-        className="w-12 h-12 rounded-xl flex items-center justify-center"
-        style={{ backgroundColor: `${color}20` }}
-      >
-        <Icon className="w-6 h-6" style={{ color }} />
-      </div>
-    </div>
-  </GlassCard>
-)
-
 // Import Modal Component
 const ImportModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
   const [file, setFile] = useState<File | null>(null)
@@ -600,63 +569,105 @@ export default function MOOC() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="MOOC & Online Course Tracking"
-        subtitle="Swayam / NPTEL / Coursera Credits"
+        title="MOOC & Online Course Credit Governance"
+        subtitle="SWAYAM, NPTEL & Coursera institutional credit transfer ledger"
         actions={
           isAdmin && (
-            <Button
-              variant="primary"
-              className="flex items-center gap-2"
+            <button
               onClick={() => setIsImportModalOpen(true)}
+              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] px-4 py-2 text-xs font-sora font-semibold text-white shadow-md hover:scale-[1.02] cursor-pointer transition-all"
             >
               <Upload className="w-4 h-4" />
-              Import
-            </Button>
+              Import Excel Batch
+            </button>
           )
         }
       />
 
-      {/* Stats Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Total Enrollments"
-          value={stats.total_enrollments}
-          icon={BookOpen}
-          color="#00d4ff"
-        />
-        <StatCard
-          title="Completed"
-          value={`${stats.completed} (${completedPercentage}%)`}
-          subtitle={`${stats.in_progress} in progress`}
-          icon={CheckCircle}
-          color="#10b981"
-        />
-        <StatCard
-          title="Total Credits Earned"
-          value={stats.total_credits_earned}
-          icon={Award}
-          color="#7c3aed"
-        />
-        <StatCard
-          title="In Progress"
-          value={stats.in_progress}
-          subtitle={`${stats.dropped} dropped`}
-          icon={Clock}
-          color="#f59e0b"
-        />
+      {/* ── 1. Hero MOOC Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-cyan-500 p-0.5 shadow-xl shadow-indigo-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-indigo-600 dark:text-white">
+                <BookOpen className="w-7 h-7 text-indigo-400" />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-400/30 flex items-center gap-1.5 shadow-xs">
+                  <Award className="w-3.5 h-3.5 text-indigo-400" />
+                  UGC / AICTE Approved Platforms
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  Automated Credit Transfer
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                MOOC Credit Equivalency Ledger
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Track external academic coursework, verify e-certificates, and compute department credit waiver balances.
+              </p>
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+
+      {/* ── 2. Stats Row with Glowing Metric Cards ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Total Enrollments</span>
+            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><BookOpen className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{stats.total_enrollments}</p>
+        </GlassCard>
+
+        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Completed Courses</span>
+            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><CheckCircle className="w-4 h-4" /></div>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{stats.completed}</span>
+            <span className="text-xs font-mono font-bold text-emerald-400">({completedPercentage}%)</span>
+          </div>
+        </GlassCard>
+
+        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Credits Earned</span>
+            <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400"><Award className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-indigo-400">{stats.total_credits_earned}</p>
+        </GlassCard>
+
+        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">In Progress</span>
+            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400"><Clock className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-amber-500">{stats.in_progress}</p>
+        </GlassCard>
       </div>
 
       {/* Filter Bar */}
       <GlassCard className="p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Search student or course..."
-              className="w-full pl-9 pr-4 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-primary placeholder:text-muted focus:outline-none focus:border-cyan/50"
+              placeholder="Search student ID, name, or course title..."
+              className="w-full pl-9 pr-4 py-2 bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-cyan-400 transition-colors"
               value={filters.search}
               onChange={(e) => setFilters({ ...filters, search: e.target.value })}
             />

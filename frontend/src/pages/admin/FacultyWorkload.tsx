@@ -102,43 +102,100 @@ export default function FacultyWorkload() {
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="Faculty Workload & Timetable Equity"
-        subtitle="Weekly session load distribution, overtime variance, and timetable equity"
+        title="Faculty Workload & Timetable Equity Governance"
+        subtitle="Weekly session load distribution, overtime variance metrics, and teaching equity analytics"
+        actions={[
+          <button
+            key="export"
+            onClick={() => exportCSV.mutate()}
+            disabled={exportCSV.isPending}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold text-xs shadow-md hover:scale-[1.02] cursor-pointer transition-all disabled:opacity-50"
+          >
+            {exportCSV.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Export Workload Report
+          </button>
+        ]}
       />
 
-      {/* Stats bar */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Faculty Loaded</p>
-          <p className="text-2xl font-sora font-extrabold text-[#0ea5e9] mt-1">{rows.length}</p>
+      {/* ── 1. Hero Faculty Workload Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-cyan-500 p-0.5 shadow-xl shadow-indigo-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-indigo-600 dark:text-white">
+                <BarChart3 className="w-7 h-7 text-indigo-400" />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-400/30 flex items-center gap-1.5 shadow-xs">
+                  <Users className="w-3.5 h-3.5 text-indigo-400" />
+                  UGC Workload Norms Active
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  16 Hours Standard / Week
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                Academic Faculty Workload Analytics
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Monitor classroom teaching commitments, detect departmental scheduling imbalances, and prevent instructor burnout.
+              </p>
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+
+      {/* ── 2. Top Metric KPI Summary Cards ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <GlassCard className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Total Faculty Loaded</span>
+            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><Users className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{rows.length}</p>
         </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Overloaded (&gt;15%)</p>
-          <p className="text-2xl font-sora font-extrabold text-amber-500 mt-1">{overloaded}</p>
+
+        <GlassCard className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Overloaded (&gt;15%)</span>
+            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400"><TrendingUp className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-amber-500">{overloaded}</p>
         </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Underloaded (&lt;-15%)</p>
-          <p className="text-2xl font-sora font-extrabold text-blue-500 mt-1">{underloaded}</p>
+
+        <GlassCard className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Underloaded (&lt;-15%)</span>
+            <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400"><TrendingDown className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-indigo-400">{underloaded}</p>
         </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Avg Abs. Variance</p>
-          <p className="text-2xl font-sora font-extrabold text-[#6366f1] mt-1">{avgVariance.toFixed(1)}%</p>
+
+        <GlassCard className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Avg Abs. Variance</span>
+            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><Clock className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{avgVariance.toFixed(1)}%</p>
         </GlassCard>
       </div>
 
       {/* Filters + export */}
       <GlassCard className="p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <select value={department} onChange={(e) => setDepartment(e.target.value)} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white cursor-pointer">
+          <select value={department} onChange={(e) => setDepartment(e.target.value)} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none cursor-pointer focus:border-cyan-400 transition-colors">
             <option value="" className="bg-white dark:bg-slate-900">All Departments</option>
             {VFSTR_BRANCHES.map((b) => <option key={b.code} value={b.code} className="bg-white dark:bg-slate-900">{b.name}</option>)}
           </select>
-          <button onClick={() => queryClient.invalidateQueries({ queryKey: ['faculty-workload'] })} disabled={isFetching} className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer font-sora font-semibold">
-            <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} /> Refresh
-          </button>
-          <button onClick={() => exportCSV.mutate()} disabled={exportCSV.isPending} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold shadow-md ml-auto cursor-pointer">
-            {exportCSV.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            Export CSV Report
+          <button onClick={() => queryClient.invalidateQueries({ queryKey: ['faculty-workload'] })} disabled={isFetching} className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer font-sora font-semibold text-xs transition-colors">
+            <RefreshCw className={`w-4 h-4 text-cyan-400 ${isFetching ? 'animate-spin' : ''}`} /> Refresh
           </button>
         </div>
       </GlassCard>

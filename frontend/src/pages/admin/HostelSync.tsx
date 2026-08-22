@@ -73,20 +73,92 @@ export default function HostelSync() {
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="Hostel Gate Registry Coordinator"
+        title="Hostel Gate Turnstile & Curfew Synchronization"
         subtitle="Cross-reference class attendance with warden gate out-passes to audit geofencing & curfew logs"
         actions={[
           <button
             key="sync"
             onClick={() => syncMutation.mutate()}
             disabled={syncMutation.isPending}
-            className="px-4 py-2 text-xs font-sora font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white hover:scale-[1.02] shadow-md cursor-pointer transition-all flex items-center gap-2"
+            className="px-4 py-2 text-xs font-sora font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white hover:scale-[1.02] shadow-md cursor-pointer transition-all flex items-center gap-2 disabled:opacity-50"
           >
             {syncMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
             Sync Warden Registry
           </button>
         ]}
       />
+
+      {/* ── 1. Hero Hostel Sync Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-rose-500 to-cyan-500 p-0.5 shadow-xl shadow-rose-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-rose-500 dark:text-white">
+                <ShieldAlert className="w-7 h-7 text-rose-500" />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-500/30 flex items-center gap-1.5 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
+                  Campus Geofence Audit Active
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  Warden Outing API v2.1
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                Hostel Biometric Geofence Reconciliation
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Detect proxy attendance marking for students recorded on official home leave or external town outings.
+              </p>
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+
+      {/* ── 2. Top Metric KPI Summary Cards ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Geofence Discrepancies</span>
+            <div className="p-2 rounded-xl bg-rose-500/20 text-rose-500"><ShieldAlert className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-rose-500">{criticalCount}</p>
+        </GlassCard>
+
+        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Unlawful Absences</span>
+            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400"><AlertTriangle className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-amber-500">
+            {rows.filter(r => r.hostel_status === 'absent_without_leave').length}
+          </p>
+        </GlassCard>
+
+        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Gate Sync State</span>
+            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><CheckCircle2 className="w-4 h-4" /></div>
+          </div>
+          <p className="text-sm sm:text-base font-bold font-sora text-emerald-600 dark:text-[#00E896] mt-2">Active Telemetry</p>
+        </GlassCard>
+
+        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Total Outings Logged</span>
+            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><Clock className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{rows.length}</p>
+        </GlassCard>
+      </div>
 
       <GlassCard className="p-4 flex gap-4 flex-wrap items-center">
         <div className="flex flex-col">
@@ -95,52 +167,18 @@ export default function HostelSync() {
             type="date"
             value={filterDate}
             onChange={(e) => setFilterDate(e.target.value)}
-            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0ea5e9]"
+            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-cyan-400 transition-colors"
           />
         </div>
         <button
           onClick={() => queryClient.invalidateQueries({ queryKey: ['hostel-anomalies', filterDate] })}
           disabled={isFetching}
-          className="px-3 py-2 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-xs font-sora font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 flex items-center gap-2 mt-auto cursor-pointer"
+          className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-xs font-sora font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 flex items-center gap-2 mt-auto cursor-pointer transition-colors"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-[#0ea5e9] ${isFetching ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isFetching ? 'animate-spin' : ''}`} />
           Reload logs
         </button>
       </GlassCard>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <GlassCard className="p-4 flex items-center gap-3">
-          <div className="p-3 bg-rose-500/15 text-rose-500 rounded-xl border border-rose-500/30">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] text-slate-500 uppercase tracking-wider font-bold">Geofence Discrepancies</p>
-            <p className="text-xl font-sora font-extrabold text-rose-500 mt-0.5">{criticalCount}</p>
-          </div>
-        </GlassCard>
-
-        <GlassCard className="p-4 flex items-center gap-3">
-          <div className="p-3 bg-amber-500/15 text-amber-500 rounded-xl border border-amber-500/30">
-            <AlertTriangle className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] text-slate-500 uppercase tracking-wider font-bold">Unlawful Hostel Absence</p>
-            <p className="text-xl font-sora font-extrabold text-amber-500 mt-0.5">
-              {rows.filter(r => r.hostel_status === 'absent_without_leave').length}
-            </p>
-          </div>
-        </GlassCard>
-
-        <GlassCard className="p-4 flex items-center gap-3">
-          <div className="p-3 bg-emerald-500/15 text-emerald-600 dark:text-[#00E896] rounded-xl border border-emerald-500/30">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] text-slate-500 uppercase tracking-wider font-bold">Gate Synced Status</p>
-            <p className="text-xl font-sora font-extrabold text-emerald-600 dark:text-[#00E896] mt-0.5">Healthy</p>
-          </div>
-        </GlassCard>
-      </div>
 
       {criticalCount > 0 && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500">

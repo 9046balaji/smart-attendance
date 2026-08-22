@@ -33,7 +33,7 @@ export default function Devices() {
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="Edge Devices Monitoring Console"
+        title="Edge Hardware & Device Telemetry Console"
         subtitle="Live camera edge-nodes health, heartbeat telemetry, and network status"
         actions={[
           <button
@@ -41,23 +41,80 @@ export default function Devices() {
             onClick={handleRefresh}
             className="inline-flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 px-4 py-2 text-xs font-sora font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer transition-colors"
           >
-            <RefreshCcw className="w-4 h-4 text-[#0ea5e9]" /> Refresh Nodes
+            <RefreshCcw className="w-4 h-4 text-cyan-400" /> Refresh Nodes
           </button>
         ]}
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Online Edge Nodes</p>
-          <p className="text-2xl font-sora font-extrabold text-emerald-600 dark:text-[#00E896] mt-1">{onlineCount}</p>
+      {/* ── 1. Hero Edge Fleet Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-emerald-500 p-0.5 shadow-xl shadow-cyan-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-cyan-600 dark:text-white">
+                <Server className="w-7 h-7 text-cyan-400" />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1.5 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  {onlineCount} Nodes Active
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  OTA Firmware v2.4.1
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                Edge Camera Hardware Infrastructure
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Real-time Raspberry Pi 5 & NUC node health, SCRFD frame processing latencies, and encrypted Redis event sender pipelines.
+              </p>
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+
+      {/* ── 2. Top Metric KPI Summary Cards ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Online Edge Nodes</span>
+            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><Server className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{onlineCount}</p>
         </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Offline Nodes</p>
-          <p className="text-2xl font-sora font-extrabold text-rose-500 mt-1">{offlineCount}</p>
+
+        <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Offline / Degraded</span>
+            <div className="p-2 rounded-xl bg-rose-500/20 text-rose-500"><WifiOff className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-rose-500">{offlineCount}</p>
         </GlassCard>
-        <GlassCard className="p-4 text-center">
-          <p className="text-[11px] text-slate-500 uppercase tracking-wider">Latest Node Heartbeat</p>
-          <p className="text-sm font-bold font-sora text-[#0ea5e9] mt-2">{lastSeenSummary}</p>
+
+        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Latest Heartbeat</span>
+            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><Activity className="w-4 h-4" /></div>
+          </div>
+          <p className="text-sm sm:text-base font-bold font-sora text-cyan-400 mt-2 truncate">{lastSeenSummary}</p>
+        </GlassCard>
+
+        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Total Events Today</span>
+            <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400"><Activity className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-indigo-400">
+            {devices.reduce((acc, d) => acc + (d.events_today ?? 0), 0)}
+          </p>
         </GlassCard>
       </div>
 
@@ -82,7 +139,7 @@ export default function Devices() {
       )}
 
       {isError && (
-        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-rose-500 font-mono text-xs">
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-rose-500 font-mono text-xs shadow-sm">
           <p className="font-bold">Unable to reach device nodes — connection error</p>
           <button
             onClick={() => void refetch()}
@@ -100,13 +157,13 @@ export default function Devices() {
             ? formatDistanceToNow(new Date(device.last_seen), { addSuffix: true })
             : 'never';
           return (
-            <GlassCard key={device.id} className="p-5 space-y-4">
+            <GlassCard key={device.id} glow={online ? 'green' : 'red'} className="p-5 space-y-4 hover:-translate-y-1 transition-all">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-[10px] text-slate-500 font-mono">{device.device_id}</p>
+                  <p className="text-[10px] text-slate-500 font-mono uppercase">{device.device_id}</p>
                   <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white">{device.room_name ?? device.room_id}</h3>
                 </div>
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${online ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896] border border-emerald-500/30' : 'bg-rose-500/20 text-rose-500 border border-rose-500/30'}`}>
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold font-mono ${online ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896] border border-emerald-500/30 shadow-xs' : 'bg-rose-500/20 text-rose-500 border border-rose-500/30'}`}>
                   {online ? (
                     <>
                       <span className="relative flex h-2 w-2">
@@ -126,20 +183,20 @@ export default function Devices() {
 
               <div className="space-y-2 text-xs font-mono text-slate-600 dark:text-slate-300">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Last Seen</span>
+                  <span className="text-slate-500">Last Seen Heartbeat</span>
                   <span className="font-bold text-slate-900 dark:text-white">{seen}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">IP Address</span>
-                  <span className="text-[#0ea5e9]">{device.ip_address ?? 'N/A'}</span>
+                  <span className="text-cyan-400 font-bold">{device.ip_address ?? 'N/A'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">OTA Software</span>
                   <span>{device.software_version ?? 'v2.4.1'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Events Today</span>
-                  <span className="font-bold text-[#6366f1]">{device.events_today ?? 0}</span>
+                  <span className="text-slate-500">Events Dispatched</span>
+                  <span className="font-bold text-indigo-400">{device.events_today ?? 0}</span>
                 </div>
               </div>
             </GlassCard>
@@ -155,8 +212,8 @@ export default function Devices() {
       )}
 
       <GlassCard className="p-4 flex items-center gap-3 text-xs font-mono text-slate-500">
-        <Activity className="w-4 h-4 text-[#0ea5e9]" />
-        Live polling interval: 15 seconds. High availability telemetry active.
+        <Activity className="w-4 h-4 text-cyan-400 animate-pulse" />
+        Live edge polling interval: 15 seconds. High availability telemetry active.
       </GlassCard>
     </div>
   );

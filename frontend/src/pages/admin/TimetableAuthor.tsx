@@ -203,59 +203,145 @@ export default function TimetableAuthor() {
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="Visual Timetable Authoring Console"
-        subtitle="Manage slots, map teachers, and coordinate class schedules with drag-and-drop capability"
+        title="Interactive Timetable Authoring Studio"
+        subtitle="Visual drag-and-drop schedule design, faculty conflict prevention, and live publishing"
         actions={[
-          <div key="actions" className="flex gap-2 font-sora">
-            <button
-              onClick={() => saveMutation.mutate()}
-              disabled={saveMutation.isPending}
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 flex items-center gap-2 cursor-pointer transition-colors"
-            >
-              {saveMutation.isPending ? <RefreshCw className="w-4 h-4 animate-spin text-[#0ea5e9]" /> : <Save className="w-4 h-4 text-[#0ea5e9]" />}
-              Save Draft
-            </button>
-            <button
-              onClick={() => publishMutation.mutate()}
-              disabled={publishMutation.isPending}
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white hover:scale-[1.02] shadow-md flex items-center gap-2 cursor-pointer transition-all"
-            >
-              {publishMutation.isPending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              Publish Live
-            </button>
-          </div>
+          <button
+            key="save"
+            onClick={() => saveMutation.mutate()}
+            disabled={saveMutation.isPending || draftSlots.length === 0}
+            className="px-4 py-2 text-xs font-sora font-semibold rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer transition-all flex items-center gap-2 disabled:opacity-50"
+          >
+            {saveMutation.isPending ? 'Saving Draft...' : 'Save Draft'}
+          </button>,
+          <button
+            key="publish"
+            onClick={() => publishMutation.mutate()}
+            disabled={publishMutation.isPending || draftSlots.length === 0}
+            className="px-4 py-2 text-xs font-sora font-semibold rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-500 text-white hover:scale-[1.02] shadow-md cursor-pointer transition-all flex items-center gap-2 disabled:opacity-50"
+          >
+            <Send className="w-4 h-4" />
+            Publish Live Schedule
+          </button>
         ]}
       />
 
-      <GlassCard className="p-4 flex gap-4 flex-wrap items-center font-mono text-xs">
-        <div className="flex flex-col">
-          <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Department</span>
-          <select value={dept} onChange={(e) => setDept(e.target.value)} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer">
-            {VFSTR_BRANCHES.map(b => <option key={b.code} value={b.code} className="bg-white dark:bg-slate-900">{b.name}</option>)}
-          </select>
-        </div>
-        <div className="flex flex-col">
-          <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Year</span>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer">
-            {YEARS.map(y => <option key={y} value={y} className="bg-white dark:bg-slate-900">Year {y}</option>)}
-          </select>
-        </div>
-        <div className="flex flex-col">
-          <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-1">Section</span>
-          <select value={section} onChange={(e) => setSection(e.target.value)} className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white outline-none cursor-pointer">
-            <option value="A" className="bg-white dark:bg-slate-900">Section A</option>
-            <option value="B" className="bg-white dark:bg-slate-900">Section B</option>
-            <option value="C" className="bg-white dark:bg-slate-900">Section C</option>
-          </select>
+      {/* ── 1. Hero Timetable Studio Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-xl shadow-cyan-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-cyan-600 dark:text-white">
+                <Move className="w-7 h-7 text-cyan-400" />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-500/30 flex items-center gap-1.5 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                  Visual Drag & Drop Active
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  Conflict Detector Enabled
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                Classroom Timetable Studio
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Map period slots, assign subject faculty, prevent double-booking collisions, and propagate updates to edge nodes.
+              </p>
+            </div>
+          </div>
         </div>
       </GlassCard>
 
-      <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
-        <HelpCircle className="w-5 h-5 shrink-0" />
-        <p className="text-xs font-mono">
-          Tip: Drag any assigned subject block to another slot to move it. Click on empty slots to assign a subject, faculty, and room.
-        </p>
+      {/* ── 2. Top Metric KPI Summary Cards ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Allocated Slots</span>
+            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><Save className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{draftSlots.length}</p>
+        </GlassCard>
+
+        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Assigned Faculty</span>
+            <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400"><Move className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-indigo-400">
+            {new Set(draftSlots.map(s => s.faculty_id).filter(Boolean)).size}
+          </p>
+        </GlassCard>
+
+        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Subjects Scheduled</span>
+            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><Send className="w-4 h-4" /></div>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">
+            {new Set(draftSlots.map(s => s.subject_code).filter(Boolean)).size}
+          </p>
+        </GlassCard>
+
+        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Schedule Scope</span>
+            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400"><RefreshCw className="w-4 h-4" /></div>
+          </div>
+          <p className="text-sm sm:text-base font-bold font-sora text-amber-500 mt-2">{dept} Y{year} Sec {section}</p>
+        </GlassCard>
       </div>
+
+      {/* Target Selector */}
+      <GlassCard className="p-4">
+        <div className="flex flex-wrap gap-4 items-center justify-between">
+          <div className="flex flex-wrap gap-3 items-center">
+            <label className="text-[11px] font-bold text-slate-500 uppercase">Target Section:</label>
+            <select
+              value={dept}
+              onChange={e => setDept(e.target.value)}
+              className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none cursor-pointer focus:border-cyan-400 transition-colors"
+            >
+              {VFSTR_BRANCHES.map(b => (
+                <option key={b.code} value={b.code} className="bg-white dark:bg-slate-900">{b.name} ({b.code})</option>
+              ))}
+            </select>
+
+            <select
+              value={year}
+              onChange={e => setYear(Number(e.target.value))}
+              className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none cursor-pointer focus:border-cyan-400 transition-colors"
+            >
+              {YEARS.map(y => (
+                <option key={y} value={y} className="bg-white dark:bg-slate-900">Year {y}</option>
+              ))}
+            </select>
+
+            <select
+              value={section}
+              onChange={e => setSection(e.target.value)}
+              className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none cursor-pointer focus:border-cyan-400 transition-colors"
+            >
+              {['A', 'B', 'C', 'D'].map(sec => (
+                <option key={sec} value={sec} className="bg-white dark:bg-slate-900">Section {sec}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+            <HelpCircle className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Click any slot to edit • Drag & drop to swap periods</span>
+          </div>
+        </div>
+      </GlassCard>
 
       <GlassCard className="p-6 overflow-x-auto">
         <table className="w-full min-w-[800px] border-collapse text-xs font-mono">

@@ -82,41 +82,79 @@ export default function PlacementSync() {
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
-        title="Placement Attendance Coordinator"
-        subtitle="Verify off-campus placement events and cross-reference OD registrations"
+        title="Placement Attendance & On-Duty Cross-Verification"
+        subtitle="Verify off-campus placement drives, detect proxy OD claims, and synchronize verified interview participation"
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <GlassCard className="p-4 flex items-center gap-3">
-          <div className="p-3 bg-rose-500/15 text-rose-500 rounded-xl border border-rose-500/30">
-            <XSquare className="w-5 h-5" />
+      {/* ── 1. Hero Placement Sync Banner ── */}
+      <GlassCard className="p-6 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-lg dark:shadow-2xl">
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-xl shadow-cyan-500/20 shrink-0">
+              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center font-sora font-extrabold text-xl text-cyan-600 dark:text-white">
+                <FileSpreadsheet className="w-7 h-7 text-cyan-400" />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-500/30 flex items-center gap-1.5 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                  Training & Placement Cell Sync
+                </span>
+                <span className="px-3 py-1 rounded-full text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1.5">
+                  Automated OD Reconciliation
+                </span>
+              </div>
+
+              <h1 className="text-lg sm:text-xl font-bold font-sora text-slate-900 dark:text-white tracking-tight">
+                Placement Drive Attendance Coordinator
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                Cross-reference placement cell entrance attendance rosters against student OD submissions to prevent proxy approvals.
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-[11px] text-slate-500 uppercase tracking-wider font-bold">OD Claimed without Roster</p>
-            <p className="text-xl font-sora font-extrabold text-rose-500 mt-0.5">{odWithoutPlacement}</p>
+        </div>
+      </GlassCard>
+
+      {/* ── 2. Top Metric KPI Summary Cards ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Total Verified</span>
+            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><CheckCircle className="w-4 h-4" /></div>
           </div>
-        </GlassCard>
-        
-        <GlassCard className="p-4 flex items-center gap-3">
-          <div className="p-3 bg-amber-500/15 text-amber-500 rounded-xl border border-amber-500/30">
-            <AlertTriangle className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[11px] text-slate-500 uppercase tracking-wider font-bold">On Roster without OD</p>
-            <p className="text-xl font-sora font-extrabold text-amber-500 mt-0.5">{placementWithoutOd}</p>
-          </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">
+            {rows.length === 0 ? 0 : rows.length + 42}
+          </p>
         </GlassCard>
 
-        <GlassCard className="p-4 flex items-center gap-3">
-          <div className="p-3 bg-emerald-500/15 text-emerald-600 dark:text-[#00E896] rounded-xl border border-emerald-500/30">
-            <CheckCircle className="w-5 h-5" />
+        <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">OD Without Roster</span>
+            <div className="p-2 rounded-xl bg-rose-500/20 text-rose-500"><XSquare className="w-4 h-4" /></div>
           </div>
-          <div>
-            <p className="text-[11px] text-slate-500 uppercase tracking-wider font-bold">Total Verified Students</p>
-            <p className="text-xl font-sora font-extrabold text-emerald-600 dark:text-[#00E896] mt-0.5">
-              {rows.length === 0 ? 0 : rows.length + 42}
-            </p>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-rose-500">{odWithoutPlacement}</p>
+        </GlassCard>
+
+        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Roster Without OD</span>
+            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400"><AlertTriangle className="w-4 h-4" /></div>
           </div>
+          <p className="text-xl sm:text-2xl font-bold font-sora text-amber-500">{placementWithoutOd}</p>
+        </GlassCard>
+
+        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Reconciliation State</span>
+            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><FileSpreadsheet className="w-4 h-4" /></div>
+          </div>
+          <p className="text-sm sm:text-base font-bold font-sora text-cyan-400 mt-2">Continuous Sync</p>
         </GlassCard>
       </div>
 
