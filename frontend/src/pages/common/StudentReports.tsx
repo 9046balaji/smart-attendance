@@ -233,13 +233,76 @@ export default function StudentReports() {
     [students]
   );
 
-  // Generate and download CSV
+  // Generate and download precise CSV for each report category
   const handleExportCSV = () => {
     let headers: string[] = [];
     let rows: string[][] = [];
 
-    if (selectedReport === 'naac') {
-      headers = ['Branch/Department', 'Total Enrolled Students', 'Biometric Verified Count', 'Biometric Enrolled %', 'Average Attendance %', 'Accreditation Passable % (>=75%)', 'Barred % (<65%)'];
+    if (selectedReport === 'enrollment') {
+      headers = ['Student ID', 'Name', 'Roll Number', 'Branch', 'Year', 'Section', 'DOB', 'Biometric Enrolled Status', 'Embedding Quality', 'Guardian Verified'];
+      rows = students.map(s => [
+        s.student_id || '',
+        s.name,
+        s.roll_number || '',
+        s.department,
+        String(s.year),
+        s.section,
+        s.dob ? format(new Date(s.dob), 'yyyy-MM-dd') : '',
+        s.face_enrolled ? 'VERIFIED' : 'PENDING',
+        (s as any).embedding_quality || 'high',
+        (s as any).guardian_verified ? 'YES' : 'NO',
+      ]);
+    } else if (selectedReport === 'branch') {
+      headers = ['Branch / Department', 'Total Student Count', 'Biometric Enrolled Count', 'Biometric Rate %'];
+      rows = reportData.branches.map(b => [
+        b.name,
+        String(b.count),
+        String(b.enrolled),
+        b.enrolledRate + '%',
+      ]);
+    } else if (selectedReport === 'year') {
+      headers = ['Academic Year', 'Total Student Count', 'Distribution %'];
+      rows = reportData.years.map(y => [
+        'Year ' + y.year,
+        String(y.count),
+        y.percent + '%',
+      ]);
+    } else if (selectedReport === 'section') {
+      headers = ['Section', 'Total Student Count', 'Distribution %', 'Capacity Threshold Status'];
+      rows = reportData.sections.map(s => [
+        'Section ' + s.name,
+        String(s.count),
+        s.percent + '%',
+        s.isOverCapacity ? 'OVER CAPACITY (>60)' : 'NORMAL LOAD',
+      ]);
+    } else if (selectedReport === 'summary') {
+      headers = ['Executive Category / Metric', 'Value'];
+      rows = [
+        ['Total Campus Strength', String(reportData.totalStudents)],
+        ['Biometric Verified Count', String(reportData.enrolledCount)],
+        ['Pending Onboarding', String(reportData.notEnrolledCount)],
+        ['Biometric Rate %', reportData.enrollmentRate + '%'],
+        ['Total Branches', String(reportData.branches.length)],
+        ['Total Academic Years', String(reportData.years.length)],
+        ['Total Sections', String(reportData.sections.length)],
+      ];
+    } else if (selectedReport === 'attendance') {
+      headers = ['Student ID', 'Name', 'Roll Number', 'Overall Attendance %', 'Eligibility Status'];
+      rows = (attendanceData ?? []).map(row => {
+        const hasBarred = row.subjects.some((s: any) => s.eligibility === 'barred');
+        const hasConditional = row.subjects.some((s: any) => s.eligibility === 'conditional');
+        const overallEligibility = hasBarred ? 'BARRED (<65%)' : hasConditional ? 'CONDONABLE' : 'ELIGIBLE';
+        
+        return [
+          row.student_id,
+          row.student_name,
+          row.roll_number || '',
+          (row.overall_percentage ?? 0).toFixed(2) + '%',
+          overallEligibility
+        ];
+      });
+    } else if (selectedReport === 'naac') {
+      headers = ['Branch / Department', 'Total Strength', 'Biometric Verified Count', 'Biometric Rate %', 'Average Attendance %', 'Accreditation Passable % (>=75%)', 'Barred % (<65%)'];
       
       const branchSummary: Record<string, { total: number; enrolled: number; totalAttendanceSum: number; attendanceCount: number; eligible: number; barred: number }> = {};
       
@@ -265,8 +328,8 @@ export default function StudentReports() {
           branchSummary[dept].totalAttendanceSum += row.overall_percentage;
           branchSummary[dept].attendanceCount += 1;
           
-          const hasBarred = row.subjects.some(s => s.eligibility === 'barred');
-          const hasConditional = row.subjects.some(s => s.eligibility === 'conditional');
+          const hasBarred = row.subjects.some((s: any) => s.eligibility === 'barred');
+          const hasConditional = row.subjects.some((s: any) => s.eligibility === 'conditional');
           if (hasBarred) {
             branchSummary[dept].barred += 1;
           } else if (!hasConditional) {
@@ -291,51 +354,24 @@ export default function StudentReports() {
           barredPct + '%'
         ];
       });
-    } else if (selectedReport === 'attendance') {
-      headers = ['Student ID', 'Name', 'Roll Number', 'Overall Attendance %', 'Eligibility'];
-      rows = (attendanceData ?? []).map(row => {
-        const hasBarred = row.subjects.some(s => s.eligibility === 'barred');
-        const hasConditional = row.subjects.some(s => s.eligibility === 'conditional');
-        const overallEligibility = hasBarred ? 'Barred' : hasConditional ? 'Conditional' : 'Eligible';
-        
-        return [
-          row.student_id,
-          row.student_name,
-          row.roll_number || '',
-          (row.overall_percentage ?? 0).toFixed(2),
-          overallEligibility
-        ];
-      });
-    } else {
-      headers = ['Student ID', 'Name', 'Roll Number', 'Branch', 'Year', 'Section', 'DOB', 'Face Enrolled'];
-      rows = students.map(s => [
-        s.student_id || '',
-        s.name,
-        s.roll_number || '',
-        s.department,
-        String(s.year),
-        s.section,
-        s.dob ? format(new Date(s.dob), 'yyyy-MM-dd') : '',
-        s.face_enrolled ? 'Yes' : 'No',
-      ]);
     }
 
     const csvContent = [
       headers.join(','),
-      ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
     ].join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
     link.setAttribute('href', url);
-    link.setAttribute('download', `student-report-${selectedReport || 'enrollment'}-${format(new Date(), 'yyyy-MM-dd')}.csv`);
+    link.setAttribute('download', `student-${selectedReport || 'enrollment'}-report-${format(new Date(), 'yyyy-MM-dd')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  // Print report
+  // Print & PDF export trigger
   const handlePrint = () => {
     window.print();
   };
@@ -372,7 +408,7 @@ export default function StudentReports() {
                 }`}
               >
                 <Printer className="w-4 h-4" />
-                Print Report
+                Print / Save PDF
               </button>
             </div>
           }
@@ -519,7 +555,7 @@ export default function StudentReports() {
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.3 }}
             >
-              <GlassCard className="overflow-hidden space-y-6">
+              <GlassCard className="overflow-hidden space-y-6 printable-report">
                 <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
                   <div>
                     <h3 className="text-xl font-bold text-slate-900 dark:text-white font-sora flex items-center gap-2">
@@ -543,7 +579,7 @@ export default function StudentReports() {
                       className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl flex items-center gap-2 cursor-pointer transition-all shadow-md"
                     >
                       <Printer className="w-4 h-4" />
-                      Print
+                      Print / Save PDF
                     </button>
                     <button 
                       onClick={() => setShowPreview(false)}
@@ -621,20 +657,35 @@ export default function StudentReports() {
                 className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl flex items-center gap-2 font-semibold cursor-pointer transition-all border border-slate-700"
               >
                 <Printer className="w-4 h-4" />
-                Print
+                Print / Save PDF
               </button>
             </div>
           </motion.div>
         )}
       </motion.div>
 
-      {/* Print Styles */}
+      {/* High Quality PDF & Print Export Styles */}
       <style>{`
         @media print {
-          body * { visibility: hidden; }
-          .glass, .glass * { visibility: visible; }
-          .glass { position: absolute; left: 0; top: 0; width: 100%; }
-          button, .fixed { display: none !important; }
+          body * {
+            visibility: hidden !important;
+          }
+          .printable-report, .printable-report * {
+            visibility: visible !important;
+          }
+          .printable-report {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+          button, .fixed, select, header {
+            display: none !important;
+          }
         }
       `}</style>
     </div>
