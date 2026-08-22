@@ -192,11 +192,14 @@ def compile_edge_bundle(
             # Canonical edge layout (P0-2 yaw invariance): cluster every active
             # variant of this student into K sub-centers so a profile probe can
             # match its own pose cluster instead of being rejected against one
-            # collapsed average. Row order comes straight from
-            # get_active_embedding_rows_for_target, which orders by
-            # (student_id, session_version, id) — the seeded k-means init makes
-            # the result order-dependent, so a reordering here would silently
-            # produce different vectors than enrollment did.
+            # collapsed average.
+            #
+            # Row order does not matter here: spherical_kmeans initializes from
+            # the vector contents (farthest-point selection), not from row
+            # indices, so this reproduces enrollment's sub-centers even though
+            # the Hub returns rows ordered by a uuid4 primary key rather than in
+            # generation order. That equivalence is asserted by
+            # tests/test_edge_hub_fixes.py::TestSubCenterOrderInvariance.
             variant_vectors: list[np.ndarray] = []
             latest_session = 1
             latest_timestamp = ""
