@@ -36,36 +36,24 @@ export default function ArchivalConsole() {
   const [purgeAfterArchive, setPurgeAfterArchive] = useState(false);
 
   // Fetch db sizes
-  const { data: sizes, isLoading: sizeLoading } = useQuery<TableSize[]>({
+  const {
+    data: sizes, isLoading: sizeLoading, isError: sizeError, error: sizeErrorObj, refetch: refetchSizes
+  } = useQuery<TableSize[]>({
     queryKey: ['system-db-sizes'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.SYSTEM.TABLE_SIZES);
-        return res.data;
-      } catch {
-        return [
-          { table_name: 'attendance_events', row_count: 854000, size_kb: 145000, index_size_kb: 45000, total_size_kb: 190000 },
-          { table_name: 'student_profiles', row_count: 4200, size_kb: 1800, index_size_kb: 800, total_size_kb: 2600 },
-          { table_name: 'facial_embeddings', row_count: 4200, size_kb: 34000, index_size_kb: 2000, total_size_kb: 36000 },
-          { table_name: 'class_sessions', row_count: 24000, size_kb: 8500, index_size_kb: 2400, total_size_kb: 10900 },
-          { table_name: 'system_audit_logs', row_count: 512000, size_kb: 95000, index_size_kb: 32000, total_size_kb: 127000 }
-        ];
-      }
+      const res = await api.get(ENDPOINTS.SYSTEM.TABLE_SIZES);
+      return res.data;
     }
   });
 
   // Fetch archival history
-  const { data: history, isLoading: historyLoading } = useQuery<ArchiveTask[]>({
+  const {
+    data: history, isLoading: historyLoading, isError: historyError, error: historyErrorObj, refetch: refetchHistory
+  } = useQuery<ArchiveTask[]>({
     queryKey: ['system-archive-history'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.SYSTEM.ARCHIVE_HISTORY);
-        return res.data;
-      } catch {
-        return [
-          { id: 1, semester: 'EVEN 2023', status: 'completed', rows_archived: 412000, file_name: 'archive_even_2023_export.json.gz', file_size_bytes: 42100000, created_at: '2025-12-15 10:30', completed_at: '2025-12-15 10:35', triggered_by: 'superadmin' }
-        ];
-      }
+      const res = await api.get(ENDPOINTS.SYSTEM.ARCHIVE_HISTORY);
+      return res.data;
     }
   });
 
@@ -246,6 +234,18 @@ export default function ArchivalConsole() {
               <div className="py-16 flex justify-center text-slate-500 font-mono text-xs">
                 <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Auditing tables...
               </div>
+            ) : sizeError ? (
+              <div className="py-16 text-center text-rose-500 font-mono text-xs px-6">
+                <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+                <p className="font-bold mb-1">Could not load database size analysis</p>
+                <p className="text-slate-500 mb-4">{sizeErrorObj instanceof Error ? sizeErrorObj.message : 'The server rejected this request.'}</p>
+                <button
+                  onClick={() => refetchSizes()}
+                  className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  Retry
+                </button>
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs font-mono text-left">
@@ -284,6 +284,18 @@ export default function ArchivalConsole() {
             {historyLoading ? (
               <div className="py-8 flex justify-center text-slate-500 font-mono text-xs">
                 <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Loading log history...
+              </div>
+            ) : historyError ? (
+              <div className="py-16 text-center text-rose-500 font-mono text-xs px-6">
+                <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+                <p className="font-bold mb-1">Could not load archival job history</p>
+                <p className="text-slate-500 mb-4">{historyErrorObj instanceof Error ? historyErrorObj.message : 'The server rejected this request.'}</p>
+                <button
+                  onClick={() => refetchHistory()}
+                  className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  Retry
+                </button>
               </div>
             ) : (
               <div className="overflow-x-auto">

@@ -6,7 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import {
   Trash2, Plus, RefreshCw, Save, Send,
-  Move, HelpCircle
+  Move, HelpCircle, AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { VFSTR_BRANCHES, YEARS } from '@/utils/constants';
@@ -70,7 +70,9 @@ export default function TimetableAuthor() {
     }
   }, [serverSlots]);
 
-  const { data: facultyList } = useQuery<Array<{ id: string; name: string }>>({
+  const {
+    data: facultyList, isError: facultyError, error: facultyErrorObj, refetch: refetchFaculty
+  } = useQuery<Array<{ id: string; name: string }>>({
     queryKey: ['filters-faculty'],
     queryFn: async () => {
       const res = await api.get(ENDPOINTS.FILTERS.FACULTY);
@@ -78,26 +80,20 @@ export default function TimetableAuthor() {
     }
   });
 
-  const { data: subjectsList } = useQuery<Array<{ code: string; name: string }>>({
-    queryKey: ['filters-subjects'],
+  const {
+    data: subjectsList, isError: subjectsError, error: subjectsErrorObj, refetch: refetchSubjects
+  } = useQuery<Array<{ code: string; name: string }>>({
+    queryKey: ['filters-subjects', dept, year, section],
     queryFn: async () => {
-      const res = await api.get(ENDPOINTS.FILTERS.SUBJECTS);
+      const res = await api.get(ENDPOINTS.FILTERS.SUBJECTS, {
+        params: { dept, year, section }
+      });
       return res.data;
     }
   });
 
-  const facultyOptions = facultyList ?? [
-    { id: 'FAC01', name: 'Dr. A. Srinivas' },
-    { id: 'FAC02', name: 'Mrs. K. Radha' },
-    { id: 'FAC03', name: 'Dr. M. Prasad' }
-  ];
-
-  const subjectOptions = subjectsList ?? [
-    { code: 'CS301', name: 'Formal Languages & Automata Theory' },
-    { code: 'CS302', name: 'Computer Networks' },
-    { code: 'CS303', name: 'Database Management Systems' },
-    { code: 'CS304', name: 'Web Technologies Lab' }
-  ];
+  const facultyOptions = facultyList ?? [];
+  const subjectOptions = subjectsList ?? [];
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -299,6 +295,26 @@ export default function TimetableAuthor() {
           <p className="text-sm sm:text-base font-bold font-sora text-amber-500 mt-2">{dept} Y{year} Sec {section}</p>
         </GlassCard>
       </div>
+
+      {(facultyError || subjectsError) && (
+        <div className="flex items-start gap-3 px-4 py-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500">
+          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="text-xs font-bold font-sora">Could not load faculty/subject options</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              {facultyError
+                ? (facultyErrorObj instanceof Error ? facultyErrorObj.message : 'Faculty list request failed.')
+                : (subjectsErrorObj instanceof Error ? subjectsErrorObj.message : 'Subjects list request failed.')}
+            </p>
+          </div>
+          <button
+            onClick={() => { refetchFaculty(); refetchSubjects(); }}
+            className="px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors text-xs font-sora font-semibold shrink-0 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Target Selector */}
       <GlassCard className="p-4">

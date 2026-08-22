@@ -5,7 +5,7 @@ import { ENDPOINTS } from '@/api/endpoints';
 import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import {
-  CheckCircle2, Loader2, RefreshCw, User, MessageSquare
+  CheckCircle2, Loader2, RefreshCw, User, MessageSquare, AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatDistanceToNow, parseISO, differenceInDays } from 'date-fns';
@@ -33,18 +33,11 @@ export default function GrievanceDesk() {
   const [resolutionRemarks, setResolutionRemarks] = useState('');
 
   // Fetch tickets
-  const { data: tickets, isLoading, isFetching } = useQuery<GrievanceTicket[]>({
+  const { data: tickets, isLoading, isFetching, isError, error, refetch } = useQuery<GrievanceTicket[]>({
     queryKey: ['grievances-tickets'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.GRIEVANCES.LIST);
-        return res.data;
-      } catch {
-        return [
-          { id: 'GRV-9821', student_id: '221FA04001', student_name: 'D. Ananya', category: 'attendance_correction', title: 'Camera missed recognition on July 10', description: 'I attended DBMS class at period 3 but was marked absent. The logs say face recognition failed due to lighting issues.', status: 'open', created_at: '2026-07-11T10:00:00Z', sla_days_deadline: 7 },
-          { id: 'GRV-9784', student_id: '221FA04015', student_name: 'G. Vignesh', category: 'medical_rejection', title: 'Medical condonation certificate pending re-review', description: 'Submitted medical certificate for sick leave but got rejected by HOD. Requesting VC committee intervention.', status: 'resolved', created_at: '2026-07-08T09:00:00Z', resolved_at: '2026-07-10T15:00:00Z', assigned_staff_name: 'Dr. A. Srinivas', resolution_remarks: 'Reviewed and forwarded to the VC Condonation Committee for final decision.', sla_days_deadline: 7 }
-        ];
-      }
+      const res = await api.get(ENDPOINTS.GRIEVANCES.LIST);
+      return res.data;
     }
   });
 
@@ -200,6 +193,18 @@ export default function GrievanceDesk() {
           {isLoading ? (
             <div className="py-16 flex justify-center text-slate-500 font-mono text-xs">
               <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Loading grievances...
+            </div>
+          ) : isError ? (
+            <div className="py-16 text-center text-rose-500 font-mono text-xs px-6">
+              <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+              <p className="font-bold mb-1">Could not load grievances</p>
+              <p className="text-slate-500 mb-4">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+              <button
+                onClick={() => refetch()}
+                className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors"
+              >
+                Retry
+              </button>
             </div>
           ) : visibleTickets.length === 0 ? (
             <div className="py-16 text-center text-slate-500 font-mono text-xs">

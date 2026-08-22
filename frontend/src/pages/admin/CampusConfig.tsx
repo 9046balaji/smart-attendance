@@ -6,7 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import {
   Building2, Plus, Loader2, RefreshCw, Trash2, MapPin,
-  ListCollapse, Settings2
+  ListCollapse, Settings2, AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -32,35 +32,11 @@ export default function CampusConfig() {
   });
 
   // Fetch campus structures
-  const { data: campuses, isLoading, isFetching } = useQuery<CampusNode[]>({
+  const { data: campuses, isLoading, isFetching, isError, error, refetch } = useQuery<CampusNode[]>({
     queryKey: ['campus-org-structures'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.CAMPUS_CONFIG.LIST);
-        return res.data;
-      } catch {
-        return [
-          {
-            id: '1',
-            name: 'VFSTR Vadlamudi Main Campus',
-            code: 'VFSTR-VAD',
-            location: 'Guntur, Andhra Pradesh',
-            schools: [
-              { name: 'School of Computing Sciences', code: 'SCS', departments: ['Computer Science and Engineering', 'Information Technology'] },
-              { name: 'School of Electronics Engineering', code: 'SEE', departments: ['Electronics and Communication Engineering', 'Electrical and Electronics Engineering'] }
-            ]
-          },
-          {
-            id: '2',
-            name: 'VFSTR Hyderabad Off-Campus',
-            code: 'VFSTR-HYD',
-            location: 'Hyderabad, Telangana',
-            schools: [
-              { name: 'School of Technology', code: 'SOT', departments: ['Computer Science and Engineering'] }
-            ]
-          }
-        ];
-      }
+      const res = await api.get(ENDPOINTS.CAMPUS_CONFIG.LIST);
+      return res.data;
     }
   });
 
@@ -202,6 +178,18 @@ export default function CampusConfig() {
             {isLoading ? (
               <div className="py-16 flex justify-center text-slate-500 font-mono text-xs">
                 <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Auditing nodes...
+              </div>
+            ) : isError ? (
+              <div className="py-16 text-center text-rose-500 font-mono text-xs px-6">
+                <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+                <p className="font-bold mb-1">Could not load campus organization structures</p>
+                <p className="text-slate-500 mb-4">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+                <button
+                  onClick={() => refetch()}
+                  className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  Retry
+                </button>
               </div>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-white/5">

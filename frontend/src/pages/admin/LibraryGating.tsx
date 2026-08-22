@@ -6,7 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import {
   ShieldCheck, ShieldAlert, Search, RefreshCw, Loader2,
-  BookOpen, ToggleLeft, ToggleRight, User
+  BookOpen, ToggleLeft, ToggleRight, User, AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -26,20 +26,13 @@ export default function LibraryGating() {
   const [searchId, setSearchId] = useState('');
 
   // Fetch access eligibility ledger
-  const { data: configs, isLoading, isFetching } = useQuery<LibraryAccessConfig[]>({
+  const { data: configs, isLoading, isFetching, isError, error, refetch } = useQuery<LibraryAccessConfig[]>({
     queryKey: ['library-gating-ledgers', searchId],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.LIBRARY.LIST, {
-          params: { search: searchId || undefined }
-        });
-        return res.data;
-      } catch {
-        return [
-          { student_id: '221FA04001', student_name: 'D. Ananya', department: 'CS', year: 3, overall_attendance: 82.5, has_fee_dues: false, library_access_allowed: true, override_active: false },
-          { student_id: '221FA04015', student_name: 'G. Vignesh', department: 'AI', year: 3, overall_attendance: 62.0, has_fee_dues: true, library_access_allowed: false, override_active: false }
-        ];
-      }
+      const res = await api.get(ENDPOINTS.LIBRARY.LIST, {
+        params: { search: searchId || undefined }
+      });
+      return res.data;
     }
   });
 
@@ -169,6 +162,18 @@ export default function LibraryGating() {
         {isLoading ? (
           <div className="py-16 flex justify-center text-slate-500">
             <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Auditing gate passes...
+          </div>
+        ) : isError ? (
+          <div className="py-16 text-center text-rose-500 px-6">
+            <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+            <p className="font-bold mb-1">Could not load entrance permissions database</p>
+            <p className="text-slate-500 mb-4">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+            <button
+              onClick={() => refetch()}
+              className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+            >
+              Retry
+            </button>
           </div>
         ) : (
           <div className="overflow-x-auto">

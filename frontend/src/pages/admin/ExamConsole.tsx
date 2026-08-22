@@ -5,7 +5,7 @@ import { ENDPOINTS } from '@/api/endpoints';
 import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import {
-  Calendar, Users, MapPin, Plus, Loader2, Download, RefreshCw
+  Calendar, Users, MapPin, Plus, Loader2, Download, RefreshCw, AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -39,35 +39,25 @@ export default function ExamConsole() {
   });
 
   // Fetch seating schedules
-  const { data: seatingList, isLoading: seatingLoading, isFetching } = useQuery<ExamSeating[]>({
+  const {
+    data: seatingList, isLoading: seatingLoading, isFetching,
+    isError: seatingError, error: seatingErrorObj, refetch: refetchSeating
+  } = useQuery<ExamSeating[]>({
     queryKey: ['exam-seating-halls'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.EXAMS.SEATING);
-        return res.data;
-      } catch {
-        return [
-          { id: '1', room_name: 'Sora Hall A', capacity: 60, assigned_invigilator_id: 'FAC01', assigned_invigilator_name: 'Dr. A. Srinivas', session_time: 'FN (09:30 AM - 12:30 PM)', total_assigned_students: 45, status: 'published' },
-          { id: '2', room_name: 'NUC Lab 3', capacity: 30, assigned_invigilator_id: 'FAC02', assigned_invigilator_name: 'Mrs. K. Radha', session_time: 'AN (01:30 PM - 04:30 PM)', total_assigned_students: 28, status: 'draft' }
-        ];
-      }
+      const res = await api.get(ENDPOINTS.EXAMS.SEATING);
+      return res.data;
     }
   });
 
   // Fetch invigilators
-  const { data: invigilators } = useQuery<InvigilatorStaff[]>({
+  const {
+    data: invigilators, isError: invigilatorsError, error: invigilatorsErrorObj, refetch: refetchInvigilators
+  } = useQuery<InvigilatorStaff[]>({
     queryKey: ['exam-invigilators'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.EXAMS.INVIGILATORS);
-        return res.data;
-      } catch {
-        return [
-          { id: 'FAC01', name: 'Dr. A. Srinivas', department: 'CS', assigned_halls: ['Sora Hall A'] },
-          { id: 'FAC02', name: 'Mrs. K. Radha', department: 'AI', assigned_halls: ['NUC Lab 3'] },
-          { id: 'FAC03', name: 'Dr. M. Prasad', department: 'ECE', assigned_halls: [] }
-        ];
-      }
+      const res = await api.get(ENDPOINTS.EXAMS.INVIGILATORS);
+      return res.data;
     }
   });
 
@@ -204,6 +194,18 @@ export default function ExamConsole() {
               <div className="py-16 flex justify-center text-slate-500 font-mono text-xs">
                 <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Auditing halls allocation...
               </div>
+            ) : seatingError ? (
+              <div className="py-16 text-center text-rose-500 px-6">
+                <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+                <p className="font-bold mb-1">Could not load exam hall seating maps</p>
+                <p className="text-slate-500 mb-4">{seatingErrorObj instanceof Error ? seatingErrorObj.message : 'The server rejected this request.'}</p>
+                <button
+                  onClick={() => refetchSeating()}
+                  className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  Retry
+                </button>
+              </div>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-white/5">
                 {rows.map((row) => (
@@ -253,6 +255,19 @@ export default function ExamConsole() {
               <h3 className="font-sora font-bold text-sm text-slate-900 dark:text-white">Invigilator Staff Duty Register</h3>
             </div>
 
+            {invigilatorsError ? (
+              <div className="py-10 text-center text-rose-500 px-6">
+                <AlertTriangle className="w-8 h-8 mx-auto mb-2 opacity-60" />
+                <p className="font-bold mb-1">Could not load invigilator staff register</p>
+                <p className="text-slate-500 mb-4">{invigilatorsErrorObj instanceof Error ? invigilatorsErrorObj.message : 'The server rejected this request.'}</p>
+                <button
+                  onClick={() => refetchInvigilators()}
+                  className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs font-mono text-left">
                 <thead>
@@ -288,6 +303,7 @@ export default function ExamConsole() {
                 </tbody>
               </table>
             </div>
+            )}
           </GlassCard>
         </div>
 

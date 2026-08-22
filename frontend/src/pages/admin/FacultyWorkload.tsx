@@ -5,7 +5,7 @@ import { ENDPOINTS } from '@/api/endpoints';
 import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import {
-  BarChart3, Download, Loader2, RefreshCw, Users, Clock, TrendingUp, TrendingDown, Minus,
+  BarChart3, Download, Loader2, RefreshCw, Users, Clock, TrendingUp, TrendingDown, Minus, AlertTriangle,
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
@@ -39,32 +39,19 @@ function VarianceBadge({ value }: { value: number }) {
   return <span className="flex items-center gap-1 text-xs text-blue-500 font-semibold"><TrendingDown className="w-3 h-3" /> {safeVal.toFixed(1)}% Under</span>;
 }
 
-const DEFAULT_FACULTY_WORKLOAD: FacultyWorkloadRow[] = [
-  { faculty_id: 'FAC001', faculty_name: 'Dr. K. Srinivas', department: 'AIML', sessions_this_week: 18, expected_weekly_hours: 16, conducted_hours: 18, variance_pct: 12.5, subjects: ['CS301 Database Systems', 'AI301 Machine Learning'], sessions_this_month: 72 },
-  { faculty_id: 'FAC002', faculty_name: 'Prof. M. Lakshmi', department: 'CSE', sessions_this_week: 14, expected_weekly_hours: 16, conducted_hours: 14, variance_pct: -12.5, subjects: ['CS201 Data Structures'], sessions_this_month: 56 },
-  { faculty_id: 'FAC003', faculty_name: 'Dr. R. Ramesh', department: 'ECE', sessions_this_week: 16, expected_weekly_hours: 16, conducted_hours: 16, variance_pct: 0.0, subjects: ['EC301 VLSI Design', 'EC302 DSP'], sessions_this_month: 64 },
-];
-
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function FacultyWorkload() {
   const queryClient = useQueryClient();
   const [department, setDepartment] = useState('');
 
-  const { data, isLoading, isFetching } = useQuery<FacultyWorkloadRow[]>({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery<FacultyWorkloadRow[]>({
     queryKey: ['faculty-workload', department],
     queryFn: async (): Promise<FacultyWorkloadRow[]> => {
-      try {
-        const res = await api.get(ENDPOINTS.ANALYTICS_EXT.FACULTY_WORKLOAD, {
-          params: { department: department || undefined },
-        });
-        if (Array.isArray(res.data) && res.data.length > 0) {
-          return res.data as FacultyWorkloadRow[];
-        }
-        return DEFAULT_FACULTY_WORKLOAD;
-      } catch {
-        return DEFAULT_FACULTY_WORKLOAD;
-      }
+      const res = await api.get(ENDPOINTS.ANALYTICS_EXT.FACULTY_WORKLOAD, {
+        params: { department: department || undefined },
+      });
+      return res.data as FacultyWorkloadRow[];
     },
   });
 
@@ -229,6 +216,18 @@ export default function FacultyWorkload() {
         {isLoading ? (
           <div className="flex items-center justify-center py-16 text-slate-500">
             <Loader2 className="w-6 h-6 animate-spin mr-2 text-[#0ea5e9]" /> Loading workload data…
+          </div>
+        ) : isError ? (
+          <div className="py-16 text-center text-rose-500 px-6">
+            <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+            <p className="font-bold mb-1">Could not load faculty workload data</p>
+            <p className="text-slate-500 mb-4">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+            <button
+              onClick={() => refetch()}
+              className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+            >
+              Retry
+            </button>
           </div>
         ) : rows.length === 0 ? (
           <div className="py-16 text-center text-slate-500">

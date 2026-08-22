@@ -189,15 +189,11 @@ function HealthTab() {
 function FaissTab() {
   const queryClient = useQueryClient();
 
-  const { data: lockStatus } = useQuery<FaissLockStatus>({
+  const { data: lockStatus, isError, error, refetch } = useQuery<FaissLockStatus>({
     queryKey: ['faissLock'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.FAISS.LOCK_STATUS);
-        return res.data;
-      } catch {
-        return { is_locked: false, locked_by: null, locked_at: null };
-      }
+      const res = await api.get(ENDPOINTS.FAISS.LOCK_STATUS);
+      return res.data;
     }
   });
 
@@ -224,6 +220,21 @@ function FaissTab() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {isError ? (
+          <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500 space-y-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4" />
+              <span className="font-bold font-sora">Could not load lock status</span>
+            </div>
+            <p className="text-xs text-slate-500">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+            <button
+              onClick={() => refetch()}
+              className="px-3 py-1 bg-rose-500/20 hover:bg-rose-500/30 rounded-lg font-sora font-semibold cursor-pointer text-xs"
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
         <div className="p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100/50 dark:bg-white/5 space-y-3">
           <div className="flex justify-between items-center">
             <span className="font-bold text-slate-900 dark:text-white font-sora">Index Synchronization Lock</span>
@@ -235,6 +246,7 @@ function FaissTab() {
             {lockStatus?.is_locked ? `Locked by ${lockStatus.locked_by}` : 'FAISS index is clear for background write transactions.'}
           </p>
         </div>
+        )}
 
         <div className="p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100/50 dark:bg-white/5 space-y-3">
           <span className="font-bold text-slate-900 dark:text-white font-sora">Re-Index Vector Database</span>

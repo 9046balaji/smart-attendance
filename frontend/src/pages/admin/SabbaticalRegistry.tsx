@@ -5,7 +5,7 @@ import { ENDPOINTS } from '@/api/endpoints';
 import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import {
-  Plus, Loader2, RefreshCw, Search, ShieldAlert, CheckCircle2
+  Plus, Loader2, RefreshCw, Search, ShieldAlert, CheckCircle2, AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -43,32 +43,24 @@ export default function SabbaticalRegistry() {
     status: 'active' as const
   });
 
-  const { data: ledger, isLoading: ledgerLoading, isFetching: ledgerFetching } = useQuery<StudentCreditLedger[]>({
+  const {
+    data: ledger, isLoading: ledgerLoading, isFetching: ledgerFetching,
+    isError: ledgerError, error: ledgerErrorObj, refetch: refetchLedger
+  } = useQuery<StudentCreditLedger[]>({
     queryKey: ['student-credit-compliance', searchId],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.SABBATICAL.CREDIT_LEDGER(searchId || 'all'));
-        return res.data;
-      } catch {
-        return [
-          { student_id: '221FA04001', student_name: 'D. Ananya', total_credits_earned: 110, credits_vfstr: 80, credits_transferred: 30, credit_compliance_check: true },
-          { student_id: '221FA04015', student_name: 'G. Vignesh', total_credits_earned: 122, credits_vfstr: 60, credits_transferred: 62, institutes_transferred_from: 'JNTU Hyderabad', credit_compliance_check: false }
-        ];
-      }
+      const res = await api.get(ENDPOINTS.SABBATICAL.CREDIT_LEDGER(searchId || 'all'));
+      return res.data;
     }
   });
 
-  const { data: drops, isLoading: dropsLoading } = useQuery<StudentSabbatical[]>({
+  const {
+    data: drops, isLoading: dropsLoading, isError: dropsError, error: dropsErrorObj, refetch: refetchDrops
+  } = useQuery<StudentSabbatical[]>({
     queryKey: ['student-sabbaticals'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.SABBATICAL.LIST('all'));
-        return res.data;
-      } catch {
-        return [
-          { id: '1', student_id: '211FA04112', student_name: 'K. Rithvik', department: 'CS', year: 3, dropped_semester: 'EVEN 2023', reason: 'Official Startup Incubation Semester-DROP', approved_by: 'Dean Academics', effective_date: '2023-12-10', status: 'active' }
-        ];
-      }
+      const res = await api.get(ENDPOINTS.SABBATICAL.LIST('all'));
+      return res.data;
     }
   });
 
@@ -221,6 +213,18 @@ export default function SabbaticalRegistry() {
               <div className="py-16 flex justify-center text-slate-500">
                 <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Auditing credits...
               </div>
+            ) : ledgerError ? (
+              <div className="py-16 text-center text-rose-500 px-6">
+                <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+                <p className="font-bold mb-1">Could not load credit compliance ledger</p>
+                <p className="text-slate-500 mb-4">{ledgerErrorObj instanceof Error ? ledgerErrorObj.message : 'The server rejected this request.'}</p>
+                <button
+                  onClick={() => refetchLedger()}
+                  className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  Retry
+                </button>
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs font-mono text-left">
@@ -270,6 +274,18 @@ export default function SabbaticalRegistry() {
             {dropsLoading ? (
               <div className="py-8 flex justify-center text-slate-500">
                 <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Loading drops ledger...
+              </div>
+            ) : dropsError ? (
+              <div className="py-16 text-center text-rose-500 px-6">
+                <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+                <p className="font-bold mb-1">Could not load Semester-DROP register</p>
+                <p className="text-slate-500 mb-4">{dropsErrorObj instanceof Error ? dropsErrorObj.message : 'The server rejected this request.'}</p>
+                <button
+                  onClick={() => refetchDrops()}
+                  className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  Retry
+                </button>
               </div>
             ) : (
               <div className="overflow-x-auto">

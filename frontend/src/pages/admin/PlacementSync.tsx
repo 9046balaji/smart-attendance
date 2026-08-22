@@ -28,22 +28,11 @@ export default function PlacementSync() {
   const [eventName, setEventName] = useState('');
 
   // Fetch mismatches
-  const { data: anomalies, isLoading, isFetching } = useQuery<PlacementMismatch[]>({
+  const { data: anomalies, isLoading, isFetching, isError, error, refetch } = useQuery<PlacementMismatch[]>({
     queryKey: ['placement-anomalies'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.PLACEMENT.EVENTS);
-        if (Array.isArray(res.data) && res.data.length > 0) {
-          return res.data;
-        }
-        return [
-          { student_id: '21B91A0545', student_name: 'Karthik Verma', placement_event: 'TCS Digital On-Campus Drive', scheduled_session_title: 'Database Systems Lab', attendance_status: 'marked_present_classroom', conflict_type: 'double_booking' },
-        ];
-      } catch {
-        return [
-          { student_id: '21B91A0545', student_name: 'Karthik Verma', placement_event: 'TCS Digital On-Campus Drive', scheduled_session_title: 'Database Systems Lab', attendance_status: 'marked_present_classroom', conflict_type: 'double_booking' },
-        ];
-      }
+      const res = await api.get(ENDPOINTS.PLACEMENT.EVENTS);
+      return res.data;
     }
   });
 
@@ -220,6 +209,18 @@ export default function PlacementSync() {
           {isLoading ? (
             <div className="flex items-center justify-center py-16 text-slate-500">
               <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Loading discrepancies…
+            </div>
+          ) : isError ? (
+            <div className="py-16 text-center text-rose-500 px-6">
+              <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+              <p className="font-bold mb-1">Could not load discrepancy log</p>
+              <p className="text-slate-500 mb-4">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+              <button
+                onClick={() => refetch()}
+                className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+              >
+                Retry
+              </button>
             </div>
           ) : rows.length === 0 ? (
             <div className="py-16 text-center text-slate-500">

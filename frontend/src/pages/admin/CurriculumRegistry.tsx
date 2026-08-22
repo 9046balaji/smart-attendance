@@ -6,7 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import {
   BookOpen, Plus, Calendar, FileText, Loader2,
-  Settings, Award, RefreshCw
+  Settings, Award, RefreshCw, AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -35,18 +35,11 @@ export default function CurriculumRegistry() {
     status: 'draft' as const
   });
 
-  const { data: versions, isLoading, isFetching } = useQuery<CurriculumVersion[]>({
+  const { data: versions, isLoading, isFetching, isError, error, refetch } = useQuery<CurriculumVersion[]>({
     queryKey: ['curriculum-versions'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.CURRICULUM.VERSIONS);
-        return res.data;
-      } catch {
-        return [
-          { id: '1', regulation_name: 'R18 Regulation', batch_start_year: 2018, batch_end_year: 2022, total_credits_required: 160, applicable_departments: ['CS', 'EC', 'ME', 'EE'], min_attendance_threshold: 75, status: 'archived', regulation_pdf_url: '#' },
-          { id: '2', regulation_name: 'R22 Regulation', batch_start_year: 2022, batch_end_year: 2026, total_credits_required: 160, applicable_departments: ['CS', 'AI', 'CY', 'DS', 'CB', 'EC', 'BM'], min_attendance_threshold: 75, status: 'active', regulation_pdf_url: '#' }
-        ];
-      }
+      const res = await api.get(ENDPOINTS.CURRICULUM.VERSIONS);
+      return res.data;
     }
   });
 
@@ -184,6 +177,18 @@ export default function CurriculumRegistry() {
             {isLoading ? (
               <div className="py-16 flex justify-center text-slate-500 font-mono text-xs">
                 <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Auditing regulations...
+              </div>
+            ) : isError ? (
+              <div className="py-16 text-center text-rose-500 font-mono text-xs px-6">
+                <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+                <p className="font-bold mb-1">Could not load regulation schemas</p>
+                <p className="text-slate-500 mb-4">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+                <button
+                  onClick={() => refetch()}
+                  className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  Retry
+                </button>
               </div>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-white/5">

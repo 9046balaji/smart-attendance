@@ -20,7 +20,7 @@ interface HostelAnomaly {
   hostel_status: 'outing' | 'home_leave' | 'absent_without_leave';
   attendance_status: 'present' | 'absent';
   reported_sessions: string[];
-  hostel_log_details: {
+  hostel_log_details?: {
     out_time: string;
     expected_in_time: string;
     gate_approved_by: string;
@@ -31,24 +31,13 @@ export default function HostelSync() {
   const queryClient = useQueryClient();
   const [filterDate, setFilterDate] = useState(new Date().toISOString().slice(0, 10));
 
-  const { data: anomalies, isLoading, isFetching } = useQuery<HostelAnomaly[]>({
+  const { data: anomalies, isLoading, isFetching, isError, error, refetch } = useQuery<HostelAnomaly[]>({
     queryKey: ['hostel-anomalies', filterDate],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.HOSTEL.ANOMALIES, {
-          params: { date: filterDate }
-        });
-        if (Array.isArray(res.data) && res.data.length > 0) {
-          return res.data;
-        }
-        return [
-          { student_id: '21B91A0512', student_name: 'Ananya Sharma', hostel_name: 'Sarojini Naidu Girls Hostel', room_no: 'GH-304', anomaly_type: 'late_return', details: { actual_out_time: '2026-08-21 16:30', actual_in_time: '2026-08-21 21:45', expected_in_time: '2026-08-21 20:00', gate_approved_by: 'Warden Gate 2' } },
-        ];
-      } catch {
-        return [
-          { student_id: '21B91A0512', student_name: 'Ananya Sharma', hostel_name: 'Sarojini Naidu Girls Hostel', room_no: 'GH-304', anomaly_type: 'late_return', details: { actual_out_time: '2026-08-21 16:30', actual_in_time: '2026-08-21 21:45', expected_in_time: '2026-08-21 20:00', gate_approved_by: 'Warden Gate 2' } },
-        ];
-      }
+      const res = await api.get(ENDPOINTS.HOSTEL.ANOMALIES, {
+        params: { date: filterDate }
+      });
+      return res.data;
     }
   });
 
@@ -198,6 +187,18 @@ export default function HostelSync() {
           <div className="flex items-center justify-center py-16 text-slate-500">
             <Loader2 className="w-5 h-5 animate-spin mr-2 text-[#0ea5e9]" /> Loading hostel check data…
           </div>
+        ) : isError ? (
+          <div className="py-16 text-center text-rose-500 px-6">
+            <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+            <p className="font-bold mb-1">Could not load hostel anomaly log</p>
+            <p className="text-slate-500 mb-4">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+            <button
+              onClick={() => refetch()}
+              className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
         ) : rows.length === 0 ? (
           <div className="py-16 text-center text-slate-500">
             <CheckCircle2 className="w-10 h-10 mx-auto mb-3 text-emerald-500/50" />
@@ -230,11 +231,11 @@ export default function HostelSync() {
                     <td className="px-5 py-3 text-xs">
                       <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Out: {row.hostel_log_details.out_time}</span>
+                        <span>Out: {row.hostel_log_details?.out_time ?? '—'}</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-slate-500 mt-1">
                         <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Expected In: {row.hostel_log_details.expected_in_time}</span>
+                        <span>Expected In: {row.hostel_log_details?.expected_in_time ?? '—'}</span>
                       </div>
                     </td>
                     <td className="px-5 py-3">
@@ -242,7 +243,7 @@ export default function HostelSync() {
                         {row.attendance_status}
                       </span>
                       <p className="text-[10px] text-slate-500 mt-1 line-clamp-1">
-                        Classes: {row.reported_sessions.join(', ')}
+                        Classes: {(row.reported_sessions ?? []).join(', ')}
                       </p>
                     </td>
                     <td className="px-5 py-3">
@@ -257,7 +258,7 @@ export default function HostelSync() {
                       </span>
                     </td>
                     <td className="px-5 py-3 text-xs font-mono text-slate-500">
-                      {row.hostel_log_details.gate_approved_by || 'N/A'}
+                      {row.hostel_log_details?.gate_approved_by || 'N/A'}
                     </td>
                   </tr>
                 ))}
