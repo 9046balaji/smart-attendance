@@ -85,24 +85,24 @@ export const StudentReport = ({ students, filters }: StudentReportProps) => {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-8">
+    <div className="bg-white dark:bg-slate-900/80 backdrop-blur-xl rounded-xl border border-slate-200 dark:border-slate-800 p-8 shadow-xl">
       {/* Header */}
-      <div className="mb-8 pb-6 border-b border-slate-200">
+      <div className="mb-8 pb-6 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-black mb-2">Student Enrollment Report</h1>
-            <p className="text-slate-600">Generated on {format(new Date(), 'MMMM dd, yyyy')}</p>
+            <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2 font-sora">Student Enrollment Report</h1>
+            <p className="text-slate-600 dark:text-slate-400 font-mono text-sm">Generated on {format(new Date(), 'MMMM dd, yyyy')}</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 font-sora font-medium text-xs">
             <button
               onClick={handlePrint}
-              className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+              className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl cursor-pointer transition-all shadow-md"
             >
               Print Report
             </button>
             <button
               onClick={handleExportCSV}
-              className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl cursor-pointer transition-all shadow-md"
             >
               Export CSV
             </button>
@@ -112,21 +112,21 @@ export const StudentReport = ({ students, filters }: StudentReportProps) => {
 
       {/* Filters Applied */}
       {(filters.department || filters.year || filters.section) && (
-        <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <h3 className="font-semibold text-black mb-2">Filters Applied:</h3>
-          <div className="flex flex-wrap gap-2">
+        <div className="mb-6 p-4 bg-cyan-500/10 border border-cyan-500/30 rounded-xl">
+          <h3 className="font-semibold text-slate-900 dark:text-white mb-2 font-sora">Filters Applied:</h3>
+          <div className="flex flex-wrap gap-2 font-mono text-xs">
             {filters.department && (
-              <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">
+              <span className="px-3 py-1 bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 rounded-full">
                 Branch: {filters.department}
               </span>
             )}
             {filters.year && (
-              <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">
+              <span className="px-3 py-1 bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 rounded-full">
                 Year: {filters.year}
               </span>
             )}
             {filters.section && (
-              <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">
+              <span className="px-3 py-1 bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 rounded-full">
                 Section: {filters.section}
               </span>
             )}
@@ -136,45 +136,45 @@ export const StudentReport = ({ students, filters }: StudentReportProps) => {
 
       {/* Summary Statistics */}
       <div className="mb-8">
-        <h2 className="text-xl font-bold text-black mb-4">Summary Statistics</h2>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4 font-sora">Summary Statistics</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-slate-50 rounded-lg p-4">
-            <p className="text-sm text-slate-600 mb-1">Total Students</p>
-            <p className="text-3xl font-bold text-black">{reportData.totalStudents}</p>
+          <div className="bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-1 font-mono">Total Students</p>
+            <p className="text-3xl font-bold text-slate-900 dark:text-white font-sora">{reportData.totalStudents}</p>
           </div>
-          <div className="bg-green-50 rounded-lg p-4">
-            <p className="text-sm text-slate-600 mb-1">Face Enrolled</p>
-            <p className="text-3xl font-bold text-green-600">{reportData.enrolledCount}</p>
+          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4">
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-1 font-mono">Face Enrolled</p>
+            <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400 font-sora">{reportData.enrolledCount}</p>
           </div>
-          <div className="bg-red-50 rounded-lg p-4">
-            <p className="text-sm text-slate-600 mb-1">Not Enrolled</p>
-            <p className="text-3xl font-bold text-red-600">{reportData.notEnrolledCount}</p>
+          <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-4">
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-1 font-mono">Not Enrolled</p>
+            <p className="text-3xl font-bold text-rose-600 dark:text-rose-400 font-sora">{reportData.notEnrolledCount}</p>
           </div>
-          <div className="bg-blue-50 rounded-lg p-4">
-            <p className="text-sm text-slate-600 mb-1">Enrollment Rate</p>
-            <p className="text-3xl font-bold text-blue-600">{reportData.enrollmentRate}%</p>
+          <div className="bg-cyan-500/10 border border-cyan-500/30 rounded-xl p-4">
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-1 font-mono">Enrollment Rate</p>
+            <p className="text-3xl font-bold text-cyan-600 dark:text-cyan-400 font-sora">{reportData.enrollmentRate}%</p>
           </div>
         </div>
       </div>
 
       {/* Branch Distribution */}
       <div className="mb-8">
-        <h2 className="text-xl font-bold text-black mb-4">Branch Distribution</h2>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4 font-sora">Branch Distribution</h2>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="bg-slate-100">
-                <th className="px-4 py-3 text-left text-sm font-semibold text-black">Branch</th>
-                <th className="px-4 py-3 text-right text-sm font-semibold text-black">Student Count</th>
-                <th className="px-4 py-3 text-right text-sm font-semibold text-black">Percentage</th>
+              <tr className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-sora">
+                <th className="px-4 py-3 text-left text-sm font-semibold">Branch</th>
+                <th className="px-4 py-3 text-right text-sm font-semibold">Student Count</th>
+                <th className="px-4 py-3 text-right text-sm font-semibold">Percentage</th>
               </tr>
             </thead>
             <tbody>
               {reportData.branches.map((branch, index) => (
-                <tr key={branch.name} className={index % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                  <td className="px-4 py-3 text-sm text-black">{branch.name}</td>
-                  <td className="px-4 py-3 text-sm text-black text-right">{branch.count}</td>
-                  <td className="px-4 py-3 text-sm text-black text-right">
+                <tr key={branch.name} className={`border-b border-slate-200 dark:border-slate-800 ${index % 2 === 0 ? 'bg-white dark:bg-slate-900/60' : 'bg-slate-50 dark:bg-slate-900/30'}`}>
+                  <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200">{branch.name}</td>
+                  <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200 text-right font-mono">{branch.count}</td>
+                  <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200 text-right font-mono">
                     {((branch.count / reportData.totalStudents) * 100).toFixed(1)}%
                   </td>
                 </tr>
@@ -186,22 +186,22 @@ export const StudentReport = ({ students, filters }: StudentReportProps) => {
 
       {/* Year Distribution */}
       <div className="mb-8">
-        <h2 className="text-xl font-bold text-black mb-4">Year Distribution</h2>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4 font-sora">Year Distribution</h2>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="bg-slate-100">
-                <th className="px-4 py-3 text-left text-sm font-semibold text-black">Year</th>
-                <th className="px-4 py-3 text-right text-sm font-semibold text-black">Student Count</th>
-                <th className="px-4 py-3 text-right text-sm font-semibold text-black">Percentage</th>
+              <tr className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-sora">
+                <th className="px-4 py-3 text-left text-sm font-semibold">Year</th>
+                <th className="px-4 py-3 text-right text-sm font-semibold">Student Count</th>
+                <th className="px-4 py-3 text-right text-sm font-semibold">Percentage</th>
               </tr>
             </thead>
             <tbody>
               {reportData.years.map((year, index) => (
-                <tr key={year.year} className={index % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                  <td className="px-4 py-3 text-sm text-black">Year {year.year}</td>
-                  <td className="px-4 py-3 text-sm text-black text-right">{year.count}</td>
-                  <td className="px-4 py-3 text-sm text-black text-right">
+                <tr key={year.year} className={`border-b border-slate-200 dark:border-slate-800 ${index % 2 === 0 ? 'bg-white dark:bg-slate-900/60' : 'bg-slate-50 dark:bg-slate-900/30'}`}>
+                  <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200">Year {year.year}</td>
+                  <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200 text-right font-mono">{year.count}</td>
+                  <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200 text-right font-mono">
                     {((year.count / reportData.totalStudents) * 100).toFixed(1)}%
                   </td>
                 </tr>
@@ -213,22 +213,22 @@ export const StudentReport = ({ students, filters }: StudentReportProps) => {
 
       {/* Section Distribution */}
       <div className="mb-8">
-        <h2 className="text-xl font-bold text-black mb-4">Section Distribution</h2>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4 font-sora">Section Distribution</h2>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="bg-slate-100">
-                <th className="px-4 py-3 text-left text-sm font-semibold text-black">Section</th>
-                <th className="px-4 py-3 text-right text-sm font-semibold text-black">Student Count</th>
-                <th className="px-4 py-3 text-right text-sm font-semibold text-black">Percentage</th>
+              <tr className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-sora">
+                <th className="px-4 py-3 text-left text-sm font-semibold">Section</th>
+                <th className="px-4 py-3 text-right text-sm font-semibold">Student Count</th>
+                <th className="px-4 py-3 text-right text-sm font-semibold">Percentage</th>
               </tr>
             </thead>
             <tbody>
               {reportData.sections.map((section, index) => (
-                <tr key={section.name} className={index % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                  <td className="px-4 py-3 text-sm text-black">Section {section.name}</td>
-                  <td className="px-4 py-3 text-sm text-black text-right">{section.count}</td>
-                  <td className="px-4 py-3 text-sm text-black text-right">
+                <tr key={section.name} className={`border-b border-slate-200 dark:border-slate-800 ${index % 2 === 0 ? 'bg-white dark:bg-slate-900/60' : 'bg-slate-50 dark:bg-slate-900/30'}`}>
+                  <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200">Section {section.name}</td>
+                  <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200 text-right font-mono">{section.count}</td>
+                  <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200 text-right font-mono">
                     {((section.count / reportData.totalStudents) * 100).toFixed(1)}%
                   </td>
                 </tr>
@@ -240,34 +240,34 @@ export const StudentReport = ({ students, filters }: StudentReportProps) => {
 
       {/* Student List */}
       <div className="mb-8">
-        <h2 className="text-xl font-bold text-black mb-4">Student List</h2>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4 font-sora">Student List</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm font-mono">
             <thead>
-              <tr className="bg-slate-100">
-                <th className="px-3 py-2 text-left font-semibold text-black">Student ID</th>
-                <th className="px-3 py-2 text-left font-semibold text-black">Name</th>
-                <th className="px-3 py-2 text-left font-semibold text-black">Roll No</th>
-                <th className="px-3 py-2 text-left font-semibold text-black">Branch</th>
-                <th className="px-3 py-2 text-center font-semibold text-black">Year</th>
-                <th className="px-3 py-2 text-center font-semibold text-black">Section</th>
-                <th className="px-3 py-2 text-center font-semibold text-black">Enrolled</th>
+              <tr className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-sora">
+                <th className="px-3 py-2 text-left font-semibold">Student ID</th>
+                <th className="px-3 py-2 text-left font-semibold">Name</th>
+                <th className="px-3 py-2 text-left font-semibold">Roll No</th>
+                <th className="px-3 py-2 text-left font-semibold">Branch</th>
+                <th className="px-3 py-2 text-center font-semibold">Year</th>
+                <th className="px-3 py-2 text-center font-semibold">Section</th>
+                <th className="px-3 py-2 text-center font-semibold">Enrolled</th>
               </tr>
             </thead>
             <tbody>
               {students.slice(0, 50).map((student, index) => (
-                <tr key={student.student_id} className={index % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                  <td className="px-3 py-2 text-black">{student.student_id}</td>
-                  <td className="px-3 py-2 text-black">{student.name}</td>
-                  <td className="px-3 py-2 text-black">{student.roll_number}</td>
-                  <td className="px-3 py-2 text-black">{student.department}</td>
-                  <td className="px-3 py-2 text-center text-black">{student.year}</td>
-                  <td className="px-3 py-2 text-center text-black">{student.section}</td>
+                <tr key={student.student_id} className={`border-b border-slate-200 dark:border-slate-800 ${index % 2 === 0 ? 'bg-white dark:bg-slate-900/60' : 'bg-slate-50 dark:bg-slate-900/30'}`}>
+                  <td className="px-3 py-2 text-slate-900 dark:text-slate-200">{student.student_id}</td>
+                  <td className="px-3 py-2 text-slate-900 dark:text-slate-200 font-sora">{student.name}</td>
+                  <td className="px-3 py-2 text-slate-900 dark:text-slate-200">{student.roll_number}</td>
+                  <td className="px-3 py-2 text-slate-900 dark:text-slate-200">{student.department}</td>
+                  <td className="px-3 py-2 text-center text-slate-900 dark:text-slate-200">{student.year}</td>
+                  <td className="px-3 py-2 text-center text-slate-900 dark:text-slate-200">{student.section}</td>
                   <td className="px-3 py-2 text-center">
                     {student.face_enrolled ? (
-                      <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">Yes</span>
+                      <span className="px-2 py-1 bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded text-xs font-semibold">Yes</span>
                     ) : (
-                      <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs">No</span>
+                      <span className="px-2 py-1 bg-rose-500/20 text-rose-600 dark:text-rose-400 rounded text-xs font-semibold">No</span>
                     )}
                   </td>
                 </tr>
@@ -275,7 +275,7 @@ export const StudentReport = ({ students, filters }: StudentReportProps) => {
             </tbody>
           </table>
           {students.length > 50 && (
-            <p className="text-sm text-slate-600 mt-4 text-center">
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-4 text-center font-mono">
               Showing first 50 of {students.length} students. Export CSV for complete list.
             </p>
           )}
