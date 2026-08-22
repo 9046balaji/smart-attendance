@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { decodeTokenRole } from '@/utils/jwt';
 import type { AuthUser, Role } from '@/types/api';
 import axios from 'axios';
+import { extractErrorDetail } from '@/utils/apiError';
 
 // ─── Lazy Page Imports (Direct File Chunks) ────────────────────────
 
@@ -130,8 +131,8 @@ const queryClient = new QueryClient({
       if (axios.isAxiosError(error)) {
         // Skip 401 (handled by auth interceptor) and 404 (expected/handled locally)
         if (error.response?.status === 401 || error.response?.status === 404) return;
-        const detail = (error.response?.data as { detail?: string })?.detail;
-        toast.error(detail || 'Failed to load data. Please refresh.');
+        const detail = (error.response?.data as { detail?: unknown })?.detail;
+        toast.error(extractErrorDetail(detail, 'Failed to load data. Please refresh.'));
       }
     },
   }),
@@ -146,8 +147,8 @@ const queryClient = new QueryClient({
     mutations: {
       onError: (error) => {
         if (axios.isAxiosError(error) && error.response?.status !== 404) {
-          const detail = (error.response?.data as { detail?: string })?.detail;
-          toast.error(detail || 'An error occurred. Please try again.');
+          const detail = (error.response?.data as { detail?: unknown })?.detail;
+          toast.error(extractErrorDetail(detail, 'An error occurred. Please try again.'));
         }
       },
     },

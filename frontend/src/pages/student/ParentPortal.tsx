@@ -9,6 +9,7 @@ import {
   Calendar, Loader2, LogOut, FileText
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { extractErrorDetail } from '@/utils/apiError';
 
 interface ParentAttendanceSummary {
   student_id: string;
@@ -54,8 +55,7 @@ export default function ParentPortal() {
       setOtpSent(true);
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.detail || 'Failed to send verification code. Verify student ID and phone.';
-      toast.error(msg);
+      toast.error(extractErrorDetail(err.response?.data?.detail, 'Failed to send verification code. Verify student ID and phone.'));
     }
   });
 
@@ -75,8 +75,7 @@ export default function ParentPortal() {
       setAuthenticatedStudentId(data?.student_id || rollNumber);
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.detail || 'Invalid verification code. Access denied.';
-      toast.error(msg);
+      toast.error(extractErrorDetail(err.response?.data?.detail, 'Invalid verification code. Access denied.'));
     }
   });
 

@@ -5,6 +5,7 @@ import { ENDPOINTS } from '@/api/endpoints';
 import CameraCapture from './CameraCapture';
 import { Camera, CheckCircle2, AlertCircle, Loader2, User, RefreshCw, XCircle, MapPin, MapPinOff, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { extractErrorDetail } from '@/utils/apiError';
 import {
   isWithinCampusPolygon,
   isWithinCampusFallback,
@@ -205,7 +206,7 @@ export default function SectionAttendanceScanner({
 
     } catch (err) {
       console.error('Scan error:', err);
-      const errorMessage = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Recognition failed. Please try again.';
+      const errorMessage = extractErrorDetail((err as { response?: { data?: { detail?: unknown } } }).response?.data?.detail, 'Recognition failed. Please try again.');
       setError(errorMessage);
       
       scheduleReset(3000, () => {
