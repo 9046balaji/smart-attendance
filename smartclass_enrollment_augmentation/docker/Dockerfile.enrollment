@@ -48,12 +48,17 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
 WORKDIR /app
 
 # Install runtime shared libraries for OpenCV and FAISS OpenMP
+# libgles2 supplies libGLESv2.so.2, which MediaPipe's FaceLandmarker dlopen()s
+# at construction. Without it the landmarker raises, and Tier-2 pose synthesis
+# plus the quality guardrail silently disable themselves while enrollment still
+# reports success on a reduced variant set.
 RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     libgomp1 \
     libgl1 \
     libegl1 \
     libopengl0 \
+    libgles2 \
     libsm6 \
     libxext6 \
     libxrender1 \
