@@ -94,3 +94,23 @@ Verification
 220 EAP tests pass (178 baseline + 42 new), lint clean, end-to-end run on 24 students: 72 vectors, manifest matches actual index, provenance complete, exit 0.
 
 One thing you should know: the main SmartClass stack is down — sc_api/sc_postgres have been replaced by EAP containers (eap-edge-api, eap-hub-db). That's why 5 main-system agent tests now fail: the route navigator hit the EAP stub API (2 routes) instead of the real one (165). Not caused by my changes — git status confirms they're EAP-only. Bring the main stack back up and those should pass agai
+
+
+Progress so far while the enrollment finishes:
+
+Agent 1 (bundle unification) — completed, but its equivalence claim was false. It extracted spherical_kmeans into a shared module and added aggregation_mode="sub-center" as the default. Its test passed, but when I ran both producers against the live DB the bundles were DIVERGENT — per-sub-center cosines 0.61–0.99.
+
+Root cause I traced: FaceEmbedding.id is a uuid4, so the Hub returns rows in effectively random order relative to enrollment's generation order — and the seeded k-means init picks indices, making the result order-dependent. Its test fed both paths the same rows in the same order, so it only proved "both call the same function."
+
+Fix: replaced random-index init with content-derived farthest-point init (plus order-invariant empty-cluster reseeding). Verified order-invariant across 20 permutations (min cosine 0.99999994). This is also a real robustness win — a DB restore reassigning UUIDs would previously have silently changed the deployed bundle.
+
+Agent 2 (incremental safety) — died mid-task, before writing tests. Its code was sound: quarantines output into partial_bundle/, stamps INCOMPLETE_DO_NOT_DEPLOY.txt plus top-level partial/deployable:false manifest flags, and hard-parser.errors on incremental unless you explicitly choose --compile-edge or --no-compile-edge. I wrote the 10 missing tests.
+
+One of my tests was wrong, not its code — it put the flags at the manifest top level deliberately so consumers trip over them without knowing the provenance schema. I corrected my test to match.
+
+Also found: ./edge was never bind-mounted in compose, so the container silently ran the edge compiler baked in at image build time — that's what produced the misleading "337 vectors" first result. Added the mount.
+
+277 tests passing (up from 258), lint clean.
+
+Still pending: the enrollment re-run (~2 min out), then the live enrollment-vs-compile_edge bundle comparison that has to come back IDENTICAL before I'd call this done
+
