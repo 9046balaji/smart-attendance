@@ -61,8 +61,8 @@ export const NaacAccreditationReportView: React.FC<NaacAccreditationReportViewPr
                   
                   const count = matchingAttendance.length;
                   const sum = matchingAttendance.reduce((s, r) => s + r.overall_percentage, 0);
-                  const barred = matchingAttendance.filter(r => r.subjects.some(s => s.eligibility === 'barred')).length;
-                  const eligible = matchingAttendance.filter(r => !r.subjects.some(s => s.eligibility === 'barred' || s.eligibility === 'conditional')).length;
+                  const barred = matchingAttendance.filter(r => r.subjects.some((s: any) => s.eligibility === 'barred')).length;
+                  const eligible = matchingAttendance.filter(r => !r.subjects.some((s: any) => s.eligibility === 'barred' || s.eligibility === 'conditional')).length;
                   
                   const bioPct = info.total > 0 ? ((info.enrolled / info.total) * 100).toFixed(1) : '0.0';
                   const avgAtt = count > 0 ? (sum / count).toFixed(1) : '0.0';
