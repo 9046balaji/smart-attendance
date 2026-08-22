@@ -334,7 +334,7 @@ async def store_timetable_slots_v2(
                     """
                     SELECT id FROM timetable_slots
                     WHERE department = :dept AND year = :yr AND section = :sec
-                      AND day_of_week = :dow AND period = :period
+                      AND day_of_week = :dow AND period_number = :period
                       AND effective_from = :eff
                       AND effective_to IS NULL
                 """
@@ -369,12 +369,12 @@ async def store_timetable_slots_v2(
                             subject_id = :subj_id,
                             faculty_name = :faculty_name,
                             faculty_id = :faculty_id,
-                            room_id = :room,
+                            room_number = :room,
                             room_id_fk = :room_fk,
                             session_type = :stype,
                             department_id = :dept_id,
-                            start_time = :st::time,
-                            end_time = :et::time
+                            start_time = CAST(:st AS time),
+                            end_time = CAST(:et AS time)
                         WHERE id = :id
                     """
                     ),
@@ -399,17 +399,17 @@ async def store_timetable_slots_v2(
                     text(
                         """
                         INSERT INTO timetable_slots
-                            (department, year, section, day_of_week, period,
+                            (department, year, section, day_of_week, period_number,
                              start_time, end_time, subject_code, subject_name,
-                             room_id, faculty_name, is_lab, effective_from,
+                             room_number, faculty_name, session_type, effective_from,
                              department_id, subject_id, faculty_id, room_id_fk,
-                             session_type, campus_id)
+                             campus_id)
                         VALUES
                             (:dept, :yr, :sec, :dow, :period,
-                             :st::time, :et::time, :subj_code, :subj_code,
-                             :room, :faculty_name, :is_lab, :eff,
+                             CAST(:st AS time), CAST(:et AS time), :subj_code, :subj_code,
+                             :room, :faculty_name, :stype, :eff,
                              :dept_id, :subj_id, :faculty_id, :room_fk,
-                             :stype, NULL)
+                             NULL)
                     """
                     ),
                     {
@@ -423,7 +423,6 @@ async def store_timetable_slots_v2(
                         "subj_code": slot["subject_code"],
                         "room": slot.get("room"),
                         "faculty_name": matched_faculty or slot.get("faculty_name"),
-                        "is_lab": slot["session_type"] == "P",
                         "eff": slot["effective_from"],
                         "dept_id": dept_id,
                         "subj_id": subject_id,
@@ -639,7 +638,7 @@ async def get_timetable_week(
     result = await db.execute(
         text(
             """
-            SELECT ts.id, ts.day_of_week, ts.period AS period_number,
+            SELECT ts.id, ts.day_of_week, ts.period_number AS period_number,
                    ts.start_time, ts.end_time,
                    ts.subject_code, ts.subject_name,
                    ts.faculty_name, ts.room_id,
@@ -650,7 +649,7 @@ async def get_timetable_week(
               AND ts.section = :sec
               AND ts.effective_from <= :ws
               AND (ts.effective_to IS NULL OR ts.effective_to >= :ws)
-            ORDER BY ts.day_of_week, ts.period
+            ORDER BY ts.day_of_week, ts.period_number
         """
         ),
         {

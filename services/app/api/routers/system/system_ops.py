@@ -321,6 +321,57 @@ RESTORE_COLUMN_ALLOWLIST: dict[str, set[str]] = {
 }
 
 
+@router.get("/api/v1/system/db/table-sizes")
+async def get_table_sizes(
+    current_user=Depends(require_role("superadmin", "admin")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Per-table row/byte size stats for all tables in the public schema,
+    sourced live from pg_catalog (no application table required)."""
+    result = await db.execute(
+        text(
+            """
+            SELECT
+                c.relname AS table_name,
+                GREATEST(c.reltuples::bigint, 0) AS row_count,
+                pg_relation_size(c.oid) AS size_bytes,
+                pg_indexes_size(c.oid) AS index_size_bytes,
+                pg_total_relation_size(c.oid) AS total_size_bytes
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind = 'r'
+            ORDER BY pg_total_relation_size(c.oid) DESC
+            """
+        )
+    )
+    return [
+        {
+            "table_name": r["table_name"],
+            "row_count": int(r["row_count"] or 0),
+            "size_kb": round(int(r["size_bytes"] or 0) / 1024, 2),
+            "index_size_kb": round(int(r["index_size_bytes"] or 0) / 1024, 2),
+            "total_size_kb": round(int(r["total_size_bytes"] or 0) / 1024, 2),
+        }
+        for r in result.mappings().all()
+    ]
+
+
+@router.get("/api/v1/system/archive/history")
+async def get_archive_history(
+    current_user=Depends(require_role("superadmin", "admin")),
+):
+    """List past archive operations.
+
+    NOTE: there is no archive-job execution endpoint and no backing table
+    (e.g. an `archive_log`) anywhere in the schema at head — the archival
+    feature the frontend console expects was never built server-side. This
+    returns an honest empty list (no archive job has ever run) instead of
+    404, and instead of fabricating a bigger feature (a real archive job +
+    a migration-backed history table), which is out of scope here.
+    """
+    return []
+
+
 @router.post("/api/v1/system/restore")
 async def restore_system_backup(
     file: UploadFile = File(...),

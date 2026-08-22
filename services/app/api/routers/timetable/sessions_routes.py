@@ -232,14 +232,14 @@ async def session_attendance(
             LEFT JOIN LATERAL (
                 SELECT confidence FROM attendance_events
                 WHERE student_id = fa.student_id
-                  AND session_id = :sid::text
+                  AND session_id = CAST(:sid_text AS text)
                 ORDER BY created_at DESC LIMIT 1
             ) ae ON TRUE
             WHERE fa.session_id = :sid
             ORDER BY s.name
             """
         ),
-        {"sid": str(session_id)},
+        {"sid": str(session_id), "sid_text": str(session_id)},
     )
     rows = result.mappings().all()
     return {

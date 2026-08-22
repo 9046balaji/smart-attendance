@@ -441,7 +441,7 @@ async def override_attendance(
             )
             VALUES (
                 :student_id,
-                :session_id::uuid,
+                CAST(:session_id AS uuid),
                 :status,
                 'manual',
                 :reason,

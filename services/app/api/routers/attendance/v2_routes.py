@@ -191,7 +191,7 @@ async def generate_sessions(
     )
 
 
-@router.get("/api/v1/timetable")
+@router.get("/api/v1/timetable/week")
 async def get_timetable(
     department_code: str = Query(...),
     year: int = Query(...),

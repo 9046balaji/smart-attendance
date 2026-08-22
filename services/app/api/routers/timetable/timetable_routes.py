@@ -118,12 +118,12 @@ async def list_timetable(
         text(
             f"""
             SELECT ts.id, ts.department, ts.year, ts.section,
-                   ts.day_of_week, ts.period, ts.start_time, ts.end_time,
+                   ts.day_of_week, ts.period_number AS period, ts.start_time, ts.end_time,
                    ts.subject_code, ts.subject_name, ts.room_id,
-                   ts.faculty_name, ts.is_lab, ts.effective_from
+                   ts.faculty_name, (ts.session_type = 'P') AS is_lab, ts.effective_from
             FROM timetable_slots ts
             {where}
-            ORDER BY ts.department, ts.year, ts.section, ts.day_of_week, ts.period
+            ORDER BY ts.department, ts.year, ts.section, ts.day_of_week, ts.period_number
             """
         ),
         params,

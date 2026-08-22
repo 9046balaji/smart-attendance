@@ -332,7 +332,7 @@ async def upsert_timetable_slots(
                      room_id, faculty_name, is_lab, effective_from)
                 VALUES
                     (:department, :year, :section, :day_of_week, :period,
-                     :start_time::time, :end_time::time, :subject_code, :subject_name,
+                     CAST(:start_time AS time), CAST(:end_time AS time), :subject_code, :subject_name,
                      :room_id, :faculty_name, :is_lab, :effective_from)
                 ON CONFLICT (department, year, section, day_of_week, period, effective_from)
                 DO UPDATE SET

@@ -497,7 +497,7 @@ async def face_enroll_student_v2(
         text(
             """
             UPDATE students SET
-                face_encoding = :enc::jsonb,
+                face_encoding = CAST(:enc AS jsonb),
                 embedding = :emb_bytes,
                 face_image_path = :path,
                 photo_path = :rel_path,
