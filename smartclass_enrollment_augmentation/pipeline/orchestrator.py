@@ -189,6 +189,10 @@ class EnrollmentOrchestrator:
                 "Install: pip install sqlalchemy pgvector 'psycopg[binary]'"
             )
 
+        # Retained so stage-activation reporting can compare what the config
+        # requested against what actually initialized.
+        self._config = config
+
         # Seed global numpy RNG for reproducibility (hard constraint)
         self._seed = pipeline_cfg["random_seed"]
         np.random.seed(self._seed)
@@ -398,7 +402,147 @@ class EnrollmentOrchestrator:
             "source_quality_reject": 0,
         }
 
+        # Record which stages the config asked for versus which actually came
+        # up. Several stages disable themselves on a caught exception and only
+        # emit a startup warning, so without this the pipeline can silently
+        # enrol from a fraction of its intended augmentation set.
+        self.stage_activation = self._describe_stage_activation()
+
         logger.info("EnrollmentOrchestrator initialized successfully")
+
+    # =========================================================================
+    # STAGE ACTIVATION
+    # =========================================================================
+
+    def _describe_stage_activation(self) -> dict[str, dict]:
+        """Report, per stage, whether it was requested and whether it is live.
+
+        Returns a mapping of stage name to ``{"requested": bool, "active": bool}``.
+        A stage that is requested but not active is a silent capability loss.
+        """
+        pipeline_cfg = self._config.get("pipeline", {})
+        compositor_cfg = self._config.get("compositor", {})
+        cvlface_cfg = self._config.get("cvlface", {})
+        tier2_cfg = self._config.get("tier2", {})
+
+        mp_active = bool(getattr(self.preprocessor, "_mp_detector", None))
+        # Tier-2 prefers the tasks-API FaceLandmarker and falls back to the
+        # legacy FaceMesh solution; either one means pose synthesis is live.
+        tier2_active = self.tier2 is not None and bool(
+            getattr(self.tier2, "_face_landmarker", None)
+            or getattr(self.tier2, "_face_mesh", None)
+        )
+
+        return {
+            "tier1_classical": {"requested": True, "active": self.tier1 is not None},
+            "tier2_pose": {
+                "requested": bool(pipeline_cfg.get("enable_tier2", True)),
+                "active": tier2_active,
+            },
+            "tier2_3ddfa": {
+                "requested": bool(tier2_cfg.get("use_3ddfa", False)),
+                "active": self._tier2_3ddfa is not None,
+            },
+            "quality_guardrail": {"requested": True, "active": mp_active},
+            "liveness_minifasnet": {
+                "requested": True,
+                "active": bool(getattr(self.preprocessor, "_liveness_session", None)),
+            },
+            "background_compositor": {
+                "requested": bool(compositor_cfg.get("enabled", False)),
+                "active": self.compositor is not None
+                and bool(getattr(self.compositor, "is_available", lambda: False)()),
+            },
+            "cvlface_secondary": {
+                "requested": bool(cvlface_cfg.get("required", True)),
+                "active": bool(self.cvlface_validator.is_available()),
+            },
+            "restoration": {
+                "requested": bool(self._config.get("restoration", {}).get("enabled", False)),
+                "active": self.restorer is not None,
+            },
+        }
+
+    def build_provenance(self) -> dict:
+        """Return bundle provenance: stages that ran, models used, thresholds.
+
+        Stamped into ``bundle_manifest.json`` so a bundle built while a stage
+        was down can be identified later instead of looking identical to a
+        full-pipeline build.
+        """
+        models_cfg = self._config.get("models", {})
+        pipeline_cfg = self._config.get("pipeline", {})
+        degraded = self.degraded_stages()
+
+        return {
+            "pipeline_provenance": {
+                "stages": self.stage_activation,
+                "degraded_stages": degraded,
+                "fully_activated": not degraded,
+                "models": {
+                    "detector": models_cfg.get("detector"),
+                    "recognizer": models_cfg.get("recognizer"),
+                    "embedding_backend": self._config.get("embedding", {}).get("backend"),
+                },
+                "thresholds": {
+                    "identity_check_threshold": pipeline_cfg.get("identity_check_threshold"),
+                    "min_valid_variants": pipeline_cfg.get("min_valid_variants"),
+                },
+                "random_seed": self._seed,
+                # Students enrolled below min_valid_variants. They are in the
+                # index but backed by fewer variants than intended, so their
+                # sub-centers are padded and recognition is weaker.
+                "low_variant_enrollments": self.stats.get("low_variant_students", []),
+                "low_variant_count": self.stats.get("low_variant_count", 0),
+            }
+        }
+
+    def degraded_stages(self) -> list[str]:
+        """Return stages the config requested that did not come up."""
+        return sorted(
+            name
+            for name, s in self.stage_activation.items()
+            if s["requested"] and not s["active"]
+        )
+
+    def validate_stage_activation(self, allow_degraded: bool = False) -> None:
+        """Abort the run when a requested stage failed to initialize.
+
+        Silent degradation is the failure mode this guards against: MediaPipe,
+        CVLFace and the compositor each disable themselves on error and let
+        enrollment continue, producing bundles that look healthy but were built
+        from a fraction of the intended augmentation set.
+
+        Args:
+            allow_degraded: Proceed despite degraded stages (logs an error).
+
+        Raises:
+            RuntimeError: If any requested stage is inactive and not allowed.
+        """
+        degraded = self.degraded_stages()
+        if not degraded:
+            logger.info(
+                "Stage activation OK — all requested stages active: %s",
+                ", ".join(n for n, s in self.stage_activation.items() if s["active"]),
+            )
+            return
+
+        detail = ", ".join(degraded)
+        if allow_degraded:
+            logger.error(
+                "PROCEEDING DEGRADED — requested stages are INACTIVE: %s. "
+                "Enrollment quality is reduced; bundles built now are not "
+                "comparable to full-pipeline bundles.",
+                detail,
+            )
+            return
+
+        raise RuntimeError(
+            f"Requested pipeline stage(s) failed to initialize: {detail}. "
+            f"Enrolling now would silently produce a reduced augmentation set. "
+            f"Fix the stage(s), disable them in config, or re-run with "
+            f"--allow-degraded to accept the reduced quality deliberately."
+        )
 
     # =========================================================================
     # PUBLIC API
@@ -543,8 +687,12 @@ class EnrollmentOrchestrator:
                 f"[EAP] Manual review required : {review_queue.path}  ({review_queue.count} students)"
             )
 
-        # Save FAISS bundle
-        bundle_path = self.aggregator.save_bundle(output_dir)
+        # Save FAISS bundle, stamped with which stages actually ran and which
+        # models produced the embeddings. Without this a degraded bundle is
+        # indistinguishable from a full-pipeline one after the fact.
+        bundle_path = self.aggregator.save_bundle(
+            output_dir, extra_manifest=self.build_provenance()
+        )
 
         # Generate enrollment report
         report_path = os.path.join(output_dir, "enrollment_report.html")
@@ -552,6 +700,11 @@ class EnrollmentOrchestrator:
             student_stats=self.aggregator.get_student_stats(),
             pipeline_stats=self.stats,
             output_path=report_path,
+            # Keep the report's "flagged" set identical to the threshold the
+            # pipeline actually alerted on, instead of a second hardcoded 10.
+            min_valid_variants=int(
+                self._config.get("pipeline", {}).get("min_valid_variants", 10)
+            ),
         )
 
         # Write batch summary to audit log
@@ -780,6 +933,11 @@ class EnrollmentOrchestrator:
                 self.stats["failed_detection"] += 1
                 self.stats["source_quality_reject"] += 1
                 self.audit.log_enrollment_failed(student_id, str(e))
+                # The audit log pseudonymises student ids for DPDP compliance,
+                # so it cannot tell an operator *who* to re-photograph. Every
+                # non-enrolled student therefore also goes to the review queue,
+                # which is the operator-facing artifact.
+                review_queue.add(student, f"source_quality: {e}")
             except SpoofReviewRequiredError as e:
                 self.stats["spoof_review_queued"] += 1
                 review_queue.add(student, str(e))
@@ -787,10 +945,12 @@ class EnrollmentOrchestrator:
             except ValueError as e:
                 self.stats["failed_detection"] += 1
                 self.audit.log_enrollment_failed(student_id, str(e))
+                review_queue.add(student, f"detection_failed: {e}")
             except Exception as e:
                 self.stats["failed_other"] += 1
                 self.audit.log_enrollment_failed(student_id, f"unexpected: {type(e).__name__}")
                 logger.error("Unexpected error for %s: %s", student_id, e)
+                review_queue.add(student, f"unexpected_error: {type(e).__name__}: {e}")
 
         if not valid_students:
             return
@@ -851,11 +1011,25 @@ class EnrollmentOrchestrator:
 
             if num_accepted < min_variants:
                 self.stats["low_variant_count"] += 1
+                # min_valid_variants is an alert, not a gate: a student with a
+                # single accepted variant is still enrolled, and k sub-centers
+                # are then padded from that one vector. Record who, so a thin
+                # enrolment is visible in the bundle instead of only in a log
+                # line that scrolls past.
+                self.stats.setdefault("low_variant_students", []).append(
+                    {"student_id": student_id, "accepted": num_accepted,
+                     "required": min_variants}
+                )
                 self.audit.log_low_variant_alert(student_id, num_accepted, min_variants)
 
             if num_accepted == 0:
                 self.stats["failed_detection"] += 1
                 self.audit.log_enrollment_failed(student_id, "No valid variants produced")
+                review_queue.add(
+                    student,
+                    "no_valid_variants: every augmented variant failed the "
+                    "identity-similarity check",
+                )
                 continue
 
             # Stage 4: Save
