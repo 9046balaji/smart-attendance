@@ -120,25 +120,12 @@ def compile_edge_bundle(
 
     faiss.omp_set_num_threads(os.cpu_count() or 4)
 
-    # ── 2. Build FAISS index and student_map ─────────────────────────────────
-    if index_type == "hnsw_sq8":
-        quantizer = faiss.IndexFlatIP(512)
-        index = faiss.IndexHNSWSQ(quantizer, 512, faiss.ScalarQuantizer.QT_8bit, hnsw_M)
-        index.hnsw.efConstruction = hnsw_efConstruction
-        index.hnsw.efSearch = hnsw_efSearch
-        logger.info("HNSW SQ8 Quantized Index: M=%d, efConstruction=%d, efSearch=%d (75%% memory reduction)", hnsw_M, hnsw_efConstruction, hnsw_efSearch)
-    elif use_hnsw or index_type == "hnsw":
-        index = faiss.IndexHNSWFlat(512, hnsw_M, faiss.METRIC_INNER_PRODUCT)
-        index.hnsw.efConstruction = hnsw_efConstruction
-        index.hnsw.efSearch = hnsw_efSearch
-        logger.info(
-            "HNSW index: M=%d, efConstruction=%d, efSearch=%d",
-            hnsw_M,
-            hnsw_efConstruction,
-            hnsw_efSearch,
-        )
-    else:
-        index = faiss.IndexFlatIP(512)
+    # ── 2. Collect vectors and build student_map ─────────────────────────────
+    # Vectors are gathered first and added to the index in one batch after the
+    # loop. IndexHNSWSQ trains a scalar quantizer from the data, so it must see
+    # the full set before any add() — an incremental add() would raise
+    # "Index not trained".
+    pending_vectors: list[np.ndarray] = []
     student_records: list[dict] = []
     faiss_pos = 0
     enrolled_count = 0
@@ -200,7 +187,7 @@ def compile_edge_bundle(
                 )
                 continue
 
-            index.add(arr.reshape(1, -1))
+            pending_vectors.append(arr)
             embedding_indices.append(faiss_pos)
             sessions.append(
                 {
@@ -229,7 +216,27 @@ def compile_edge_bundle(
         )
         enrolled_count += 1
 
-    logger.info("FAISS index built: %d vectors for %d students", faiss_pos, enrolled_count)
+    index, resolved_index_type = _build_index(
+        index_type=index_type,
+        use_hnsw=use_hnsw,
+        hnsw_M=hnsw_M,
+        hnsw_efConstruction=hnsw_efConstruction,
+        hnsw_efSearch=hnsw_efSearch,
+    )
+
+    if pending_vectors:
+        matrix = np.vstack(pending_vectors).astype(np.float32)
+        if not index.is_trained:
+            # Scalar-quantized indexes learn their per-dimension ranges here.
+            index.train(matrix)
+        index.add(matrix)
+
+    logger.info(
+        "FAISS index built: %d vectors for %d students (%s)",
+        faiss_pos,
+        enrolled_count,
+        resolved_index_type,
+    )
 
     # ── 3. Build student_map schema v2 ───────────────────────────────────────
     student_map = {
@@ -263,6 +270,20 @@ def compile_edge_bundle(
         "aggregation_mode": aggregation_mode,
         "total_students": enrolled_count,
         "total_vectors": faiss_pos,
+        # The index class an edge node will actually load, plus the search
+        # parameters it needs to reproduce the intended recall. Without these
+        # a node cannot tell IndexHNSWFlat from IndexFlatIP and has no basis
+        # for setting efSearch.
+        "index": {
+            "type": resolved_index_type,
+            "metric": "METRIC_INNER_PRODUCT",
+            "dim": 512,
+            "hnsw_M": hnsw_M if resolved_index_type != "IndexFlatIP" else None,
+            "hnsw_efConstruction": (
+                hnsw_efConstruction if resolved_index_type != "IndexFlatIP" else None
+            ),
+            "hnsw_efSearch": hnsw_efSearch if resolved_index_type != "IndexFlatIP" else None,
+        },
         "files": {
             "faiss_index.bin": _sha256(index_path),
             "student_map.json": _sha256(map_path),
@@ -283,11 +304,63 @@ def compile_edge_bundle(
     return abs_output
 
 
+def _build_index(
+    *,
+    index_type: str,
+    use_hnsw: bool,
+    hnsw_M: int,
+    hnsw_efConstruction: int,
+    hnsw_efSearch: int,
+) -> tuple[Any, str]:
+    """Construct the FAISS index for a bundle.
+
+    Returns the index and the concrete class name actually built, so the
+    manifest can record what an edge node will load rather than what was
+    requested.
+    """
+    if index_type == "hnsw_sq8":
+        # IndexHNSWSQ's constructor is (d, qtype, M, metric) — it does NOT take
+        # a quantizer object. The index is untrained on construction; the caller
+        # must train() it on the full vector set before the first add().
+        index = faiss.IndexHNSWSQ(
+            512,
+            faiss.ScalarQuantizer.QT_8bit,
+            hnsw_M,
+            faiss.METRIC_INNER_PRODUCT,
+        )
+        index.hnsw.efConstruction = hnsw_efConstruction
+        index.hnsw.efSearch = hnsw_efSearch
+        logger.info(
+            "HNSW SQ8 quantized index: M=%d, efConstruction=%d, efSearch=%d "
+            "(~75%% memory reduction vs float32)",
+            hnsw_M,
+            hnsw_efConstruction,
+            hnsw_efSearch,
+        )
+        return index, "IndexHNSWSQ"
+
+    if use_hnsw or index_type == "hnsw":
+        index = faiss.IndexHNSWFlat(512, hnsw_M, faiss.METRIC_INNER_PRODUCT)
+        index.hnsw.efConstruction = hnsw_efConstruction
+        index.hnsw.efSearch = hnsw_efSearch
+        logger.info(
+            "HNSW index: M=%d, efConstruction=%d, efSearch=%d",
+            hnsw_M,
+            hnsw_efConstruction,
+            hnsw_efSearch,
+        )
+        return index, "IndexHNSWFlat"
+
+    return faiss.IndexFlatIP(512), "IndexFlatIP"
+
+
 def compile_edge_bundles(
     targets: list[str],
     output_root: str,
     db: Any,
     aggregation_mode: str = "session-centroid",
+    index_type: str = "hnsw",
+    hnsw_efSearch: int = 64,
 ) -> dict[str, str]:
     """Compile multiple target bundles in one invocation.
 
@@ -307,6 +380,8 @@ def compile_edge_bundles(
             out_dir,
             db,
             aggregation_mode=aggregation_mode,
+            index_type=index_type,
+            hnsw_efSearch=hnsw_efSearch,
         )
     return results
 
@@ -469,6 +544,21 @@ Examples:
         ),
     )
     parser.add_argument(
+        "--index-type",
+        choices=["hnsw", "hnsw_sq8", "flat"],
+        default="hnsw",
+        help=(
+            "FAISS index: 'hnsw' (default, O(log N) search), 'hnsw_sq8' "
+            "(8-bit scalar quantization, ~75%% less memory), 'flat' (exact)"
+        ),
+    )
+    parser.add_argument(
+        "--ef-search",
+        type=int,
+        default=64,
+        help="HNSW query-time search depth; higher = better recall (default: 64)",
+    )
+    parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         default="INFO",
@@ -503,6 +593,8 @@ Examples:
                 args.output,
                 db,
                 aggregation_mode=args.aggregation,
+                index_type=args.index_type,
+                hnsw_efSearch=args.ef_search,
             )
             for target, out in out_map.items():
                 print(f"[OK] Edge bundle compiled [{target}] → {out}")
@@ -512,6 +604,8 @@ Examples:
                 args.output,
                 db,
                 aggregation_mode=args.aggregation,
+                index_type=args.index_type,
+                hnsw_efSearch=args.ef_search,
             )
             print(f"[OK] Edge bundle compiled → {out}")
     except Exception as e:
