@@ -8,6 +8,7 @@ import {
 } from '@/api/adapters';
 import type { AttendanceAlert, AttendanceEvent, AttendanceSummaryRow, PaginatedResponse } from '@/types/api';
 import { track } from '@/utils/telemetry';
+import { useAuthStore } from '@/store/authStore';
 
 export interface AttendanceFilters {
   page?: number;
@@ -32,11 +33,12 @@ export function useAttendanceEvents(filters: AttendanceFilters) {
 }
 
 export function useAttendanceSummary(params: Record<string, unknown>) {
+  const { hasHydrated } = useAuthStore();
   return useQuery<AttendanceSummaryRow[]>({
     queryKey: ['attendance', 'summary', params],
     queryFn: async () => (await api.get(ENDPOINTS.ATTENDANCE.SUMMARY, { params })).data,
     select: (raw) => adaptAttendanceSummaryRows(raw),
-    enabled: Object.keys(params).length > 0,
+    enabled: hasHydrated,
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });
