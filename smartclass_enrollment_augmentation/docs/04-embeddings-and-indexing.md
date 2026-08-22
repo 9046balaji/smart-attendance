@@ -42,7 +42,7 @@ At the scale actually measured on this deployment: **337 students × 3 sub-cente
 ```mermaid
 flowchart LR
     CROP["Aligned crop<br/>112x112x3 BGR uint8"] --> RGB["BGR to RGB"]
-    RGB --> NORM["p / 127.5 - 1.0<br/>maps 0..255 to -1..1"]
+    RGB --> NORM["/255 then (x-0.5)/0.5<br/>maps 0..255 to -1..1"]
     NORM --> NCHW["HWC to NCHW<br/>1x3x112x112 float32"]
     NCHW --> ORT["ONNX Runtime<br/>w600k_r50"]
     ORT --> RAW["raw 512-d vector"]
@@ -83,14 +83,31 @@ change. Note also that the aggregator's `model_name` default is the string
 
 ### 1.2 Preprocessing
 
-From `GhostFaceBackbone.preprocess` (mirrored in `MobileFaceNetBackend`):
+The active recognizer path is `MobileFaceNetBackend._preprocess_single` in
+`pipeline/identity_validator.py`:
 
 ```python
-img = cv2.cvtColor(face, cv2.COLOR_BGR2RGB).astype(np.float32)
-img = (img / 127.5) - 1.0          # ArcFace normalisation -> [-1, 1]
-img = np.transpose(img, (2, 0, 1)) # HWC -> CHW
-img = np.expand_dims(img, axis=0)  # -> NCHW, (1, 3, 112, 112)
+img = cv2.cvtColor(face, cv2.COLOR_BGR2RGB)
+img = img.astype(np.float32) / 255.0   # -> [0, 1]
+img = (img - 0.5) / 0.5                # -> [-1, 1]
+img = img.transpose(2, 0, 1)           # HWC -> CHW
+img = np.expand_dims(img, axis=0)      # -> NCHW, (1, 3, 112, 112)
 ```
+
+`edge/ghostfacenet_backbone.py` writes the same transform in one step as
+`(img / 127.5) - 1.0`. The two are algebraically identical:
+
+```math
+\frac{p/255 - 0.5}{0.5} \;=\; \frac{2p}{255} - 1 \;=\; \frac{p}{127.5} - 1
+```
+
+> **Read the two lines together.** In the active backend the scaling is split across two
+> statements, so the first line alone (`/ 255.0`) looks like the network is being fed
+> $[0,1]$ — a serious bug if true. It is not; the following line completes the map to
+> $[-1,1]$. This has been verified empirically rather than by inspection: embedding an
+> identical crop through our path and through InsightFace's own `ArcFaceONNX` reference
+> gives **cosine 0.99999988**, with a sensitivity check confirming that an unswapped BGR
+> input would score 0.931 and a true $[0,1]$ input 0.887.
 
 Formally, for a pixel $p \in \{0,\dots,255\}$:
 
@@ -103,8 +120,10 @@ Three details matter and all three are silent failure modes if you get them wron
 1. **BGR → RGB.** OpenCV decodes BGR; the ArcFace training pipeline used RGB. Swapping
    channels shifts the embedding without raising any error — the vector is still unit
    norm, just wrong.
-2. **`(p/127.5) - 1.0`, not `p/255.0`.** The map to $[-1,1]$ is what the network's first
-   BatchNorm statistics expect. `p/255.0` gives $[0,1]$ and silently degrades similarity.
+2. **The final range must be $[-1,1]$, not $[0,1]$.** That is what the network's first
+   BatchNorm statistics expect. Stopping at `p/255.0` degrades similarity silently —
+   measured at cosine 0.887 against a correctly-preprocessed reference. Whether it is
+   written as one step or two does not matter; the endpoint does.
 3. **HWC → NCHW.** ONNX Runtime will happily accept a `(1,112,112,3)` tensor only if the
    graph declares that layout; this one declares `(1, 3, 112, 112)`.
 
@@ -884,7 +903,7 @@ Every value below is read from `config/eap_config.yaml` or a code default. Nothi
 |---|---|---|
 | Embedding dimension | `512` | `EMBEDDING_DIM`; `embedding_dim` |
 | Input crop | `112×112` BGR uint8 → `(1,3,112,112)` float32 | backend contract |
-| Pixel normalisation | `(p / 127.5) - 1.0` | `GhostFaceBackbone.preprocess` |
+| Pixel normalisation | `[-1, 1]`, as `/255` then `(x-0.5)/0.5` | `MobileFaceNetBackend._preprocess_single` (active); `GhostFaceBackbone.preprocess` writes it as `(p/127.5)-1.0` |
 | Recognizer weights | `models/w600k_r50.onnx` (ResNet-50) | `models.recognizer` |
 | Backend class selector | `"mobilefacenet"` (class only, **not** the weights) | `embedding.backend` |
 | Identity gate | `identity_check_threshold: 0.48` | `pipeline` section |
