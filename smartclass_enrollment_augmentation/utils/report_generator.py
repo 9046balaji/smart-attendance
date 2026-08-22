@@ -18,6 +18,7 @@ def generate_enrollment_report(
     student_stats: list[dict],
     pipeline_stats: dict,
     output_path: str,
+    min_valid_variants: int = 10,
 ) -> str:
     """Generate an HTML enrollment quality report.
 
@@ -30,6 +31,10 @@ def generate_enrollment_report(
             total_variants_accepted, total_variants_rejected,
             duration_seconds.
         output_path: Path to write the HTML report file.
+        min_valid_variants: Variant-count floor below which a student is
+            flagged for manual re-enrollment. Should be passed from
+            ``pipeline.min_valid_variants`` so the report and the pipeline
+            agree; the default only matches the shipped config.
 
     Returns:
         Absolute path to the generated report.
@@ -38,13 +43,11 @@ def generate_enrollment_report(
         IOError: If the report file cannot be written.
     """
     variant_counts = [s["variant_count"] for s in student_stats]
-    flagged_students = [s for s in student_stats if s["variant_count"] < 10]
+    flagged_students = [s for s in student_stats if s["variant_count"] < min_valid_variants]
 
     # Compute summary metrics
     total_students = len(student_stats)
     avg_variants = float(np.mean(variant_counts)) if variant_counts else 0.0
-    min(variant_counts) if variant_counts else 0
-    max(variant_counts) if variant_counts else 0
 
     accept_total = pipeline_stats.get("total_variants_accepted", 0)
     reject_total = pipeline_stats.get("total_variants_rejected", 0)
@@ -131,7 +134,7 @@ def generate_enrollment_report(
     <tr><td>Total Students in Input</td><td>{pipeline_stats.get("total", 0)}</td></tr>
     <tr><td>Successfully Enrolled</td><td class="good">{pipeline_stats.get("enrolled", 0)}</td></tr>
     <tr><td>Failed (No Face Detected)</td><td class="warn">{pipeline_stats.get("failed_detection", 0)}</td></tr>
-    <tr><td>Low Variant Count Alerts (&lt; 10)</td><td class="warn">{pipeline_stats.get("low_variant_count", 0)}</td></tr>
+    <tr><td>Low Variant Count Alerts (&lt; {min_valid_variants})</td><td class="warn">{pipeline_stats.get("low_variant_count", 0)}</td></tr>
     <tr><td>Total Variants Accepted</td><td>{accept_total}</td></tr>
     <tr><td>Total Variants Rejected</td><td>{reject_total}</td></tr>
     <tr><td>Variant Accept Rate</td><td>{accept_rate:.1%}</td></tr>
