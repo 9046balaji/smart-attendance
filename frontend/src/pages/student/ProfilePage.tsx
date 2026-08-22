@@ -38,7 +38,7 @@ export default function ProfilePage() {
           {/* Avatar Container with Webcam Trigger */}
           <div className="relative shrink-0 group">
             <div className="w-28 h-28 rounded-3xl bg-gradient-to-tr from-[#6366f1] to-[#0ea5e9] p-1 shadow-xl shadow-indigo-500/20">
-              <div className="w-full h-full bg-slate-900 rounded-[22px] overflow-hidden relative flex items-center justify-center">
+              <div className="w-full h-full bg-slate-200 dark:bg-slate-900 rounded-[22px] overflow-hidden relative flex items-center justify-center">
                 <img
                   src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80"
                   alt="Balaji R"
