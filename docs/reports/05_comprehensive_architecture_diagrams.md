@@ -102,88 +102,88 @@ graph TB
     %% 1. SITE LAYER (EDGE)
     %% ─────────────────────────────────────────────────────────────────
     subgraph Campus_Sites ["Campus Edge (1 to 300 Classrooms)"]
-        Cam1[RTSP Camera 1] -->|RTSP Stream| Relay[Thin Edge Relay (WireGuard/VPN)]
-        Cam2[RTSP Camera 2] -->|RTSP Stream| Relay
-        EnrollKiosk[Enrollment Kiosk] -->|Guided Video Upload| Relay
+        Cam1["RTSP Camera 1"] -->|RTSP Stream| Relay["Thin Edge Relay (WireGuard/VPN)"]
+        Cam2["RTSP Camera 2"] -->|RTSP Stream| Relay
+        EnrollKiosk["Enrollment Kiosk"] -->|Guided Video Upload| Relay
     end
 
     %% ─────────────────────────────────────────────────────────────────
     %% 2. INGESTION LAYER
     %% ─────────────────────────────────────────────────────────────────
     subgraph Ingest_Layer ["Cloud Ingestion Layer"]
-        Relay -->|RTSP/SRT over VPN| MediaGW[MediaMTX Gateway / KVS]
-        MediaGW -->|Sampled Frames| FrameProd[Kafka Frame Producer]
+        Relay -->|RTSP/SRT over VPN| MediaGW["MediaMTX Gateway / KVS"]
+        MediaGW -->|Sampled Frames| FrameProd["Kafka Frame Producer"]
     end
 
     %% ─────────────────────────────────────────────────────────────────
     %% 3. MESSAGE BUS
     %% ─────────────────────────────────────────────────────────────────
     subgraph Msg_Bus ["Event Stream Bus (Apache Kafka / MSK)"]
-        FrameProd -->|Publish| TopicRaw[Topic: raw_frames - Keyed: camera_id]
+        FrameProd -->|Publish| TopicRaw["Topic: raw_frames - Keyed: camera_id"]
     end
 
     %% ─────────────────────────────────────────────────────────────────
     %% 4. INFERENCE POOLS & TRITON SERVERS
     %% ─────────────────────────────────────────────────────────────────
     subgraph Inference_Services ["GPU Inference Pools (K8s Autoscaled)"]
-        TopicRaw -->|Consume| DetPool[Detection & Tracking GPU Pool]
+        TopicRaw -->|Consume| DetPool["Detection & Tracking GPU Pool"]
         
         %% Triton Connections
-        DetPool -->|gRPC Batch Request| Triton[NVIDIA Triton Inference Server]
+        DetPool -->|gRPC Batch Request| Triton["NVIDIA Triton Inference Server"]
         
         subgraph Triton_Models ["Triton Model Repository"]
-            Triton --> ModelDet[SCRFD Face Detector]
-            Triton --> ModelReID[BoT-SORT-ReID Descriptor]
-            Triton --> ModelPAD[MiniFASNet Liveness]
+            Triton --> ModelDet["SCRFD Face Detector"]
+            Triton --> ModelReID["BoT-SORT-ReID Descriptor"]
+            Triton --> ModelPAD["MiniFASNet Liveness"]
             Triton --> ModelEnsemble["Ensemble: AdaFace / ArcFace / MobileFaceNet / LVFace"]
         end
 
-        DetPool -->|Read/Write Track State| RedisTracks[(Redis Track State Cache)]
-        DetPool -->|Publish| TopicTracked[Topic: tracked_faces]
+        DetPool -->|Read/Write Track State| RedisTracks[("Redis Track State Cache")]
+        DetPool -->|Publish| TopicTracked["Topic: tracked_faces"]
         
-        TopicTracked -->|Consume| QualPool[Quality & Liveness GPU Pool]
+        TopicTracked -->|Consume| QualPool["Quality & Liveness GPU Pool"]
         QualPool -->|gRPC Batch Request| Triton
         
         %% Quality check failures route to review queue
-        QualPool -->|Publish Spoof/Low Quality| TopicReview[Topic: review_events]
-        QualPool -->|Publish Verified| TopicVerified[Topic: verified_faces]
+        QualPool -->|Publish Spoof/Low Quality| TopicReview["Topic: review_events"]
+        QualPool -->|Publish Verified| TopicVerified["Topic: verified_faces"]
         
-        TopicVerified -->|Consume| RecPool[Recognition Ensemble GPU Pool]
+        TopicVerified -->|Consume| RecPool["Recognition Ensemble GPU Pool"]
         RecPool -->|gRPC Batch Request| Triton
-        RecPool -->|Publish Embeddings| TopicEmbed[Topic: embeddings]
+        RecPool -->|Publish Embeddings| TopicEmbed["Topic: embeddings"]
     end
 
     %% ─────────────────────────────────────────────────────────────────
     %% 5. VECTOR SEARCH & STATEFUL PROCESSING
     %% ─────────────────────────────────────────────────────────────────
     subgraph Data_Processing ["Vector Search & Evidence Fusion"]
-        TopicEmbed -->|Consume| SearchWorker[Vector Search Worker]
-        SearchWorker -->|Query Index| DB[(PostgreSQL + pgvector)]
-        SearchWorker -->|Publish Candidates| TopicMatches[Topic: candidate_matches]
+        TopicEmbed -->|Consume| SearchWorker["Vector Search Worker"]
+        SearchWorker -->|Query Index| DB[("PostgreSQL + pgvector")]
+        SearchWorker -->|Publish Candidates| TopicMatches["Topic: candidate_matches"]
         
-        TopicMatches -->|Consume| FusionWorker[Identity Evidence Fusion Service]
-        FusionWorker -->|Checkpoint State| S3[(Amazon S3 / GCS)]
-        FusionWorker -->|Local State Store| RocksDB[(RocksDB In-Memory/Disk Cache)]
-        FusionWorker -->|Publish Confirmed Identity| TopicLedger[Topic: attendance_events]
+        TopicMatches -->|Consume| FusionWorker["Identity Evidence Fusion Service"]
+        FusionWorker -->|Checkpoint State| S3[("Amazon S3 / GCS")]
+        FusionWorker -->|Local State Store| RocksDB[("RocksDB In-Memory/Disk Cache")]
+        FusionWorker -->|Publish Confirmed Identity| TopicLedger["Topic: attendance_events"]
     end
 
     %% ─────────────────────────────────────────────────────────────────
     %% 6. BACKEND & WEB API CONTROL PLANE
     %% ─────────────────────────────────────────────────────────────────
     subgraph Control_Plane ["Control Plane & Business Logic APIs"]
-        TopicLedger -->|Consume| LedgWorker[Idempotent Ingestion Worker]
+        TopicLedger -->|Consume| LedgWorker["Idempotent Ingestion Worker"]
         LedgWorker -->|INSERT ON CONFLICT| DB
         
-        TopicReview -->|Consume| RevWorker[Review Queue Ingestion Worker]
+        TopicReview -->|Consume| RevWorker["Review Queue Ingestion Worker"]
         RevWorker -->|Insert Flags| DB
         
-        AdminApp[Admin / Staff Web UI] -->|HTTPS| Kong[Kong API Gateway / WAF]
-        StudentApp[Student Portal / Mobile] -->|HTTPS| Kong
+        AdminApp["Admin / Staff Web UI"] -->|HTTPS| Kong["Kong API Gateway / WAF"]
+        StudentApp["Student Portal / Mobile"] -->|HTTPS| Kong
         
-        Kong -->|Auth / Route| API[FastAPI Stateless Replicas]
+        Kong -->|Auth / Route| API["FastAPI Stateless Replicas"]
         API -->|Read/Write Metadata| DB
-        API -->|Cache Queries| RedisCache[(Redis Config/Cache)]
-        API -->|Load Config| ConfigSvc[Live Config Service]
+        API -->|Cache Queries| RedisCache[("Redis Config/Cache")]
+        API -->|Load Config| ConfigSvc["Live Config Service"]
         
         FusionWorker -->|Poll Config every 10s| ConfigSvc
     end
@@ -192,25 +192,26 @@ graph TB
     %% 7. CROSS-CUTTING FABRICS
     %% ─────────────────────────────────────────────────────────────────
     subgraph Security_Fabric ["Security Fabric"]
-        KMS[KMS Envelope Encryption] -->|Encrypts| DB
+        KMS["KMS Envelope Encryption"] -->|Encrypts| DB
         KMS -->|Encrypts| S3
-        Linkerd[Linkerd Service Mesh] -->|Enforces mTLS| Msg_Bus
+        Linkerd["Linkerd Service Mesh"] -->|Enforces mTLS| Msg_Bus
         Linkerd -->|Enforces mTLS| Inference_Services
         Linkerd -->|Enforces mTLS| Control_Plane
     end
 
     subgraph Observability_Fabric ["Observability & Telemetry"]
-        Prom[Prometheus] -->|Scrape Metrics| Triton
+        Prom["Prometheus"] -->|Scrape Metrics| Triton
         Prom -->|Scrape Metrics| DetPool
         Prom -->|Scrape Metrics| API
-        Prom --> Grafana[Grafana Dashboards]
+        Prom --> Grafana["Grafana Dashboards"]
         
-        Loki[Loki Log Aggregator] -->|Aggregate Logs| Grafana
-        Tempo[Tempo Distributed Tracing] -->|Correlate Spans| Grafana
+        Loki["Loki Log Aggregator"] -->|Aggregate Logs| Grafana
+        Tempo["Tempo Distributed Tracing"] -->|Correlate Spans| Grafana
     end
 
     subgraph Deployments ["GitOps Delivery"]
-        Git[Git Repository] -->|Trigger Commit| Actions[GitHub Actions CI/CD]
-        Actions -->|Push Helm Charts| Argo[ArgoCD Controller]
-        Argo -->|Reconcile State| EKS[EKS / GKE Clusters]
+        Git["Git Repository"] -->|Trigger Commit| Actions["GitHub Actions CI/CD"]
+        Actions -->|Push Helm Charts| Argo["ArgoCD Controller"]
+        Argo -->|Reconcile State| EKS["EKS / GKE Clusters"]
     end
+```

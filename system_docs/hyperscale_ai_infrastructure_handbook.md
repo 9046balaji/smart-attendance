@@ -218,7 +218,7 @@ A distributed computing system that splits massive neural network models across 
 
 ```mermaid
 graph LR
-    subgraph Tensor Parallelism (Single Layer split across GPUs)
+    subgraph Tensor_Parallelism ["Tensor Parallelism (Single Layer split across GPUs)"]
         Input[Input Tensor X] --> GPU0_Col[GPU 0: W1]
         Input --> GPU1_Col[GPU 1: W2]
         GPU0_Col --> NCCL_AllReduce[NCCL All-Reduce Communication]
@@ -396,14 +396,14 @@ sequenceDiagram
     Engine->>CPU: Tokenize Prompt Text into Token IDs (CPU Memory)
     Engine->>Engine: Push Request into Priority Continuous Batching Queue
     
-    loop Prefill Phase (Initial Prompt Encoding)
+    loop "Prefill Phase (Initial Prompt Encoding)"
         Engine->>VRAM: Allocate Non-Contiguous Physical Memory Blocks for Prompt KV
         Engine->>Cores: Launch FlashAttention CUDA Kernel
         Cores->>VRAM: Write Initial Key and Value Tensors to Allocated KV Blocks
         Cores-->>Engine: Generate First Token Logit ID
     end
 
-    loop Decode Phase (Autoregressive Token Generation)
+    loop "Decode Phase (Autoregressive Token Generation)"
         Engine->>VRAM: Read Previous Key/Value Tensors via PagedAttention Table
         Engine->>Cores: Execute Tensor GEMM (General Matrix Multiply)
         Cores->>VRAM: Append New Key/Value Tensor to Block

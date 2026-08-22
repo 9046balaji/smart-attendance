@@ -15,7 +15,7 @@ Over the course of optimization, pipeline wall-clock execution time was reduced 
 ```mermaid
 gantt
     title CI/CD Pipeline Wall-Clock Optimization Progression
-    dateFormat  m:s
+    dateFormat  mm:ss
     axisFormat %M:%S
     
     section Initial Un-Optimized Build

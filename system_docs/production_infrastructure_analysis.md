@@ -21,7 +21,7 @@ This document presents a comprehensive, zero-assumption infrastructure reverse-e
 
 ```mermaid
 graph TB
-    subgraph Edge Layer ("Edge Hardware (RPi5 / Intel NUC / NVIDIA Jetson)")
+    subgraph Edge_Layer ["Edge Hardware (RPi5 / Intel NUC / NVIDIA Jetson)"]
         Cam1["RTSP Video Feeds / Webcams"] --> SCRFD["SCRFD Face Detector (ONNX)"]
         SCRFD --> Tracker["ByteTrack Multi-Object Tracker"]
         Tracker --> FeatureExt["AdaFace / MobileFaceNet Embedder (ONNX)"]
@@ -30,22 +30,22 @@ graph TB
         EvidenceEngine --> RedisStreamSender["Redis Stream Event Sender"]
     end
 
-    subgraph Messaging & Ingestion ("Central Messaging Layer")
+    subgraph Messaging_Ingestion ["Central Messaging Layer"]
         RedisStreamSender -->|"XADD sc_events"| Redis["Redis 7 (Broker & Stream Store)"]
     end
 
-    subgraph Central Backend ("Central Backend API Stack")
+    subgraph Central_Backend ["Central Backend API Stack"]
         Redis -->|"XREADGROUP sc_worker_group"| APIWorker["FastAPI Background Worker (sc_api_worker)"]
         APIWorker -->|"Async PG Writes"| PostgreSQL[("PostgreSQL 16 DB + pgvector")]
         FastAPI["FastAPI Central API Server (sc_api)"] <--> PostgreSQL
         FastAPI <--> Redis
     end
 
-    subgraph Frontend & Clients ("Web Dashboard Layer")
+    subgraph Frontend_Clients ["Web Dashboard Layer"]
         Browser["React 18 Dashboard (Nginx / Vite)"] -->|"HTTPS / REST"| FastAPI
     end
 
-    subgraph Enrollment & Model Prep ("AI Enrollment & Augmentation Subsystem")
+    subgraph Enrollment_Prep ["AI Enrollment & Augmentation Subsystem"]
         StudentPhotos["Batch Student Photos"] --> Augmentation["Enrollment Pipeline (smartclass_enrollment_augmentation)"]
         Augmentation --> RestoreFormer["RestoreFormer++ / CodeFormer Face Restoration"]
         RestoreFormer --> FAISSCompiler["FAISS Bundle Encrypted Compiler"]
@@ -53,7 +53,7 @@ graph TB
         BundleServer -.->|"OTA FAISS Sync"| LocalFAISS
     end
 
-    subgraph Observability ("Monitoring & Alerting Stack")
+    subgraph Observability_Stack ["Monitoring & Alerting Stack"]
         Prometheus["Prometheus TSDB"] --> RedisExporter["Redis Exporter"]
         Prometheus --> PGExporter["PostgreSQL Exporter"]
         Prometheus --> FastAPI
@@ -473,23 +473,23 @@ graph TD
 
 ```mermaid
 graph TB
-    subgraph External Clients
+    subgraph External_Clients ["External Clients"]
         Users["Users / Administrators"] --> DNS["Route53 / Cloudflare DNS"]
     end
 
-    subgraph Edge Tier ("Campus Edge Hardware")
+    subgraph Edge_Tier ["Campus Edge Hardware"]
         RTSP["RTSP HD Cameras"] --> EdgeNode["SmartClass Edge Node (TensorRT / ONNX)"]
         EdgeNode --> EdgeLocalStore[("Local Disk Event Cache")]
     end
 
-    subgraph Cloud / Enterprise Ingress
+    subgraph Cloud_Ingress ["Cloud / Enterprise Ingress"]
         DNS --> WAF["Cloudflare WAF / DDoS Protection"]
         WAF --> ALB["AWS Application Load Balancer"]
         ALB --> APIGW["Kong API Gateway / Ingress Controller"]
     end
 
-    subgraph Kubernetes Cluster ("Production EKS / GKE Cluster")
-        subgraph Compute Tier
+    subgraph K8s_Cluster ["Production EKS / GKE Cluster"]
+        subgraph Compute_Tier ["Compute Tier"]
             APIGW --> APIService["FastAPI API Pods (HPA Autoscale 2..10)"]
             APIGW --> FrontendService["React Frontend Pods (Nginx)"]
             EdgeNode -->|"mTLS HTTPS / Redis Protocol"| RedisCluster
@@ -497,18 +497,18 @@ graph TB
             RedisCluster --> WorkerPods["API Consumer Worker Pods (KEDA Autoscale)"]
         end
 
-        subgraph Storage Tier
+        subgraph Storage_Tier ["Storage Tier"]
             WorkerPods --> PrimaryDB[("PostgreSQL 16 Primary DB (RDS / Strimzi)")]
             PrimaryDB <--> ReplicaDB[("PostgreSQL Read Replicas")]
             APIService <--> PrimaryDB
         end
 
-        subgraph Model & Data Storage
+        subgraph Model_Data_Storage ["Model & Data Storage"]
             EAPWorker["Enrollment Worker Pods (GPU Nodes)"] --> MinIO[("MinIO / S3 Object Storage")]
             MinIO -.->|"Model & Bundle Sync"| EdgeNode
         end
 
-        subgraph Observability & Operations
+        subgraph Observability_Operations ["Observability & Operations"]
             PrometheusStack["Prometheus + Thanos"] --> MetricsScrape["Pod & Node Exporters"]
             GrafanaDash["Grafana Dashboards"] --> PrometheusStack
             LokiStack["Loki Log Aggregator"] --> Fluentbit["Fluentbit Log Collectors"]

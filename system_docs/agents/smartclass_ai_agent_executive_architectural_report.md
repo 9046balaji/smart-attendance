@@ -71,12 +71,12 @@ graph TD
     subgraph Model Inference & Data Persistence Tier
         A1 -->|GPU Request| M1["Triton Inference Server (Qwen2.5-VL / AdaFace)"]
         A4 -->|GPU Request| M1
-        A1 <--->|Checkpoints & Audits| DB1[("PostgreSQL DB (checkpoints & events)")]
-        A2 <--->|Checkpoints & Audits| DB1
-        A4 <--->|Checkpoints & Audits| DB1
-        A5 <--->|Purge Embeddings| VDB[("FAISS / Milvus Vector Store")]
-        A5 <--->|Purge Keys| F3
-        A5 <--->|Purge DB Records| DB1
+        A1 <-->|Checkpoints & Audits| DB1[("PostgreSQL DB (checkpoints & events)")]
+        A2 <-->|Checkpoints & Audits| DB1
+        A4 <-->|Checkpoints & Audits| DB1
+        A5 <-->|Purge Embeddings| VDB[("FAISS / Milvus Vector Store")]
+        A5 <-->|Purge Keys| F3
+        A5 <-->|Purge DB Records| DB1
     end
 ```
 
@@ -113,7 +113,7 @@ flowchart LR
         RBAC -->|Check Tool Risk Rating| RISK{Tool Risk Rating}
         RISK -->|LOW_READ| PERM[Validate Role Permission]
         RISK -->|MEDIUM_NOTIFY| PERM
-        RISK -->|HIGH_MUTATE| AUTH{Has Admin Role or Token?}
+        RISK -->|HIGH_MUTATE| AUTH{"Has Admin Role or Token?"}
         AUTH -->|No| PERM_ERR[Raise PermissionError Exception]
         AUTH -->|Yes| PERM
         PERM -->|Authorized| EXEC[Execute Tool Function]
@@ -140,8 +140,8 @@ This state diagram models the complete execution lifecycle of a stateful LangGra
         ExecuteNodeStep --> EvaluateConfidence : Tool Execution Completed
     }
 
-    EvaluateConfidence --> COMPLETED : Confidence >= 0.85 & Low Risk
-    EvaluateConfidence --> INTERRUPTED_HITL : Confidence < 0.85 or HIGH_MUTATE Tool
+    EvaluateConfidence --> COMPLETED : "Confidence >= 0.85 & Low Risk"
+    EvaluateConfidence --> INTERRUPTED_HITL : "Confidence < 0.85 or HIGH_MUTATE Tool"
 
     state INTERRUPTED_HITL {
         [*] --> NativeInterruptGate : Call interrupt()

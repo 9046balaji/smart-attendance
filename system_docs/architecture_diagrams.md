@@ -52,12 +52,12 @@ graph TD
     subgraph Model Serving & Multi-Store Persistence
         A1 -->|Inference Call| TRITON["NVIDIA Triton Inference Pool"]
         A4 -->|Inference Call| TRITON
-        A1 <--->|State Persist| DB[("PostgreSQL DB (checkpoints & events)")]
-        A2 <--->|State Persist| DB
-        A4 <--->|State Persist| DB
-        A5 <--->|Purge Embeddings| VDB[("FAISS / Milvus Vector Store")]
-        A5 <--->|Purge Cache Keys| CACHE
-        A5 <--->|Purge DB Records| DB
+        A1 <-->|State Persist| DB[("PostgreSQL DB (checkpoints & events)")]
+        A2 <-->|State Persist| DB
+        A4 <-->|State Persist| DB
+        A5 <-->|Purge Embeddings| VDB[("FAISS / Milvus Vector Store")]
+        A5 <-->|Purge Cache Keys| CACHE
+        A5 <-->|Purge DB Records| DB
     end
 ```
 
@@ -69,29 +69,29 @@ The Edge Vision Engine operates within a **33.33ms execution budget** per frame 
 
 ```mermaid
 graph TD
-    A[Raw RTSP Ingestion] --> B[GStreamer CUDA Frame Decoder]
-    B --> C{Stream Governor Status}
-    C -->|Normal Temp < 70C| D[Process Full 1080p Stream]
-    C -->|Warning Temp 70-80C| E[Scale to 720p & Skip Alternate Frames]
-    C -->|Critical Temp >= 80C| F[Drop to 10 FPS & Run Light MFN Model]
+    A["Raw RTSP Ingestion"] --> B["GStreamer CUDA Frame Decoder"]
+    B --> C{"Stream Governor Status"}
+    C -->|"Normal Temp < 70C"| D["Process Full 1080p Stream"]
+    C -->|"Warning Temp 70-80C"| E["Scale to 720p & Skip Alternate Frames"]
+    C -->|"Critical Temp >= 80C"| F["Drop to 10 FPS & Run Light MFN Model"]
     
-    D --> G[SCRFD Face Detection (TensorRT FP16)]
+    D --> G["SCRFD Face Detection (TensorRT FP16)"]
     E --> G
     F --> G
     
-    G -->|BBox & Keypoints| H[ByteTrack Kalman-Filtered Tracker]
-    H -->|Confirmed Track ID| I[ArcFace 5-Point Affine Alignment (112x112)]
-    I --> J[Laplacian Blur Quality & Motion Liveness Check]
+    G -->|"BBox & Keypoints"| H["ByteTrack Kalman-Filtered Tracker"]
+    H -->|"Confirmed Track ID"| I["ArcFace 5-Point Affine Alignment (112x112)"]
+    I --> J["Laplacian Blur Quality & Motion Liveness Check"]
     
-    J -->|Pass Q >= 0.25| K[AdaFace + MobileFaceNet Feature Extraction]
-    J -->|Fail Q < 0.25| L[Drop Frame Crop]
+    J -->|"Pass Q >= 0.25"| K["AdaFace + MobileFaceNet Feature Extraction"]
+    J -->|"Fail Q < 0.25"| L["Drop Frame Crop"]
     
-    K -->|512-D L2 Vector| M[FAISS Vector Index Similarity Search]
-    M --> N[9-Feature Identity Evidence Engine]
-    N -->|Aggregate Score >= 0.85| O[Ed25519 TPM Attestation Signature]
-    O --> P{Check Connection Health}
-    P -->|Online| Q[Push to Redis Stream]
-    P -->|Offline| R[Buffer in SQLite WAL Offline Queue]
+    K -->|"512-D L2 Vector"| M["FAISS Vector Index Similarity Search"]
+    M --> N["9-Feature Identity Evidence Engine"]
+    N -->|"Aggregate Score >= 0.85"| O["Ed25519 TPM Attestation Signature"]
+    O --> P{"Check Connection Health"}
+    P -->|"Online"| Q["Push to Redis Stream"]
+    P -->|"Offline"| R["Buffer in SQLite WAL Offline Queue"]
 ```
 
 ---
@@ -116,8 +116,8 @@ stateDiagram-v2
         ExecuteNodeStep --> EvaluateConfidence : Step Execution Completed
     }
     
-    EvaluateConfidence --> COMPLETED : Confidence >= 0.85 & Low Risk
-    EvaluateConfidence --> INTERRUPTED_HITL : Confidence < 0.85 or HIGH_MUTATE Action
+    EvaluateConfidence --> COMPLETED : "Confidence >= 0.85 & Low Risk"
+    EvaluateConfidence --> INTERRUPTED_HITL : "Confidence < 0.85 or HIGH_MUTATE Action"
     
     state INTERRUPTED_HITL {
         [*] --> NativeInterruptGate : Call interrupt()
@@ -140,14 +140,14 @@ Visually compares borderline crops ($0.50 \le P < 0.85$) against enrolled photos
 
 ```mermaid
 graph TD
-    A[Start: Ingest Review Item] --> B[Retrieve Reference Enrollment Crops]
-    B --> C[Invoke Qwen2.5-VL Visual Comparison]
-    C --> D{Evaluate Similarity Score}
-    D -->|Score >= 0.85| E[Commit Attendance Event Override]
-    D -->|0.50 <= Score < 0.85| F[Call interrupt() Awaiting Admin Review]
-    D -->|Score < 0.50| G[Reject Match Event]
-    F -->|Admin Approves| E
-    F -->|Admin Rejects| G
+    A["Start: Ingest Review Item"] --> B["Retrieve Reference Enrollment Crops"]
+    B --> C["Invoke Qwen2.5-VL Visual Comparison"]
+    C --> D{"Evaluate Similarity Score"}
+    D -->|"Score >= 0.85"| E["Commit Attendance Event Override"]
+    D -->|"0.50 <= Score < 0.85"| F["Call interrupt() Awaiting Admin Review"]
+    D -->|"Score < 0.50"| G["Reject Match Event"]
+    F -->|"Admin Approves"| E
+    F -->|"Admin Rejects"| G
 ```
 
 #### Agent 4: Attendance Dispute Resolver
@@ -191,18 +191,18 @@ Transactionally erases student biometric data across all persistence layers with
 ```mermaid
 graph TD
     subgraph Deletion Pipeline
-        REQ[Erasure Request] --> VAL[Validate Superadmin Role]
-        VAL --> LOCK[Lock Student Record in PostgreSQL]
-        LOCK --> P1[Execute SQL Database Purge]
-        P1 --> P2[Execute FAISS Index Vector Purge]
-        P2 --> P3[Execute S3 Media Object Purge]
-        P3 --> P4[Execute Redis Cache Eviction]
+        REQ["Erasure Request"] --> VAL["Validate Superadmin Role"]
+        VAL --> LOCK["Lock Student Record in PostgreSQL"]
+        LOCK --> P1["Execute SQL Database Purge"]
+        P1 --> P2["Execute FAISS Index Vector Purge"]
+        P2 --> P3["Execute S3 Media Object Purge"]
+        P3 --> P4["Execute Redis Cache Eviction"]
     end
 
     subgraph Verification & Rollback Coordinator
-        P4 --> VERIFY{Zero Residual Data Check?}
-        VERIFY -->|Pass: Count == 0| COMMIT[Write Cryptographic Compliance Log]
-        VERIFY -->|Fail: Count > 0| ROLLBACK[Execute Compensating Transaction Rollback]
+        P4 --> VERIFY{"Zero Residual Data Check?"}
+        VERIFY -->|"Pass: Count == 0"| COMMIT["Write Cryptographic Compliance Log"]
+        VERIFY -->|"Fail: Count > 0"| ROLLBACK["Execute Compensating Transaction Rollback"]
     end
 ```
 
@@ -220,10 +220,10 @@ stateDiagram-v2
     
     state CAPTURE_PREVIEW {
         [*] --> CHECK_FACE_COUNT
-        CHECK_FACE_COUNT -->|Exactly 1 Face| CHECK_POSE_LIGHTING
-        CHECK_FACE_COUNT -->|0 or >1 Faces| SHOW_WARNING_FACE_COUNT
-        CHECK_POSE_LIGHTING -->|Pitch/Yaw < 15 Deg & Exposure OK| QUALITY_PASS
-        CHECK_POSE_LIGHTING -->|Quality Check Failed| SHOW_WARNING_ALIGNMENT
+        CHECK_FACE_COUNT -->|"Exactly 1 Face"| CHECK_POSE_LIGHTING
+        CHECK_FACE_COUNT -->|"0 or >1 Faces"| SHOW_WARNING_FACE_COUNT
+        CHECK_POSE_LIGHTING -->|"Pitch/Yaw < 15 Deg & Exposure OK"| QUALITY_PASS
+        CHECK_POSE_LIGHTING -->|"Quality Check Failed"| SHOW_WARNING_ALIGNMENT
     }
     
     CAPTURE_PREVIEW --> HIGH_RES_JPEG : Capture Pressed & Quality Passed

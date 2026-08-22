@@ -64,13 +64,13 @@ graph TD
     C --> D[Node 3: InvokeQwen25VL]
     D --> E[Node 4: ScoreDecisionGate]
     
-    E -->|vlm_match_score >= 0.85| F[Node 5: CommitAttendanceOverrideNode]
-    E -->|0.50 <= vlm_match_score < 0.85| G[Node 6: InterruptHITLGate]
-    E -->|vlm_match_score < 0.50| H[Node 7: RejectMatchNode]
+    E -->|"vlm_match_score >= 0.85"| F[Node 5: CommitAttendanceOverrideNode]
+    E -->|"0.50 <= vlm_match_score < 0.85"| G[Node 6: InterruptHITLGate]
+    E -->|"vlm_match_score < 0.50"| H[Node 7: RejectMatchNode]
     
-    G -->|Call interrupt()| I[PostgreSQL Checkpoint Saved: Awaiting Admin]
-    I -->|Command resume=True| F
-    I -->|Command resume=False| H
+    G -->|"Call interrupt()"| I["PostgreSQL Checkpoint Saved: Awaiting Admin"]
+    I -->|"Command resume=True"| F
+    I -->|"Command resume=False"| H
     
     F --> J[End: Attendance Updated]
     H --> K[End: Match Rejected]
@@ -150,11 +150,11 @@ graph TD
     C --> D[Node 3: CheckStudentODCap]
     D --> E[Node 4: EvaluateApprovalConfidence]
     
-    E -->|confidence_score >= 0.90 & Cap OK| F[Node 5: AutoApproveODRequest]
-    E -->|0.60 <= confidence_score < 0.90| G[Node 6: EscalateToHODReview]
-    E -->|confidence_score < 0.60 or Cap Exceeded| H[Node 7: RejectODRequest]
+    E -->|"confidence_score >= 0.90 & Cap OK"| F[Node 5: AutoApproveODRequest]
+    E -->|"0.60 <= confidence_score < 0.90"| G[Node 6: EscalateToHODReview]
+    E -->|"confidence_score < 0.60 or Cap Exceeded"| H[Node 7: RejectODRequest]
     
-    G -->|Call interrupt()| I[Awaiting HOD Click on Dashboard]
+    G -->|"Call interrupt()"| I[Awaiting HOD Click on Dashboard]
     I -->|Approved| F
     I -->|Rejected| H
     
@@ -236,10 +236,10 @@ graph TD
     E -->|solver_status == INFEASIBLE| G[Node 6: EscalateToHODManualOverride]
     
     F --> H[Node 7: DispatchMultiChannelAlerts]
-    G -->|Call interrupt()| I[Awaiting HOD Manual Assignment]
+    G -->|"Call interrupt()"| I[Awaiting HOD Manual Assignment]
     I -->|Substitute Selected| F
     
-    H --> J[End: Schedule Updated & Alerts Sent]
+    H --> J["End: Schedule Updated & Alerts Sent"]
 
 ```
 
@@ -314,11 +314,11 @@ graph TD
     C --> D[Node 3: ComputeCosineSimilarity]
     D --> E[Node 4: EvaluateEvidenceGate]
     
-    E -->|similarity_score >= 0.80| F[Node 5: AutoUpdateAttendancePresent]
-    E -->|0.65 <= similarity_score < 0.80| G[Node 6: GenerateSHAPProofAndInterrupt]
-    E -->|similarity_score < 0.65| H[Node 7: AutoRejectDispute]
+    E -->|"similarity_score >= 0.80"| F[Node 5: AutoUpdateAttendancePresent]
+    E -->|"0.65 <= similarity_score < 0.80"| G[Node 6: GenerateSHAPProofAndInterrupt]
+    E -->|"similarity_score < 0.65"| H[Node 7: AutoRejectDispute]
     
-    G -->|Call interrupt()| I[Dashboard Inspection with SHAP Heatmap]
+    G -->|"Call interrupt()"| I[Dashboard Inspection with SHAP Heatmap]
     I -->|Admin Confirms Present| F
     I -->|Admin Rejects| H
     
@@ -481,7 +481,7 @@ graph TD
     C --> D[Node 3: CheckVectorDeltaSync]
     D --> E[Node 4: EvaluateSystemState]
     
-    E -->|Stream Frozen / Frame Drop > 0.25| F[Node 5: RestartRTSPCaptureThread]
+    E -->|"Stream Frozen / Frame Drop > 0.25"| F[Node 5: RestartRTSPCaptureThread]
     E -->|SQLite Queue Corrupted| G[Node 6: RepairSQLiteWALIndex]
     E -->|FAISS Index Outdated| H[Node 7: ApplyRedisVectorDeltaPatch]
     E -->|All Components Healthy| I[Node 8: RecordHealthTelemetry]
@@ -567,8 +567,8 @@ graph TD
     E --> F[Node 5: UnmaskPIIOutput]
     F --> G[Node 6: EvaluateFaithfulnessScore]
     
-    G -->|faithfulness_score >= 0.45| H[Node 7: OutputAnswerToUser]
-    G -->|faithfulness_score < 0.45| I[Node 8: FallbackToPolicyCitation]
+    G -->|"faithfulness_score >= 0.45"| H[Node 7: OutputAnswerToUser]
+    G -->|"faithfulness_score < 0.45"| I[Node 8: FallbackToPolicyCitation]
     
     H --> J[End: Conversation Streamed]
     I --> J
