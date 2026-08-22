@@ -200,6 +200,7 @@ class FaceEmbedding(Base):
     __table_args__ = (
         Index("ix_fe_student_active", "student_id", "is_active"),
         Index("ix_fe_session_lookup", "student_id", "session_version", "is_active"),
+        Index("ix_fe_pool_slot", "student_id", "slot_type", "is_active"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -222,6 +223,19 @@ class FaceEmbedding(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     # Temporal session identifier (1=initial, 2=6mo update, 3=next-year, ...)
     session_version: Mapped[int] = mapped_column(Integer, default=1)
+
+    # ── LRU sub-center pool (P2-1) ────────────────────────────────────────────
+    # Slot 0 is the locked anchor from the enrollment photo and is never
+    # evicted. Slots 1..max_dynamic_slots hold adaptive appearance variants
+    # promoted from verified classroom observations. match_count and
+    # last_matched_at drive the LRU eviction policy in hub/lru_subcenter_pool.py;
+    # without them every slot scores zero and eviction is arbitrary.
+    slot_type: Mapped[str] = mapped_column(String(16), default="dynamic", nullable=False)
+    slot_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    match_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_matched_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     # Relationship
     student_rel: Mapped[Student] = relationship("Student", back_populates="embeddings")
