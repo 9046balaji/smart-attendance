@@ -164,7 +164,7 @@ export default function FaceRegistrationWizard({
               <button
                 type="button"
                 onClick={handleCaptureAngle}
-                className="flex-1 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white font-sora font-semibold text-xs border border-cyan-500/40 hover:bg-slate-800 cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-sora font-semibold text-xs border border-cyan-500/40 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer transition-colors"
               >
                 📸 Capture {currentAngle.toUpperCase()} Angle
               </button>
