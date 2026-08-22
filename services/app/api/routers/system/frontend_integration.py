@@ -239,6 +239,7 @@ async def compliance_review_cycles(
         )
         return [dict(r) for r in result.mappings().all()]
     except Exception:
+        await db.rollback()
         return []
 
 
@@ -733,6 +734,7 @@ async def get_mark_appeals(
         )
         return [dict(r) for r in result.mappings().all()]
     except Exception:
+        await db.rollback()
         now = datetime.now(timezone.utc)
         return [
             {
@@ -819,7 +821,7 @@ async def resolve_mark_appeal(
         )
         await db.commit()
     except Exception:
-        pass
+        await db.rollback()
     return {"status": "success", "message": f"Appeal #{appeal_id} resolved"}
 
 
@@ -848,6 +850,7 @@ async def analytics_semester_trend(
             for r in result.fetchall()
         ]
     except Exception:
+        await db.rollback()
         return [
             {"semester": "Sem 1", "attendance_rate": 84.5},
             {"semester": "Sem 2", "attendance_rate": 86.2},
