@@ -116,7 +116,7 @@
 ## 📂 PostgreSQL Schema & Seeding Scripts
 
 ### 📍 `services/postgres/init.sql`
-* **Functionality:** Comprehensive PostgreSQL database bootstrap SQL script. Configures required extensions (`pgcrypto`, `uuid-ossp`), defines complete schema DDL for all system tables (extended with `substitute_faculty_id` in `sessions` and `condonation_ground` in `condonation_requests`), default values, indices, and seeds initial reference data for campuses, departments, demo edge API keys, and demo student records for student portal testing.
+* **Functionality:** Comprehensive PostgreSQL database bootstrap SQL script. Configures required extensions (`pgcrypto`, `uuid-ossp`), defines complete schema DDL for all system tables (extended with `substitute_faculty_id` in `sessions`, `condonation_ground` in `condonation_requests`, `mark_appeals`, `fee_status`, `r_grade_ledger`, and `faculty_workload`), default values, indices, and seeds initial reference data for campuses, departments, demo edge API keys, and demo mark appeal records.
 * **Key Dependencies:** PostgreSQL 14+ / 15+, `pgcrypto`, `uuid-ossp`
 
 ### 📍 `services/scripts/seed_vfstr_data.py`
