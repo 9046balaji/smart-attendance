@@ -50,4 +50,8 @@ ENV PATH="/app/deps/bin:$PATH" \
     PYTHONPATH="/app/deps:/app" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    # albumentations contacts PyPI on import to check for a newer version.
+    # In an airgapped or firewalled deployment that call blocks until it
+    # times out, delaying every run before any work starts.
+    NO_ALBUMENTATIONS_UPDATE=1 \
     LD_LIBRARY_PATH=/app/deps/nvidia/cuda_runtime/lib:/app/deps/nvidia/cublas/lib:/app/deps/nvidia/cudnn/lib:/app/deps/nvidia/curand/lib:/app/deps/nvidia/cufft/lib
