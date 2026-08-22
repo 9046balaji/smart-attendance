@@ -45,11 +45,11 @@ const PAGE_TITLES: Record<string, string> = {
 };
 
 const ROLE_COLORS: Record<Role, string> = {
-  superadmin: 'bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/30',
-  admin: 'bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/30',
-  faculty: 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 border-cyan-500/30',
-  viewer: 'bg-slate-500/20 text-slate-600 dark:text-slate-400 border-slate-500/30',
-  student: 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+  superadmin: 'bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30',
+  admin: 'bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30',
+  faculty: 'bg-cyan-50 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-200 dark:border-cyan-500/30',
+  viewer: 'bg-slate-100 dark:bg-slate-500/20 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-500/30',
+  student: 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30',
 };
 
 interface Notification {
