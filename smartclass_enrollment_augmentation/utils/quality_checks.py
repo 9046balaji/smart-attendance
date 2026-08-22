@@ -61,30 +61,80 @@ _POSE_LANDMARKS = {
 # ===========================================================================
 # Gate 1: Resolution
 # ===========================================================================
-def check_resolution(img: np.ndarray) -> dict:
-    """Checks the image resolution and face pixel count."""
+#: Recognizer input size. A face region at or above this needs no upscaling,
+#: which is what actually determines embedding quality.
+_EMBEDDING_INPUT_SIDE = 112
+
+#: Fraction of the frame a face occupies when no measurement is supplied.
+#: Only used as a fallback — pass ``face_ratio`` whenever the detector has run.
+_ASSUMED_FACE_FRAME_FRACTION = 0.15
+
+
+def check_resolution(img: np.ndarray, face_ratio: float | None = None) -> dict:
+    """Check whether the image carries enough face pixels to embed reliably.
+
+    What matters is the resolution of the *face region*, not the megapixel
+    count of the whole frame: a tightly cropped 476x476 ID photo where the face
+    fills the frame provides far more usable detail than a 12MP group shot
+    where the face is 60px across.
+
+    Args:
+        img: Source image (BGR).
+        face_ratio: Measured fraction of the frame occupied by the detected
+            face, when available. Without it the function falls back to a
+            coarse assumption, which is wrong for cropped portraits and will
+            under-estimate face resolution.
+
+    Returns:
+        ``{"status": "PASS"|"FLAG"|"REJECT", "issues": [...]}``
+    """
     h, w = img.shape[:2]
     total_pixels = w * h
     megapixels = total_pixels / 1_000_000
 
-    estimated_face_pixels = int(total_pixels * 0.15)
-    estimated_face_side = int(estimated_face_pixels**0.5)
+    ratio = face_ratio if face_ratio and face_ratio > 0 else _ASSUMED_FACE_FRAME_FRACTION
+    face_side = int((total_pixels * ratio) ** 0.5)
+    measured = face_ratio is not None and face_ratio > 0
 
-    issues = []
-    if w < 320 or h < 320:
-        issues.append(f"Image is too small ({w}x{h}). Minimum recommended: 640x480.")
-    if total_pixels < 300_000:
-        issues.append(f"Very low resolution ({megapixels:.2f}MP). Use at least 1MP camera.")
-    if estimated_face_side < 112:
+    issues: list[str] = []
+    status = "PASS"
+
+    if w < _EMBEDDING_INPUT_SIDE or h < _EMBEDDING_INPUT_SIDE:
         issues.append(
-            f"Estimated face resolution (~{estimated_face_side}x{estimated_face_side}px) "
-            f"is below minimum 112x112 required for face embeddings."
+            f"Image is smaller than the {_EMBEDDING_INPUT_SIDE}x{_EMBEDDING_INPUT_SIDE} "
+            f"recognizer input ({w}x{h})."
         )
+        status = "REJECT"
 
-    if not issues:
-        return {"status": "PASS", "issues": []}
-    else:
-        return {"status": "REJECT", "issues": issues}
+    # The decisive test: does the face region meet the recognizer's input size?
+    if face_side < _EMBEDDING_INPUT_SIDE:
+        qualifier = "" if measured else "Estimated "
+        issues.append(
+            f"{qualifier}face resolution (~{face_side}x{face_side}px) is below the "
+            f"{_EMBEDDING_INPUT_SIDE}x{_EMBEDDING_INPUT_SIDE} minimum required for "
+            f"face embeddings; the crop will be upscaled."
+        )
+        status = "REJECT"
+    elif face_side < _EMBEDDING_INPUT_SIDE * 1.5 and status == "PASS":
+        issues.append(
+            f"Face resolution (~{face_side}x{face_side}px) leaves little margin above "
+            f"the {_EMBEDDING_INPUT_SIDE}px recognizer input."
+        )
+        status = "FLAG"
+
+    # Whole-frame size is only meaningful when the face region was not
+    # measured. Once a detected face comfortably exceeds the recognizer input,
+    # frame megapixels say nothing further about embedding quality — flagging
+    # on it would mark every tightly-cropped portrait without discriminating
+    # between good and bad ones.
+    if not measured and total_pixels < 300_000 and status == "PASS":
+        issues.append(
+            f"Low overall resolution ({megapixels:.2f}MP) and face size was not "
+            f"measured; capture at higher resolution or run detection first."
+        )
+        status = "FLAG"
+
+    return {"status": status, "issues": issues}
 
 
 # ===========================================================================
