@@ -39,6 +39,8 @@ from typing import Any
 import faiss
 import numpy as np
 
+from pipeline.spherical_kmeans import spherical_kmeans
+
 logger = logging.getLogger(__name__)
 
 
@@ -52,7 +54,10 @@ def compile_edge_bundle(
     output_dir: str,
     db: Any,  # hub.database_manager.DatabaseManager
     include_inactive: bool = False,
-    aggregation_mode: str = "session-centroid",
+    aggregation_mode: str = "sub-center",
+    sub_center_count: int = 3,
+    kmeans_random_state: int = 42,
+    kmeans_max_iter: int = 20,
     hnsw_M: int = 32,
     hnsw_efConstruction: int = 200,
     hnsw_efSearch: int = 64,
@@ -91,8 +96,20 @@ def compile_edge_bundle(
         output_dir:       Directory to write bundle files into.
         db:               DatabaseManager instance (already connected).
         include_inactive: If True, include inactive embeddings too (default False).
-        aggregation_mode: "all" to add every active embedding row, or
-                          "session-centroid" to add one centroid per session.
+        aggregation_mode: "sub-center" (default) to cluster each student's
+                          variants into `sub_center_count` spherical-k-means
+                          sub-centers — the canonical edge layout, identical to
+                          what SubCenterEmbeddingAggregator writes at enrollment;
+                          "all" to add every active embedding row; or
+                          "session-centroid" to add one averaged centroid per
+                          session (collapses pose variance — kept for legacy
+                          bundles only).
+        sub_center_count: K for "sub-center" mode. Default 3 (frontal / left /
+                          right profile).
+        kmeans_random_state: Seed for sub-center clustering. Must match the
+                          enrollment aggregator's seed for a recompiled bundle
+                          to reproduce the enrolled vectors.
+        kmeans_max_iter:  Max spherical k-means iterations.
         hnsw_M:           HNSW graph connectivity (P0-3). Default 32.
         hnsw_efConstruction: Build-time search depth. Default 200.
         hnsw_efSearch:    Query-time search depth. Default 64.
@@ -171,10 +188,54 @@ def compile_edge_bundle(
                         "source_count": len(by_session[session_version]),
                     }
                 )
+        elif aggregation_mode == "sub-center":
+            # Canonical edge layout (P0-2 yaw invariance): cluster every active
+            # variant of this student into K sub-centers so a profile probe can
+            # match its own pose cluster instead of being rejected against one
+            # collapsed average. Row order comes straight from
+            # get_active_embedding_rows_for_target, which orders by
+            # (student_id, session_version, id) — the seeded k-means init makes
+            # the result order-dependent, so a reordering here would silently
+            # produce different vectors than enrollment did.
+            variant_vectors: list[np.ndarray] = []
+            latest_session = 1
+            latest_timestamp = ""
+            for row in emb_rows:
+                vec = _l2_normalize(np.asarray(row.get("vector"), dtype=np.float32))
+                if vec.shape != (512,):
+                    logger.warning(
+                        "Bad embedding shape %s for %s — skipping",
+                        vec.shape,
+                        student.student_id,
+                    )
+                    continue
+                variant_vectors.append(vec)
+                latest_session = max(latest_session, int(row.get("session_version", 1)))
+                ts = (row.get("timestamp") or "").strip()
+                if ts:
+                    latest_timestamp = ts
+
+            if variant_vectors:
+                matrix = np.vstack(variant_vectors).astype(np.float32)
+                sub_centers, _labels = spherical_kmeans(
+                    matrix,
+                    sub_center_count,
+                    random_state=kmeans_random_state,
+                    max_iter=kmeans_max_iter,
+                )
+                for sub_center in sub_centers:
+                    rows_to_index.append(
+                        {
+                            "vector": np.asarray(sub_center, dtype=np.float32),
+                            "session_version": latest_session,
+                            "timestamp": latest_timestamp,
+                            "source_count": len(variant_vectors),
+                        }
+                    )
         else:
             raise ValueError(
                 f"Unsupported aggregation_mode '{aggregation_mode}'. "
-                "Use 'all' or 'session-centroid'."
+                "Use 'sub-center', 'all' or 'session-centroid'."
             )
 
         for row in rows_to_index:
@@ -212,6 +273,12 @@ def compile_edge_bundle(
                 # Schema v1 backward compat: single int (first index)
                 "embedding_idx": embedding_indices[0],
                 "sessions": sessions,
+                # How many vectors this student occupies under the active
+                # aggregation. An edge node reads this to know a top-1 hit is
+                # one pose cluster of the identity, not the whole identity.
+                "sub_center_count": (
+                    len(embedding_indices) if aggregation_mode == "sub-center" else None
+                ),
             }
         )
         enrolled_count += 1
@@ -245,6 +312,7 @@ def compile_edge_bundle(
         "compiled_at": datetime.now(timezone.utc).isoformat(),
         "target_path": target_path,
         "aggregation_mode": aggregation_mode,
+        "sub_center_count": sub_center_count if aggregation_mode == "sub-center" else None,
         "total_students": enrolled_count,
         "total_vectors": faiss_pos,
         "students": student_records,
@@ -268,6 +336,10 @@ def compile_edge_bundle(
         "compiled_at": student_map["compiled_at"],
         "target_path": target_path,
         "aggregation_mode": aggregation_mode,
+        # Vectors-per-student under this aggregation. Without it an edge node
+        # cannot tell a 3-sub-center bundle from a 3-session bundle and would
+        # mis-read its own index layout.
+        "sub_center_count": sub_center_count if aggregation_mode == "sub-center" else None,
         "total_students": enrolled_count,
         "total_vectors": faiss_pos,
         # The index class an edge node will actually load, plus the search
@@ -358,7 +430,7 @@ def compile_edge_bundles(
     targets: list[str],
     output_root: str,
     db: Any,
-    aggregation_mode: str = "session-centroid",
+    aggregation_mode: str = "sub-center",
     index_type: str = "hnsw",
     hnsw_efSearch: int = 64,
 ) -> dict[str, str]:
@@ -536,11 +608,13 @@ Examples:
     )
     parser.add_argument(
         "--aggregation",
-        choices=["all", "session-centroid"],
-        default="session-centroid",
+        choices=["sub-center", "all", "session-centroid"],
+        default="sub-center",
         help=(
-            "Embedding aggregation mode: 'all' keeps every active embedding; "
-            "'session-centroid' stores one centroid per session"
+            "Embedding aggregation mode: 'sub-center' (default) stores K=3 "
+            "spherical-k-means sub-centers per student, matching enrollment; "
+            "'all' keeps every active embedding; 'session-centroid' stores one "
+            "centroid per session (collapses pose variance)"
         ),
     )
     parser.add_argument(
