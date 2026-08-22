@@ -203,16 +203,16 @@ export default function Overview() {
           </div>
           <div className="space-y-2 text-xs font-mono">
             <div className="flex justify-between">
-              <span className="text-slate-500">Weekly Average</span>
-              <span className="font-bold text-emerald-600 dark:text-[#00E896]">{displayRates.week}%</span>
+              <span className="text-slate-600 dark:text-slate-400">Weekly Average</span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">{displayRates.week}%</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Monthly Average</span>
-              <span className="font-bold text-emerald-600 dark:text-[#00E896]">{displayRates.month}%</span>
+              <span className="text-slate-600 dark:text-slate-400">Monthly Average</span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">{displayRates.month}%</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Today's Rate</span>
-              <span className="font-bold text-[#0ea5e9]">{displayRates.today}%</span>
+              <span className="text-slate-600 dark:text-slate-400">Today's Rate</span>
+              <span className="font-bold text-cyan-700 dark:text-cyan-400">{displayRates.today}%</span>
             </div>
           </div>
         </GlassCard>
@@ -284,7 +284,7 @@ export default function Overview() {
                   </div>
                   <div className="text-right font-mono">
                     <p className="text-[11px] text-slate-500">{item.timestamp ? format(new Date(item.timestamp), 'hh:mm:ss a') : '-'}</p>
-                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]">
+                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
                       {((Number(item.confidence ?? 0)) * 100).toFixed(1)}% Confidence
                     </span>
                   </div>
@@ -299,22 +299,22 @@ export default function Overview() {
             <Clock className="w-4 h-4 mr-2 text-[#0ea5e9]" /> Today's Session Schedule
           </h3>
           <div className="space-y-3 font-mono text-xs">
-            <div className="p-3 rounded-xl border border-[#0ea5e9]/30 bg-[#0ea5e9]/10">
+            <div className="p-3 rounded-xl border border-cyan-300 dark:border-[#0ea5e9]/30 bg-cyan-50 dark:bg-[#0ea5e9]/10">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold text-[#0ea5e9]">08:00 - 08:55</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0ea5e9]/20 text-[#0ea5e9]">LIVE</span>
+                <span className="text-xs font-bold text-cyan-700 dark:text-[#0ea5e9]">08:00 - 08:55</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 dark:bg-[#0ea5e9]/20 text-cyan-800 dark:text-[#0ea5e9] border border-cyan-300 dark:border-cyan-500/30">LIVE</span>
               </div>
               <p className="font-bold font-sora text-slate-900 dark:text-white text-xs">Data Structures & Algorithms</p>
-              <p className="text-[11px] text-slate-500">Room: LH-201 • CSE Year 2 Sec A</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">Room: LH-201 • CSE Year 2 Sec A</p>
             </div>
 
             <div className="p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 opacity-80">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold text-slate-500">09:00 - 09:55</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]">DONE</span>
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-400">09:00 - 09:55</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">DONE</span>
               </div>
               <p className="font-bold font-sora text-slate-900 dark:text-white text-xs">Operating Systems</p>
-              <p className="text-[11px] text-slate-500">Room: LH-105 • AIML Year 2 Sec B</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">Room: LH-105 • AIML Year 2 Sec B</p>
             </div>
           </div>
         </GlassCard>
