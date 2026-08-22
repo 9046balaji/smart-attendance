@@ -148,8 +148,8 @@ export default function ParentPortal() {
               <div>
                 <span className="text-[11px] text-slate-500 font-bold uppercase">Overall Attendance</span>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="font-bold text-emerald-600 dark:text-[#00E896] font-mono text-sm">82.5%</span>
-                  <span className="text-[10px] text-emerald-600 dark:text-[#00E896] bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400 font-mono text-sm">82.5%</span>
+                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full font-bold">
                     Eligible
                   </span>
                 </div>
