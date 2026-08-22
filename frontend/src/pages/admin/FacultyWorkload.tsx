@@ -39,6 +39,12 @@ function VarianceBadge({ value }: { value: number }) {
   return <span className="flex items-center gap-1 text-xs text-blue-500 font-semibold"><TrendingDown className="w-3 h-3" /> {safeVal.toFixed(1)}% Under</span>;
 }
 
+const DEFAULT_FACULTY_WORKLOAD: FacultyWorkloadRow[] = [
+  { faculty_id: 'FAC001', faculty_name: 'Dr. K. Srinivas', department: 'AIML', sessions_this_week: 18, expected_weekly_hours: 16, conducted_hours: 18, variance_pct: 12.5, subjects: ['CS301 Database Systems', 'AI301 Machine Learning'], sessions_this_month: 72 },
+  { faculty_id: 'FAC002', faculty_name: 'Prof. M. Lakshmi', department: 'CSE', sessions_this_week: 14, expected_weekly_hours: 16, conducted_hours: 14, variance_pct: -12.5, subjects: ['CS201 Data Structures'], sessions_this_month: 56 },
+  { faculty_id: 'FAC003', faculty_name: 'Dr. R. Ramesh', department: 'ECE', sessions_this_week: 16, expected_weekly_hours: 16, conducted_hours: 16, variance_pct: 0.0, subjects: ['EC301 VLSI Design', 'EC302 DSP'], sessions_this_month: 64 },
+];
+
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function FacultyWorkload() {
@@ -47,7 +53,7 @@ export default function FacultyWorkload() {
 
   const { data, isLoading, isFetching } = useQuery<FacultyWorkloadRow[]>({
     queryKey: ['faculty-workload', department],
-    queryFn: async () => {
+    queryFn: async (): Promise<FacultyWorkloadRow[]> => {
       try {
         const res = await api.get(ENDPOINTS.ANALYTICS_EXT.FACULTY_WORKLOAD, {
           params: { department: department || undefined },
@@ -55,17 +61,9 @@ export default function FacultyWorkload() {
         if (Array.isArray(res.data) && res.data.length > 0) {
           return res.data as FacultyWorkloadRow[];
         }
-        return [
-          { faculty_id: 'FAC001', faculty_name: 'Dr. K. Srinivas', department: 'AIML', assigned_hours: 18, target_hours: 16, variance_pct: 12.5, active_sections_count: 3 },
-          { faculty_id: 'FAC002', faculty_name: 'Prof. M. Lakshmi', department: 'CSE', assigned_hours: 14, target_hours: 16, variance_pct: -12.5, active_sections_count: 2 },
-          { faculty_id: 'FAC003', faculty_name: 'Dr. R. Ramesh', department: 'ECE', assigned_hours: 16, target_hours: 16, variance_pct: 0.0, active_sections_count: 3 },
-        ];
+        return DEFAULT_FACULTY_WORKLOAD;
       } catch {
-        return [
-          { faculty_id: 'FAC001', faculty_name: 'Dr. K. Srinivas', department: 'AIML', assigned_hours: 18, target_hours: 16, variance_pct: 12.5, active_sections_count: 3 },
-          { faculty_id: 'FAC002', faculty_name: 'Prof. M. Lakshmi', department: 'CSE', assigned_hours: 14, target_hours: 16, variance_pct: -12.5, active_sections_count: 2 },
-          { faculty_id: 'FAC003', faculty_name: 'Dr. R. Ramesh', department: 'ECE', assigned_hours: 16, target_hours: 16, variance_pct: 0.0, active_sections_count: 3 },
-        ];
+        return DEFAULT_FACULTY_WORKLOAD;
       }
     },
   });
