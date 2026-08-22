@@ -379,7 +379,7 @@ export default function Attendance(): JSX.Element {
             </GlassCard>
             <GlassCard className="p-4 text-center">
               <p className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">Marked Present</p>
-              <p className="text-2xl font-sora font-extrabold text-emerald-600 dark:text-[#00E896] mt-1 flex items-center justify-center gap-2">
+              <p className="text-2xl font-sora font-extrabold text-emerald-700 dark:text-emerald-400 mt-1 flex items-center justify-center gap-2">
                 <CheckSquare className="h-5 w-5" />
                 {presentIds.length}
               </p>
@@ -408,7 +408,7 @@ export default function Attendance(): JSX.Element {
                 <button
                   type="button"
                   onClick={() => markAll(true)}
-                  className="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-[#00E896] text-xs font-semibold cursor-pointer hover:bg-emerald-500/25 transition-all"
+                  className="px-4 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs font-semibold cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-500/25 transition-all"
                 >
                   Mark All Present
                 </button>
@@ -440,7 +440,7 @@ export default function Attendance(): JSX.Element {
                       <span className="font-mono text-[10px] text-slate-500 truncate block">{student.roll_number}</span>
                     </div>
                     <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
-                      isPresent ? 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E896]' : 'bg-rose-500/20 text-rose-500'
+                      isPresent ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30' : 'bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30'
                     }`}>
                       {isPresent ? 'Present' : 'Absent'}
                     </span>
