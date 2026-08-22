@@ -24,6 +24,9 @@ class _StubOrchestrator(EnrollmentOrchestrator):
         }
         self._seed = 42
         self.stats = {"low_variant_count": 0, "low_variant_students": []}
+        # build_provenance() reads this to stamp a partial bundle undeployable;
+        # a stub without it raises AttributeError instead of exercising the flag.
+        self._partial_bundle = False
 
 
 def _stage(requested: bool, active: bool) -> dict:
