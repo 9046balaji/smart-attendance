@@ -259,6 +259,11 @@ services:
       - ./pipeline:/app/pipeline:ro
       - ./utils:/app/utils:ro
       - ./hub:/app/hub:ro
+      # edge/ must be mounted alongside the others. Without it the container
+      # silently ran the edge_compiler baked into the image at build time, so
+      # a compile_edge run reported the old aggregation mode and produced a
+      # different bundle than the working tree specified.
+      - ./edge:/app/edge:ro
       - ./tests:/app/tests:ro
       - ./build_manifests.py:/app/build_manifests.py:ro
       - ./enroll.py:/app/enroll.py:ro
