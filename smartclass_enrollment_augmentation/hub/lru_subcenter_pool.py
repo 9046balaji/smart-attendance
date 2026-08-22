@@ -156,6 +156,7 @@ class LRUSubCenterPool:
         self._db = db_manager
         self._config = config or PoolConfig()
         self._candidate_buffer: dict[str, CandidateEntry] = {}
+        self._candidate_seq = 0
         self._ensure_audit_dir()
 
         logger.info(
@@ -241,12 +242,20 @@ class LRUSubCenterPool:
                 "max_existing_sim": max_existing_sim,
             }
 
-        # Buffer the candidate for stability tracking
-        buffer_key = f"{student_id}_{hash(candidate_vector.tobytes()) % 10**8}"
-        if buffer_key in self._candidate_buffer:
-            entry = self._candidate_buffer[buffer_key]
+        # Buffer the candidate for stability tracking.
+        #
+        # Matching is by cosine similarity, not by an exact hash of the vector
+        # bytes. Two observations of the same face on different days are never
+        # bit-identical, so a byte-keyed buffer creates a fresh entry every time
+        # and consecutive_days can never exceed 1 — which made the entire
+        # stability gate unreachable and blocked every promotion.
+        buffer_key, entry = self._match_buffered_candidate(student_id, candidate_vector)
+        if entry is not None:
             if today not in entry.daily_sightings:
                 entry.daily_sightings.append(today)
+            # Track the most recent appearance so the promoted vector reflects
+            # the current look rather than the first sighting weeks ago.
+            entry.vector = candidate_vector.copy()
         else:
             entry = CandidateEntry(
                 student_id=student_id,
@@ -271,6 +280,35 @@ class LRUSubCenterPool:
         del self._candidate_buffer[buffer_key]
 
         return result
+
+    def _match_buffered_candidate(
+        self,
+        student_id: str,
+        candidate_vector: np.ndarray,
+    ) -> tuple[str, CandidateEntry | None]:
+        """Find the buffered candidate this observation belongs to.
+
+        Returns ``(buffer_key, entry)``. When no buffered candidate for this
+        student is within ``stability_threshold`` cosine similarity, ``entry``
+        is None and the key is a fresh slot for the caller to populate.
+        """
+        best_key: str | None = None
+        best_sim = -1.0
+
+        for key, buffered in self._candidate_buffer.items():
+            if buffered.student_id != student_id:
+                continue
+            sim = float(np.dot(candidate_vector, buffered.vector))
+            if sim > best_sim:
+                best_sim = sim
+                best_key = key
+
+        if best_key is not None and best_sim >= self._config.stability_threshold:
+            return best_key, self._candidate_buffer[best_key]
+
+        # Monotonic slot id — never derived from vector contents.
+        self._candidate_seq += 1
+        return f"{student_id}#{self._candidate_seq}", None
 
     def get_pool_status(self, student_id: str) -> dict:
         """Get the current pool status for a student.
