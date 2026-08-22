@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 # ──────────────────────────────────────────────────────────────────────────────
 
 try:
-    from sqlalchemy import and_, create_engine, or_, select, update
+    from sqlalchemy import and_, create_engine, or_, select, text, update
     from sqlalchemy.orm import Session
 
     _SQLALCHEMY_OK = True
@@ -110,6 +110,10 @@ class DatabaseManager:
 
         # Create all tables if they don't exist (idempotent)
         Base.metadata.create_all(self._engine)
+        # create_all() adds missing *tables* but never missing *columns*, so a
+        # hub database created before the P2-1 pool columns existed would keep
+        # an outdated face_embedding table and every pool query would fail.
+        self._ensure_pool_columns()
         # SEC-03 fix (audit §5): Only log host and database name, never credentials.
         # The first 40 chars of a postgresql+psycopg2://user:pass@host/db URL can
         # include the username and partial password, which must not appear in logs.
@@ -121,6 +125,159 @@ class DatabaseManager:
             _safe_url = "<url parse error>"
         logger.info("Hub database ready: %s", _safe_url)
 
+
+    def _ensure_pool_columns(self) -> None:
+        """Backfill the LRU sub-center pool columns on face_embedding.
+
+        Uses ADD COLUMN IF NOT EXISTS so it is safe on every startup and on a
+        database that already has them. Failures are logged rather than raised:
+        a hub without pool columns is still fully usable for enrollment and edge
+        compilation, which are the critical paths.
+        """
+        statements = (
+            "ALTER TABLE face_embedding ADD COLUMN IF NOT EXISTS "
+            "slot_type VARCHAR(16) NOT NULL DEFAULT 'dynamic'",
+            "ALTER TABLE face_embedding ADD COLUMN IF NOT EXISTS slot_index INTEGER",
+            "ALTER TABLE face_embedding ADD COLUMN IF NOT EXISTS "
+            "match_count INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE face_embedding ADD COLUMN IF NOT EXISTS last_matched_at TIMESTAMPTZ",
+            # create_all() does not add indexes to an existing table either.
+            "CREATE INDEX IF NOT EXISTS ix_fe_pool_slot "
+            "ON face_embedding (student_id, slot_type, is_active)",
+        )
+        try:
+            with self._engine.begin() as conn:
+                for stmt in statements:
+                    conn.execute(text(stmt))
+        except Exception as e:
+            logger.warning("Could not ensure pool columns on face_embedding: %s", e)
+
+    # ──────────────────────────────────────────────────────────────────────────
+    # LRU SUB-CENTER POOL (P2-1)
+    # ──────────────────────────────────────────────────────────────────────────
+
+    def get_active_embeddings_for_student(self, student_id: str) -> list[dict]:
+        """Return the student's active pool slots for LRUSubCenterPool.
+
+        Each dict carries the slot metadata the eviction policy needs.
+        """
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = (
+                    select(FaceEmbedding)
+                    .where(
+                        and_(
+                            FaceEmbedding.student_id == student_id,
+                            FaceEmbedding.is_active == True,  # noqa: E712
+                        )
+                    )
+                    .order_by(FaceEmbedding.slot_index, FaceEmbedding.id)
+                )
+                rows = session.execute(stmt).scalars().all()
+
+                return [
+                    {
+                        "id": row.id,
+                        "vector": np.array(row.vector, dtype=np.float32),
+                        "slot_type": row.slot_type or "dynamic",
+                        "slot_index": row.slot_index,
+                        "match_count": int(row.match_count or 0),
+                        "last_matched_at": (
+                            row.last_matched_at.isoformat() if row.last_matched_at else None
+                        ),
+                        "session_version": int(row.session_version or 1),
+                    }
+                    for row in rows
+                ]
+
+    def insert_pool_embedding(
+        self,
+        student_id: str,
+        vector,
+        slot_type: str = "dynamic",
+        slot_index: int | None = None,
+        session_version: int = 1,
+        model_version: str = "",
+    ) -> None:
+        """Insert one pool-slot embedding row for a student."""
+        arr = np.asarray(vector, dtype=np.float32)
+        if arr.shape != (512,):
+            raise ValueError(f"Pool embedding must be (512,), got {arr.shape}")
+
+        with self._lock:
+            with Session(self._engine) as session:
+                session.add(
+                    FaceEmbedding(
+                        student_id=student_id,
+                        vector=arr.tolist(),
+                        session_timestamp=datetime.now(timezone.utc),
+                        model_version=model_version,
+                        session_version=session_version,
+                        slot_type=slot_type,
+                        slot_index=slot_index,
+                        is_active=True,
+                    )
+                )
+                session.commit()
+
+    def deactivate_pool_slot(self, student_id: str, slot_index: int) -> int:
+        """Deactivate the dynamic slot at slot_index for a student.
+
+        Slot 0 is the locked anchor. Losing it would destroy the student's
+        identity guarantee, so it is unreachable through the eviction path even
+        if a caller passes slot_index=0.
+        """
+        if slot_index == 0:
+            logger.error(
+                "Refusing to deactivate anchor slot 0 for %s — anchors are locked",
+                student_id,
+            )
+            return 0
+
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = (
+                    update(FaceEmbedding)
+                    .where(
+                        and_(
+                            FaceEmbedding.student_id == student_id,
+                            FaceEmbedding.slot_index == slot_index,
+                            FaceEmbedding.slot_type != "anchor",
+                            FaceEmbedding.is_active == True,  # noqa: E712
+                        )
+                    )
+                    .values(is_active=False)
+                )
+                result = session.execute(stmt)
+                session.commit()
+                return int(result.rowcount or 0)
+
+    def record_slot_match(self, student_id: str, slot_index: int) -> int:
+        """Increment match_count and stamp last_matched_at for a pool slot.
+
+        The LRU eviction policy ranks slots by recent match activity. Unless
+        this is called on every successful classroom recognition, every slot
+        stays at zero and eviction degrades to picking an arbitrary row.
+        """
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = (
+                    update(FaceEmbedding)
+                    .where(
+                        and_(
+                            FaceEmbedding.student_id == student_id,
+                            FaceEmbedding.slot_index == slot_index,
+                            FaceEmbedding.is_active == True,  # noqa: E712
+                        )
+                    )
+                    .values(
+                        match_count=FaceEmbedding.match_count + 1,
+                        last_matched_at=datetime.now(timezone.utc),
+                    )
+                )
+                result = session.execute(stmt)
+                session.commit()
+                return int(result.rowcount or 0)
 
     def close(self) -> None:
         """Dispose SQLAlchemy engine and release pooled connections."""
@@ -245,6 +402,7 @@ class DatabaseManager:
         source_img_hash: str = "",
         model_version: str = "",
         session_version: int = 1,
+        supersede_existing: bool = True,
     ) -> int:
         """Insert face embedding rows for a student in a single transaction.
 
@@ -267,6 +425,14 @@ class DatabaseManager:
             source_img_hash:   SHA-256 hex of the source image (for dedup).
             model_version:     ONNX model filename that produced these embeddings.
             session_version:   Temporal session number (1=initial, 2=6mo, ...).
+            supersede_existing: When True (default), rows already stored for
+                               this student *at the same session_version* are
+                               deactivated first, so re-running enrollment
+                               replaces that session instead of appending a
+                               duplicate set. Other session versions are never
+                               touched, preserving temporal versioning. Set
+                               False only to deliberately accumulate within one
+                               session.
 
         Returns:
             Number of embedding rows inserted.
@@ -280,6 +446,31 @@ class DatabaseManager:
 
         with self._lock:
             with Session(self._engine) as session:
+                if supersede_existing:
+                    # Without this, every re-run of enrollment appends another
+                    # full set of variant rows for the same session. A hub that
+                    # had been re-enrolled eight times held ~351 rows per
+                    # student instead of ~45, and aggregation_mode="all" would
+                    # have carried that 8x bloat straight into the edge index.
+                    superseded = session.execute(
+                        update(FaceEmbedding)
+                        .where(
+                            and_(
+                                FaceEmbedding.student_id == student_id,
+                                FaceEmbedding.session_version == session_version,
+                                FaceEmbedding.is_active == True,  # noqa: E712
+                            )
+                        )
+                        .values(is_active=False)
+                    ).rowcount
+                    if superseded:
+                        logger.debug(
+                            "Superseded %d existing embeddings for %s (session_v%d)",
+                            superseded,
+                            student_id,
+                            session_version,
+                        )
+
                 for emb in embeddings:
                     arr = np.asarray(emb, dtype=np.float32)
                     if arr.shape != (512,):
@@ -498,7 +689,15 @@ class DatabaseManager:
                             FaceEmbedding.is_active == True,  # noqa: E712
                         )
                     )
-                    .order_by(FaceEmbedding.student_id, FaceEmbedding.session_version)
+                    # FaceEmbedding.id is the final tiebreaker so the row order
+                    # is total and reproducible. Callers (drift_healer) map
+                    # positional cluster indices back onto these rows, which is
+                    # only sound if the ordering is deterministic.
+                    .order_by(
+                        FaceEmbedding.student_id,
+                        FaceEmbedding.session_version,
+                        FaceEmbedding.id,
+                    )
                 )
                 rows = session.execute(stmt).scalars().all()
 
@@ -514,12 +713,42 @@ class DatabaseManager:
 
                     result[sid].append(
                         {
+                            # Primary key travels with the vector so consumers
+                            # deactivate exactly the row they analysed. Left as
+                            # the native type (UUID on Postgres) — never coerced.
+                            "id": row.id,
                             "vector": np.array(row.vector, dtype=np.float32),
                             "session_version": int(row.session_version or 1),
                             "timestamp": timestamp,
                         }
                     )
                 return result
+
+    def deactivate_embeddings_by_id(self, embedding_ids: list) -> int:
+        """Deactivate specific face_embedding rows by primary key.
+
+        Row-precise alternative to positional deactivation. Ids are whatever
+        FaceEmbedding.id holds — UUID under Postgres — and are passed through
+        untouched. Returns the number of rows flipped to is_active=False.
+        """
+        if not embedding_ids:
+            return 0
+
+        with self._lock:
+            with Session(self._engine) as session:
+                stmt = (
+                    update(FaceEmbedding)
+                    .where(
+                        and_(
+                            FaceEmbedding.id.in_(embedding_ids),
+                            FaceEmbedding.is_active == True,  # noqa: E712
+                        )
+                    )
+                    .values(is_active=False)
+                )
+                result = session.execute(stmt)
+                session.commit()
+                return int(result.rowcount or 0)
 
     def get_student_section_path(self, student_id: str) -> str | None:
         """Return the current section full_path for a student, if any."""
