@@ -279,51 +279,52 @@ class DriftHealer:
         emb_rows: list[dict],
         outlier_indices: list[int],
     ) -> int:
-        """Deactivate specific embedding rows identified as outliers.
+        """Deactivate the embedding rows DBSCAN identified as outliers.
 
-        Uses the session_version + timestamp to precisely target rows.
-        Falls back to deactivating the oldest session if row-level targeting
-        is not available.
+        Outlier indices are positions in the vector matrix built from
+        ``emb_rows``, so deactivation must resolve them through the primary key
+        carried on those same rows.
+
+        A previous implementation re-queried the table with a different ORDER BY
+        and indexed positionally into that second result set. The two orderings
+        only coincide by luck, so it could deactivate healthy embeddings while
+        leaving the drifted ones active — silently corrupting a student's
+        template. Targeting by ``id`` removes the ordering dependency entirely.
         """
-        from sqlalchemy import and_, select
-
-        deactivated = 0
-        try:
-            # Import ORM models
-            from hub.models import FaceEmbedding
-            from sqlalchemy.orm import Session as SASession
-
-            with SASession(self._db._engine) as session:
-                # Get all active embedding IDs for this student
-                stmt = (
-                    select(FaceEmbedding)
-                    .where(
-                        and_(
-                            FaceEmbedding.student_id == student_id,
-                            FaceEmbedding.is_active == True,  # noqa: E712
-                        )
-                    )
-                    .order_by(FaceEmbedding.session_version, FaceEmbedding.id)
+        # Ids stay in their native type (UUID under Postgres); never coerced.
+        embedding_ids: list = []
+        for idx in outlier_indices:
+            if not (0 <= idx < len(emb_rows)):
+                logger.warning(
+                    "Outlier index %d out of range for %s (%d rows) — skipping",
+                    idx,
+                    student_id,
+                    len(emb_rows),
                 )
+                continue
+            row_id = emb_rows[idx].get("id")
+            if row_id is None:
+                logger.error(
+                    "Embedding row for %s carries no id; refusing to deactivate "
+                    "positionally. Upgrade hub.database_manager to a version that "
+                    "returns row ids.",
+                    student_id,
+                )
+                return 0
+            embedding_ids.append(row_id)
 
-                rows = session.execute(stmt).scalars().all()
+        if not embedding_ids:
+            return 0
 
-                # Map indices to database row IDs
-                for idx in outlier_indices:
-                    if idx < len(rows):
-                        rows[idx].is_active = False
-                        deactivated += 1
-
-                session.commit()
-
+        try:
+            return self._db.deactivate_embeddings_by_id(embedding_ids)
         except Exception as e:
             logger.error(
                 "Failed to deactivate embeddings for %s: %s",
                 student_id,
                 e,
             )
-
-        return deactivated
+            return 0
 
     def _write_report(self, summary: dict) -> None:
         """Write healing report as a JSONL file for audit compliance."""
