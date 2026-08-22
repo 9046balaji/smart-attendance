@@ -46,6 +46,47 @@ const AttendanceSummaryRowSchema = z.object({
   overall_percentage: z.number().catch(0),
 });
 
+// Backend legacy endpoint returns AttendanceSummaryResponse (object with .students array)
+// where each student uses: id, name, subjects (dict), total_percentage
+// This remaps that shape into the frontend AttendanceSummaryRow array format.
+function remapBackendStudentToRow(raw: Record<string, unknown>): Record<string, unknown> {
+  // If already in frontend format, return as-is
+  if ('student_id' in raw) return raw;
+
+  // Remap backend format: id -> student_id, name -> student_name, total_percentage -> overall_percentage
+  const subjects = raw.subjects;
+  let subjectsArray: Record<string, unknown>[] = [];
+  if (subjects && typeof subjects === 'object' && !Array.isArray(subjects)) {
+    // subjects is a dict: { 'CS601': { attended, conducted, percentage }, ... }
+    subjectsArray = Object.entries(subjects as Record<string, Record<string, unknown>>).map(
+      ([code, sa]) => ({
+        subject_code: code,
+        subject_name: code,
+        session_type: 'L',
+        attended: Number((sa as Record<string, unknown>).attended ?? 0),
+        total: Number((sa as Record<string, unknown>).conducted ?? 0),
+        percentage: Number((sa as Record<string, unknown>).percentage ?? 0),
+        eligibility:
+          Number((sa as Record<string, unknown>).percentage ?? 0) < 65
+            ? 'barred'
+            : Number((sa as Record<string, unknown>).percentage ?? 0) < 75
+            ? 'conditional'
+            : 'eligible',
+      })
+    );
+  } else if (Array.isArray(subjects)) {
+    subjectsArray = subjects as Record<string, unknown>[];
+  }
+
+  return {
+    student_id: String(raw.id ?? raw.student_id ?? ''),
+    student_name: String(raw.name ?? raw.student_name ?? ''),
+    roll_number: raw.roll_number as string | undefined,
+    subjects: subjectsArray,
+    overall_percentage: Number(raw.total_percentage ?? raw.overall_percentage ?? 0),
+  };
+}
+
 const AttendanceAlertSchema = z.object({
   student_id: z.string().catch(''),
   student_name: z.string().catch(''),
@@ -77,7 +118,21 @@ export function adaptAttendanceSummaryRow(raw: unknown): AttendanceSummaryRow {
 }
 
 export function adaptAttendanceSummaryRows(raw: unknown): AttendanceSummaryRow[] {
-  return z.array(AttendanceSummaryRowSchema).catch([]).parse(raw);
+  // Handle backend object shape: { department, year, section, students: [...], ... }
+  let rowsRaw: unknown = raw;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const obj = raw as Record<string, unknown>;
+    if (Array.isArray(obj.students)) {
+      rowsRaw = obj.students;
+    } else if (Array.isArray(obj.items)) {
+      rowsRaw = obj.items;
+    }
+  }
+  // Remap each row from backend field names to frontend field names
+  const remapped = Array.isArray(rowsRaw)
+    ? (rowsRaw as Record<string, unknown>[]).map(remapBackendStudentToRow)
+    : [];
+  return z.array(AttendanceSummaryRowSchema).catch([]).parse(remapped);
 }
 
 export function adaptAttendanceAlert(raw: unknown): AttendanceAlert {
