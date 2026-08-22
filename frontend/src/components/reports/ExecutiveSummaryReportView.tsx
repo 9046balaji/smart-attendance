@@ -9,19 +9,19 @@ export const ExecutiveSummaryReportView: React.FC<ExecutiveSummaryReportViewProp
     <div className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-cyan-500/10 border border-cyan-500/30 rounded-2xl p-5 text-center">
-          <p className="text-3xl font-bold text-cyan-600 dark:text-cyan-400 font-sora">{reportData.totalStudents}</p>
+          <p className="text-xl sm:text-2xl font-bold text-cyan-600 dark:text-cyan-400 font-sora">{reportData.totalStudents}</p>
           <p className="text-xs text-slate-600 dark:text-slate-400 font-mono mt-1">Total Students</p>
         </div>
         <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-5 text-center">
-          <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400 font-sora">{reportData.branches.length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 font-sora">{reportData.branches.length}</p>
           <p className="text-xs text-slate-600 dark:text-slate-400 font-mono mt-1">Active Branches</p>
         </div>
         <div className="bg-violet-500/10 border border-violet-500/30 rounded-2xl p-5 text-center">
-          <p className="text-3xl font-bold text-violet-600 dark:text-violet-400 font-sora">{reportData.years.length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-violet-600 dark:text-violet-400 font-sora">{reportData.years.length}</p>
           <p className="text-xs text-slate-600 dark:text-slate-400 font-mono mt-1">Academic Years</p>
         </div>
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-5 text-center">
-          <p className="text-3xl font-bold text-amber-600 dark:text-amber-400 font-sora">{reportData.sections.length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-amber-600 dark:text-amber-400 font-sora">{reportData.sections.length}</p>
           <p className="text-xs text-slate-600 dark:text-slate-400 font-mono mt-1">Sections Managed</p>
         </div>
       </div>

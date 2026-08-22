@@ -90,8 +90,8 @@ export const StudentReport = ({ students, filters }: StudentReportProps) => {
       <div className="mb-8 pb-6 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2 font-sora">Student Enrollment Report</h1>
-            <p className="text-slate-600 dark:text-slate-400 font-mono text-sm">Generated on {format(new Date(), 'MMMM dd, yyyy')}</p>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mb-1 font-sora">Student Enrollment Report</h1>
+            <p className="text-slate-600 dark:text-slate-400 font-mono text-xs">Generated on {format(new Date(), 'MMMM dd, yyyy')}</p>
           </div>
           <div className="flex gap-3 font-sora font-medium text-xs">
             <button
@@ -136,23 +136,23 @@ export const StudentReport = ({ students, filters }: StudentReportProps) => {
 
       {/* Summary Statistics */}
       <div className="mb-8">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4 font-sora">Summary Statistics</h2>
+        <h2 className="text-base font-bold text-slate-900 dark:text-white mb-3 font-sora">Summary Statistics</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-1 font-mono">Total Students</p>
-            <p className="text-3xl font-bold text-slate-900 dark:text-white font-sora">{reportData.totalStudents}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mb-1 font-mono">Total Students</p>
+            <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white font-sora">{reportData.totalStudents}</p>
           </div>
           <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4">
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-1 font-mono">Face Enrolled</p>
-            <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400 font-sora">{reportData.enrolledCount}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mb-1 font-mono">Face Enrolled</p>
+            <p className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 font-sora">{reportData.enrolledCount}</p>
           </div>
           <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-4">
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-1 font-mono">Not Enrolled</p>
-            <p className="text-3xl font-bold text-rose-600 dark:text-rose-400 font-sora">{reportData.notEnrolledCount}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mb-1 font-mono">Not Enrolled</p>
+            <p className="text-xl sm:text-2xl font-bold text-rose-600 dark:text-rose-400 font-sora">{reportData.notEnrolledCount}</p>
           </div>
           <div className="bg-cyan-500/10 border border-cyan-500/30 rounded-xl p-4">
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-1 font-mono">Enrollment Rate</p>
-            <p className="text-3xl font-bold text-cyan-600 dark:text-cyan-400 font-sora">{reportData.enrollmentRate}%</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mb-1 font-mono">Enrollment Rate</p>
+            <p className="text-xl sm:text-2xl font-bold text-cyan-600 dark:text-cyan-400 font-sora">{reportData.enrollmentRate}%</p>
           </div>
         </div>
       </div>

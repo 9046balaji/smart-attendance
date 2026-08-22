@@ -55,12 +55,12 @@ export default function PageHeader({ title = '', subtitle, breadcrumb, actions, 
         className="flex items-end justify-between gap-4"
       >
         <div>
-          <h1 className="text-3xl font-sora font-bold">
+          <h1 className="text-xl sm:text-2xl font-sora font-bold">
             <span className="text-primary">{otherWords} </span>
             <span className="text-gradient">{lastWord}</span>
             {badge && (
               <span className="ml-3 align-middle">
-                <span className="inline-flex items-center gap-1 text-sm px-3 py-1 rounded-full bg-cyan/15 text-cyan ring-1 ring-cyan/30">
+                <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-cyan/15 text-cyan ring-1 ring-cyan/30">
                   {badge}
                 </span>
               </span>
@@ -68,7 +68,7 @@ export default function PageHeader({ title = '', subtitle, breadcrumb, actions, 
           </h1>
           
           {subtitle && (
-            <p className="mt-2 text-base text-muted">{subtitle}</p>
+            <p className="mt-1 text-xs sm:text-sm text-muted">{subtitle}</p>
           )}
         </div>
 

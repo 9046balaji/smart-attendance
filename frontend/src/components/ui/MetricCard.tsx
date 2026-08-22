@@ -140,9 +140,9 @@ export default function MetricCard({
           </h3>
           
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-3xl font-extrabold font-sora text-slate-900 dark:text-white">
+            <span className="text-2xl font-bold font-sora text-slate-900 dark:text-white">
               {isNumberValue ? Math.floor(displayValue) : value}
-              {unit && <span className="text-sm font-mono text-slate-500 dark:text-slate-400 ml-1">{unit}</span>}
+              {unit && <span className="text-xs font-mono text-slate-500 dark:text-slate-400 ml-1">{unit}</span>}
             </span>
             
             {trend && (
