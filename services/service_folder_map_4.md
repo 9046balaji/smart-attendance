@@ -110,6 +110,12 @@
 ### 📍 `services/alembic/versions/0016_langgraph_checkpointing_and_agent_tables.py`
 * **Functionality:** Migration adding persistent LangGraph checkpoint tables, `od_requests` enhancements (`supporting_document_url`, `document_scan_result`, `auto_verified`), `attendance_events` proxy anomaly fields, `condonation_outcomes`, and voice biometric speaker embeddings.
 
+### 📍 `services/alembic/versions/0017_unique_email_indexes.py` to `0031_sync_student_dept_campus_fks.py`
+* **Functionality:** System DDL migrations provisioning Student Portal tables, Grievance Desk, Exam Console, Timetable Authoring, Campus Configuration, Curriculum Registry, Sabbatical Registry, Library Gating, Placement Sync, Hostel Outings Sync, FK index performance optimizations, and role check constraints.
+
+### 📍 `services/alembic/versions/0032_add_mark_appeals_and_aux_tables.py`
+* **Functionality:** Provisions `mark_appeals`, `fee_status`, `r_grade_ledger`, `faculty_workload`, and `voice_embeddings` tables with demo records.
+
 ---
 
 

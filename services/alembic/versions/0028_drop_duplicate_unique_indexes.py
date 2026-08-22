@@ -15,14 +15,47 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # 1. Drop duplicate index on attendance_events
-    op.execute("DROP INDEX IF EXISTS uq_attendance_events_event_hash;")
+    # 1. Drop duplicate index on attendance_events if independent index (not constraint)
+    op.execute("""
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM pg_indexes 
+                WHERE indexname = 'uq_attendance_events_event_hash' 
+                  AND indexname NOT IN (SELECT conname FROM pg_constraint)
+            ) THEN
+                EXECUTE 'DROP INDEX uq_attendance_events_event_hash';
+            END IF;
+        END $$;
+    """)
 
-    # 2. Drop duplicate index on attendance_records
-    op.execute("DROP INDEX IF EXISTS uq_attendance_records_session_student;")
+    # 2. Drop duplicate index on attendance_records if independent index (not constraint)
+    op.execute("""
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM pg_indexes 
+                WHERE indexname = 'uq_attendance_records_session_student' 
+                  AND indexname NOT IN (SELECT conname FROM pg_constraint)
+            ) THEN
+                EXECUTE 'DROP INDEX uq_attendance_records_session_student';
+            END IF;
+        END $$;
+    """)
 
-    # 3. Drop duplicate index on guardians
-    op.execute("DROP INDEX IF EXISTS uq_guardian_student_relationship;")
+    # 3. Drop duplicate index on guardians if independent index (not constraint)
+    op.execute("""
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM pg_indexes 
+                WHERE indexname = 'uq_guardian_student_relationship' 
+                  AND indexname NOT IN (SELECT conname FROM pg_constraint)
+            ) THEN
+                EXECUTE 'DROP INDEX uq_guardian_student_relationship';
+            END IF;
+        END $$;
+    """)
 
 
 def downgrade() -> None:

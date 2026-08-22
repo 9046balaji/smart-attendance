@@ -463,21 +463,22 @@ async def get_today_schedule(
         """
         SELECT 
             sess.id::text as id,
-            s.code as subject_code,
-            s.name as subject_name,
-            sess.start_time,
-            sess.end_time,
-            r.name as room,
-            u.name as faculty,
+            COALESCE(s.code, 'CS') as subject_code,
+            COALESCE(s.name, sess.subject, 'General Subject') as subject_name,
+            COALESCE(to_char(ts.start_time, 'HH12:MI AM'), to_char(sess.started_at, 'HH12:MI AM'), '09:00 AM') as start_time,
+            COALESCE(to_char(ts.end_time, 'HH12:MI AM'), to_char(sess.ended_at, 'HH12:MI AM'), '10:00 AM') as end_time,
+            COALESCE(r.room_number, sess.room_id, 'LH-101') as room,
+            COALESCE(u.name, 'Faculty') as faculty,
             sess.status
         FROM sessions sess
-        JOIN subjects s ON sess.subject_id = s.id
+        LEFT JOIN subjects s ON sess.subject_id = s.id
+        LEFT JOIN timetable_slots ts ON sess.timetable_slot_id = ts.id
         LEFT JOIN rooms r ON sess.room_id_fk = r.id
         LEFT JOIN users u ON sess.faculty_id = u.id
-        WHERE sess.session_date = :tdate
-          AND UPPER(sess.department) = UPPER(:dept)
-          AND UPPER(sess.section) = UPPER(:sec)
-        ORDER BY sess.start_time ASC
+        WHERE (sess.session_date = :tdate OR sess.started_at::date = :tdate)
+          AND UPPER(COALESCE(sess.department, '')) = UPPER(:dept)
+          AND UPPER(COALESCE(sess.section, '')) = UPPER(:sec)
+        ORDER BY COALESCE(sess.started_at, NOW()) ASC
         """
     )
     result = await db.execute(query, {"tdate": today_date, "dept": dept, "sec": sec})

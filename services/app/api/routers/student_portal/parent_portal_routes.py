@@ -256,10 +256,11 @@ async def get_parent_student_attendance(
             """
             SELECT 
                 sess.session_date as date,
-                sess.period_number as period,
-                s.name as subject_name
+                COALESCE(ts.period_number, 1) as period,
+                COALESCE(s.name, sess.subject, 'Subject') as subject_name
             FROM attendance_records ar
             JOIN sessions sess ON ar.session_id = sess.id
+            LEFT JOIN timetable_slots ts ON sess.timetable_slot_id = ts.id
             LEFT JOIN subjects s ON sess.subject_id = s.id
             WHERE UPPER(ar.student_id) = :sid AND ar.status = 'absent'
             ORDER BY sess.session_date DESC
