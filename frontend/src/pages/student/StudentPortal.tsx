@@ -263,7 +263,7 @@ export default function StudentPortal() {
 
   const sectionButtonClass = (active: boolean): string => {
     if (active) {
-      return 'w-full flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-xs font-sora font-semibold transition-all duration-200 border-[#0ea5e9]/40 bg-[#0ea5e9]/10 text-[#0ea5e9] shadow-sm cursor-pointer';
+      return 'w-full flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-xs font-sora font-semibold transition-all duration-200 border-cyan-300 dark:border-[#0ea5e9]/40 bg-cyan-50 dark:bg-[#0ea5e9]/10 text-cyan-700 dark:text-[#0ea5e9] shadow-xs cursor-pointer';
     }
     return 'w-full flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-xs font-sora font-medium transition-all duration-200 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 cursor-pointer';
   };
