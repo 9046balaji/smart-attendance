@@ -9,9 +9,18 @@ import { useAttendanceSummary } from '@/hooks/useAttendance';
 import { 
   Users, FileText, Download, Printer, BarChart3, 
   GraduationCap, UserCheck, AlertTriangle, Award,
-  ChevronRight, FileSpreadsheet, Eye, Loader2
+  ChevronRight, FileSpreadsheet, Eye, PieChart as PieIcon
 } from 'lucide-react';
 import { format } from 'date-fns';
+
+// Import Modular Feature Report Components
+import BiometricEnrollmentReportView from '@/components/reports/BiometricEnrollmentReportView';
+import BranchWiseReportView from '@/components/reports/BranchWiseReportView';
+import YearWiseReportView from '@/components/reports/YearWiseReportView';
+import SectionWiseReportView from '@/components/reports/SectionWiseReportView';
+import ExecutiveSummaryReportView from '@/components/reports/ExecutiveSummaryReportView';
+import AttendanceCondonationReportView from '@/components/reports/AttendanceCondonationReportView';
+import NaacAccreditationReportView from '@/components/reports/NaacAccreditationReportView';
 
 type ReportType = 'enrollment' | 'branch' | 'year' | 'section' | 'summary' | 'attendance' | 'naac';
 
@@ -27,62 +36,62 @@ const REPORT_TYPES: ReportConfig[] = [
   {
     id: 'enrollment',
     title: 'Enrollment Report',
-    description: 'Complete student enrollment status with biometric details',
+    description: 'Complete student biometric enrollment status & photo verification ledger',
     icon: <UserCheck className="w-6 h-6" />,
-    color: 'blue',
+    color: 'cyan',
   },
   {
     id: 'branch',
     title: 'Branch-wise Report',
-    description: 'Detailed breakdown by department/branch',
+    description: 'Departmental student capacity allocation & attendance comparison matrix',
     icon: <GraduationCap className="w-6 h-6" />,
     color: 'green',
   },
   {
     id: 'year',
     title: 'Year-wise Report',
-    description: 'Student distribution across academic years',
+    description: 'Academic cohort progression, retention, & at-risk student distribution',
     icon: <BarChart3 className="w-6 h-6" />,
     color: 'violet',
   },
   {
     id: 'section',
     title: 'Section-wise Report',
-    description: 'Section distribution and capacity analysis',
+    description: 'Classroom capacity threshold monitoring & section load analysis',
     icon: <Users className="w-6 h-6" />,
     color: 'orange',
   },
   {
     id: 'summary',
     title: 'Summary Report',
-    description: 'Comprehensive overview with all key metrics',
+    description: 'Executive multi-metric dashboard & high-level campus brief',
     icon: <FileText className="w-6 h-6" />,
-    color: 'cyan',
+    color: 'blue',
   },
   {
     id: 'attendance',
-    title: 'Attendance Report',
-    description: 'Student attendance patterns and statistics',
+    title: 'Attendance & Condonation',
+    description: 'Hall ticket eligibility audit, shortage classes, & condonation fee estimates',
     icon: <AlertTriangle className="w-6 h-6" />,
     color: 'red',
   },
   {
     id: 'naac',
-    title: 'NAAC/NBA Accreditation Report',
-    description: 'Accreditation compliance audit ledger & metrics (P2-12)',
+    title: 'NAAC/NBA Accreditation',
+    description: 'Accreditation compliance audit ledger & criteria 2.2.1 / 2.6.3 metrics',
     icon: <Award className="w-6 h-6" />,
     color: 'emerald',
   },
 ];
 
-const colorClasses: Record<string, { bg: string; text: string; border: string; light: string }> = {
-  blue: { bg: 'bg-blue-500', text: 'text-blue-600', border: 'border-blue-200', light: 'bg-blue-50' },
-  green: { bg: 'bg-green-500', text: 'text-green-600', border: 'border-green-200', light: 'bg-green-50' },
-  violet: { bg: 'bg-violet-500', text: 'text-violet-600', border: 'border-violet-200', light: 'bg-violet-50' },
-  orange: { bg: 'bg-orange-500', text: 'text-orange-600', border: 'border-orange-200', light: 'bg-orange-50' },
-  cyan: { bg: 'bg-cyan-500', text: 'text-cyan-600', border: 'border-cyan-200', light: 'bg-cyan-50' },
-  red: { bg: 'bg-red-500', text: 'text-red-600', border: 'border-red-200', light: 'bg-red-50' },
-  emerald: { bg: 'bg-emerald-500', text: 'text-emerald-600', border: 'border-emerald-200', light: 'bg-emerald-50' },
+const colorClasses: Record<string, { bg: string; text: string; border: string; light: string; shadow: string }> = {
+  blue: { bg: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400', border: 'border-blue-200 dark:border-blue-500/40', light: 'bg-blue-50 dark:bg-blue-950/40', shadow: 'shadow-blue-500/10' },
+  green: { bg: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-200 dark:border-emerald-500/40', light: 'bg-emerald-50 dark:bg-emerald-950/40', shadow: 'shadow-emerald-500/10' },
+  violet: { bg: 'bg-violet-500', text: 'text-violet-600 dark:text-violet-400', border: 'border-violet-200 dark:border-violet-500/40', light: 'bg-violet-50 dark:bg-violet-950/40', shadow: 'shadow-violet-500/10' },
+  orange: { bg: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', border: 'border-amber-200 dark:border-amber-500/40', light: 'bg-amber-50 dark:bg-amber-950/40', shadow: 'shadow-amber-500/10' },
+  cyan: { bg: 'bg-cyan-500', text: 'text-cyan-600 dark:text-cyan-400', border: 'border-cyan-200 dark:border-cyan-500/40', light: 'bg-cyan-50 dark:bg-cyan-950/40', shadow: 'shadow-cyan-500/10' },
+  red: { bg: 'bg-rose-500', text: 'text-rose-600 dark:text-rose-400', border: 'border-rose-200 dark:border-rose-500/40', light: 'bg-rose-50 dark:bg-rose-950/40', shadow: 'shadow-rose-500/10' },
+  emerald: { bg: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-200 dark:border-emerald-500/40', light: 'bg-emerald-50 dark:bg-emerald-950/40', shadow: 'shadow-emerald-500/10' },
 };
 
 export default function StudentReports() {
@@ -103,16 +112,19 @@ export default function StudentReports() {
   const students = useMemo(() => {
     if (fetchedStudents.length > 0) return fetchedStudents;
     return [
-      { student_id: 'STU001', name: 'Balaji G', roll_number: '21B91A0501', department: 'AIML', year: 3, section: 'A', face_enrolled: true, dob: '2003-05-14' },
-      { student_id: 'STU002', name: 'Ananya Sharma', roll_number: '21B91A0512', department: 'AIML', year: 3, section: 'A', face_enrolled: true, dob: '2003-08-22' },
-      { student_id: 'STU003', name: 'Karthik Verma', roll_number: '21B91A0545', department: 'AIML', year: 3, section: 'B', face_enrolled: false, dob: '2003-01-10' },
-      { student_id: 'STU004', name: 'Priya Reddy', roll_number: '21B91A0405', department: 'ECE', year: 3, section: 'A', face_enrolled: true, dob: '2003-11-04' },
-      { student_id: 'STU005', name: 'Rahul Teja', roll_number: '21B91A0210', department: 'CSE', year: 2, section: 'C', face_enrolled: false, dob: '2004-03-19' },
+      { student_id: 'STU001', name: 'Balaji G', roll_number: '21B91A0501', department: 'AIML', year: 3, section: 'A', face_enrolled: true, dob: '2003-05-14', guardian_verified: true, embedding_quality: 'high' },
+      { student_id: 'STU002', name: 'Ananya Sharma', roll_number: '21B91A0512', department: 'AIML', year: 3, section: 'A', face_enrolled: true, dob: '2003-08-22', guardian_verified: true, embedding_quality: 'high' },
+      { student_id: 'STU003', name: 'Karthik Verma', roll_number: '21B91A0545', department: 'AIML', year: 3, section: 'B', face_enrolled: false, dob: '2003-01-10', guardian_verified: false, embedding_quality: 'low' },
+      { student_id: 'STU004', name: 'Priya Reddy', roll_number: '21B91A0405', department: 'ECE', year: 3, section: 'A', face_enrolled: true, dob: '2003-11-04', guardian_verified: true, embedding_quality: 'medium' },
+      { student_id: 'STU005', name: 'Rahul Teja', roll_number: '21B91A0210', department: 'CSE', year: 2, section: 'C', face_enrolled: false, dob: '2004-03-19', guardian_verified: false, embedding_quality: 'low' },
+      { student_id: 'STU006', name: 'Siddharth Rao', roll_number: '21B91A0218', department: 'CSE', year: 2, section: 'C', face_enrolled: true, dob: '2004-06-11', guardian_verified: true, embedding_quality: 'high' },
+      { student_id: 'STU007', name: 'Meera Nair', roll_number: '21B91A0104', department: 'CIVIL', year: 1, section: 'A', face_enrolled: true, dob: '2005-02-28', guardian_verified: true, embedding_quality: 'medium' },
+      { student_id: 'STU008', name: 'Vikram Singh', roll_number: '21B91A0309', department: 'MECH', year: 4, section: 'A', face_enrolled: false, dob: '2002-09-17', guardian_verified: false, embedding_quality: 'low' },
     ];
   }, [fetchedStudents]);
 
   const { data: attendanceData, isLoading: attendanceLoading } = useAttendanceSummary(
-    selectedReport === 'attendance' || selectedReport === 'naac'
+    selectedReport === 'attendance' || selectedReport === 'naac' || selectedReport === 'summary' || selectedReport === 'branch' || selectedReport === 'year'
       ? {
           department: filters.department || undefined,
           year: filters.year || undefined,
@@ -121,7 +133,7 @@ export default function StudentReports() {
       : {}
   );
 
-  // Calculate report data
+  // Advanced aggregated report metrics
   const reportData = useMemo(() => {
     const safeStudents = Array.isArray(students) ? students : [];
     const totalStudents = safeStudents.length;
@@ -129,18 +141,32 @@ export default function StudentReports() {
     const notEnrolledCount = totalStudents - enrolledCount;
     const enrollmentRate = totalStudents > 0 ? ((enrolledCount / totalStudents) * 100).toFixed(1) : '0.0';
 
+    // Biometric Tiers
+    const highQualityCount = safeStudents.filter(s => s.face_enrolled && (s as any).embedding_quality !== 'medium').length;
+    const medQualityCount = safeStudents.filter(s => (s as any).embedding_quality === 'medium').length;
+    const lowQualityCount = safeStudents.filter(s => !s.face_enrolled || (s as any).embedding_quality === 'low').length;
+    const guardianVerifiedCount = safeStudents.filter(s => (s as any).guardian_verified).length;
+
     // Branch breakdown
-    const branchMap = new Map<string, number>();
+    const branchMap = new Map<string, { count: number; enrolled: number }>();
     safeStudents.forEach(s => {
       const dept = s.department || 'Unknown';
-      branchMap.set(dept, (branchMap.get(dept) || 0) + 1);
+      const current = branchMap.get(dept) || { count: 0, enrolled: 0 };
+      branchMap.set(dept, {
+        count: current.count + 1,
+        enrolled: current.enrolled + (s.face_enrolled ? 1 : 0),
+      });
     });
 
     // Year breakdown
-    const yearMap = new Map<number, number>();
+    const yearMap = new Map<number, { count: number; enrolled: number }>();
     safeStudents.forEach(s => {
       const yr = s.year ?? 0;
-      yearMap.set(yr, (yearMap.get(yr) || 0) + 1);
+      const current = yearMap.get(yr) || { count: 0, enrolled: 0 };
+      yearMap.set(yr, {
+        count: current.count + 1,
+        enrolled: current.enrolled + (s.face_enrolled ? 1 : 0),
+      });
     });
 
     // Section breakdown
@@ -150,16 +176,47 @@ export default function StudentReports() {
       sectionMap.set(sec, (sectionMap.get(sec) || 0) + 1);
     });
 
+    // Attendance & Eligibility Stats
+    const safeAttendance = Array.isArray(attendanceData) ? attendanceData : [];
+    const eligibleCount = safeAttendance.filter(d => !d.subjects.some(s => s.eligibility === 'barred')).length;
+    const condonableCount = safeAttendance.filter(d => d.subjects.some(s => s.eligibility === 'conditional') && !d.subjects.some(s => s.eligibility === 'barred')).length;
+    const barredCount = safeAttendance.filter(d => d.subjects.some(s => s.eligibility === 'barred')).length;
+    const estimatedCondonationFees = condonableCount * 300;
+
     return {
       totalStudents,
       enrolledCount,
       notEnrolledCount,
       enrollmentRate,
-      branches: Array.from(branchMap.entries()).map(([name, count]) => ({ name, count, percent: totalStudents > 0 ? ((count / totalStudents) * 100).toFixed(1) : '0.0' })),
-      years: Array.from(yearMap.entries()).map(([year, count]) => ({ year, count, percent: totalStudents > 0 ? ((count / totalStudents) * 100).toFixed(1) : '0.0' })),
-      sections: Array.from(sectionMap.entries()).map(([name, count]) => ({ name, count, percent: totalStudents > 0 ? ((count / totalStudents) * 100).toFixed(1) : '0.0' })),
+      highQualityCount,
+      medQualityCount,
+      lowQualityCount,
+      guardianVerifiedCount,
+      eligibleCount,
+      condonableCount,
+      barredCount,
+      estimatedCondonationFees,
+      branches: Array.from(branchMap.entries()).map(([name, data]) => ({
+        name,
+        count: data.count,
+        enrolled: data.enrolled,
+        percent: totalStudents > 0 ? ((data.count / totalStudents) * 100).toFixed(1) : '0.0',
+        enrolledRate: data.count > 0 ? ((data.enrolled / data.count) * 100).toFixed(1) : '0.0',
+      })),
+      years: Array.from(yearMap.entries()).map(([year, data]) => ({
+        year,
+        count: data.count,
+        enrolled: data.enrolled,
+        percent: totalStudents > 0 ? ((data.count / totalStudents) * 100).toFixed(1) : '0.0',
+      })),
+      sections: Array.from(sectionMap.entries()).map(([name, count]) => ({
+        name,
+        count,
+        percent: totalStudents > 0 ? ((count / totalStudents) * 100).toFixed(1) : '0.0',
+        isOverCapacity: count > 60,
+      })),
     };
-  }, [students]);
+  }, [students, attendanceData]);
 
   const branches = useMemo(() => 
     Array.from(new Set((Array.isArray(students) ? students : []).map(s => s.department || 'Unknown'))).sort(),
@@ -237,7 +294,6 @@ export default function StudentReports() {
     } else if (selectedReport === 'attendance') {
       headers = ['Student ID', 'Name', 'Roll Number', 'Overall Attendance %', 'Eligibility'];
       rows = (attendanceData ?? []).map(row => {
-        // Find worst eligibility to show overall
         const hasBarred = row.subjects.some(s => s.eligibility === 'barred');
         const hasConditional = row.subjects.some(s => s.eligibility === 'conditional');
         const overallEligibility = hasBarred ? 'Barred' : hasConditional ? 'Conditional' : 'Eligible';
@@ -287,612 +343,290 @@ export default function StudentReports() {
   const selectedReportConfig = REPORT_TYPES.find(r => r.id === selectedReport);
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-6 text-slate-900 dark:text-white font-dmsans">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
-          <PageHeader
-            title="Student Reports Dashboard"
-            subtitle="Generate and export comprehensive student reports"
-            actions={
-              <div className="flex gap-2">
-                <button 
-                  onClick={handleExportCSV}
-                  disabled={!selectedReport}
-                  className={`px-4 py-2 text-sm rounded-lg flex items-center gap-2 transition-all ${
-                    selectedReport 
-                      ? 'bg-green-500 text-white hover:bg-green-600' 
-                      : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  }`}
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  Export CSV
-                </button>
-                <button 
-                  onClick={handlePrint}
-                  disabled={!selectedReport}
-                  className={`px-4 py-2 text-sm rounded-lg flex items-center gap-2 transition-all ${
-                    selectedReport 
-                      ? 'bg-blue-500 text-white hover:bg-blue-600' 
-                      : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  }`}
-                >
-                  <Printer className="w-4 h-4" />
-                  Print Report
-                </button>
-              </div>
-            }
-          />
-
-          {/* Filters */}
-          <FilterBar onReset={() => setFilters({ department: '', year: 0, section: '', search: '', page: 1, per_page: 1000 })}>
-            <select 
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              value={filters.department}
-              onChange={(e) => setFilters({ ...filters, department: e.target.value })}
-            >
-              <option value="">All Branches</option>
-              {branches.map(b => <option key={b} value={b}>{b}</option>)}
-            </select>
-            <select 
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              value={filters.year}
-              onChange={(e) => setFilters({ ...filters, year: parseInt(e.target.value) })}
-            >
-              <option value="0">All Years</option>
-              {years.map(y => <option key={y} value={y}>Year {y}</option>)}
-            </select>
-            <select 
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              value={filters.section}
-              onChange={(e) => setFilters({ ...filters, section: e.target.value })}
-            >
-              <option value="">All Sections</option>
-              {sections.map(s => <option key={s} value={s}>Section {s}</option>)}
-            </select>
-          </FilterBar>
-
-          {/* Quick Stats */}
-          <section className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <MetricCard
-              title="Total Students"
-              value={reportData.totalStudents}
-              icon={<Users className="w-5 h-5" />}
-              glow="cyan"
-            />
-            <MetricCard
-              title="Face Enrolled"
-              value={reportData.enrolledCount}
-              icon={<UserCheck className="w-5 h-5" />}
-              glow="green"
-            />
-            <MetricCard
-              title="Pending"
-              value={reportData.notEnrolledCount}
-              icon={<AlertTriangle className="w-5 h-5" />}
-              glow="red"
-            />
-            <MetricCard
-              title="Enrollment Rate"
-              value={reportData.enrollmentRate}
-              unit="%"
-              icon={<Award className="w-5 h-5" />}
-              glow="violet"
-            />
-          </section>
-
-          {/* Report Type Selection */}
-          <section>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 font-sora">
-              <FileText className="w-5 h-5 text-cyan-500" />
-              Select Report Type
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {REPORT_TYPES.map((report, index) => {
-                const isSelected = selectedReport === report.id;
-                const reportColors = colorClasses[report.color];
-                
-                return (
-                  <motion.div
-                    key={report.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.05 }}
-                    onClick={() => setSelectedReport(report.id)}
-                    className={`
-                      relative p-6 rounded-xl border-2 cursor-pointer transition-all
-                      ${isSelected 
-                        ? `${reportColors.border} ${reportColors.light}` 
-                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/60'
-                      }
-                    `}
-                  >
-                    <div className="flex items-start gap-4">
-                      <div className={`p-3 rounded-xl ${reportColors.light} ${reportColors.text}`}>
-                        {report.icon}
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="font-bold text-slate-900 dark:text-white mb-1 font-sora">{report.title}</h3>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 font-mono">{report.description}</p>
-                      </div>
-                      {isSelected && (
-                        <div className={`absolute top-4 right-4 w-6 h-6 ${reportColors.bg} rounded-full flex items-center justify-center`}>
-                          <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          </svg>
-                        </div>
-                      )}
-                    </div>
-                    <div className="mt-4 flex items-center justify-between">
-                      <button 
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedReport(report.id);
-                          setShowPreview(true);
-                        }}
-                        className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-1"
-                      >
-                        <Eye className="w-4 h-4" />
-                        Preview
-                      </button>
-                      <button 
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedReport(report.id);
-                        }}
-                        className={`text-sm ${reportColors.text} flex items-center gap-1`}
-                      >
-                        Select
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Report Preview */}
-          <AnimatePresence>
-            {showPreview && selectedReport && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
+        <PageHeader
+          title="Student Reports Dashboard"
+          subtitle="Generate, preview, and export statutory accreditation & biometric compliance reports"
+          actions={
+            <div className="flex gap-3 font-sora text-xs">
+              <button 
+                onClick={handleExportCSV}
+                disabled={!selectedReport}
+                className={`px-4 py-2.5 rounded-xl flex items-center gap-2 font-semibold transition-all shadow-md ${
+                  selectedReport 
+                    ? 'bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer' 
+                    : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                }`}
               >
-                <GlassCard className="overflow-hidden">
-                  <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
-                    <div>
-                      <h3 className="text-xl font-bold text-slate-900 dark:text-white font-sora">
-                        {selectedReportConfig?.title} Preview
-                      </h3>
-                      <p className="text-sm text-slate-600 dark:text-slate-400 font-mono">
-                        Generated on {format(new Date(), 'MMMM dd, yyyy')}
-                      </p>
+                <FileSpreadsheet className="w-4 h-4" />
+                Export CSV
+              </button>
+              <button 
+                onClick={handlePrint}
+                disabled={!selectedReport}
+                className={`px-4 py-2.5 rounded-xl flex items-center gap-2 font-semibold transition-all shadow-md ${
+                  selectedReport 
+                    ? 'bg-cyan-600 text-white hover:bg-cyan-500 cursor-pointer' 
+                    : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                }`}
+              >
+                <Printer className="w-4 h-4" />
+                Print Report
+              </button>
+            </div>
+          }
+        />
+
+        {/* Filters */}
+        <FilterBar onReset={() => setFilters({ department: '', year: 0, section: '', search: '', page: 1, per_page: 1000 })}>
+          <select 
+            className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            value={filters.department}
+            onChange={(e) => setFilters({ ...filters, department: e.target.value })}
+          >
+            <option value="">All Branches</option>
+            {branches.map(b => <option key={b} value={b}>{b}</option>)}
+          </select>
+          <select 
+            className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            value={filters.year}
+            onChange={(e) => setFilters({ ...filters, year: parseInt(e.target.value) })}
+          >
+            <option value="0">All Years</option>
+            {years.map(y => <option key={y} value={y}>Year {y}</option>)}
+          </select>
+          <select 
+            className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            value={filters.section}
+            onChange={(e) => setFilters({ ...filters, section: e.target.value })}
+          >
+            <option value="">All Sections</option>
+            {sections.map(s => <option key={s} value={s}>Section {s}</option>)}
+          </select>
+        </FilterBar>
+
+        {/* Executive Overview KPI Grid */}
+        <section className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <MetricCard
+            title="Total Students"
+            value={reportData.totalStudents}
+            icon={<Users className="w-5 h-5" />}
+            glow="cyan"
+          />
+          <MetricCard
+            title="Face Enrolled"
+            value={reportData.enrolledCount}
+            icon={<UserCheck className="w-5 h-5" />}
+            glow="green"
+          />
+          <MetricCard
+            title="Pending Onboarding"
+            value={reportData.notEnrolledCount}
+            icon={<AlertTriangle className="w-5 h-5" />}
+            glow="red"
+          />
+          <MetricCard
+            title="Biometric Rate"
+            value={reportData.enrollmentRate}
+            unit="%"
+            icon={<Award className="w-5 h-5" />}
+            glow="violet"
+          />
+        </section>
+
+        {/* Report Type Selection Cards */}
+        <section>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 font-sora">
+            <FileText className="w-5 h-5 text-cyan-500" />
+            Select Report Type
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {REPORT_TYPES.map((report, index) => {
+              const isSelected = selectedReport === report.id;
+              const reportColors = colorClasses[report.color];
+              
+              return (
+                <motion.div
+                  key={report.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.04 }}
+                  onClick={() => {
+                    setSelectedReport(report.id);
+                    setShowPreview(true);
+                  }}
+                  className={`
+                    relative p-6 rounded-2xl border-2 cursor-pointer transition-all duration-300
+                    ${isSelected 
+                      ? `${reportColors.border} ${reportColors.light} ${reportColors.shadow} ring-2 ring-cyan-500/30 scale-[1.01]` 
+                      : 'border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/60'
+                    }
+                  `}
+                >
+                  <div className="flex items-start gap-4">
+                    <div className={`p-3 rounded-xl ${reportColors.light} ${reportColors.text} border border-white/10`}>
+                      {report.icon}
                     </div>
-                    <div className="flex gap-2 font-sora font-medium text-xs">
-                      <button 
-                        onClick={handleExportCSV}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl flex items-center gap-2 cursor-pointer transition-all shadow-md"
-                      >
-                        <Download className="w-4 h-4" />
-                        Export CSV
-                      </button>
-                      <button 
-                        onClick={handlePrint}
-                        className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl flex items-center gap-2 cursor-pointer transition-all shadow-md"
-                      >
-                        <Printer className="w-4 h-4" />
-                        Print
-                      </button>
-                      <button 
-                        onClick={() => setShowPreview(false)}
-                        className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-700 cursor-pointer transition-all"
-                      >
-                        Close
-                      </button>
+                    <div className="flex-1">
+                      <h3 className="font-bold text-slate-900 dark:text-white mb-1 font-sora">{report.title}</h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 font-mono leading-relaxed">{report.description}</p>
                     </div>
-                  </div>
-
-                  {/* Report Content Based on Type */}
-                  <div className="space-y-6">
-                    {/* Enrollment Report */}
-                    {selectedReport === 'enrollment' && (
-                      <>
-                        <div className="grid grid-cols-3 gap-4">
-                          <div className="bg-blue-50 rounded-lg p-4 text-center">
-                            <p className="text-3xl font-bold text-blue-600">{reportData.totalStudents}</p>
-                            <p className="text-sm text-slate-600">Total Students</p>
-                          </div>
-                          <div className="bg-green-50 rounded-lg p-4 text-center">
-                            <p className="text-3xl font-bold text-green-600">{reportData.enrolledCount}</p>
-                            <p className="text-sm text-slate-600">Enrolled</p>
-                          </div>
-                          <div className="bg-red-50 rounded-lg p-4 text-center">
-                            <p className="text-3xl font-bold text-red-600">{reportData.notEnrolledCount}</p>
-                            <p className="text-sm text-slate-600">Not Enrolled</p>
-                          </div>
-                        </div>
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-sm">
-                            <thead className="bg-slate-100">
-                              <tr>
-                                <th className="px-4 py-2 text-left">Student ID</th>
-                                <th className="px-4 py-2 text-left">Name</th>
-                                <th className="px-4 py-2 text-left">Roll No</th>
-                                <th className="px-4 py-2 text-left">Branch</th>
-                                <th className="px-4 py-2 text-center">Year</th>
-                                <th className="px-4 py-2 text-center">Section</th>
-                                <th className="px-4 py-2 text-center">Enrolled</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {students.slice(0, 10).map((s, i) => (
-                                <tr key={s.student_id} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                                  <td className="px-4 py-2">{s.student_id}</td>
-                                  <td className="px-4 py-2">{s.name}</td>
-                                  <td className="px-4 py-2">{s.roll_number}</td>
-                                  <td className="px-4 py-2">{s.department}</td>
-                                  <td className="px-4 py-2 text-center">{s.year}</td>
-                                  <td className="px-4 py-2 text-center">{s.section}</td>
-                                  <td className="px-4 py-2 text-center">
-                                    <span className={`px-2 py-1 rounded text-xs ${s.face_enrolled ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                      {s.face_enrolled ? 'Yes' : 'No'}
-                                    </span>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                        {students.length > 10 && (
-                          <p className="text-center text-sm text-slate-500">
-                            Showing 10 of {students.length} students. Export CSV for complete data.
-                          </p>
-                        )}
-                      </>
-                    )}
-
-                    {/* Branch-wise Report */}
-                    {selectedReport === 'branch' && (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                          <thead className="bg-slate-100">
-                            <tr>
-                              <th className="px-4 py-2 text-left">Branch</th>
-                              <th className="px-4 py-2 text-right">Count</th>
-                              <th className="px-4 py-2 text-right">Percentage</th>
-                              <th className="px-4 py-2 text-left">Progress</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {reportData.branches.map((b, i) => (
-                              <tr key={b.name} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                                <td className="px-4 py-2 font-medium">{b.name}</td>
-                                <td className="px-4 py-2 text-right">{b.count}</td>
-                                <td className="px-4 py-2 text-right">{b.percent}%</td>
-                                <td className="px-4 py-2">
-                                  <div className="w-full bg-slate-200 rounded-full h-2">
-                                    <div 
-                                      className="bg-blue-500 h-2 rounded-full" 
-                                      style={{ width: `${b.percent}%` }}
-                                    />
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-
-                    {/* Year-wise Report */}
-                    {selectedReport === 'year' && (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                          <thead className="bg-slate-100">
-                            <tr>
-                              <th className="px-4 py-2 text-left">Year</th>
-                              <th className="px-4 py-2 text-right">Count</th>
-                              <th className="px-4 py-2 text-right">Percentage</th>
-                              <th className="px-4 py-2 text-left">Progress</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {reportData.years.map((y, i) => (
-                              <tr key={y.year} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                                <td className="px-4 py-2 font-medium">Year {y.year}</td>
-                                <td className="px-4 py-2 text-right">{y.count}</td>
-                                <td className="px-4 py-2 text-right">{y.percent}%</td>
-                                <td className="px-4 py-2">
-                                  <div className="w-full bg-slate-200 rounded-full h-2">
-                                    <div 
-                                      className="bg-violet-500 h-2 rounded-full" 
-                                      style={{ width: `${y.percent}%` }}
-                                    />
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-
-                    {/* Section-wise Report */}
-                    {selectedReport === 'section' && (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                          <thead className="bg-slate-100">
-                            <tr>
-                              <th className="px-4 py-2 text-left">Section</th>
-                              <th className="px-4 py-2 text-right">Count</th>
-                              <th className="px-4 py-2 text-right">Percentage</th>
-                              <th className="px-4 py-2 text-left">Progress</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {reportData.sections.map((s, i) => (
-                              <tr key={s.name} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                                <td className="px-4 py-2 font-medium">Section {s.name}</td>
-                                <td className="px-4 py-2 text-right">{s.count}</td>
-                                <td className="px-4 py-2 text-right">{s.percent}%</td>
-                                <td className="px-4 py-2">
-                                  <div className="w-full bg-slate-200 rounded-full h-2">
-                                    <div 
-                                      className="bg-orange-500 h-2 rounded-full" 
-                                      style={{ width: `${s.percent}%` }}
-                                    />
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-
-                    {/* Summary Report */}
-                    {selectedReport === 'summary' && (
-                      <div className="space-y-6">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                          <div className="bg-blue-50 rounded-lg p-4 text-center">
-                            <p className="text-2xl font-bold text-blue-600">{reportData.totalStudents}</p>
-                            <p className="text-xs text-slate-600">Total Students</p>
-                          </div>
-                          <div className="bg-green-50 rounded-lg p-4 text-center">
-                            <p className="text-2xl font-bold text-green-600">{reportData.branches.length}</p>
-                            <p className="text-xs text-slate-600">Branches</p>
-                          </div>
-                          <div className="bg-violet-50 rounded-lg p-4 text-center">
-                            <p className="text-2xl font-bold text-violet-600">{reportData.years.length}</p>
-                            <p className="text-xs text-slate-600">Years</p>
-                          </div>
-                          <div className="bg-orange-50 rounded-lg p-4 text-center">
-                            <p className="text-2xl font-bold text-orange-600">{reportData.sections.length}</p>
-                            <p className="text-xs text-slate-600">Sections</p>
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          <div>
-                            <h4 className="font-bold text-slate-900 dark:text-white mb-3 font-sora">Top Branches</h4>
-                            {reportData.branches.slice(0, 5).map((b) => (
-                              <div key={b.name} className="flex justify-between items-center py-2 border-b border-slate-200 dark:border-slate-800">
-                                <span className="text-sm text-slate-700 dark:text-slate-300">{b.name}</span>
-                                <span className="text-sm font-medium text-slate-900 dark:text-white">{b.count} ({b.percent}%)</span>
-                              </div>
-                            ))}
-                          </div>
-                          <div>
-                            <h4 className="font-bold text-slate-900 dark:text-white mb-3 font-sora">Year Distribution</h4>
-                            {reportData.years.map((y) => (
-                              <div key={y.year} className="flex justify-between items-center py-2 border-b border-slate-200 dark:border-slate-800">
-                                <span className="text-sm text-slate-700 dark:text-slate-300">Year {y.year}</span>
-                                <span className="text-sm font-medium text-slate-900 dark:text-white">{y.count} ({y.percent}%)</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Attendance Report */}
-                    {selectedReport === 'attendance' && (
-                      <div className="space-y-6">
-                        {attendanceLoading ? (
-                          <div className="flex flex-col items-center justify-center py-12">
-                            <Loader2 className="w-8 h-8 text-cyan-500 animate-spin mb-4" />
-                            <p className="text-slate-600 dark:text-slate-400">Loading attendance data...</p>
-                          </div>
-                        ) : !attendanceData || attendanceData.length === 0 ? (
-                          <div className="text-center py-12">
-                            <AlertTriangle className="w-16 h-16 text-amber-500 mx-auto mb-4" />
-                            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2 font-sora">No Data Available</h3>
-                            <p className="text-slate-600 dark:text-slate-400">No attendance records found for the current filters.</p>
-                          </div>
-                        ) : (
-                          <>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                              <div className="bg-blue-50 rounded-lg p-4 text-center">
-                                <p className="text-3xl font-bold text-blue-600">{attendanceData.length}</p>
-                                <p className="text-sm text-slate-600">Total Records</p>
-                              </div>
-                              <div className="bg-green-50 rounded-lg p-4 text-center">
-                                <p className="text-3xl font-bold text-green-600">
-                                  {attendanceData.filter(d => !d.subjects.some(s => s.eligibility === 'barred')).length}
-                                </p>
-                                <p className="text-sm text-slate-600">Eligible Students</p>
-                              </div>
-                              <div className="bg-red-50 rounded-lg p-4 text-center">
-                                <p className="text-3xl font-bold text-red-600">
-                                  {attendanceData.filter(d => d.subjects.some(s => s.eligibility === 'barred')).length}
-                                </p>
-                                <p className="text-sm text-slate-600">Barred Students</p>
-                              </div>
-                            </div>
-                            <div className="overflow-x-auto">
-                              <table className="w-full text-sm">
-                                <thead className="bg-slate-100">
-                                  <tr>
-                                    <th className="px-4 py-2 text-left">Student ID</th>
-                                    <th className="px-4 py-2 text-left">Name</th>
-                                    <th className="px-4 py-2 text-left">Roll No</th>
-                                    <th className="px-4 py-2 text-right">Overall %</th>
-                                    <th className="px-4 py-2 text-center">Status</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {attendanceData.slice(0, 50).map((row, i) => {
-                                    const hasBarred = row.subjects.some(s => s.eligibility === 'barred');
-                                    const hasConditional = row.subjects.some(s => s.eligibility === 'conditional');
-                                    return (
-                                      <tr key={row.student_id} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                                        <td className="px-4 py-2">{row.student_id}</td>
-                                        <td className="px-4 py-2">{row.student_name}</td>
-                                        <td className="px-4 py-2">{row.roll_number || '-'}</td>
-                                        <td className="px-4 py-2 text-right font-medium">
-                                          {(row.overall_percentage ?? 0).toFixed(1)}%
-                                        </td>
-                                        <td className="px-4 py-2 text-center">
-                                          <span className={`px-2 py-1 rounded text-xs ${
-                                            hasBarred ? 'bg-red-100 text-red-700' :
-                                            hasConditional ? 'bg-orange-100 text-orange-700' :
-                                            'bg-green-100 text-green-700'
-                                          }`}>
-                                            {hasBarred ? 'Barred' : hasConditional ? 'Conditional' : 'Eligible'}
-                                          </span>
-                                        </td>
-                                      </tr>
-                                    );
-                                  })}
-                                </tbody>
-                              </table>
-                            </div>
-                            {attendanceData.length > 50 && (
-                              <p className="text-center text-sm text-slate-500">
-                                Showing 50 of {attendanceData.length} records. Export CSV for complete data.
-                              </p>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    )}
-
-                    {/* NAAC/NBA Accreditation Report */}
-                    {selectedReport === 'naac' && (
-                      <div className="space-y-6">
-                        <div className="flex items-center gap-3 p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5">
-                          <Award className="w-5 h-5 text-emerald-600 shrink-0" />
-                          <div>
-                            <p className="font-semibold text-emerald-800 text-sm">
-                              NAAC/NBA Accreditation Alignment Ledger (P2-12)
-                            </p>
-                            <p className="text-xs text-slate-600 mt-0.5">
-                              Continuous evaluation statistics matching criteria 2.2.1 (Student Centered Methods) and 2.6.3 (Pass percentage of students).
-                            </p>
-                          </div>
-                        </div>
-                        {attendanceLoading ? (
-                          <div className="flex flex-col items-center justify-center py-12">
-                            <Loader2 className="w-8 h-8 text-emerald-500 animate-spin mb-4" />
-                            <p className="text-slate-600">Calculating accreditation audit compliance metrics...</p>
-                          </div>
-                        ) : (
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-sm text-left">
-                              <thead className="bg-slate-100">
-                                <tr>
-                                  <th className="px-4 py-2">Branch/Dept</th>
-                                  <th className="px-4 py-2 text-center">Strength</th>
-                                  <th className="px-4 py-2 text-center">Biometric Verification Rate</th>
-                                  <th className="px-4 py-2 text-center">Avg Attendance</th>
-                                  <th className="px-4 py-2 text-center">Accreditation Passable % (&gt;=75%)</th>
-                                  <th className="px-4 py-2 text-center">Barred % (&lt;65%)</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {(() => {
-                                  const branchMap: Record<string, { total: number; enrolled: number }> = {};
-                                  students.forEach(s => {
-                                    if (!branchMap[s.department]) branchMap[s.department] = { total: 0, enrolled: 0 };
-                                    branchMap[s.department].total += 1;
-                                    if (s.face_enrolled) branchMap[s.department].enrolled += 1;
-                                  });
-
-                                  return Object.entries(branchMap).map(([branch, info]) => {
-                                    const matchingAttendance = (attendanceData ?? []).filter(row => {
-                                      const stud = students.find(s => s.student_id === row.student_id);
-                                      return stud && stud.department === branch;
-                                    });
-                                    
-                                    const count = matchingAttendance.length;
-                                    const sum = matchingAttendance.reduce((s, r) => s + r.overall_percentage, 0);
-                                    const barred = matchingAttendance.filter(r => r.subjects.some(s => s.eligibility === 'barred')).length;
-                                    const eligible = matchingAttendance.filter(r => !r.subjects.some(s => s.eligibility === 'barred' || s.eligibility === 'conditional')).length;
-                                    
-                                    const bioPct = info.total > 0 ? ((info.enrolled / info.total) * 100).toFixed(1) : '0.0';
-                                    const avgAtt = count > 0 ? (sum / count).toFixed(1) : '0.0';
-                                    const eligiblePct = count > 0 ? ((eligible / count) * 100).toFixed(1) : '0.0';
-                                    const barredPct = count > 0 ? ((barred / count) * 100).toFixed(1) : '0.0';
-                                    
-                                    return (
-                                      <tr key={branch} className="hover:bg-slate-100 dark:hover:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 transition-colors">
-                                        <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{branch}</td>
-                                        <td className="px-4 py-3 text-center text-slate-700 dark:text-slate-300">{info.total}</td>
-                                        <td className="px-4 py-3 text-center font-medium font-mono text-slate-700 dark:text-slate-300">{bioPct}%</td>
-                                        <td className="px-4 py-3 text-center font-medium font-mono text-slate-700 dark:text-slate-300">{avgAtt}%</td>
-                                        <td className="px-4 py-3 text-center text-emerald-600 dark:text-emerald-400 font-semibold font-mono">{eligiblePct}%</td>
-                                        <td className="px-4 py-3 text-center text-rose-600 dark:text-rose-400 font-semibold font-mono">{barredPct}%</td>
-                                      </tr>
-                                    );
-                                  });
-                                })()}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
+                    {isSelected && (
+                      <div className={`absolute top-4 right-4 w-6 h-6 ${reportColors.bg} rounded-full flex items-center justify-center shadow-lg`}>
+                        <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                        </svg>
                       </div>
                     )}
                   </div>
-                </GlassCard>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                  <div className="mt-4 flex items-center justify-between font-sora">
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedReport(report.id);
+                        setShowPreview(true);
+                      }}
+                      className="text-xs text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      Preview
+                    </button>
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedReport(report.id);
+                        setShowPreview(true);
+                      }}
+                      className={`text-xs ${reportColors.text} flex items-center gap-1 font-semibold cursor-pointer`}
+                    >
+                      Select Report
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </section>
 
-          {/* Selected Report Action Bar */}
-          {selectedReport && !showPreview && (
+        {/* Report Interactive Preview Drawer */}
+        <AnimatePresence>
+          {showPreview && selectedReport && (
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black text-white px-6 py-3 rounded-xl shadow-2xl flex items-center gap-4"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.3 }}
             >
-              <span className="text-sm">
-                <span className="font-bold">{selectedReportConfig?.title}</span> selected
-              </span>
-              <div className="flex gap-2">
-                <button 
-                  onClick={() => setShowPreview(true)}
-                  className="px-4 py-2 bg-blue-500 rounded-lg hover:bg-blue-600 flex items-center gap-2"
-                >
-                  <Eye className="w-4 h-4" />
-                  Preview
-                </button>
-                <button 
-                  onClick={handleExportCSV}
-                  className="px-4 py-2 bg-green-500 rounded-lg hover:bg-green-600 flex items-center gap-2"
-                >
-                  <Download className="w-4 h-4" />
-                  Export CSV
-                </button>
-                <button 
-                  onClick={handlePrint}
-                  className="px-4 py-2 bg-slate-600 rounded-lg hover:bg-slate-500 flex items-center gap-2"
-                >
-                  <Printer className="w-4 h-4" />
-                  Print
-                </button>
-              </div>
+              <GlassCard className="overflow-hidden space-y-6">
+                <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-white font-sora flex items-center gap-2">
+                      <PieIcon className="w-5 h-5 text-cyan-500" />
+                      {selectedReportConfig?.title} Detailed Preview
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 font-mono mt-1">
+                      Generated on {format(new Date(), 'MMMM dd, yyyy - HH:mm:ss')} • Criteria Match Active
+                    </p>
+                  </div>
+                  <div className="flex gap-2 font-sora font-medium text-xs">
+                    <button 
+                      onClick={handleExportCSV}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl flex items-center gap-2 cursor-pointer transition-all shadow-md"
+                    >
+                      <Download className="w-4 h-4" />
+                      Export CSV
+                    </button>
+                    <button 
+                      onClick={handlePrint}
+                      className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl flex items-center gap-2 cursor-pointer transition-all shadow-md"
+                    >
+                      <Printer className="w-4 h-4" />
+                      Print
+                    </button>
+                    <button 
+                      onClick={() => setShowPreview(false)}
+                      className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-xl hover:bg-slate-300 dark:hover:bg-slate-700 cursor-pointer transition-all"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+
+                {/* Render Modular Feature Views */}
+                <div className="space-y-6">
+                  {selectedReport === 'enrollment' && (
+                    <BiometricEnrollmentReportView reportData={reportData} students={students} />
+                  )}
+                  {selectedReport === 'branch' && (
+                    <BranchWiseReportView reportData={reportData} />
+                  )}
+                  {selectedReport === 'year' && (
+                    <YearWiseReportView reportData={reportData} />
+                  )}
+                  {selectedReport === 'section' && (
+                    <SectionWiseReportView reportData={reportData} />
+                  )}
+                  {selectedReport === 'summary' && (
+                    <ExecutiveSummaryReportView reportData={reportData} />
+                  )}
+                  {selectedReport === 'attendance' && (
+                    <AttendanceCondonationReportView
+                      reportData={reportData}
+                      attendanceData={attendanceData ?? []}
+                      attendanceLoading={attendanceLoading}
+                    />
+                  )}
+                  {selectedReport === 'naac' && (
+                    <NaacAccreditationReportView
+                      students={students}
+                      attendanceData={attendanceData ?? []}
+                      attendanceLoading={attendanceLoading}
+                    />
+                  )}
+                </div>
+              </GlassCard>
             </motion.div>
           )}
-        </motion.div>
+        </AnimatePresence>
+
+        {/* Selected Report Action Bar */}
+        {selectedReport && !showPreview && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 backdrop-blur-2xl bg-slate-950/90 border border-slate-800 text-white px-6 py-3.5 rounded-2xl shadow-2xl flex items-center gap-6 font-sora text-xs z-50"
+          >
+            <span className="text-slate-300 font-medium">
+              Active Selection: <span className="font-bold text-white text-sm">{selectedReportConfig?.title}</span>
+            </span>
+            <div className="flex gap-2">
+              <button 
+                onClick={() => setShowPreview(true)}
+                className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 rounded-xl flex items-center gap-2 font-semibold cursor-pointer transition-all shadow-md"
+              >
+                <Eye className="w-4 h-4" />
+                Preview Report
+              </button>
+              <button 
+                onClick={handleExportCSV}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-xl flex items-center gap-2 font-semibold cursor-pointer transition-all shadow-md"
+              >
+                <Download className="w-4 h-4" />
+                Export CSV
+              </button>
+              <button 
+                onClick={handlePrint}
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl flex items-center gap-2 font-semibold cursor-pointer transition-all border border-slate-700"
+              >
+                <Printer className="w-4 h-4" />
+                Print
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </motion.div>
 
       {/* Print Styles */}
       <style>{`
