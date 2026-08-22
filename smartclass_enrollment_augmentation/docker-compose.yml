@@ -242,10 +242,19 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:-eap_password}@hub-db:5432/${POSTGRES_DB:-eap_hub}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      # Keys the HMAC used to pseudonymise student ids in the audit trail.
+      # Student ids are a small, highly structured space (e.g. 221FA18101), so
+      # an unkeyed SHA-256 digest is reversible by enumeration in seconds and
+      # provides no DPDP-grade protection. Set this in .env for any real run.
+      EAP_AUDIT_PSEUDONYM_KEY: ${EAP_AUDIT_PSEUDONYM_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       PYTHONUNBUFFERED: "1"
       TZ: UTC
-    command: ["enroll.py", "--input", "/input/students_test.csv", "--output", "/output/faiss_bundle", "--no-tier2", "--gpu"]
+    # Tier-2 pose synthesis is enabled: it depends on MediaPipe's FaceLandmarker,
+    # which needs libGLESv2.so.2 from the libgles2 package now installed in
+    # Dockerfile.enrollment. Without that library the landmarker fails to load
+    # and Tier-2 silently produces nothing.
+    command: ["enroll.py", "--input", "/input/students_test.csv", "--output", "/output/faiss_bundle", "--gpu"]
     volumes:
       - ./pipeline:/app/pipeline:ro
       - ./utils:/app/utils:ro
