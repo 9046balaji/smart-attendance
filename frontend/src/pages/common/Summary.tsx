@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import PageHeader from '@/components/ui/PageHeader';
 import { SubjectBar, type SubjectBarData } from '@/components/charts/SubjectBar';
 import { AttendanceDonut } from '@/components/charts/AttendanceDonut';
 import MetricCard from '@/components/ui/MetricCard';
@@ -235,11 +234,6 @@ export const Summary = () => {
 
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
-      <PageHeader
-        title="Institutional Attendance Summary & R22 Governance"
-        subtitle="Comprehensive compliance analytics across academic departments and review cycles (Weeks 4, 8, 12, 15)"
-      />
-
       {/* ── 1. Hero Summary Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />

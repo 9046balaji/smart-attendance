@@ -16,7 +16,6 @@ import {
   AlertCircle,
   BarChart3
 } from 'lucide-react'
-import PageHeader from '@/components/ui/PageHeader'
 import GlassCard from '@/components/ui/GlassCard'
 import MetricCard from '@/components/ui/MetricCard'
 import FilterBar from '@/components/ui/FilterBar'
@@ -293,24 +292,6 @@ export default function Analytics() {
         animate="visible"
         variants={containerVariants}
       >
-        {/* Header */}
-        <PageHeader
-          title="Advanced Academic Analytics & Predictive Insights"
-          subtitle="Intelligence-driven performance & correlation insights across cohorts"
-          actions={
-            <div className="flex gap-2 font-sora">
-              <button className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors flex items-center gap-2 cursor-pointer">
-                <TrendingUp className="w-4 h-4 text-cyan-400" />
-                View ROI Reports
-              </button>
-              <button className="px-4 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white shadow-md cursor-pointer flex items-center gap-2 hover:scale-[1.02] transition-all">
-                <BrainCircuit className="w-4 h-4" />
-                AI Prediction
-              </button>
-            </div>
-          }
-        />
-
         {/* ── 1. Hero AI Analytics Banner ── */}
         <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
           <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -336,12 +317,23 @@ export default function Analytics() {
                 </div>
 
                 <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                  Academic Intelligence & Correlation Console
+                  Academic Analytics & Intelligence Insights
                 </h1>
                 <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                  Synthesize attendance velocity with exam grades, identify early warning patterns, and benchmark section performances.
+                  Multi-variable regression models correlating attendance patterns, internal CGPA outcomes, and risk indicators.
                 </p>
               </div>
+            </div>
+
+            <div className="flex gap-2 font-sora shrink-0">
+              <button className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors flex items-center gap-1.5 cursor-pointer">
+                <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
+                View ROI Reports
+              </button>
+              <button className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white shadow-md cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] transition-all">
+                <BrainCircuit className="w-3.5 h-3.5" />
+                AI Prediction
+              </button>
             </div>
           </div>
         </GlassCard>

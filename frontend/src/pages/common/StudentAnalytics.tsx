@@ -22,7 +22,6 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 
-import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import MetricCard from '@/components/ui/MetricCard';
 import FilterBar from '@/components/ui/FilterBar';
@@ -212,11 +211,6 @@ export default function StudentAnalytics() {
 
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
-      <PageHeader
-        title="Student Performance Analytics & Risk Prediction Engine"
-        subtitle="Individual student academic standing, attendance metrics, and multi-tier risk classification"
-      />
-
       {/* ── 1. Hero Student Analytics Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />

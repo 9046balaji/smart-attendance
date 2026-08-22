@@ -9,7 +9,6 @@ import { ReviewWeekBadge } from '@/components/common/ReviewWeekBadge';
 import { track } from '@/utils/telemetry';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
-import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -318,11 +317,6 @@ export default function Compliance() {
 
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
-      <PageHeader
-        title="R22 Compliance & Governance Engine"
-        subtitle="Live attendance review cycles, fee barring, and R-grade repeat tracking"
-      />
-
       {/* ── 1. Hero Compliance & Governance Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />

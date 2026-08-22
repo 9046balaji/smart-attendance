@@ -16,7 +16,6 @@ import { ENDPOINTS } from '@/api/endpoints';
 import { loadHierarchy, type EnrollmentStudent } from '@/dataLoader';
 import { useSessions } from '@/hooks/useSessions';
 import { VFSTR_BRANCHES } from '@/utils/constants';
-import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 
 type AttendanceSelection = Record<string, boolean>;
@@ -276,16 +275,6 @@ export default function Attendance(): JSX.Element {
 
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
-      <PageHeader
-        title="Section Attendance Operations Desk"
-        subtitle={`Live attendance flow: ${getYearLabel(selectedYear)} • ${selectedDepartment || '-'} • Sec ${selectedSection || '-'}`}
-        actions={[
-          <div key="date" className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-4 py-2 text-xs font-sora font-semibold text-slate-700 dark:text-slate-300">
-            {format(new Date(selectedDate), 'dd MMM yyyy')}
-          </div>
-        ]}
-      />
-
       {/* ── 1. Hero Section Attendance Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -311,12 +300,16 @@ export default function Attendance(): JSX.Element {
               </div>
 
               <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Classroom Attendance Registry
+                Section Attendance Operations Desk
               </h1>
               <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Mark student rolls, trigger edge biometric scanner sessions, and submit verified session records to the central database.
+                {getYearLabel(selectedYear)} • {selectedDepartment || '-'} • Sec {selectedSection || '-'}
               </p>
             </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-white/5 px-3.5 py-1.5 text-xs font-sora font-semibold text-slate-700 dark:text-slate-300 shrink-0">
+            {format(new Date(selectedDate), 'dd MMM yyyy')}
           </div>
         </div>
       </GlassCard>

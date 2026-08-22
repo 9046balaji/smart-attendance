@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
 import MetricCard from '@/components/ui/MetricCard';
 import FilterBar from '@/components/ui/FilterBar';
@@ -381,39 +380,6 @@ export default function StudentReports() {
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-        <PageHeader
-          title="Student Reports & Statutory Accreditation Ledger"
-          subtitle="Generate, preview, and export statutory NAAC/NBA accreditation and biometric compliance reports"
-          actions={
-            <div className="flex gap-3 font-sora text-xs">
-              <button 
-                onClick={handleExportCSV}
-                disabled={!selectedReport}
-                className={`px-4 py-2.5 rounded-xl flex items-center gap-2 font-semibold transition-all shadow-md ${
-                  selectedReport 
-                    ? 'bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer' 
-                    : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
-                }`}
-              >
-                <FileSpreadsheet className="w-4 h-4" />
-                Export CSV
-              </button>
-              <button 
-                onClick={handlePrint}
-                disabled={!selectedReport}
-                className={`px-4 py-2.5 rounded-xl flex items-center gap-2 font-semibold transition-all shadow-md ${
-                  selectedReport 
-                    ? 'bg-cyan-600 text-white hover:bg-cyan-500 cursor-pointer' 
-                    : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
-                }`}
-              >
-                <Printer className="w-4 h-4" />
-                Print / Save PDF
-              </button>
-            </div>
-          }
-        />
-
         {/* ── 1. Hero Student Reports Banner ── */}
         <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
           <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -431,20 +397,47 @@ export default function StudentReports() {
                 <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
                   <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    Statutory Ledger Compiler Ready
+                    NAAC & NBA Compliance Engine Active
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                    NAAC Criteria 2.2.1 & NBA Compliance
+                    Statutory Roster Generator
                   </span>
                 </div>
 
                 <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                  Institutional Reports & Audit Desk
+                  Student Reports & Statutory Accreditation Ledger
                 </h1>
                 <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                  Compile institutional condonation summaries, branch-wise capacity utilization maps, and cohort graduation readiness ledgers.
+                  Generate, preview, and export statutory NAAC/NBA accreditation and biometric compliance reports.
                 </p>
               </div>
+            </div>
+
+            <div className="flex gap-2 font-sora text-xs shrink-0">
+              <button 
+                onClick={handleExportCSV}
+                disabled={!selectedReport}
+                className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-semibold transition-all shadow-sm ${
+                  selectedReport 
+                    ? 'bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer' 
+                    : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                }`}
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                Export CSV
+              </button>
+              <button 
+                onClick={handlePrint}
+                disabled={!selectedReport}
+                className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-semibold transition-all shadow-sm ${
+                  selectedReport 
+                    ? 'bg-cyan-600 text-white hover:bg-cyan-500 cursor-pointer' 
+                    : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                }`}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print PDF
+              </button>
             </div>
           </div>
         </GlassCard>
