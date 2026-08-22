@@ -110,13 +110,17 @@ EDGE_MODEL_REGISTRY: dict[str, EdgeModelSpec] = {
         accuracy_lfw=99.73,
         source="https://publications.idiap.ch/",
     ),
-    "adaface_ir18": EdgeModelSpec(
-        name="AdaFace IR-18 (Current Baseline)",
+    # Current edge baseline. The weights are InsightFace's w600k_mbf —
+    # a MobileFaceNet trained on WebFace600K. This entry was previously
+    # labelled "AdaFace IR-18", which points operators at the wrong
+    # architecture and the wrong upstream repository when sourcing weights.
+    "mobilefacenet_w600k": EdgeModelSpec(
+        name="MobileFaceNet (w600k, current baseline)",
         filename="w600k_mbf.onnx",
         embedding_dim=512,
         mflops=440.0,
         accuracy_lfw=99.41,
-        source="https://github.com/mk-minchul/AdaFace",
+        source="https://github.com/deepinsight/insightface",
     ),
 }
 
