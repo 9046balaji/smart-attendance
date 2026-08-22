@@ -228,7 +228,7 @@ export const Sidebar = (): JSX.Element => {
       animate={{ width: sidebarCollapsed ? 80 : 260 }}
       transition={{ type: 'spring', damping: 25, stiffness: 200 }}
       data-testid="sidebar"
-      className="hidden lg:flex flex-col h-screen shrink-0 z-30 bg-white/90 dark:bg-[#0a0f1e]/90 backdrop-blur-2xl border-r border-slate-200 dark:border-white/10 shadow-2xl transition-colors duration-200"
+      className="hidden lg:flex flex-col h-full shrink-0 z-30 sticky top-0 left-0 bg-white/90 dark:bg-[#0a0f1e]/90 backdrop-blur-2xl border-r border-slate-200 dark:border-white/10 shadow-2xl transition-colors duration-200 select-none"
     >
       <div
         className={cn(

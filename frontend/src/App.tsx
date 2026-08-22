@@ -89,38 +89,37 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, role, token, hasHydrated } = useAuthStore();
 
   const tokenRole = token ? decodeTokenRole(token) : null;
+  const effectiveAuthenticated = isAuthenticated && Boolean(token);
+  const effectiveRole = role ?? tokenRole;
 
-  if (!hasHydrated && !token) {
+  if (!hasHydrated && token) {
     return null;
   }
 
-  const effectiveAuthenticated = isAuthenticated || !!token;
-  const effectiveRole = role ?? tokenRole;
-
-  if (effectiveAuthenticated) {
+  if (effectiveAuthenticated && effectiveRole) {
     // Students go to student portal, others go to overview
     return effectiveRole === 'student' 
       ? <Navigate to="/student/portal" replace /> 
       : <Navigate to="/overview" replace />;
   }
   
-  return children;
+  return <>{children}</>;
 };
 
 // Auth listener for handling logout events
 function AuthListener() {
   const navigate = useNavigate();
-  const { logout } = useAuthStore();
 
   useEffect(() => {
     const handleLogout = () => {
-      navigate('/login', { replace: true });
-      // logout() called after navigation so error toast won't show on login page
-      void logout();
+      queryClient.clear();
+      const currentPath = window.location.pathname;
+      const isStudent = currentPath.startsWith('/student') || currentPath.startsWith('/parent');
+      navigate(isStudent ? '/login?tab=student' : '/login', { replace: true });
     };
     window.addEventListener('auth:logout', handleLogout);
     return () => window.removeEventListener('auth:logout', handleLogout);
-  }, [navigate, logout]);
+  }, [navigate]);
 
   return null;
 }

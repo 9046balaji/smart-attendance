@@ -347,8 +347,8 @@ export const Header = (): JSX.Element => {
     setAlerts(offlineAlerts);
   }, [offlineAlerts, setAlerts]);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login', { replace: true });
   };
 

@@ -119,26 +119,36 @@ export const useAuthStore = create<AuthState>()(
         },
 
         logout: async () => {
-          track('auth.logout')
-          const { role } = get()
+          track('auth.logout');
+          const { role } = get();
+          const logoutUrl = role === 'student'
+            ? '/api/v1/student/logout'
+            : ENDPOINTS.AUTH.LOGOUT;
+
+          // 1. Immediately and synchronously clear token storage & HTTP Authorization header
+          clearToken();
+          clearRefreshToken();
+          api.defaults.headers.common.Authorization = '';
+
+          // 2. Synchronously reset Zustand store state
+          set({
+            user: null,
+            token: null,
+            role: null,
+            isAuthenticated: false,
+            isLoading: false,
+          });
+
+          // 3. Dispatch global auth:logout event for listeners
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('auth:logout'));
+          }
+
+          // 4. Best-effort backend notification (non-blocking)
           try {
-            const logoutUrl = role === 'student'
-              ? '/api/v1/student/logout'
-              : ENDPOINTS.AUTH.LOGOUT
-            await api.post(logoutUrl)
+            await api.post(logoutUrl);
           } catch {
-            // Ignore logout errors — clear state regardless
-          } finally {
-            api.defaults.headers.common.Authorization = ''
-            set({
-              user: null,
-              token: null,
-              role: null,
-              isAuthenticated: false,
-              isLoading: false,
-            })
-            clearToken()
-            clearRefreshToken()
+            // Ignore server-side logout errors
           }
         },
 

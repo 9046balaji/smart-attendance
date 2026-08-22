@@ -1,36 +1,12 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { ApiHealthBanner } from '@/components/common/ApiHealthBanner';
 import { useUIStore } from '@/store/uiStore';
 import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/utils/cn';
-
-// Page transition variants
-const pageVariants = {
-  initial: {
-    opacity: 0,
-    y: 15,
-  },
-  animate: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.35,
-      ease: [0.25, 0.1, 0.25, 1],
-    },
-  },
-  exit: {
-    opacity: 0,
-    y: -10,
-    transition: {
-      duration: 0.2,
-      ease: [0.25, 0.1, 0.25, 1],
-    },
-  },
-};
 
 // Background mesh gradient component for light and dark theme
 const MeshBackground = ({ theme }: { theme: 'dark' | 'light' }) => (
@@ -95,12 +71,12 @@ export const AppLayout = (): JSX.Element => {
   }, [setSidebarCollapsed]);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-slate-50 dark:bg-[#0a0f1e] text-slate-900 dark:text-slate-100 font-dmsans transition-colors duration-200">
+    <div className="relative h-screen max-h-screen overflow-hidden bg-slate-50 dark:bg-[#0a0f1e] text-slate-900 dark:text-slate-100 font-dmsans transition-colors duration-200">
       {/* Background Mesh */}
       <MeshBackground theme={theme} />
 
       {/* Main Layout Container */}
-      <div className="relative z-10 flex h-screen overflow-hidden bg-transparent">
+      <div className="relative z-10 flex h-full overflow-hidden bg-transparent">
         {/* Navigation Sidebar */}
         <Sidebar />
 
