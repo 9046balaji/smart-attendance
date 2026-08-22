@@ -3,6 +3,7 @@ import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
 import { adaptAttendanceEvents, adaptSession, adaptSessions } from '@/api/adapters';
 import type { AttendanceEvent, Session } from '@/types/api';
+import { useAuthStore } from '@/store/authStore';
 
 export interface SessionFilters {
   status?: 'active' | 'ended' | 'scheduled';
@@ -20,6 +21,7 @@ export interface CreateSessionPayload {
 }
 
 export function useSessions(filters: SessionFilters = {}) {
+  const { hasHydrated } = useAuthStore();
   return useQuery<Session[]>({
     queryKey: ['sessions', filters],
     queryFn: async () => {
@@ -31,6 +33,7 @@ export function useSessions(filters: SessionFilters = {}) {
       }
     },
     select: (raw) => adaptSessions(raw),
+    enabled: hasHydrated,
     refetchInterval: 30000,
     staleTime: 30000,
     refetchOnWindowFocus: false,
