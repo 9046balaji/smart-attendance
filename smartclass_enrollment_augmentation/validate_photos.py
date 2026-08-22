@@ -38,11 +38,33 @@ class PhotoValidationResult:
     estimated_pitch: float = 0.0
     retry_succeeded: bool = False
     error: str | None = None
+    # Source-image gates from utils.quality_checks. The preprocessor grades the
+    # detected face (confidence, face ratio, blur, pose) but never checks the
+    # raw capture's resolution or exposure, so an under-lit or low-megapixel
+    # photo could pass every downstream gate and still yield a weak embedding.
+    resolution_status: str = ""
+    lighting_status: str = ""
+    source_issues: str = ""
+
+
+#: Verdict ordering, least to most severe. Used to combine the source-image
+#: gates with the preprocessor's face-level verdict.
+_STATUS_SEVERITY = {"": 0, "PASS": 1, "FLAG": 2, "REVIEW": 3, "REJECT": 4}
+
+
+def _worst_status(*statuses: str) -> str:
+    """Return the most severe of the given verdicts."""
+    worst = ""
+    for s in statuses:
+        if _STATUS_SEVERITY.get(s, 0) > _STATUS_SEVERITY.get(worst, 0):
+            worst = s
+    return worst or "PASS"
 
 
 def _run_validation(preprocessor, student: dict) -> PhotoValidationResult:
     """Run quality checks on one student photo without full enrollment."""
     from utils.io_helpers import safe_imread
+    from utils.quality_checks import check_lighting, check_resolution
 
     sid = student.get("student_id", "")
     name = student.get("name", "")
@@ -60,8 +82,34 @@ def _run_validation(preprocessor, student: dict) -> PhotoValidationResult:
 
     try:
         img = safe_imread(path)
+
         result = preprocessor.preprocess(img)
         q = result.quality
+
+        # Source-image gates grade the raw capture, which the preprocessor
+        # never sees once it has cropped to the detected face. Resolution runs
+        # after detection so the measured face ratio can be used: without it
+        # the gate assumes the face fills 15% of the frame, which badly
+        # under-estimates a tightly cropped ID photo.
+        #
+        # A gate that itself fails is an infrastructure fault, not evidence of
+        # a bad photo, so it is recorded and skipped rather than being allowed
+        # to turn a usable capture into a rejection.
+        source_issues: list[str] = []
+        try:
+            light_check = check_lighting(img)
+            base.lighting_status = light_check["status"]
+            source_issues += light_check["issues"]
+
+            res_check = check_resolution(img, face_ratio=q.face_ratio)
+            base.resolution_status = res_check["status"]
+            source_issues += res_check["issues"]
+        except Exception as gate_err:  # noqa: BLE001 - gate must not decide the verdict
+            base.resolution_status = base.resolution_status or "SKIPPED"
+            base.lighting_status = base.lighting_status or "SKIPPED"
+            source_issues.append(f"source gate unavailable: {gate_err}")
+
+        base.source_issues = "; ".join(source_issues)
         base.status = q.status
         base.reason = q.reason
         base.confidence = q.confidence
@@ -71,6 +119,15 @@ def _run_validation(preprocessor, student: dict) -> PhotoValidationResult:
         base.estimated_pitch = q.estimated_pitch_ratio
         if getattr(q, "reason", "") and "low_conf_retry" in str(q.reason):
             base.retry_succeeded = True
+
+        # Escalate on source-image problems. A photo can produce a confidently
+        # detected face and still be too small or too dark to yield a usable
+        # embedding, so the worst verdict across both stages wins.
+        base.status = _worst_status(
+            base.status, base.resolution_status, base.lighting_status
+        )
+        if source_issues and base.status != "PASS":
+            base.reason = "; ".join(filter(None, [base.reason, base.source_issues]))
         return base
 
     except Exception as e:
@@ -129,7 +186,9 @@ def _print_summary(results):
 
 def _write_csv(results, output_dir):
     os.makedirs(output_dir, exist_ok=True)
-    headers = ["student_id","name","roll_number","photo_path","status","reason","confidence","face_ratio","blur_score","retry_succeeded"]
+    headers = ["student_id","name","roll_number","photo_path","status","reason",
+               "confidence","face_ratio","blur_score","retry_succeeded",
+               "resolution_status","lighting_status","source_issues"]
 
     all_path = os.path.join(output_dir, "validation_results.csv")
     with open(all_path, "w", newline="", encoding="utf-8") as f:
@@ -138,7 +197,8 @@ def _write_csv(results, output_dir):
         for r in results:
             w.writerow([r.student_id, r.name, r.roll_number, r.photo_path, r.status,
                 r.reason or "", f"{r.confidence:.3f}", f"{r.face_ratio:.3f}",
-                f"{r.blur_score:.1f}", r.retry_succeeded])
+                f"{r.blur_score:.1f}", r.retry_succeeded,
+                r.resolution_status, r.lighting_status, r.source_issues])
 
     rejected = [r for r in results if r.status == "REJECT"]
     if rejected:
@@ -149,7 +209,8 @@ def _write_csv(results, output_dir):
             for r in rejected:
                 w.writerow([r.student_id, r.name, r.roll_number, r.photo_path, r.status,
                     r.reason or "", f"{r.confidence:.3f}", f"{r.face_ratio:.3f}",
-                    f"{r.blur_score:.1f}", r.retry_succeeded])
+                    f"{r.blur_score:.1f}", r.retry_succeeded,
+                    r.resolution_status, r.lighting_status, r.source_issues])
         print(f"[EAP] Rejected  : {rej_path}  ({len(rejected)} students)")
 
     review = [r for r in results if r.status == "REVIEW"]
@@ -161,7 +222,8 @@ def _write_csv(results, output_dir):
             for r in review:
                 w.writerow([r.student_id, r.name, r.roll_number, r.photo_path, r.status,
                     r.reason or "", f"{r.confidence:.3f}", f"{r.face_ratio:.3f}",
-                    f"{r.blur_score:.1f}", r.retry_succeeded])
+                    f"{r.blur_score:.1f}", r.retry_succeeded,
+                    r.resolution_status, r.lighting_status, r.source_issues])
         print(f"[EAP] Review Q  : {rev_path}  ({len(review)} students)")
 
     print(f"[EAP] All results: {all_path}")
