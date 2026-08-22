@@ -156,8 +156,18 @@ class Student(Base):
     section: Mapped[OrganizationNode | None] = relationship(
         "OrganizationNode", back_populates="students"
     )
+    # passive_deletes=True defers child removal to the database's
+    # ON DELETE CASCADE on face_embedding.student_id.
+    #
+    # Without it SQLAlchemy's default de-association runs first and issues
+    #     UPDATE face_embedding SET student_id = NULL
+    # which violates the NOT NULL constraint, so hard_delete_student() failed
+    # outright with NotNullViolation and no student could ever be hard-deleted.
     embeddings: Mapped[list[FaceEmbedding]] = relationship(
-        "FaceEmbedding", back_populates="student_rel"
+        "FaceEmbedding",
+        back_populates="student_rel",
+        cascade="all, delete",
+        passive_deletes=True,
     )
 
 
@@ -236,6 +246,18 @@ class FaceEmbedding(Base):
     last_matched_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+    # Why this row was deactivated. NULL while active.
+    #
+    # Reactivating a student must restore only what that student's own
+    # deactivation removed. Rows retired for unrelated reasons — superseded by
+    # a later enrollment run, removed by the drift healer as outliers, or
+    # evicted from an LRU pool slot — must stay retired, otherwise
+    # reactivation silently undoes drift healing and reintroduces embeddings
+    # that were deliberately discarded.
+    #
+    #   student_deactivated | superseded | drift_healed | slot_evicted
+    deactivation_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     # Relationship
     student_rel: Mapped[Student] = relationship("Student", back_populates="embeddings")
