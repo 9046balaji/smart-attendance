@@ -523,3 +523,69 @@ Every path converges on one measured fact: **at a median face size of 42px, the 
 4. **Do NOT lower τ, and do NOT ship CodeFormer** — both trade misses for confident false attendance, which is worse than a miss.
 
 `[VERIFIED: LIVE STACK]` — all four treatments, section-direct comparison, and face-size distribution measured on the running system with the real bundle.
+
+---
+
+# Phase 5 — The faculty-facing path (B2) was dead; now measured
+
+**Added:** 2026-08-23, after reading `ATTENDANCE_E2E_FLOW_REPORT.md` and `UNIFIED_MASTER_AUDIT_REPORT.md`. All prior phases benchmarked the **edge path (B1)**: `scrfd_10g` + `w600k_r50` + master bundle @ τ=0.65. Those reports revealed a **second, separate recognition path (B2)** — the frontend photo-upload endpoint `POST /api/v1/sections/{id}/attendance/recognize` — that uses different models (`det_500m` + `w600k_mbf`), a section-scoped index, and τ=0.25. It is the path faculty use from the section portal. It had never been tested. It turned out to be broken.
+
+## 🔴 HIGH — the entire B2 recognize/enrollment path was dead (fixed, commit `56aba9a`)
+
+`POST /recognize` returned **HTTP 500 on every call**, before any recognition, with:
+
+```
+ModuleNotFoundError: No module named 'src.face_align'
+```
+
+The code was reorganised from a flat `src/` layout into `src/vision/` and `src/recognition/`, but four import sites were never updated:
+
+| Stale import | Real module |
+|---|---|
+| `from src.face_align import align_face` | `src.vision.alignment` |
+| `from src.detector import SCRFDDetector` | `src.vision.detector` |
+| `from src.recognizer import MobileFaceNetRecognizer` | `src.recognition.recognizer` |
+
+Fixed in `app/utils/face_align.py` (the bridge `section_attendance_routes` imports) and the three sites in `enrollment.py` (`_get_models` + two `align_face` imports). This path also drives **photo-based enrollment**, so enrollment-by-upload was dead too.
+
+**Verified live after fix:** `/recognize` runs end to end — detects 20 faces in a classroom photo (was 500), returns structured per-face results. `[VERIFIED: LIVE STACK]`
+
+## B2 is model-consistent — proven, not assumed
+
+The section index's map has no `model` field, so I tested for a hidden mismatch (the kind that made `glintr100` return the wrong student in Phase 1). A clean Section-D portrait of `231FA18013` through B2's **exact** models (`det_500m` + `w600k_mbf`) against `section_AIML-3-D_index.bin`:
+
+```
+cos=0.8191 -> 231FA18013 SHAIK SAFIYA    ✅ correct
+cos=0.3678 -> 231FA18175 (next)          clean gap
+```
+
+So the section index was built with `w600k_mbf` and B2 recognizes portraits correctly. `[VERIFIED: LIVE STACK]`
+
+## B2 on the 20 classroom photos — 7% at τ=0.25, but that is noise, not recognition
+
+| Path | Detector | Recognizer | Index | Gate | Faces | Match rate | cos p50 / max |
+|---|---|---|---|---|---|---|---|
+| **B1 edge** | scrfd_10g | w600k_r50 | master (1011) | 0.65 | 342 | 6 (2%) | 0.201 / 0.704 |
+| **B2 faculty** | det_500m | w600k_mbf | section-D (72) | **0.25** | 333 | **25 (7%)** | **0.129 / 0.545** |
+
+The 7% is worse than it looks. At τ=0.25 with only 72 candidates, degraded 41px faces (90% <60px, same root cause) clear the gate largely by chance — cosine p50 is **0.129** and the single best face reaches only **0.545**, barely half the 0.82 a clean portrait scores. At τ=0.40 the count collapses to 4; at 0.55, zero.
+
+**This is the more dangerous configuration.** τ=0.25 on tiny-face `w600k_mbf` embeddings buys false attendance — wrong students marked present — which for an attendance system is worse than a miss. The reports' own caution against low thresholds applies here in production, not hypothetically. `[VERIFIED: LIVE STACK]`
+
+## Root cause is model-independent
+
+Both paths, two different detectors, two different recognizers, two different indices, two different thresholds — **both defeated by the same 41px median face size.** This is now proven across the entire model space in use, not just one configuration. Capture resolution remains the only fix.
+
+## Second gap — the AIML roster is not in the attendance DB
+
+The B2 membership guard (`section_attendance_routes` step 11) queries `sc_postgres.students` for `department='AIML' AND year=3 AND section='D'`. That table holds **10 rows total** (3 demo + 7 NULL-section edge-inserts) — **zero enrolled AIML students**. The roster lives in `eap_hub` (337), the compiled bundle, and the standalone section-index files, but was never imported into the attendance DB. So even a correct recognition could not be written to `attendance_records` — the guard rejects it. The FAISS vectors exist across all five sections (A–E); the **attendance DB roster** does not. `[VERIFIED: LIVE STACK]`
+
+## Recommendation
+
+1. **Import the AIML roster into `sc_postgres.students`** (dept/year/section metadata) via the XLSX importer in `enrollment.py` — without it, neither path can mark AIML attendance regardless of recognition quality.
+2. **Do not run B2 at τ=0.25 in production** once the roster is imported — raise it toward the enrollment gate (0.40–0.48) or the false-attendance risk is real. Measure genuine/impostor overlap on labelled classroom crops first.
+3. Capture resolution (Phase 3/4 conclusion) still governs the ceiling for both paths.
+
+## Still pending from the prior request
+
+AdaFace evaluation and multi-frame temporal-fusion verification were not completed — this phase redirected to the B2 path after the two new reports revealed it was dead, which was higher-value (a completely non-functional faculty path, now fixed). Both remain open.
