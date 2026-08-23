@@ -25,12 +25,13 @@ _FAISS_UPDATE_CHANNEL = "faiss_update"
 _subscriber_thread: threading.Thread | None = None
 _subscriber_lock = threading.Lock()
 
-# Project paths — handle both Docker (/app/app/...) and local (services/api/app/...) layouts
+# Project paths — handle both Docker (/app/app/...) and local (services/app/...) layouts
 _parents = Path(__file__).resolve().parents
+_root_dir = next((p for p in _parents if (p / "smartclass_enrollment_augmentation").exists() or (p / "src").exists()), _parents[-1])
 DATA_DIR = (
     Path(os.environ["DATA_DIR"])
     if "DATA_DIR" in os.environ
-    else (_parents[3] / "data" if len(_parents) > 3 else _parents[1] / "data")
+    else _root_dir / "data"
 )
 SECTION_INDEX_DIR = DATA_DIR / "section_indices"
 
@@ -285,7 +286,7 @@ def _get_master_paths() -> tuple[Path, Path]:
         return master_index, master_map
     
     # Fallback to compiled bundle
-    bundle_dir = _parents[3] / "smartclass_enrollment_augmentation" / "output" / "master_faiss_bundle" if len(_parents) > 3 else _parents[0] / "smartclass_enrollment_augmentation" / "output" / "master_faiss_bundle"
+    bundle_dir = _root_dir / "smartclass_enrollment_augmentation" / "output" / "master_faiss_bundle"
     b_index = bundle_dir / "faiss_index.bin"
     b_map = bundle_dir / "student_map.json"
     if b_index.exists() and b_map.exists():
