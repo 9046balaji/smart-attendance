@@ -175,7 +175,11 @@ timetable:
   year: 2
   section: "A"
   sync_interval_sec: 300          # re-fetch every 5 minutes
-  fallback_session_id: "manual"   # if central server is unreachable
+  # free_run_auto resolves to a real "today" session server-side (see
+  # resolve_session_uuid), so fallback events populate attendance_records and
+  # render on the dashboard. The old value "manual" matched no known format and
+  # produced attendance_events with no consolidated record.
+  fallback_session_id: "free_run_auto"   # if central server is unreachable
   timezone: "Asia/Kolkata"
 
 # ─── Prometheus Metrics (Performance Upgrade Plan §4) ─────────────────────────
