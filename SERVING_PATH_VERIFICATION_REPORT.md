@@ -633,3 +633,54 @@ Raised the gate to **0.50**, overridable via `SECTION_RECOGNIZE_MIN_CONFIDENCE`.
 - Imports fixed, models unified on w600k_r50, roster imported — B2 marks genuinely-recognised students end to end (portrait → `attendance_records` → `/today`). `[VERIFIED: LIVE STACK]`
 - The mark gate no longer floods false attendance on tiny faces. `[VERIFIED: LIVE STACK]`
 - The ceiling is unchanged: on 42px classroom faces, reliable recognition still needs capture resolution (Phases 3–5). The threshold fix makes the system honest about what it cannot see, rather than guessing.
+
+---
+
+# Phase 7 — Root cause of "enrolled students not recognised": TWO causes, one fixable
+
+**Added:** 2026-08-23. Investigating the challenge that ~100 enrolled students across 5 sections appear in the test photos yet almost none are recognised. Ran labelled diagnostics rather than restating the median. Found the size story is real **and** a serious independent bug.
+
+## Diagnostic 1 — enrollment is healthy (ruled out)
+
+A student's own clean portrait, embedded by the serving pipeline, matched their enrolled master-bundle vector at **p50 cosine 0.914, 15/15 top-1 correct**. Enrollment embeddings and serving preprocessing are consistent — not the problem.
+
+## Diagnostic 2 — recognition cosine vs face size (the physical ceiling)
+
+Master bundle, best match, 342 faces bucketed by pixel size:
+
+| face px | n | cos p50 | ≥0.65 |
+|---|---|---|---|
+| <40 | 150 | 0.151 | 0 |
+| 40–60 | 159 | 0.236 | 2 |
+| **60–80** | 30 | **0.507** | 3 |
+| **120+** | 2 | **0.649** | 1 |
+
+Recognition climbs steeply with size. Faces **≥60px start working; <60px do not** — and 90% of these photos are <60px (median 42px). This is physical: at 42px there is not enough facial detail for `w600k_r50`, no matter how good the index. **Not code-fixable — it needs capture resolution.**
+
+## 🔴 Diagnostic 3 — the section index returned WRONG students (bug, fixed — commit `0797512`)
+
+This is the second root cause, independent of size. `build_section_index_from_master` added **all 3 sub-centre vectors** per student (201 for AIML-3-D) but only **one map entry per student** (67). `search_in_section` looks up `smap[idx]` where `idx` is a **vector** position — so:
+
+- vector positions 0,1,2 are SHAIK's three sub-centres, but the 67-entry map said they were **three different students** → a match on a student's 2nd/3rd sub-centre returned the **wrong identity**;
+- every match at position ≥67 failed `idx < len(smap)` and was **silently dropped** — two-thirds of the index unreachable.
+
+Only student 0 recognised correctly, by luck. Proven empirically (reconstructed positions vs map), then fixed by appending one map entry per vector (map now 1:1 with the index, all sub-centres kept).
+
+**Verified live after rebuild** (AIML-3-D 201 vecs / 201 map, aligned):
+
+| Student | Before fix | After fix |
+|---|---|---|
+| 231FA18013 | 0.64 (lucky-correct) | **0.918 CORRECT** |
+| 231FA18034 | wrong/dropped | **0.921 CORRECT** |
+| 231FA18039 | wrong/dropped | **0.912 CORRECT** |
+| 231FA18051 | wrong/dropped | **0.926 CORRECT** |
+
+## The answer, precisely
+
+Two independent causes, and they hit different faces:
+
+1. **The section-index/map misalignment (FIXED)** — suppressed identity and confidence for *recognisable* faces. Clean/large faces (close-up scanner captures, good photos) now recognise as the correct student at 0.91+ instead of returning the wrong one at 0.64. This is the part that answers "their embeddings are present, why the wrong/no result" — the lookup was broken.
+
+2. **Face size <60px (NOT fixable in code)** — caps the *classroom group photos* specifically. Only 31 of 333 faces are ≥60px; the rest score ~0.18 regardless of any index fix. The alignment fix does not change the classroom match rate because those faces are below the physical floor.
+
+**Net:** the faculty scanner will now correctly identify students it can see clearly (near the camera, or in a decent photo). The 20 WhatsApp group photos remain limited by resolution — the fix rescues the faces that have enough pixels, not the ones that don't.
