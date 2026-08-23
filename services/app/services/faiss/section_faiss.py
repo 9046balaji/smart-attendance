@@ -277,11 +277,28 @@ def _parse_section_id(section_id: str) -> tuple:
     return dept, year, sec
 
 
+def _get_master_paths() -> tuple[Path, Path]:
+    """Resolve active master index and student map paths with bundle fallback."""
+    master_index = DATA_DIR / "faiss_index.bin"
+    master_map = DATA_DIR / "student_map.json"
+    if master_index.exists() and master_index.stat().st_size > 1000 and master_map.exists():
+        return master_index, master_map
+    
+    # Fallback to compiled bundle
+    bundle_dir = _parents[3] / "smartclass_enrollment_augmentation" / "output" / "master_faiss_bundle" if len(_parents) > 3 else _parents[0] / "smartclass_enrollment_augmentation" / "output" / "master_faiss_bundle"
+    b_index = bundle_dir / "faiss_index.bin"
+    b_map = bundle_dir / "student_map.json"
+    if b_index.exists() and b_map.exists():
+        return b_index, b_map
+    return master_index, master_map
+
+
 def _load_master_map() -> list[dict]:
     """Load master student_map.json and return as a plain list."""
-    if not MASTER_MAP_PATH.exists():
+    _, map_path = _get_master_paths()
+    if not map_path.exists():
         return []
-    with open(MASTER_MAP_PATH, encoding="utf-8") as f:
+    with open(map_path, encoding="utf-8") as f:
         raw = json.load(f)
     if isinstance(raw, list):
         return raw
@@ -302,13 +319,10 @@ def _search_master_with_section_filter(
 ) -> list[dict]:
     """
     Search master FAISS index and post-filter results to students in ``section_id``.
-
-    Used as a fallback when no section-specific index has been built yet.
-    The master index has one vector per student; positions map 1-to-1 to the
-    student_map list via the ``embedding_idx`` field (or just list order).
     """
-    if not MASTER_INDEX_PATH.exists():
-        logger.warning("Master FAISS index not found at %s", MASTER_INDEX_PATH)
+    index_path, _ = _get_master_paths()
+    if not index_path.exists():
+        logger.warning("Master FAISS index not found at %s", index_path)
         return []
 
     smap = _load_master_map()
@@ -319,7 +333,7 @@ def _search_master_with_section_filter(
     dept, year, sec = _parse_section_id(section_id)
 
     try:
-        master_idx = faiss.read_index(str(MASTER_INDEX_PATH))
+        master_idx = faiss.read_index(str(index_path))
         vec = embedding.astype(np.float32).reshape(1, 512)
         faiss.normalize_L2(vec)
 
@@ -373,17 +387,11 @@ def _search_master_with_section_filter(
 def build_section_index_from_master(section_id: str) -> dict:
     """
     Build (or rebuild) a section-specific FAISS index from the master index.
-
-    Reads ``data/faiss_index.bin`` and ``data/student_map.json``, filters to
-    students whose ``branch/year/section`` matches ``section_id``, and writes
-    ``data/section_indices/section_<section_id>_index.bin`` +
-    ``data/section_indices/section_<section_id>_map.json``.
-
-    Returns a summary dict with keys: section_id, students_added, success.
     """
     dept, year, sec = _parse_section_id(section_id)
+    index_path, _ = _get_master_paths()
 
-    if not MASTER_INDEX_PATH.exists():
+    if not index_path.exists():
         return {
             "section_id": section_id,
             "students_added": 0,
@@ -402,7 +410,7 @@ def build_section_index_from_master(section_id: str) -> dict:
 
     with _faiss_lock:
         try:
-            master_idx = faiss.read_index(str(MASTER_INDEX_PATH))
+            master_idx = faiss.read_index(str(index_path))
 
             new_index = faiss.IndexFlatIP(512)
             new_smap: list[dict] = []
@@ -420,22 +428,32 @@ def build_section_index_from_master(section_id: str) -> dict:
                 if s_sec != sec:
                     continue
 
-                # Reconstruct vector from master index
-                faiss_pos = int(student.get("embedding_idx", list_pos))
-                if faiss_pos >= master_idx.ntotal:
-                    continue
+                # Reconstruct vector(s) from master index (handles sub-center lists)
+                embedding_indices = student.get("embedding_indices")
+                if embedding_indices and isinstance(embedding_indices, list):
+                    indices_to_add = [int(x) for x in embedding_indices]
+                else:
+                    indices_to_add = [int(student.get("embedding_idx", list_pos))]
 
-                vec = np.zeros((1, 512), dtype=np.float32)
-                master_idx.reconstruct(faiss_pos, vec[0])
-                faiss.normalize_L2(vec)
-                new_index.add(vec)
-
-                new_smap.append(
-                    {
-                        "id": student.get("id") or student.get("student_id", ""),
-                        "name": student.get("name", ""),
-                    }
-                )
+                # CRITICAL: append one map entry per VECTOR added, so the section
+                # map stays 1:1 aligned with FAISS positions. Students have up to 3
+                # sub-centres; adding N vectors but one map entry per student made
+                # search() map a vector position to the wrong student (smap[idx]
+                # treats a vector index as a student index) and silently drop every
+                # match at position >= len(map). Keeping all sub-centres improves
+                # recall; the per-vector map keeps identities correct.
+                student_entry = {
+                    "id": student.get("id") or student.get("student_id", ""),
+                    "name": student.get("name", ""),
+                }
+                for faiss_pos in indices_to_add:
+                    if faiss_pos >= master_idx.ntotal:
+                        continue
+                    vec = np.zeros((1, 512), dtype=np.float32)
+                    master_idx.reconstruct(faiss_pos, vec[0])
+                    faiss.normalize_L2(vec)
+                    new_index.add(vec)
+                    new_smap.append(student_entry)
 
             # Persist
             _ensure_section_dir()
