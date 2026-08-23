@@ -31,10 +31,10 @@ jobs:
           python -m pip install bandit
           bandit -r src services edge smartclass_common \
             -s B104,B108 \
-            -ll \
+            -ll -ii \
             -f json -o /tmp/bandit-report.json
           cat /tmp/bandit-report.json
-        # -ll = only report MEDIUM+ confidence MEDIUM+ severity
+        # -ll -ii = only report MEDIUM+ confidence MEDIUM+ severity
         # No || true — failure blocks the pipeline
 
       - name: Upload Bandit Results

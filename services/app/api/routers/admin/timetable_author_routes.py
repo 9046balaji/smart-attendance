@@ -100,12 +100,18 @@ async def list_draft_slots(
             st = str(r["start_time"])
             # Map start_time to period 1-7
             period = 1
-            if "09:20" in st: period = 2
-            elif "10:30" in st: period = 3
-            elif "11:20" in st: period = 4
-            elif "01:10" in st: period = 5
-            elif "02:00" in st: period = 6
-            elif "02:50" in st: period = 7
+            if "09:20" in st:
+                period = 2
+            elif "10:30" in st:
+                period = 3
+            elif "11:20" in st:
+                period = 4
+            elif "01:10" in st:
+                period = 5
+            elif "02:00" in st:
+                period = 6
+            elif "02:50" in st:
+                period = 7
 
             slots.append(
                 {

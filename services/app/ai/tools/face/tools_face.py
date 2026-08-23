@@ -83,7 +83,7 @@ class UploadPhotoTool(Tool):
 
             # Calculate hash for deduplication
             img_array = np.array(img)
-            photo_hash = hashlib.md5(img_array.tobytes()).hexdigest()[:16]
+            photo_hash = hashlib.md5(img_array.tobytes(), usedforsecurity=False).hexdigest()[:16]
 
             # Save to output directory
             os.makedirs(output_dir, exist_ok=True)

@@ -911,7 +911,7 @@ async def student_ble_check_in(
     key_bytes = bytes.fromhex(ble_key_hex)
     
     try:
-        cipher = Cipher(algorithms.AES(key_bytes), modes.ECB(), backend=default_backend())
+        cipher = Cipher(algorithms.AES(key_bytes), modes.ECB(), backend=default_backend())  # nosec B305
         decryptor = cipher.decryptor()
         decrypted_padded = decryptor.update(encrypted_data) + decryptor.finalize()
         

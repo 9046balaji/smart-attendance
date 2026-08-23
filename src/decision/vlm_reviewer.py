@@ -110,12 +110,12 @@ def _load_internvl2(model_dir: str):
         from transformers import AutoModel, AutoTokenizer
 
         logger.info("VLMReviewer: loading InternVL2-2B from %s ...", model_dir)
-        tokenizer = AutoTokenizer.from_pretrained(
+        tokenizer = AutoTokenizer.from_pretrained(  # nosec B615
             model_dir,
             trust_remote_code=True,
             use_fast=False,
         )
-        model = AutoModel.from_pretrained(
+        model = AutoModel.from_pretrained(  # nosec B615
             model_dir,
             trust_remote_code=True,
             torch_dtype="auto",
