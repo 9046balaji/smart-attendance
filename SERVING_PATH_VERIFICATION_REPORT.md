@@ -412,3 +412,56 @@ The frontend's 15–30s polling fallback masked both, so the UI looked fine whil
 - **Live camera / RTSP:** not exercised — no camera or RTSP source available in this environment; the config has only webcam index `0`, which a Linux container cannot reach on Windows Docker. The recognition math is proven (Phase 1, cos 0.8915) and ingestion is proven live, but a real SCRFD→align→embed→FAISS→event loop **from a camera** remains `[UNVERIFIED ON LIVE STACK]`.
 - **Frontend feature sweep:** endpoints are live and authenticated, but driving the actual React UI (marking, sessions, analytics, reports, overrides, appeals, notifications) through a browser was not done. Backend readiness is verified; UI behaviour is not.
 - **DB query cost / N+1 / memory under sustained load:** not measured.
+
+---
+
+# Phase 3 — AIML Section D classroom photos, the real-world result
+
+**Added:** 2026-08-23. 20 real classroom photos through the live vision pipeline (SCRFD → 112×112 align → w600k_r50 → FAISSIndex@0.65).
+
+## The headline number: 2%, not ~100%
+
+This is the most important measurement in the entire audit, and it inverts the impression the prior reports and my own Phase-1 enrollment-probe test could give.
+
+| Metric | Value |
+|---|---|
+| Photos | 20 |
+| Faces detected | **342** |
+| Matched @ τ=0.65 (serving threshold) | **6 (2%)** |
+| Matched @ τ=0.55 | 19 (6%) |
+| Matched @ τ=0.48 | 31 (9%) |
+
+**At the configured serving threshold, 2% of detected classroom faces are recognized.** Phase 1 measured 40/40 (100%) — but on enrollment images against an index built from those same images. That was explicitly flagged as a best-case upper bound; this is the lower-bound reality, and the gap between them is the whole story.
+
+## Why: the faces are too small
+
+```
+face size (min bbox side): p10=28px  p50=42px  p90=59px  max=288px
+faces < 60px: 309/342 (90%)
+```
+
+**90% of detected faces are under 60px**, median 42px. `w600k_r50` embeddings degrade sharply below ~60px, so genuine classroom matches land at cos 0.61–0.70 — below the 0.65 gate and buried in the impostor band (Phase 1 impostor max was 0.4961, but that was measured on enrollment-quality crops; small-face genuine and impostor distributions overlap far more). This is a **sensor/source-resolution limit, not a code defect** — it matches the prior reports' own "90% under 60px" note, now confirmed with a live measurement of the actual recognition rate that note implies.
+
+## The pipeline is correct — identities resolve
+
+The students recognized are real and correctly identified: all carry the `231FA18...` AIML Year-3 roll prefix, most in Section D (e.g. `231FA18220` KONGARA ABHISHEK, `231FA18237` MANCHALA MAHESH BABU — both AIML/3/D). So SCRFD → align → embed → search works end to end; it is starved of pixels, not broken. Two matches were cross-section (C, A) at cos ~0.68 — plausibly students present across the two photo sessions, or borderline false matches; a Section-D-scoped index would disambiguate (`load_section_scope` exists for exactly this).
+
+## Full stack, with real recognized students
+
+The three best classroom matches (`231FA18218`, `231FA18200`, `231FA18217`) were submitted as signed events → **201 accepted → persisted to attendance_events AND attendance_records (resolved session UUID) → all three broadcast live on the WebSocket**. The complete chain works with genuine classroom-recognized identities, not synthetic data. `[VERIFIED: LIVE STACK]`
+
+## Recommendation (raised in priority by this measurement)
+
+Classroom recognition rate is now the **single highest-impact issue in the system**, above everything in the prior sections. Options, best first:
+
+1. **Higher-resolution capture.** These are downscaled WhatsApp images (2 bits/px, EXIF stripped). Faces need to land ≥80px for reliable matching. A 4K camera or closer placement raises face pixels directly — the largest lever, no model change.
+2. **Detector upgrade for tiny faces** (the prior SOTA report's YOLOv11-Face suggestion) — recovers more sub-40px detections, but they still embed poorly at that size, so this helps detection recall more than recognition accuracy.
+3. **Super-resolution before embedding** (CodeFormer is already in the enrollment stack) — restore small crops to ~112px before `w600k_r50`. Worth an A/B measurement.
+4. **Do NOT lower τ to 0.55 to chase the number.** At 0.55 the enrollment-set impostor rate was still 0%, but small-face genuine/impostor distributions overlap; lowering the gate on classroom crops trades misses for false attendance, which is worse. Fix pixels, not the threshold.
+
+`[VERIFIED: LIVE STACK]` — recognition rate, face-size distribution, and full-stack persistence all measured on the running system.
+
+## Tasks completed this phase
+
+- **fallback_session_id → free_run_auto** (`297c1c9`): verified it resolves to a real FREE_RUN/today session and populates attendance_records — which "manual" did not.
+- **Frontend WS wired** (`0595dbb`): `useWebSocketStream()` added to Overview; tsc clean; Overview now refreshes instantly on live events. Note: `useWebSocketStream` was previously dead code; it is now live in the main dashboard. Other views (Students, Devices) still poll — wire them similarly if instant refresh is wanted there too.
