@@ -154,7 +154,7 @@ def _get_models():
             return _detector, _recognizer
 
         from src.vision.detector import SCRFDDetector
-        from src.recognition.recognizer import MobileFaceNetRecognizer
+        from src.recognition.recognizer import InsightFaceRecognizer
 
         ort_cfg = {
             "providers": ["CPUExecutionProvider"],
@@ -167,10 +167,11 @@ def _get_models():
             },
         }
         _detector = SCRFDDetector(str(MODELS_DIR / "det_500m.onnx"), ort_cfg)
-        _recognizer = MobileFaceNetRecognizer(
-            str(MODELS_DIR / "w600k_mbf.onnx"), ort_cfg
-        )
-        logger.info("ML models loaded for enrollment pipeline.")
+        rec_model = MODELS_DIR / "w600k_r50.onnx"
+        if not rec_model.exists():
+            rec_model = MODELS_DIR / "w600k_mbf.onnx"
+        _recognizer = InsightFaceRecognizer(str(rec_model), ort_cfg)
+        logger.info("ML models loaded for enrollment pipeline (recognizer: %s).", rec_model.name)
         return _detector, _recognizer
 
 
