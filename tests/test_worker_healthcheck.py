@@ -1,5 +1,5 @@
 """
-Test suite for Finding B-6: Worker container healthcheck structural fix.
+Test suite for Finding B-6: Worker container healthcheck structural fix
 
 Verifies the Dockerfile.prod HEALTHCHECK correctly branches:
   - API mode  → probes http://127.0.0.1:8000/health
