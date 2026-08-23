@@ -407,15 +407,36 @@ Numbers it produces belong in [`09-performance.md`](09-performance.md).
 
 No flags — run it once on the host to populate `./models/`. It downloads
 `face_landmarker.task` (MediaPipe) and `codeformer.pth` by direct URL, then
-pulls weights from Hugging Face: `scrfd_2.5g_bnkps.onnx`, `w600k_mbf.onnx`,
-`inswapper_128.onnx`, `minifasnet_v2.onnx`, `scrfd_10g_bnkps.onnx`,
-`1k3d68.onnx`, `adaface_ir_18.pt`. Existing files are skipped, so re-running it
-is cheap and idempotent. The Hugging Face half is skipped with a warning if
-`huggingface_hub` is not installed (`pip install huggingface_hub`).
+pulls from Hugging Face:
 
-Note the config defaults point at `models/scrfd_10g_bnkps.onnx` and
-`models/w600k_r50.onnx`; `w600k_r50.onnx` is **not** in the download list, so
-supply it yourself or repoint `models.recognizer` at `w600k_mbf.onnx`.
+| Weight | Role |
+|---|---|
+| `scrfd_10g_bnkps.onnx` | Detector — the one `eap_config.yaml` uses |
+| `scrfd_2.5g_bnkps.onnx` | Lighter detector fallback (loader defaults, tests) |
+| `w600k_r50.onnx` | **Active enrollment recognizer** (`models.recognizer`) |
+| `w600k_mbf.onnx` | Lighter edge-oriented recognizer alternative |
+| `minifasnet_v2.onnx` | Liveness / anti-spoofing gate |
+| `adaface_ir_18.pt` | AdaFace backbone — CVLFace validator and the main system's ensemble |
+
+Existing files are skipped, so re-running it is cheap and idempotent. The Hugging
+Face half is skipped with a warning if `huggingface_hub` is not installed
+(`pip install huggingface_hub`).
+
+> `w600k_r50.onnx` was previously **absent** from this manifest even though it is
+> the recognizer the shipped config points at, so a fresh checkout could run this
+> script and still be unable to enrol. It is now fetched from
+> `deepghs/insightface → buffalo_l/w600k_r50.onnx`.
+
+**Weights no longer fetched.** `inswapper_128.onnx` (529 MB, a face-swapping /
+deepfake generator) and `1k3d68.onnx` (137 MB, a 3D landmark model) had no
+consumer anywhere in the repository. They are listed in `RETIRED_MODELS` with
+the reason, and any existing local copies were moved to `models/bin/` rather
+than deleted.
+
+`glintr100.onnx` (249 MB) looks unused from inside this directory but is **not**
+retired: it is the ArcFace backbone for the main system's edge ensemble, wired
+in `config/edge_config.yaml` (`arcface.model_path` and
+`vlm_reviewer.arcface_model_path`). Removing it breaks that path.
 
 ### 3.9 `python -m hub.drift_healer`
 

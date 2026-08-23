@@ -7,16 +7,53 @@ MODELS_DIR = "models"
 os.makedirs(MODELS_DIR, exist_ok=True)
 
 # 1. HuggingFace Models (Requires: pip install huggingface_hub)
+#
+# Every entry here must have a consumer. Weights that nothing loads still cost
+# download time, image size and build context, and — for a biometric system —
+# still have to be explained to anyone auditing the project. Retired entries are
+# listed in RETIRED_MODELS below with the reason, rather than silently deleted.
 HF_MODELS = [
-    {"repo_id": "OwlMaster/AllFilesRope", "filename": "scrfd_2.5g_bnkps.onnx", "dest": "scrfd_2.5g_bnkps.onnx"},
-    {"repo_id": "deepghs/insightface", "filename": "buffalo_s/w600k_mbf.onnx", "dest": "w600k_mbf.onnx"},
-    {"repo_id": "ezioruan/inswapper_128.onnx", "filename": "inswapper_128.onnx", "dest": "inswapper_128.onnx"},
-    {"repo_id": "garciafido/minifasnet-v2-anti-spoofing-onnx", "filename": "minifasnet_v2.onnx", "dest": "minifasnet_v2.onnx"},
-    # Optional upgraded models
+    # Detector. eap_config.yaml uses scrfd_10g_bnkps; the 2.5g variant is the
+    # lighter fallback referenced by config_loader defaults and test fixtures.
     {"repo_id": "RuteNL/SCRFD-face-detection-ONNX", "filename": "10g_bnkps.onnx", "dest": "scrfd_10g_bnkps.onnx"},
-    {"repo_id": "LPDoctor/insightface", "filename": "1k3d68.onnx", "dest": "1k3d68.onnx"},
+    {"repo_id": "OwlMaster/AllFilesRope", "filename": "scrfd_2.5g_bnkps.onnx", "dest": "scrfd_2.5g_bnkps.onnx"},
+
+    # Recognizers. w600k_r50 is the active enrollment recognizer (see
+    # models.recognizer); w600k_mbf is the lighter edge-oriented alternative.
+    # w600k_r50 was previously missing from this list entirely, so a fresh
+    # checkout ran download_models.py and still could not enrol — the very
+    # model eap_config.yaml points at was never fetched.
+    {"repo_id": "deepghs/insightface", "filename": "buffalo_l/w600k_r50.onnx", "dest": "w600k_r50.onnx"},
+    {"repo_id": "deepghs/insightface", "filename": "buffalo_s/w600k_mbf.onnx", "dest": "w600k_mbf.onnx"},
+
+    # Liveness / anti-spoofing gate in FacePreprocessor.
+    {"repo_id": "garciafido/minifasnet-v2-anti-spoofing-onnx", "filename": "minifasnet_v2.onnx", "dest": "minifasnet_v2.onnx"},
+
+    # AdaFace backbone for the CVLFace secondary validator and the main
+    # system's recognition ensemble (src/recognition/ensemble.py).
     {"repo_id": "minchul/cvlface_adaface_ir18_webface4m", "filename": "pretrained_model/model.pt", "dest": "adaface_ir_18.pt"},
 ]
+
+# Weights deliberately no longer fetched. Kept documented so the decision is not
+# quietly re-litigated by someone re-adding them.
+#
+#   inswapper_128.onnx (529 MB) — face-swapping / deepfake generator. Nothing in
+#       this repository imports it, and shipping a deepfake model inside a
+#       biometric attendance system is not defensible to an auditor.
+#
+#   1k3d68.onnx (137 MB) — InsightFace 3D landmark model. No consumer; the
+#       pipeline uses SCRFD's 5-point landmarks and MediaPipe FaceLandmarker.
+#
+# Existing local copies were moved to models/bin/ rather than deleted.
+#
+# NOT retired, despite appearing unused from inside this directory:
+#   glintr100.onnx (249 MB) is the ArcFace backbone for the main system's edge
+#       ensemble — see config/edge_config.yaml (arcface.model_path and
+#       vlm_reviewer.arcface_model_path). Deleting it breaks that path.
+RETIRED_MODELS = {
+    "inswapper_128.onnx": "face-swapping model with no consumer; inappropriate for a biometric system",
+    "1k3d68.onnx": "3D landmark model with no consumer",
+}
 
 # 2. Direct URL Models (No special packages required)
 DIRECT_URLS = {
