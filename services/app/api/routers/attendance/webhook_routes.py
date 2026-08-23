@@ -62,7 +62,10 @@ async def resolve_session_uuid(
     except ValueError:
         pass
 
-    # 2. Format 2: free_run_YYYY-MM-DD
+    # 2. Format 2: free_run_YYYY-MM-DD, or free_run_auto -> today.
+    # An edge node that cannot know a real session id sends the config default
+    # free_run_auto; a non-date suffix (including "auto") resolves to today so
+    # the event still lands in a real session and populates attendance_records.
     if edge_session_id.startswith("free_run_"):
         date_str = edge_session_id.rsplit("_", maxsplit=1)[-1]
         try:
