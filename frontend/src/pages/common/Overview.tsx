@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Users, Activity, Shield, Monitor, AlertTriangle, Clock, BookOpen, TrendingUp, Calendar, Bell, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { useDashboardStats, useAttendanceRates, useActivityFeed } from '@/hooks/useDashboardStats';
+import { useWebSocketStream } from '@/hooks/useRealtime';
 import { useReviewCycles } from '@/hooks/useCompliance';
 import { useStudentStats } from '@/hooks/useStudents';
 import { useHolidays } from '@/hooks/useHolidays';
@@ -13,58 +14,43 @@ import GlassCard from '@/components/ui/GlassCard';
 import MetricCard from '@/components/ui/MetricCard';
 import type { ActivityEvent } from '@/hooks/useDashboardStats';
 
-const mockStats = {
-  present_today: 142,
-  total_students: 285,
-  events_today: 23,
-  active_sessions: 4,
-  online_devices: 6,
-  total_devices: 8,
-  offline_alerts: 1
-};
-
-const mockRates = {
-  today: 82,
-  week: 78,
-  month: 85
-};
-
-const mockFeed = [
-  { id: 1, student_name: 'Rahul Sharma', student_id: 'CS23001', room_name: 'LH-201', timestamp: new Date().toISOString(), confidence: 0.95 },
-  { id: 2, student_name: 'Priya Patel', student_id: 'CS23002', room_name: 'LH-105', timestamp: new Date(Date.now() - 60000).toISOString(), confidence: 0.92 },
-  { id: 3, student_name: 'Amit Kumar', student_id: 'CS23003', room_name: 'LH-201', timestamp: new Date(Date.now() - 120000).toISOString(), confidence: 0.89 },
-  { id: 4, student_name: 'Sneha Reddy', student_id: 'CS23004', room_name: 'LH-301', timestamp: new Date(Date.now() - 180000).toISOString(), confidence: 0.97 },
-  { id: 5, student_name: 'Vikram Singh', student_id: 'CS23005', room_name: 'LH-201', timestamp: new Date(Date.now() - 240000).toISOString(), confidence: 0.91 },
-];
-
-const mockAlerts = [
-  { student_id: 'CS23010', student_name: 'Ankit Verma', subject_code: 'DS-301', attendance_rate: 62, eligible_status: 'conditional' },
-  { student_id: 'CS23015', student_name: 'Meera Iyer', subject_code: 'OS-302', attendance_rate: 58, eligible_status: 'barred' },
-];
-
-const RadialGauge = ({ value, label, color = "#0ea5e9" }: { value: number, label: string, color?: string }) => {
+const RadialGauge = ({ value, label, color = "#0ea5e9", loading = false, unavailable = false }: { value?: number, label: string, color?: string, loading?: boolean, unavailable?: boolean }) => {
   const dashArray = 251.2;
-  const dashOffset = dashArray - (dashArray * value) / 100;
+  const safeValue = typeof value === 'number' ? value : 0;
+  const dashOffset = dashArray - (dashArray * safeValue) / 100;
+
+  if (loading) {
+    return (
+      <GlassCard className="flex flex-col items-center justify-center p-4">
+        <div className="relative w-28 h-28 rounded-full bg-slate-200 dark:bg-white/5 overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-slate-300/30 dark:via-white/10 to-transparent animate-shimmer" />
+        </div>
+        <p className="mt-3 text-xs font-sora font-semibold text-slate-600 dark:text-slate-300">{label}</p>
+      </GlassCard>
+    );
+  }
 
   return (
     <GlassCard className="flex flex-col items-center justify-center p-4">
       <div className="relative w-28 h-28 flex items-center justify-center">
         <svg className="w-full h-full transform -rotate-90">
           <circle cx="56" cy="56" r="36" className="stroke-slate-200 dark:stroke-white/10" strokeWidth="6" fill="none" />
-          <motion.circle
-            initial={{ strokeDashoffset: dashArray }}
-            animate={{ strokeDashoffset: dashOffset }}
-            transition={{ duration: 1.5, ease: "easeOut" }}
-            cx="56" cy="56" r="36"
-            stroke={color}
-            strokeWidth="6"
-            fill="none"
-            strokeLinecap="round"
-            strokeDasharray={dashArray}
-          />
+          {!unavailable && (
+            <motion.circle
+              initial={{ strokeDashoffset: dashArray }}
+              animate={{ strokeDashoffset: dashOffset }}
+              transition={{ duration: 1.5, ease: "easeOut" }}
+              cx="56" cy="56" r="36"
+              stroke={color}
+              strokeWidth="6"
+              fill="none"
+              strokeLinecap="round"
+              strokeDasharray={dashArray}
+            />
+          )}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">{value}%</span>
+          <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">{unavailable ? '—' : `${safeValue}%`}</span>
         </div>
       </div>
       <p className="mt-3 text-xs font-sora font-semibold text-slate-600 dark:text-slate-300">{label}</p>
@@ -75,14 +61,22 @@ const RadialGauge = ({ value, label, color = "#0ea5e9" }: { value: number, label
 export default function Overview() {
   const semesterStartDate = import.meta.env.VITE_SEMESTER_START_DATE ?? '';
   const activeSemester = Number(import.meta.env.VITE_ACTIVE_SEMESTER ?? 5);
-  const { data: stats, isLoading: statsLoading, error: statsError, refetch: refetchStats } = useDashboardStats();
-  const { data: rates, isLoading: ratesLoading } = useAttendanceRates();
-  const { data: feed, isLoading: eventsLoading } = useActivityFeed(15);
+
+  // Live attendance feed: subscribe to the backend WS (/api/v1/ws/attendance).
+  // Called with no callback so the hook's effect deps are stable (a fresh inline
+  // callback each render would tear down and rebuild the socket). On each
+  // ATTENDANCE_EVENT the hook invalidates the dashboard/attendance queries, so
+  // this view refreshes instantly instead of waiting for the 15s poll. Polling
+  // remains as the fallback when the socket is unavailable.
+  useWebSocketStream();
+  const { data: stats, isLoading: statsLoading, isError: statsIsError, error: statsError, refetch: refetchStats } = useDashboardStats();
+  const { data: rates, isLoading: ratesLoading, isError: ratesIsError, error: ratesError, refetch: refetchRates } = useAttendanceRates();
+  const { data: feed, isLoading: eventsLoading, isError: eventsIsError, error: eventsError, refetch: refetchFeed } = useActivityFeed(15);
   const reviewCyclesQuery = useReviewCycles({ semester: activeSemester });
   const { data: studentStats } = useStudentStats();
   const { holidays, isExamPeriod } = useHolidays();
   const { devices } = useDevices();
-  const { data: attendanceAlerts } = useAttendanceAlerts({ page: 1, per_page: 5 });
+  const { data: attendanceAlerts, isLoading: alertsLoading, isError: alertsIsError } = useAttendanceAlerts({ page: 1, per_page: 5 });
   const [time, setTime] = useState(new Date());
 
   const completedWeeks = (reviewCyclesQuery.data ?? [])
@@ -98,18 +92,18 @@ export default function Overview() {
     return () => clearInterval(timer);
   }, []);
 
-  const displayStats = statsError || !stats ? mockStats : stats;
-  const displayRates = ratesLoading || !rates ? mockRates : rates;
-  const displayFeed = eventsLoading || !feed ? mockFeed : feed;
-  const displayAlerts = attendanceAlerts && attendanceAlerts.length > 0 ? attendanceAlerts : mockAlerts;
+  const alerts = attendanceAlerts ?? [];
+  const alertsCount = alertsIsError || alertsLoading ? '—' : alerts.length;
 
-  const totalStudents = studentStats?.total || displayStats.total_students;
-  const faceEnrolled = studentStats?.face_enrolled || Math.round(totalStudents * 0.85);
-  const pendingEnrollment = studentStats?.pending_enrollment || Math.round(totalStudents * 0.05);
-  const enrollmentRate = totalStudents > 0 ? Math.round((faceEnrolled / totalStudents) * 100) : 0;
+  const totalStudents = studentStats?.total ?? (typeof stats?.total_students === 'number' ? stats.total_students : undefined);
+  const faceEnrolled = studentStats?.face_enrolled;
+  const pendingEnrollment = studentStats?.pending_enrollment;
+  const enrollmentRate = totalStudents && typeof faceEnrolled === 'number' && totalStudents > 0
+    ? Math.round((faceEnrolled / totalStudents) * 100)
+    : undefined;
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       {/* ── 1. Hero Command Center Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -150,10 +144,25 @@ export default function Overview() {
         </div>
       </GlassCard>
 
-      {statsError && (
+      {statsIsError && (
         <div className="bg-rose-500/10 border border-rose-500/30 text-rose-500 rounded-xl p-3.5 flex items-center justify-between text-xs font-mono">
-          <span>Unable to reach backend live stats — using cached telemetry.</span>
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            Unable to reach backend live stats — {statsError instanceof Error ? statsError.message : 'the server rejected this request'}.
+          </span>
           <button onClick={() => refetchStats()} className="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 font-sora font-semibold cursor-pointer">
+            Retry
+          </button>
+        </div>
+      )}
+
+      {ratesIsError && (
+        <div className="bg-rose-500/10 border border-rose-500/30 text-rose-500 rounded-xl p-3.5 flex items-center justify-between text-xs font-mono">
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            Unable to load attendance rates — {ratesError instanceof Error ? ratesError.message : 'the server rejected this request'}.
+          </span>
+          <button onClick={() => refetchRates()} className="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 font-sora font-semibold cursor-pointer">
             Retry
           </button>
         </div>
@@ -166,32 +175,33 @@ export default function Overview() {
 
       {/* ROW 1: Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard title="Present Today" value={statsLoading ? '...' : displayStats.present_today} icon={<Users className="w-5 h-5" />} glow="cyan" />
-        <MetricCard title="Events Captured Today" value={statsLoading ? '...' : displayStats.events_today} icon={<Activity className="w-5 h-5" />} glow="violet" />
-        <MetricCard title="Active Classroom Sessions" value={statsLoading ? '...' : displayStats.active_sessions} icon={<Shield className="w-5 h-5" />} glow="green" />
+        <MetricCard title="Present Today" value={statsIsError ? '—' : (stats?.present_today ?? 0)} loading={statsLoading} icon={<Users className="w-5 h-5" />} glow="cyan" />
+        <MetricCard title="Events Captured Today" value={statsIsError ? '—' : (stats?.events_today ?? 0)} loading={statsLoading} icon={<Activity className="w-5 h-5" />} glow="violet" />
+        <MetricCard title="Active Classroom Sessions" value={statsIsError ? '—' : (stats?.active_sessions ?? 0)} loading={statsLoading} icon={<Shield className="w-5 h-5" />} glow="green" />
         <MetricCard
           title="Online Edge Cameras"
-          value={statsLoading ? '.../...' : `${displayStats.online_devices}/${displayStats.total_devices}`}
+          value={statsIsError ? '—/—' : `${stats?.online_devices ?? 0}/${stats?.total_devices ?? 0}`}
+          loading={statsLoading}
           icon={<Monitor className="w-5 h-5" />}
-          glow={displayStats.online_devices === displayStats.total_devices ? "cyan" : "red"}
-          subtitle={displayStats.online_devices !== displayStats.total_devices ? `${displayStats.total_devices - displayStats.online_devices} Devices Offline` : "All operational"}
+          glow={!statsIsError && stats && stats.online_devices === stats.total_devices ? "cyan" : "red"}
+          subtitle={statsIsError ? "Unavailable" : (stats && stats.online_devices !== stats.total_devices ? `${stats.total_devices - stats.online_devices} Devices Offline` : "All operational")}
         />
       </div>
 
       {/* ROW 1.5: Additional Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-        <MetricCard title="Total Enrolled Students" value={totalStudents} icon={<Users className="w-5 h-5" />} glow="cyan" subtitle={`+${Math.round(totalStudents * 0.45)} CSE`} />
-        <MetricCard title="Face Vector Enrolled" value={faceEnrolled} icon={<BookOpen className="w-5 h-5" />} glow="violet" subtitle={`${enrollmentRate}% coverage`} />
-        <MetricCard title="Pending Vector Enrollment" value={pendingEnrollment} icon={<FileText className="w-5 h-5" />} glow="amber" />
-        <MetricCard title="Attendance Risk Alerts" value={displayAlerts.length} icon={<AlertTriangle className="w-5 h-5" />} glow="red" />
+        <MetricCard title="Total Enrolled Students" value={totalStudents ?? '—'} icon={<Users className="w-5 h-5" />} glow="cyan" />
+        <MetricCard title="Face Vector Enrolled" value={faceEnrolled ?? '—'} icon={<BookOpen className="w-5 h-5" />} glow="violet" subtitle={typeof enrollmentRate === 'number' ? `${enrollmentRate}% coverage` : 'Coverage not available'} />
+        <MetricCard title="Pending Vector Enrollment" value={pendingEnrollment ?? '—'} icon={<FileText className="w-5 h-5" />} glow="amber" />
+        <MetricCard title="Attendance Risk Alerts" value={alertsCount} loading={alertsLoading} icon={<AlertTriangle className="w-5 h-5" />} glow="red" />
         <MetricCard title="Upcoming Calendar Freezes" value={examFreezeHolidays.length} icon={<Calendar className="w-5 h-5" />} glow="cyan" />
       </div>
 
       {/* ROW 2: Rates */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <RadialGauge value={ratesLoading ? 0 : displayRates.today} label="Today's Attendance Rate" color="#0ea5e9" />
-        <RadialGauge value={ratesLoading ? 0 : displayRates.week} label="Weekly Attendance Rate" color="#6366f1" />
-        <RadialGauge value={ratesLoading ? 0 : displayRates.month} label="Monthly Cumulative Rate" color="#10b981" />
+        <RadialGauge value={rates?.today} loading={ratesLoading} unavailable={ratesIsError || !rates} label="Today's Attendance Rate" color="#0ea5e9" />
+        <RadialGauge value={rates?.week} loading={ratesLoading} unavailable={ratesIsError || !rates} label="Weekly Attendance Rate" color="#6366f1" />
+        <RadialGauge value={rates?.month} loading={ratesLoading} unavailable={ratesIsError || !rates} label="Monthly Cumulative Rate" color="#10b981" />
       </div>
 
       {/* ROW 2.5: Quick Stats */}
@@ -206,18 +216,18 @@ export default function Overview() {
           <div className="space-y-2 text-xs font-mono">
             <div className="flex justify-between">
               <span className="text-slate-500">Total Enrolled</span>
-              <span className="font-bold text-slate-900 dark:text-white">{totalStudents}</span>
+              <span className="font-bold text-slate-900 dark:text-white">{totalStudents ?? '—'}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Vector Enrolled</span>
-              <span className="font-bold text-emerald-600 dark:text-[#00E896]">{faceEnrolled}</span>
+              <span className="font-bold text-emerald-600 dark:text-[#00E896]">{faceEnrolled ?? '—'}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Pending Registration</span>
-              <span className="font-bold text-amber-500">{pendingEnrollment}</span>
+              <span className="font-bold text-amber-500">{pendingEnrollment ?? '—'}</span>
             </div>
             <div className="w-full bg-slate-100 dark:bg-white/10 rounded-full h-1.5 mt-2">
-              <div className="bg-[#0ea5e9] h-1.5 rounded-full" style={{ width: `${enrollmentRate}%` }} />
+              <div className="bg-[#0ea5e9] h-1.5 rounded-full" style={{ width: `${enrollmentRate ?? 0}%` }} />
             </div>
           </div>
         </GlassCard>
@@ -232,15 +242,15 @@ export default function Overview() {
           <div className="space-y-2 text-xs font-mono">
             <div className="flex justify-between">
               <span className="text-slate-600 dark:text-slate-400">Weekly Average</span>
-              <span className="font-bold text-emerald-700 dark:text-emerald-400">{displayRates.week}%</span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">{ratesLoading ? '…' : (rates ? `${rates.week}%` : '—')}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-600 dark:text-slate-400">Monthly Average</span>
-              <span className="font-bold text-emerald-700 dark:text-emerald-400">{displayRates.month}%</span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">{ratesLoading ? '…' : (rates ? `${rates.month}%` : '—')}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-600 dark:text-slate-400">Today's Rate</span>
-              <span className="font-bold text-cyan-700 dark:text-cyan-400">{displayRates.today}%</span>
+              <span className="font-bold text-cyan-700 dark:text-cyan-400">{ratesLoading ? '…' : (rates ? `${rates.today}%` : '—')}</span>
             </div>
           </div>
         </GlassCard>
@@ -275,7 +285,7 @@ export default function Overview() {
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Alert Anomalies Today</span>
-              <span className="font-bold text-rose-500">{displayStats.offline_alerts || 0}</span>
+              <span className="font-bold text-rose-500">{statsLoading ? '…' : (statsIsError ? '—' : (stats?.offline_alerts ?? 0))}</span>
             </div>
           </div>
         </GlassCard>
@@ -283,7 +293,7 @@ export default function Overview() {
 
       {/* ROW 3: Schedule & Feed */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <GlassCard className="lg:col-span-8 p-6 space-y-4">
+        <GlassCard className="lg:col-span-8 p-4 space-y-3">
           <h3 className="text-base font-sora font-bold text-slate-900 dark:text-white flex items-center justify-between">
             <span>Live Camera Recognition Stream</span>
             <span className="relative flex h-2.5 w-2.5">
@@ -292,8 +302,36 @@ export default function Overview() {
             </span>
           </h3>
           <div className="space-y-2">
+            {eventsLoading && (
+              <div className="space-y-2">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-14 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 relative overflow-hidden">
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-slate-200/40 dark:via-white/10 to-transparent animate-shimmer" />
+                  </div>
+                ))}
+              </div>
+            )}
+            {!eventsLoading && eventsIsError && (
+              <div className="py-10 text-center text-rose-500 font-mono text-xs px-6">
+                <AlertTriangle className="w-8 h-8 mx-auto mb-2 opacity-60" />
+                <p className="font-bold mb-1">Could not load the live recognition feed</p>
+                <p className="text-slate-500 mb-3">{eventsError instanceof Error ? eventsError.message : 'The server rejected this request.'}</p>
+                <button
+                  onClick={() => refetchFeed()}
+                  className="px-3 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+            {!eventsLoading && !eventsIsError && (feed?.length ?? 0) === 0 && (
+              <div className="py-10 text-center text-slate-500 font-mono text-xs">
+                <Activity className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                <p>No recognition events recorded yet.</p>
+              </div>
+            )}
             <AnimatePresence>
-              {!eventsLoading && displayFeed.map((item: ActivityEvent) => (
+              {!eventsLoading && !eventsIsError && feed?.map((item: ActivityEvent) => (
                 <motion.div
                   key={item.id}
                   initial={{ opacity: 0, y: -10 }}
@@ -322,7 +360,7 @@ export default function Overview() {
           </div>
         </GlassCard>
 
-        <GlassCard className="lg:col-span-4 p-6 space-y-4">
+        <GlassCard className="lg:col-span-4 p-4 space-y-3">
           <h3 className="text-base font-sora font-bold text-slate-900 dark:text-white flex items-center">
             <Clock className="w-4 h-4 mr-2 text-[#0ea5e9]" /> Today's Session Schedule
           </h3>
