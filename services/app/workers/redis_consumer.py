@@ -236,6 +236,31 @@ async def _consume(pool) -> None:
                             )
                             await db.commit()
 
+                            # Notify live dashboards: realtime_ws subscribes to
+                            # the "attendance_events" pub/sub channel. Best-effort
+                            # and after commit — never block the ack on it.
+                            try:
+                                await pool.publish(
+                                    "attendance_events",
+                                    json.dumps(
+                                        {
+                                            "device_id": evt.get("device_id"),
+                                            "room_id": evt.get("room_id"),
+                                            "student_id": evt.get("student_id"),
+                                            "student_name": evt.get("student_name")
+                                            or evt.get("student_id"),
+                                            "session_id": evt.get("session_id"),
+                                            "confidence": evt.get("confidence"),
+                                            "camera_id": evt.get("camera_id"),
+                                        }
+                                    ),
+                                )
+                            except Exception:
+                                logger.warning(
+                                    "attendance_events pub/sub publish failed",
+                                    exc_info=True,
+                                )
+
                             # Ack only after this message is fully persisted.
                             await pool.xack(stream, group, msg_id)
                             logger.debug("Acked Redis stream event %s", msg_id)
