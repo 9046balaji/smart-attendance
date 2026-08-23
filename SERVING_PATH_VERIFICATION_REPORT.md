@@ -1,0 +1,347 @@
+# Recognition Serving Path — Independent Verification Report
+
+**Date:** 2026-08-23
+**Scope:** Verification pass over the four prior audit reports (`RECOGNITION_SERVING_PATH_AUDIT_REPORT.md`, `MASTER_SYSTEM_AUDIT_AND_SERVING_PATH_REPORT.md`, `MODEL_ARCHITECTURE_AUDIT_AND_SOTA_REPORT.md`, `FULL_SYSTEM_DEEP_DIVE_AUDIT_REPORT.md`) and the execution log `conform.md`.
+**Method:** Claims re-derived from code, from the live Docker stack, and from forced-failure experiments. Nothing in this report is carried over from the prior reports on trust.
+
+---
+
+## 0. Headline
+
+The prior reports' **§1 path trace is accurate** and their **§2 conclusions are correct** — but for a reason they did not establish, and one of their two central numbers does not reproduce. Their **§3 "100% VERIFIED PASS" is not supported**: the cited tests are pure unit tests with mocked dependencies, and roughly half the resilience scope in the original brief has no coverage at all. Their **§4 and §5 describe a stack that is not running** — every endpoint they mark "Fully Verified & Tested" returns 404 on the live system.
+
+Forcing the failures found **two real live defects** that the mocked tests could not have caught. Both are fixed and verified working.
+
+| Tier | Count | Meaning |
+|---|---|---|
+| `[VERIFIED: LIVE STACK]` | 9 | Forced against running containers / real bundle and observed |
+| `[VERIFIED: MOCKED UNIT TEST]` | 4 | Passes, but against `AsyncMock` / in-process objects only |
+| `[VERIFIED: STATIC CODE/DDL AUDIT]` | 6 | Read and confirmed in source; not executed |
+| `[UNVERIFIED ON LIVE STACK]` | 11 | Claimed by prior reports; no runnable evidence found |
+
+---
+
+## 1. What is actually live
+
+The running stack is **not** the SmartClass attendance system. It is the **enrollment-side `eap-*` stack**:
+
+```
+eap-edge-api      Up (healthy)   smartclass/eap-edge-server:1.0.0   127.0.0.1:8000
+eap-hub-db        Up (healthy)   postgres                           127.0.0.1:5432
+eap-model-cache   Up (healthy)   python model server                127.0.0.1:7000
+eap-monitoring    Up (healthy)
+```
+
+Every SmartClass container — `sc_api`, `sc_api_worker`, `sc_frontend`, `sc_edge`, `sc_postgres`, `sc_redis` — is **exited** (`Exited (0)` / `Exited (137)`, 11 hours). GPU present: `NVIDIA GeForce RTX 4050 Laptop GPU`.
+
+`GET /openapi.json` on the live API returns **7 routes**, titled `Edge Bundle Server`:
+
+```
+/api/v1/bundles          /api/v1/bundles/{id}/index      /api/v1/bundles/{id}/manifest
+/api/v1/bundles/{id}/student_map    /api/v1/bundles/{id}/verify
+/api/v1/status           /health
+```
+
+The four endpoints the prior reports mark **"✅ Fully Verified & Tested"** are not among them:
+
+| Endpoint (claimed verified) | Live result |
+|---|---|
+| `POST /api/v1/attendance/webhook` | **HTTP 404** |
+| `GET /api/v1/attendance/sections` | **HTTP 404** |
+| `POST /api/v1/timetable/schedule` | **HTTP 404** |
+| `POST /api/v1/grievance/submit` | **HTTP 404** |
+
+`[VERIFIED: LIVE STACK]` — these endpoints are not running and were not exercised by any prior audit.
+
+---
+
+## 2. The compiled bundle (ground truth)
+
+Read directly from `smartclass_enrollment_augmentation/output/master_faiss_bundle/`:
+
+```
+index class : IndexHNSWFlat        <- NOT "Flat" as edge_config.yaml claims
+ntotal      : 1011
+dim         : 512
+metric      : INNER_PRODUCT
+schema_ver  : 2
+model       : w600k_r50.onnx
+students    : 337  (1011 vectors = 337 students x 3 sub-centres)
+thresholds  : identity_check_threshold 0.48  (enrollment gate)
+```
+
+`FAISSIndex` loads this correctly: **1011 rows, 337 unique students, 0 `UNKNOWN_GAP` rows** — the schema-v2 `embedding_indices` unrolling works on the real artifact. `[VERIFIED: LIVE STACK]`
+
+---
+
+## 3. §2 Model contract — correct conclusion, wrong number
+
+### 3.1 The 0.99999988 figure does not reproduce
+
+Prior reports state, four times: *"Cosine similarity match between probe and index is **0.99999988**."*
+
+Running a real probe — enrolled student's own source photo → `SCRFDDetector` → `align_face` → `InsightFaceRecognizer(w600k_r50)` → `FAISSIndex.search` against the live bundle:
+
+```
+expected   : 221FA18101
+matched    : 221FA18101 | VANTAKU SUHAS
+RAW COSINE : 0.8915122747421265
+```
+
+**0.8915, not 0.99999988.** A value of 0.99999988 is what you get comparing an embedding to *itself* — it is a self-similarity check, not a probe-vs-index measurement. The conclusion (same model, same preprocessing) is right; the evidence offered for it was measuring the wrong thing. `[VERIFIED: LIVE STACK]`
+
+### 3.2 The model mismatch was real and catastrophic
+
+Same probe, same index, three recognizers:
+
+| Model | Matched student | Raw cosine | Correct? |
+|---|---|---|---|
+| `w600k_r50.onnx` (bundle model) | 221FA18101 | **0.8915** | ✅ |
+| `glintr100.onnx` (was in edge cfg) | 231FA18108 | **0.1169** | ❌ wrong person |
+| `w600k_mbf.onnx` (MobileFaceNet) | 231FA18308 | **0.1205** | ❌ wrong person |
+
+This is the mismatch your original brief predicted. It does not merely lower scores — it returns **a different student**. `[VERIFIED: LIVE STACK]`
+
+**Correction to the prior reports:** they list the edge recognizer as "`w600k_r50.onnx` / `w600k_mbf.onnx`" as if interchangeable. They are not. Swapping to `w600k_mbf` against this bundle yields cosine 0.12 and the wrong identity.
+
+### 3.3 Threshold gates on raw cosine — confirmed
+
+[`faiss_search.py:275`](src/vision/faiss_search.py#L275) — `matched=dist >= self._threshold`, where `dist` is the raw `IndexHNSWFlat` inner product. The remap `1/(1+(1-cos))` lives only in `_similarity_to_confidence` ([faiss_search.py:396-399](src/vision/faiss_search.py#L396-L399)); a repo-wide grep found **no other definition or call site** outside this file. It never feeds a gate. The suspected "0.55 gate really means cosine 0.182" bug **does not exist in this code**. `[VERIFIED: STATIC CODE/DDL AUDIT]` + `[VERIFIED: LIVE STACK]`
+
+### 3.4 The threshold contradiction, resolved with measurement
+
+The prior reports state τ three different ways (`0.65`; `0.65 or 0.48`; `cos ≥ 0.48`). Resolution: **0.48 is the enrollment-side identity gate** (in `bundle_manifest.json`); **0.65 is the serving gate** (`models.recognition.cosine_threshold`). Different gates, different jobs — the reports conflated them.
+
+Is 0.65 right? Measured, 40 enrolled probes + 1880 impostor comparisons:
+
+```
+genuine  cos: min=0.8715  p50=0.9150  max=0.9429     top-1 correct 40/40
+impostor cos: p50=0.2907  p95=0.3742  p99=0.4155  max=0.4961
+
+  tau=0.40 -> genuine 100%   impostor accepts 39/1880 (2.07%)
+  tau=0.48 -> genuine 100%   impostor accepts  1/1880 (0.05%)
+  tau=0.55 -> genuine 100%   impostor accepts  0/1880 (0.00%)
+  tau=0.65 -> genuine 100%   impostor accepts  0/1880 (0.00%)
+```
+
+**τ=0.65 sits in a wide empty margin** (0.4961 → 0.8715) with no genuine loss and zero impostor acceptance. Well-chosen. `[VERIFIED: LIVE STACK]`
+
+⚠️ **Caveat, and it matters:** these probes are *enrollment images matched against an index built from those same images*. This is a best-case upper bound, not classroom performance. The prior reports' own note — 90% of classroom faces under 60px — implies real probes score far lower. **The margin above is not evidence that 0.65 is safe on classroom crops.** `[UNVERIFIED ON LIVE STACK]`
+
+---
+
+## 4. §3 Resilience — the central claim does not hold
+
+### 4.1 The cited tests are mocked
+
+Re-ran the four suites: **30 passed in 4.55s**. (Prior reports variously claim 12, 35, and 47 — none matches; the numbers appear to cover different suite selections.)
+
+Reading the test bodies rather than their names:
+
+- `test_redis_consumer_self_heal.py` — every test builds `pool = AsyncMock()`. No Redis. It proves the `except NOGROUP` branch is reachable and calls `xgroup_create`; it cannot prove a real group recovers.
+- `test_rtsp_failover.py` — instantiates `RTSPStreamFailoverManager` and calls `record_failure()` in a loop. No camera, no network, no `cv2.VideoCapture`. It tests a counter.
+
+A 4.55s runtime across 30 tests is itself the tell: no container, no I/O.
+
+**These are legitimate unit tests and worth keeping — but "Observed Real Behavior" in the prior reports' table describes what the code is expected to do, not what was observed.** `[VERIFIED: MOCKED UNIT TEST]`
+
+### 4.2 Forcing the failures for real
+
+**Redis `NOGROUP` — forced against live Redis** (started `sc_redis`, ran the real `_consume` loop, destroyed the group mid-flight):
+
+```
+INFO    Created consumer group api_consumers on stream attendance_stream
+--- BEFORE: groups: [{'name': 'api_consumers', 'consumers': 1, ...}]
+>>> DESTROYING consumer group (forcing real NOGROUP) <<<
+ERROR   Redis consumer error: NOGROUP No such key 'attendance_stream' ...
+WARNING Consumer group missing (NOGROUP) — self-healing: re-creating group ...
+INFO    Consumer group api_consumers successfully re-created after NOGROUP
+--- AFTER:  groups: [{'name': 'api_consumers', 'last-delivered-id': '1787454346196-0', ...}]
+RESULT: group RECOVERED
+```
+
+**The mechanism genuinely works.** This is the first time it has been made to fail. `[VERIFIED: LIVE STACK]`
+
+**FAISS hot-swap + erasure — forced against the real 1011-vector bundle:**
+
+| Forced condition | Result |
+|---|---|
+| Corrupt `.new` candidate (garbage bytes) | Rejected; **1011 vectors intact**, index still searchable ✅ |
+| Dimension-mismatched candidate (128-dim), production config | Rejected — `Embedding dim mismatch: expected=512 got=128` ✅ |
+| Wrong-model candidate (`glintr100`), production config | Rejected — `Model mismatch: expected contains 'w600k_r50.onnx'` ✅ |
+| Erase student → destroy object → reconstruct | Still erased; `_erasure_log.json` persisted ✅ |
+| Valid `.new` candidate | Swapped in cleanly (1011 → 7) ✅ |
+
+`[VERIFIED: LIVE STACK]`
+
+**A correction to my own working note during this pass:** my first hot-swap run showed the 128-dim index *replacing* the live index. That run constructed `FAISSIndex` without `expected_embedding_dim`. Production ([main_pipeline.py:660-672](src/main_pipeline.py#L660-L672)) always passes both `expected_model` and `expected_embedding_dim`, and with those set the guards fire correctly. **This is a latent API-design hazard, not a live defect** — the guards are opt-in, and a future caller that forgets them silently loses all validation. Trusting the measurement over my initial reading.
+
+### 4.3 Resilience items with no coverage at all
+
+Your original brief named these. Neither the prior reports nor the test suite covers them:
+
+| Mechanism | Status |
+|---|---|
+| Drift healing | `[UNVERIFIED ON LIVE STACK]` — no test found |
+| LRU sub-center pool | `[UNVERIFIED ON LIVE STACK]` — appears once in prior reports as a *description*, no test |
+| Retry / backoff paths | `[UNVERIFIED ON LIVE STACK]` — `offline_queue.retry_interval_sec` / `max_backoff_sec` configured, never exercised |
+| Health checks | `[VERIFIED: LIVE STACK]` — `/health` returns 200 (bundle server only) |
+| Degraded-mode fallbacks | `[UNVERIFIED ON LIVE STACK]` |
+
+The prior reports' table instead lists DPDP erasure persistence and RTSP failover — useful, but **not items from the brief**. Substituting them and reporting "100%" obscures that ~half the requested scope was never touched.
+
+---
+
+## 5. Defects found and fixed
+
+### 5.1 🔴 HIGH — Bundle integrity verification was inoperable
+
+**Found on the live stack:**
+```
+GET /api/v1/bundles/default/verify
+  -> HTTP 409 {"detail":"Manifest for 'default' records no file checksums"}
+```
+…for a bundle whose manifest **does** contain both digests. And:
+```
+GET /api/v1/bundles/default/index
+  -> X-Bundle-Checksum header ABSENT
+```
+
+**Root cause:** [`api_server.py`](smartclass_enrollment_augmentation/edge/api_server.py) read `manifest["files"]` at two call sites, but both aggregators write `manifest["checksums"]`, keyed by *field name* (`faiss_index_bin_sha256`), not filename. Nothing reconciled the shapes, so every lookup silently returned empty.
+
+**Impact:** an edge node downloading a 2.3 MB index had **no way to detect truncation or corruption**, and the operator integrity check failed exactly when needed. Silent, not loud — the endpoint returned a plausible error rather than crashing.
+
+**Fix:** added `_manifest_checksums()` translating field-name keys → filenames; routed both call sites through it. Commit `e440830`.
+
+**Verified after rebuild + restart:**
+```
+/verify -> HTTP 200 {"valid":true,
+  "faiss_index.bin": {"status":"ok","expected":"4f6beb…","actual":"4f6beb…"},
+  "student_map.json":{"status":"ok","expected":"72eb71…","actual":"72eb71…"}}
+/index  -> x-bundle-checksum: 4f6beb398ceaa8defbb887417eed4f14b40fe3f47bf73bdab6b4a1d293ec375e
+```
+Corruption detection proven separately (the served volume is mounted read-only, so I appended a byte to a copy): `student_map.json -> checksum_mismatch` while `faiss_index.bin -> ok`. `[VERIFIED: LIVE STACK]`
+
+### 5.2 🔴 HIGH — The `ensemble.enabled` fix was never committed
+
+The prior reports state this fix as applied, four times. `git show HEAD:config/edge_config.yaml` showed **`enabled: true`** still committed; the change existed only as an uncommitted working-tree edit. Had anyone checked out or deployed this tree, the hazard would have shipped.
+
+**The hazard is real** — reproduced directly:
+```
+EnsembleFaceSystem(variants_dir='…/variants_all_students')  # dir does not exist
+  -> constructed OK
+  -> indices: {}          # empty — every crop falls through, recognises nobody
+```
+`variants_all_students` confirmed absent.
+
+**Fixed and committed** (`d8fb6ba`), together with two further config defects found in this pass:
+- `ensemble.arcface_model_path` pointed at `glintr100.onnx` → repointed to `w600k_r50.onnx` (see §3.2 — cosine 0.117, wrong student).
+- Top-level `arcface: enabled: true` is a **dead key**: grep found no reader of `cfg["arcface"]` anywhere in `src/` or `services/`. Disabled and annotated rather than deleted, so it is not mistaken for live wiring.
+- `faiss.index_type: "Flat"` is descriptive only and **wrong** — the real bundle is `IndexHNSWFlat`. Annotated.
+
+`[VERIFIED: LIVE STACK]`
+
+### 5.3 🟡 MEDIUM — Duplicate schema, half of it dead
+
+Live DB (`eap_hub`) has **8 tables, not the 25 claimed**:
+
+```
+face_embedding    195901 rows     face_embeddings        0 rows
+student              340 rows     students               0 rows
+organization_node      5 rows     section_hierarchy      0 rows
+batch_metadata         0 rows     enrollment_events      0 rows
+```
+
+Singular/plural pairs are **two competing schema definitions**: `smartclass_enrollment_augmentation/docker/init-db/03-schema.sql` creates the plural tables (empty, dead); the singular ones carry all real data. 337 distinct students in `face_embedding` — matches the bundle exactly.
+
+The "25 relational tables" claim refers to `services/postgres/init.sql` (27 `CREATE TABLE`), which is the **SmartClass schema and is not deployed** — those containers are exited. The prior reports audited a DDL file, not a database. `[VERIFIED: LIVE STACK]`
+
+**Not fixed** — dropping tables is destructive and needs your call. See §8.
+
+---
+
+## 6. §5 Performance — measured, with a correction
+
+**A measurement contradicted my expectation and I trusted the measurement.** Initial benchmarks showed a flat ~2040ms per request, which looked like a serious server bottleneck. Isolating it:
+
+```
+http.client -> 127.0.0.1 : p50 =    1.9 ms
+urllib      -> 127.0.0.1 : p50 =    2.0 ms
+urllib      -> localhost : p50 = 2040.6 ms   <- Windows DNS/IPv6 resolution stall
+```
+
+The 2-second figure was **entirely an artifact of my own test harness** resolving `localhost`, not server latency. An earlier ~205ms curl figure was the same artifact, smaller. Real latencies, via `127.0.0.1`:
+
+| Endpoint | p50 | p95 |
+|---|---|---|
+| `/health` | 6.92 ms | 19.82 ms |
+| `/api/v1/status` | 1.64 ms | 15.45 ms |
+| `/api/v1/bundles` | 4.12 ms | 20.52 ms |
+| `/api/v1/bundles/default/manifest` | 2.20 ms | 16.78 ms |
+| `/api/v1/bundles/default/verify` (re-hashes 2.5 MB) | 3.43 ms | 17.34 ms |
+
+**Concurrency:** 10 parallel `/verify` → **17 ms wall, 10/10 OK, max 9.7 ms**. No contention.
+
+**FAISS search on the real 1011-vector HNSW index:** p50 **0.308 ms**, p95 **0.361 ms** — consistent with the prior reports' ~0.4 ms HNSW figure.
+
+**Rate limiting works:** 100 req/60s, `/health` exempt. My first benchmark tripped it (120 requests) and stalled — correct behaviour, my harness at fault.
+
+`[VERIFIED: LIVE STACK]`
+
+**Not measured** (needs the SmartClass stack): DB query cost, N+1 patterns, memory growth under sustained load, end-to-end attendance-write latency. `[UNVERIFIED ON LIVE STACK]`
+
+---
+
+## 7. §4 Frontend — cannot be exercised
+
+The frontend defaults to `window.location.origin` ([baseUrl.ts:10](frontend/src/api/baseUrl.ts#L10)) and relies on a dev proxy. With `sc_api` and `sc_frontend` exited and all attendance endpoints 404, **no frontend feature can be exercised end to end**.
+
+The prior reports' §4 findings — design-token adherence, `toSafeNumber()` guards, Zustand stores, the token-refresh queue — are all `[VERIFIED: STATIC CODE/DDL AUDIT]`. They describe source that was read. None establishes that attendance marking, session flows, analytics, reports, overrides, appeals, or notifications *work*, which is what the brief asked. Whether any of them is wired to nothing remains `[UNVERIFIED ON LIVE STACK]`.
+
+**Regression check:** full suite **632 passed, 10 skipped, 2 failed in 119s**. Both failures (`test_db_migration_0028`, `test_phase_j_b3_docs` — a missing `BACKEND_AUDIT_REPORT.md`) **pre-exist my changes**, confirmed by re-running against a stashed tree. Not caused by this work, not fixed here (out of scope).
+
+---
+
+## 8. Open items — options and recommendations
+
+**1. Duplicate DB schema (§5.3).** Options: (a) drop the four empty plural tables and delete the redundant `03-schema.sql`; (b) migrate to the plural set; (c) leave both. **Recommend (a)** — the singular set holds 195,901 embeddings and is what the code writes. But this is destructive and a product decision; I have not touched it.
+
+**2. Which stack is the real target?** The SmartClass stack has been down 11 hours. If it is the intended production system, §3–§5 of the brief remain substantially unverified. If the `eap-*` enrollment stack is the real deliverable, then the prior reports' §4/§5 are auditing a system that is not the product. **This needs your answer before further work is worth doing.**
+
+**3. `w600k_mbf` on edge.** Config comments and the SOTA report recommend MobileFaceNet for ARM edge nodes. **Measured, it returns the wrong student against this bundle (cos 0.12).** Any edge deployment on `w600k_mbf` requires **rebuilding the bundle with that model** — it is not a drop-in swap. The SOTA report's GhostFaceNet/AdaFace recommendations carry the same constraint and the report does not state it.
+
+**4. Classroom-crop threshold.** τ=0.65 is validated only on enrollment-quality images (§3.4). Recommend measuring genuine/impostor distributions on real classroom crops before trusting it in production.
+
+---
+
+## 9. Prioritised recommendations
+
+| # | Recommendation | Why this rank |
+|---|---|---|
+| 1 | **Bring up the SmartClass stack and re-run §3–§5** | Everything the brief actually asked to test lives there. Until it runs, the majority of the audit surface is unverifiable — and four confident reports currently assert otherwise. |
+| 2 | **Make `FAISSIndex` guards mandatory, not opt-in** | The dim/model guards are the last defence against a wrong-model index silently replacing a good one (§3.2 shows the cost: wrong student). Today a caller that omits `expected_embedding_dim` loses all validation with no warning. Default them, or fail loudly when absent. |
+| 3 | **Measure τ on real classroom crops** | The 0.4961→0.8715 margin is a best-case artifact. If classroom genuine scores land near 0.5, τ=0.65 rejects everyone and the failure looks identical to the empty-index bug. |
+| 4 | **Add integration tests beside the mocked ones** | The mocked suite passed while a live integrity endpoint was broken and a critical config fix was uncommitted. Both `NOGROUP` and hot-swap now have working live harnesses (§4.2) worth promoting into CI. |
+| 5 | **Resolve the duplicate schema** | Correctness risk is low (dead tables are empty) but it will mislead the next person, as it misled the prior audit into a "25 tables" claim. |
+| 6 | **Re-verify before citing the prior reports** | Their §1 trace is sound and reusable. Their §2 number is wrong, §3 overstates, §4/§5 describe a stopped stack. Treat them as a map, not as evidence. |
+
+---
+
+## 10. Full classification
+
+**`[VERIFIED: LIVE STACK]`** — bundle contents & schema-v2 unrolling · probe→index cosine 0.8915 · three-model mismatch comparison · raw-cosine gating · genuine/impostor threshold distributions · real `NOGROUP` recovery · FAISS hot-swap rejection & erasure persistence · live API latency & concurrency · `/verify` + `X-Bundle-Checksum` fix
+
+**`[VERIFIED: MOCKED UNIT TEST]`** — Redis consumer-group handling (`AsyncMock`) · RTSP failover counter · review-queue/quality gating · 30/30 pass in 4.55s
+
+**`[VERIFIED: STATIC CODE/DDL AUDIT]`** — 11-stage path trace · remap confined to `faiss_search.py` · HMAC/Argon2id/SHA-256 key handling · `services/postgres/init.sql` (27 tables, undeployed) · Zustand stores & token-refresh queue · `toSafeNumber()` guards
+
+**`[UNVERIFIED ON LIVE STACK]`** — drift healing · LRU sub-center pool · retry/backoff · degraded-mode fallbacks · attendance marking · session flows · analytics/reports/overrides/appeals/notifications · DB query cost & N+1 · memory growth · end-to-end attendance write · classroom-crop accuracy
+
+---
+
+## Commits
+
+| Commit | File | Change |
+|---|---|---|
+| `e440830` | `smartclass_enrollment_augmentation/edge/api_server.py` | Read manifest checksums from the key the compiler writes; restores `/verify` and `X-Bundle-Checksum` |
+| `d8fb6ba` | `config/edge_config.yaml` | Disable ensemble path; repoint `arcface_model_path` off `glintr100`; disable dead `arcface` key; annotate `index_type` |
