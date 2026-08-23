@@ -345,3 +345,70 @@ The prior reports' §4 findings — design-token adherence, `toSafeNumber()` gua
 |---|---|---|
 | `e440830` | `smartclass_enrollment_augmentation/edge/api_server.py` | Read manifest checksums from the key the compiler writes; restores `/verify` and `X-Bundle-Checksum` |
 | `d8fb6ba` | `config/edge_config.yaml` | Disable ensemble path; repoint `arcface_model_path` off `glintr100`; disable dead `arcface` key; annotate `index_type` |
+
+---
+
+# Phase 2 — Live SmartClass stack, exercised end to end
+
+**Added:** 2026-08-23, after bringing up the full `sc_*` stack.
+
+## Stack now running
+
+All seven SmartClass containers up and healthy. The bundle server was moved to `127.0.0.1:8002` (env `EDGE_API_PORT=8002`) to free `:8000` for `sc_api`; both stacks run side by side. `sc_api` reports **212 routes**, titled `SmartClass Central Server` — the real attendance API, finally live.
+
+## The prior reports' endpoint paths were never real
+
+With the stack fully up, the four paths marked "Fully Verified & Tested" **still 404**:
+
+| Claimed path | Live | Actual path |
+|---|---|---|
+| `/api/v1/attendance/webhook` | 404 | `POST /api/v1/attendance/event` |
+| `/api/v1/attendance/sections` | 404 | `/api/v1/attendance/summary/section` |
+| `/api/v1/timetable/schedule` | 404 | `/api/v1/admin/timetable/upload` |
+| `/api/v1/grievance/submit` | 404 | `/api/v1/grievances` |
+| `WS /api/v1/attendance/realtime/stream` | — | `WS /api/v1/ws/attendance` |
+
+These were never running paths — they don't match the deployed router. `[VERIFIED: LIVE STACK]`
+
+## Both ingestion paths work end to end
+
+Authenticated as seeded `admin` (Argon2id, `admin123`). Read endpoints — sessions, notifications, grievances, overrides, mark-appeals — all **200**.
+
+**HTTP webhook** — real HMAC-signed event (key `demo-edge-key-001`, signed over canonical JSON with the *stored SHA-256 hash* as key material):
+- valid event → **201**, persisted to `attendance_events`
+- resend → **201**, still **1 row** (idempotent on `event_hash`)
+- tampered signature → **401**; wrong API key → **401**
+
+**Redis stream** — `XADD attendance_stream` → `sc_api_worker` consumed → HMAC verified → session resolved → persisted (student `211FA04002`, resolved session UUID). `[VERIFIED: LIVE STACK]`
+
+## 🟠 Defect fixed — realtime feed was dead on both ends
+
+The live dashboard "realtime" chain was broken at **two** independent points, neither catchable by the mocked suite:
+
+1. **No publisher.** `realtime_ws.py` subscribes to Redis pub/sub channel `attendance_events`; a repo-wide search found **nothing publishing to it**. Ingestion wrote only to the `attendance_stream` *stream* and to Postgres.
+2. **WS handler crashed on connect.** `realtime_ws.py:62` called `get_redis()` — an async factory — **without `await`**, so `.pubsub()` raised `'coroutine' object has no attribute 'pubsub'` and every connection died instantly. Live logs confirmed it.
+
+The frontend's 15–30s polling fallback masked both, so the UI looked fine while the WebSocket delivered nothing.
+
+**Fixed** (commits `778bf06`, `64c0de1`, `8950ce1`): await the factory; publish to the channel from both the webhook and the stream worker, best-effort after commit.
+
+**Verified live end to end:** a connected WS client received an `ATTENDANCE_EVENT` frame from **both** an HTTP POST and an `XADD`. `[VERIFIED: LIVE STACK]`
+
+## 🟡 Finding — `session_id: "manual"` produces orphaned events
+
+`resolve_session_uuid` accepts a UUID, `free_run_<date>`, or `<class>_<subject>_<datetime>`. The edge config default `fallback_session_id: "manual"` matches **none**, so an edge node using it writes `attendance_events` rows but **no `attendance_records`** — the consolidated table the dashboards read. `free_run_<date>` auto-creates a session and works. Flagged, not changed (config/product decision). `[VERIFIED: LIVE STACK]`
+
+## Frontend realtime is polling, WS hook is dead code
+
+`sc_frontend` serves on `:5173` (200). Its "realtime" hooks are `refetchInterval` polling (15–30s). `useWebSocketStream` exists but **is called nowhere** — so even with the backend WS now fixed, the UI won't use it until the hook is wired in. Recommend wiring it or removing it. `[VERIFIED: STATIC CODE/DDL AUDIT]`
+
+## Tasks completed
+
+- **DB cleanup:** dropped the two genuine duplicates only — `face_embeddings` (child) then `students` (parent), `RESTRICT`, schema backed up first. **`section_hierarchy` and `enrollment_events` were NOT dropped** — they are empty singular-schema tables, not duplicates; the original request misidentified them (my report's row-count grouping invited it). `eap_hub` now has 6 tables; `student` (337) and `face_embedding` (195,901) intact. `[VERIFIED: LIVE STACK]`
+- **FAISS guards:** made effectively-mandatory via a loud constructor warning rather than a breaking required-arg change (would have broken empty-index callers). See commit `e8e0ed9`. `[VERIFIED: LIVE STACK]` (67 tests pass, warning emitted)
+
+## Still open
+
+- **Live camera / RTSP:** not exercised — no camera or RTSP source available in this environment; the config has only webcam index `0`, which a Linux container cannot reach on Windows Docker. The recognition math is proven (Phase 1, cos 0.8915) and ingestion is proven live, but a real SCRFD→align→embed→FAISS→event loop **from a camera** remains `[UNVERIFIED ON LIVE STACK]`.
+- **Frontend feature sweep:** endpoints are live and authenticated, but driving the actual React UI (marking, sessions, analytics, reports, overrides, appeals, notifications) through a browser was not done. Backend readiness is verified; UI behaviour is not.
+- **DB query cost / N+1 / memory under sustained load:** not measured.
