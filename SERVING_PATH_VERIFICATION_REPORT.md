@@ -465,3 +465,61 @@ Classroom recognition rate is now the **single highest-impact issue in the syste
 
 - **fallback_session_id → free_run_auto** (`297c1c9`): verified it resolves to a real FREE_RUN/today session and populates attendance_records — which "manual" did not.
 - **Frontend WS wired** (`0595dbb`): `useWebSocketStream()` added to Overview; tsc clean; Overview now refreshes instantly on live events. Note: `useWebSocketStream` was previously dead code; it is now live in the main dashboard. Other views (Students, Devices) still poll — wire them similarly if instant refresh is wanted there too.
+
+---
+
+# Phase 4 — Enhancement, upscaling, section-scoping, restoration: all measured, none helps
+
+**Added:** 2026-08-23. The three requested fixes were implemented and benchmarked on the 20-photo `photos testing/` dataset (342 aligned faces). A fourth (CodeFormer) was added because it was named in the task. **Every treatment failed to improve recognition; two made it materially worse.** Reporting the measurement over the hypothesis.
+
+## Results — identical crops, four treatments, global index
+
+| Condition | @0.65 | @0.55 | @0.48 | cos p50 | cos p90 | max |
+|---|---|---|---|---|---|---|
+| **baseline** | **6 (2%)** | **19 (6%)** | **31 (9%)** | **0.201** | 0.474 | 0.704 |
+| + Retinex/CLAHE (dark/blur gate, as prod) | 6 | 19 | 31 | 0.198 | 0.474 | 0.704 |
+| + enhance & cubic-upscale all <60px | 5 | 16 | 30 | 0.192 | 0.468 | 0.702 |
+| + CodeFormer restore (GPU, w=0.7)* | 1 | 9 | 16 | 0.413→ | 0.572 | 0.658 |
+
+*CodeFormer measured on the top-60 faces by baseline score (GPU, runtime); on that subset baseline was 6/19/31 → CodeFormer 1/9/16, with **59/60 faces worsened**, p50 −0.078.
+
+## Section-D scoping — measured directly, makes it worse
+
+Built a real Section-D index (201 vectors / 67 students, reconstructed from the master bundle) and searched it **directly** (not via the fallback chain, which would mask the effect):
+
+| Index | top-1 cos p50 | @0.65 | @0.55 | @0.48 |
+|---|---|---|---|---|
+| global (1011 vec) | 0.201 | 6 | 19 | 31 |
+| **Section D (201 vec)** | **0.183** | **1** | **12** | **18** |
+
+**Section scoping lowered scores and match rates.** Only **1/342** faces improved; median delta −0.010.
+
+## Why each fails — the mechanism, not a guess
+
+1. **Lighting enhancement (Retinex/CLAHE) can't add spatial detail.** These crops aren't primarily dark or blurry — they're *small* (median 42px). Fixing white balance and shadows on a 42px face doesn't recover the facial structure `w600k_r50` needs. The score moved (0.201→0.198), proving it executed — it just doesn't help.
+
+2. **Cubic upscaling adds no information.** Resizing 42px→112px interpolates; it invents no identity detail, and the smoothing slightly degrades the embedding. −1 match.
+
+3. **Section scoping cannot raise a genuine match's cosine.** The cosine between a probe and the correct enrolled vector is *fixed* regardless of pool size — the same two vectors are compared whether the index holds 67 students or 337. Scoping only helps when a genuine match is *above* threshold but an impostor edges it at top-1. Here genuine matches sit at ~0.2, far below threshold, so there is nothing to rescue — and removing strong cross-section vectors left only weaker within-section matches, *lowering* top-1.
+
+4. **CodeFormer actively harms biometric matching on tiny faces — a correctness hazard, not just a null result.** It hallucinates plausible face detail from a learned prior. On a 42px face there is almost no real identity signal to condition on, so it invents features that push the embedding *toward a confident wrong identity*. 59/60 worsened. **For an attendance system this is dangerous**: it would raise confident false matches, marking the wrong student present. Do not deploy it in the serving path.
+
+## Root cause (confirmed, not inferred)
+
+Every path converges on one measured fact: **at a median face size of 42px, the probe embedding does not carry enough identity signal to match the portrait-enrolled index, and no post-processing recovers it.** This is a sensor/capture-resolution limit. Lighting, interpolation, learned restoration, and pool narrowing all operate *after* the information is already lost.
+
+## What was NOT changed, and why
+
+- The live pipeline was **not** modified. `enhance_face` is already wired (dark/blur-gated, `main_pipeline.py:356`) and the measurement says that gating is already the right, minimal use — widening it to small faces would reduce accuracy.
+- Section index files (`data/sections/AIML_Y3_D.faiss` + map) were built and are kept as reusable infrastructure, but **`load_section_scope` should not be enabled for this dataset** — it measurably hurts. It becomes useful only once faces are large enough to clear threshold, where narrowing the pool reduces cross-section confusion.
+- No CodeFormer wiring added to serving.
+- **No new students were recognized by any treatment**, so there is nothing new to persist — the only full-stack persistence + WS emission remains the 6 baseline matches already verified live in Phase 3.
+
+## The only fixes that will actually move this number (ranked)
+
+1. **Increase capture resolution so faces land ≥80px** — 4K camera, closer placement, or higher-res source than downscaled WhatsApp images (2 bits/px, EXIF stripped). This is the sole lever that adds real information. Highest impact by far; no code change.
+2. **Multi-frame temporal aggregation** — in a live video pipeline (not these static photos) the same student is seen across many frames; aggregating embeddings over a track recovers accuracy that any single small crop cannot. The pipeline already has `IdentityEvidenceEngine` for this — it just needs frames, which classroom *video* provides and these 20 stills do not.
+3. **Re-enroll with classroom-distance photos** and use the existing far-distance index path (`load_far_distance_index`) to bridge the portrait→classroom distribution gap. Requires collecting classroom-distance enrollment images.
+4. **Do NOT lower τ, and do NOT ship CodeFormer** — both trade misses for confident false attendance, which is worse than a miss.
+
+`[VERIFIED: LIVE STACK]` — all four treatments, section-direct comparison, and face-size distribution measured on the running system with the real bundle.
