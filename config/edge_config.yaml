@@ -94,10 +94,16 @@ mobile_bridge:
   quality_min_reject: 0.25
 
 # ─── ArcFace High-Capacity Backbone (Phase 2) ────────────────────────────────
+# DEAD KEY — nothing reads cfg["arcface"]. The serving recognizer comes from
+# models.recognition.path above; glintr100 only ever entered via
+# ensemble.arcface_model_path. Left in place (disabled) rather than deleted so
+# the name is not silently re-adopted. glintr100 is NOT interchangeable with the
+# bundle model: probing the shipped index with glintr100 returns the wrong
+# student at cos 0.117 vs 0.892 for w600k_r50.
 arcface:
-  # ResNet100 ArcFace backbone (Glint360K) — 512-dim ONNX embeddings, production-grade.
+  # ResNet100 ArcFace backbone (Glint360K) — 512-dim ONNX embeddings.
   model_path: models/glintr100.onnx
-  enabled: true
+  enabled: false
 
 
 # ─── VLM Reviewer: InternVL2-2B face-pair verification (Phase 2) ─────────────
@@ -116,6 +122,9 @@ faiss:
   student_map_path: smartclass_enrollment_augmentation/output/master_faiss_bundle/student_map.json
   # section_index_path: data/sections/AIML_Y3_D.faiss      # enable after running generate_section_indices.py
   # section_student_map_path: data/sections/AIML_Y3_D_map.json
+  # NOTE: descriptive only — FAISSIndex reads the index type from the compiled
+  # bundle itself, it does not build from this key. The shipped master bundle is
+  # an IndexHNSWFlat (1011 vectors / 337 students), not Flat.
   index_type: "Flat"             # IVFFlat for >10k; Flat is fine for 15k (per Roadmap)
 
   # ── Phase 3: far-distance (classroom-captured) enrollment index ────────────
@@ -182,9 +191,9 @@ logging:
   backup_count: 5
 
 ensemble:
-  enabled: true
+  enabled: false
   adaface_dir: "models/.cvlface_cache/minchul/cvlface_adaface_vit_base_kprpe_webface12m"
   variants_dir: "smartclass_enrollment_augmentation/output/variants_all_students"
   student_csv: "smartclass_enrollment_augmentation/data/all_students.csv"
-  arcface_model_path: "models/glintr100.onnx"
+  arcface_model_path: "models/w600k_r50.onnx"
   attendance_cooldown_sec: 30
