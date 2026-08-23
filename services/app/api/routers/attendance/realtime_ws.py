@@ -59,7 +59,11 @@ async def websocket_attendance_endpoint(websocket: WebSocket):
     Sends 30s ping/pong heartbeat messages to keep connection alive.
     """
     await manager.connect(websocket)
-    redis_client = get_redis()
+    # get_redis() is an async factory — it must be awaited. Calling it without
+    # await handed back a coroutine, so `.pubsub()` raised
+    # "'coroutine' object has no attribute 'pubsub'" and every WS connection
+    # died immediately, silently disabling the live feed.
+    redis_client = await get_redis()
     pubsub = None
 
     try:
