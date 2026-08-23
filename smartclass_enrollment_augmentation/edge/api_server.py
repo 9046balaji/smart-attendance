@@ -272,6 +272,29 @@ def get_student_map(bundle_id: str) -> FileResponse:
     )
 
 
+def _manifest_checksums(manifest: dict[str, Any]) -> dict[str, str]:
+    """Map a manifest's recorded SHA-256 digests to bundle filenames.
+
+    The aggregator writes digests under ``checksums`` keyed by field name
+    (``faiss_index_bin_sha256`` / ``student_map_json_sha256``), not by
+    filename. Translating here keeps the download and verify endpoints
+    reading the format the compiler actually emits.
+    """
+    checksums = manifest.get("checksums") or {}
+    if not isinstance(checksums, dict):
+        return {}
+
+    by_filename: dict[str, str] = {}
+    for key, filename in (
+        ("faiss_index_bin_sha256", INDEX_FILENAME),
+        ("student_map_json_sha256", MAP_FILENAME),
+    ):
+        digest = checksums.get(key)
+        if digest:
+            by_filename[filename] = str(digest)
+    return by_filename
+
+
 @app.get("/api/v1/bundles/{bundle_id}/index")
 def get_index(bundle_id: str) -> FileResponse:
     """Download faiss_index.bin for a bundle.
@@ -285,7 +308,7 @@ def get_index(bundle_id: str) -> FileResponse:
     headers: dict[str, str] = {}
     manifest = _read_manifest(bundle_dir)
     if manifest:
-        expected = (manifest.get("files") or {}).get(INDEX_FILENAME)
+        expected = _manifest_checksums(manifest).get(INDEX_FILENAME)
         if expected:
             headers["X-Bundle-Checksum"] = str(expected)
 
@@ -312,7 +335,7 @@ def verify_bundle(bundle_id: str) -> dict[str, Any]:
             detail=f"Bundle '{bundle_id}' has no readable {MANIFEST_FILENAME}",
         )
 
-    recorded = manifest.get("files") or {}
+    recorded = _manifest_checksums(manifest)
     if not recorded:
         raise HTTPException(
             status_code=409,
