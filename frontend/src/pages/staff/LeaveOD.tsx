@@ -226,7 +226,7 @@ function VCQueueTab({ page, onPageChange }: VCQueueTabProps) {
   const items = data?.items ?? [];
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
       <GlassCard className="p-0 overflow-hidden xl:col-span-2">
         <div className="p-4 border-b border-white/10 flex items-center gap-3">
           <div className="p-1.5 bg-indigo-500/15 rounded-lg border border-indigo-500/20">
@@ -400,7 +400,7 @@ function VCQueueTab({ page, onPageChange }: VCQueueTabProps) {
         )}
 
         {!selected && (
-          <GlassCard className="p-6 text-center text-slate-500">
+          <GlassCard className="p-4 text-center text-slate-500">
             <Clock className="w-8 h-8 mx-auto mb-2 opacity-30" />
             <p className="text-sm">Select a condonation request to review details and make the final VC committee decision.</p>
           </GlassCard>
@@ -582,7 +582,7 @@ export default function LeaveOD() {
   };
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       {/* ── 1. Hero Governance Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -620,8 +620,8 @@ export default function LeaveOD() {
       </GlassCard>
 
       {/* ── 2. Top Metric KPI Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <GlassCard glow="cyan" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Active OD Requests
@@ -631,14 +631,14 @@ export default function LeaveOD() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {odQuery.data?.total ?? 0}
             </span>
             <span className="text-xs font-mono font-bold text-cyan-400">Pending Review</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="violet" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Condonation Petitions
@@ -648,14 +648,14 @@ export default function LeaveOD() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {condonationQuery.data?.total ?? 0}
             </span>
             <span className="text-xs font-mono font-bold text-indigo-400">Under Evaluation</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="amber" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               VC Escalation Queue
@@ -665,14 +665,14 @@ export default function LeaveOD() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {condonationItems.filter((c) => c.status === 'hod_approved').length}
             </span>
             <span className="text-xs font-mono font-bold text-amber-500">Awaiting Final Order</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="green" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Academic Holidays
@@ -682,7 +682,7 @@ export default function LeaveOD() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {holidaysQuery.data?.length ?? 0}
             </span>
             <span className="text-xs font-mono font-bold text-emerald-400">Approved Dates</span>
@@ -713,7 +713,7 @@ export default function LeaveOD() {
 
       {/* OD Requests Tab */}
       {tab === 'od' && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <GlassCard className="p-0 overflow-hidden xl:col-span-2">
             <div className="p-4 border-b border-white/10">
               <h3 className="font-sora font-semibold text-primary">OD Requests</h3>
@@ -807,7 +807,7 @@ export default function LeaveOD() {
 
       {/* Condonation Requests Tab */}
       {tab === 'condonation' && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <GlassCard className="p-0 overflow-hidden xl:col-span-2">
             <div className="p-4 border-b border-white/10">
               <h3 className="font-sora font-semibold text-primary">Condonation Requests</h3>

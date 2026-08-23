@@ -210,7 +210,7 @@ export default function StudentAnalytics() {
   const yearOptions = datasetQuery.data?.meta.years ?? [];
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       {/* ── 1. Hero Student Analytics Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -343,8 +343,8 @@ export default function StudentAnalytics() {
             <MetricCard title="Students At Risk" value={summary.atRiskCount} icon={<AlertTriangle className="h-5 w-5" />} glow="red" />
           </motion.section>
 
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <GlassCard className="p-6">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <GlassCard className="p-4">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-sora text-base font-bold text-slate-900 dark:text-white uppercase tracking-wider">Section Distribution</h3>
                 <LayoutGrid className="h-4 w-4 text-[#0ea5e9]" />
@@ -370,7 +370,7 @@ export default function StudentAnalytics() {
               </div>
             </GlassCard>
 
-            <GlassCard className="p-6">
+            <GlassCard className="p-4">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-sora text-base font-bold text-slate-900 dark:text-white uppercase tracking-wider">Risk Profile Breakdown</h3>
                 <AlertTriangle className="h-4 w-4 text-amber-500" />
@@ -393,7 +393,7 @@ export default function StudentAnalytics() {
             </GlassCard>
           </div>
 
-          <GlassCard className="p-6 space-y-4">
+          <GlassCard className="p-4 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
               <h3 className="font-sora text-base font-bold text-slate-900 dark:text-white uppercase tracking-wider">Filtered Student Roster</h3>
               <span className="text-xs text-slate-500">{filteredStudents.length} students listed</span>

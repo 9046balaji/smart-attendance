@@ -378,8 +378,8 @@ export default function StudentReports() {
   const selectedReportConfig = REPORT_TYPES.find(r => r.id === selectedReport);
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
         {/* ── 1. Hero Student Reports Banner ── */}
         <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
           <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -521,7 +521,7 @@ export default function StudentReports() {
                     setShowPreview(true);
                   }}
                   className={`
-                    relative p-6 rounded-2xl border-2 cursor-pointer transition-all duration-300
+                    relative p-4 rounded-xl border-2 cursor-pointer transition-all duration-300
                     ${isSelected 
                       ? `${reportColors.border} ${reportColors.light} ${reportColors.shadow} ring-2 ring-cyan-500/30 scale-[1.01]` 
                       : 'border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/60'
@@ -583,7 +583,7 @@ export default function StudentReports() {
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.3 }}
             >
-              <GlassCard className="overflow-hidden space-y-6 printable-report">
+              <GlassCard className="overflow-hidden space-y-5 printable-report">
                 <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
                   <div>
                     <h3 className="text-xl font-bold text-slate-900 dark:text-white font-sora flex items-center gap-2">
@@ -619,7 +619,7 @@ export default function StudentReports() {
                 </div>
 
                 {/* Render Modular Feature Views */}
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {selectedReport === 'enrollment' && (
                     <BiometricEnrollmentReportView reportData={reportData} students={students} />
                   )}
@@ -660,7 +660,7 @@ export default function StudentReports() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 backdrop-blur-2xl bg-slate-950/90 border border-slate-800 text-white px-6 py-3.5 rounded-2xl shadow-2xl flex items-center gap-6 font-sora text-xs z-50"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 backdrop-blur-2xl bg-slate-950/90 border border-slate-800 text-white px-6 py-3.5 rounded-xl shadow-2xl flex items-center gap-4 font-sora text-xs z-50"
           >
             <span className="text-slate-300 font-medium">
               Active Selection: <span className="font-bold text-white text-sm">{selectedReportConfig?.title}</span>

@@ -274,7 +274,7 @@ export default function Attendance(): JSX.Element {
   };
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       {/* ── 1. Hero Section Attendance Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -314,7 +314,7 @@ export default function Attendance(): JSX.Element {
         </div>
       </GlassCard>
 
-      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
         <GlassCard className="p-4 space-y-4 font-mono text-xs">
           <div>
             <label className="mb-1 block text-[11px] uppercase tracking-wider font-bold text-slate-500">Attendance Date</label>
@@ -396,25 +396,25 @@ export default function Attendance(): JSX.Element {
           </div>
         </GlassCard>
 
-        <main className="space-y-6">
+        <main className="space-y-5">
           <div className="grid gap-4 md:grid-cols-3">
             <GlassCard className="p-4 text-center">
               <p className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">Total Enrolled</p>
-              <p className="text-2xl font-sora font-extrabold text-slate-900 dark:text-white mt-1 flex items-center justify-center gap-2">
+              <p className="text-xl font-sora font-extrabold text-slate-900 dark:text-white mt-1 flex items-center justify-center gap-2">
                 <Users className="h-5 w-5 text-[#0ea5e9]" />
                 {students.length}
               </p>
             </GlassCard>
             <GlassCard className="p-4 text-center">
               <p className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">Marked Present</p>
-              <p className="text-2xl font-sora font-extrabold text-emerald-700 dark:text-emerald-400 mt-1 flex items-center justify-center gap-2">
+              <p className="text-xl font-sora font-extrabold text-emerald-700 dark:text-emerald-400 mt-1 flex items-center justify-center gap-2">
                 <CheckSquare className="h-5 w-5" />
                 {presentIds.length}
               </p>
             </GlassCard>
             <GlassCard className="p-4 text-center">
               <p className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">Marked Absent</p>
-              <p className="text-2xl font-sora font-extrabold text-rose-500 mt-1 flex items-center justify-center gap-2">
+              <p className="text-xl font-sora font-extrabold text-rose-500 mt-1 flex items-center justify-center gap-2">
                 <ClipboardCheck className="h-5 w-5" />
                 {absentCount}
               </p>

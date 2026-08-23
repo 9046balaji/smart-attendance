@@ -14,20 +14,13 @@ export interface SubjectRiskRow {
 
 interface SubjectBarsProps {
   subjects?: SubjectRiskRow[];
+  loading?: boolean;
 }
 
-const DEFAULT_SUBJECTS: SubjectRiskRow[] = [
-  { code: 'CS401', name: 'Deep Learning & Neural Networks', percentage: 92, attended: 34, total: 37, faculty: 'Dr. K. Srinivas' },
-  { code: 'CS402', name: 'Computer Vision & SCRFD Detection', percentage: 88, attended: 30, total: 34, faculty: 'Prof. M. Venu' },
-  { code: 'CS403', name: 'Vector Databases & FAISS Indexing', percentage: 78, attended: 25, total: 32, faculty: 'Dr. P. Radhika' },
-  { code: 'CS404', name: 'Distributed Cloud Microservices', percentage: 68, attended: 21, total: 31, faculty: 'Dr. S. Ramesh' },
-  { code: 'CS405', name: 'Natural Language Processing & LLMs', percentage: 61, attended: 17, total: 28, faculty: 'Prof. G. Anitha' },
-];
-
-export default function SubjectBars({ subjects = DEFAULT_SUBJECTS }: SubjectBarsProps) {
+export default function SubjectBars({ subjects = [], loading = false }: SubjectBarsProps) {
   return (
-    <GlassCard className="p-6 text-slate-900 dark:text-white font-mono text-xs">
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200 dark:border-white/10">
+    <GlassCard className="p-4 text-slate-900 dark:text-white font-mono text-xs">
+      <div className="flex items-center justify-between mb-4 pb-4 border-b border-slate-200 dark:border-white/10">
         <div>
           <div className="flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-[#6366f1]" />
@@ -37,6 +30,20 @@ export default function SubjectBars({ subjects = DEFAULT_SUBJECTS }: SubjectBars
         </div>
       </div>
 
+      {loading ? (
+        <div className="space-y-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-16 rounded-xl bg-slate-100 dark:bg-white/[0.03] border border-slate-200 dark:border-white/5 relative overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-slate-200/40 dark:via-white/10 to-transparent animate-shimmer" />
+            </div>
+          ))}
+        </div>
+      ) : subjects.length === 0 ? (
+        <div className="py-10 text-center text-slate-500">
+          <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-30" />
+          <p>No subject attendance data available yet.</p>
+        </div>
+      ) : (
       <div className="space-y-4">
         {subjects.map((sub, idx) => {
           let riskVariant = 'risk_low';
@@ -102,6 +109,7 @@ export default function SubjectBars({ subjects = DEFAULT_SUBJECTS }: SubjectBars
           );
         })}
       </div>
+      )}
     </GlassCard>
   );
 }

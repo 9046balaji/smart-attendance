@@ -31,7 +31,7 @@ const getStatusColor = (value: number): string => {
   return 'text-[#ef4444]'
 }
 
-export const RadialGauge = ({ value: rawValue, label, size = 200 }: RadialGaugeProps): JSX.Element => {
+export const RadialGauge = ({ value: rawValue, label, size = 112 }: RadialGaugeProps): JSX.Element => {
   const value = Math.max(0, Math.min(100, toSafeNumber(rawValue)))
   const color = getColorByValue(value)
   const statusText = getStatusText(value)

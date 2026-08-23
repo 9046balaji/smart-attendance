@@ -40,27 +40,14 @@ type ComplianceTab = 'review' | 'fee' | 'rgrade';
 
 // ── Fee Status Tab ────────────────────────────────────────────────────────────
 
-const DEFAULT_FEE_STATUS: FeeStatusRow[] = [
-  { student_id: '21B91A0501', student_name: 'Balaji G', department: 'AIML', year: 3, section: 'A', fee_due: 57000, fee_status: 'partial', exam_barred_due_fee: false },
-  { student_id: '21B91A0512', student_name: 'Ananya Sharma', department: 'AIML', year: 3, section: 'A', fee_due: 0, fee_status: 'paid', exam_barred_due_fee: false },
-  { student_id: '21B91A0545', student_name: 'Karthik Verma', department: 'AIML', year: 3, section: 'B', fee_due: 101500, fee_status: 'overdue', exam_barred_due_fee: true },
-];
-
 function FeeStatusTab({ department, year }: { department: string; year: string }) {
-  const { data, isLoading } = useQuery<FeeStatusRow[]>({
+  const { data, isLoading, isError, error, refetch } = useQuery<FeeStatusRow[]>({
     queryKey: ['fee-status', department, year],
     queryFn: async (): Promise<FeeStatusRow[]> => {
-      try {
-        const res = await api.get(ENDPOINTS.COMPLIANCE_EXT.FEE_STATUS, {
-          params: { department: department || undefined, year: year || undefined },
-        });
-        if (Array.isArray(res.data) && res.data.length > 0) {
-          return res.data as FeeStatusRow[];
-        }
-        return DEFAULT_FEE_STATUS;
-      } catch {
-        return DEFAULT_FEE_STATUS;
-      }
+      const res = await api.get(ENDPOINTS.COMPLIANCE_EXT.FEE_STATUS, {
+        params: { department: department || undefined, year: year || undefined },
+      });
+      return Array.isArray(res.data) ? (res.data as FeeStatusRow[]) : [];
     },
   });
 
@@ -69,11 +56,11 @@ function FeeStatusTab({ department, year }: { department: string; year: string }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 p-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 text-xs font-mono">
+      <div className="flex items-center gap-3 p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs font-mono">
         <CreditCard className="w-5 h-5 text-rose-500 shrink-0" />
         <div>
           <p className="font-bold text-rose-600 dark:text-rose-300 text-sm font-sora">
-            {barredCount} student{barredCount !== 1 ? 's' : ''} exam-barred due to outstanding fees
+            {isError ? 'Fee compliance data unavailable' : `${barredCount} student${barredCount !== 1 ? 's' : ''} exam-barred due to outstanding fees`}
           </p>
           <p className="text-slate-600 dark:text-slate-300 mt-0.5">
             Students must clear dues before sitting for semester examinations.
@@ -85,6 +72,18 @@ function FeeStatusTab({ department, year }: { department: string; year: string }
         <div className="flex items-center gap-2 py-8 justify-center text-slate-500 text-xs font-mono">
           <Loader2 className="w-5 h-5 animate-spin text-[#0ea5e9]" /> Loading fee compliance ledger…
         </div>
+      ) : isError ? (
+        <GlassCard className="py-10 text-center text-rose-500 font-mono text-xs px-6">
+          <AlertTriangle className="w-10 h-10 mx-auto mb-2 opacity-60" />
+          <p className="font-bold mb-1">Could not load the fee compliance ledger</p>
+          <p className="text-slate-500 mb-3">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+          <button
+            onClick={() => refetch()}
+            className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+          >
+            Retry
+          </button>
+        </GlassCard>
       ) : rows.length === 0 ? (
         <GlassCard className="py-10 text-center text-slate-500 font-mono text-xs">
           <CreditCard className="w-10 h-10 mx-auto mb-2 opacity-30" />
@@ -148,24 +147,13 @@ function FeeStatusTab({ department, year }: { department: string; year: string }
 // ── R-Grade Repeat Ledger Tab ─────────────────────────────────────────────────
 
 function RGradeLedgerTab({ department, year }: { department: string; year: string }) {
-  const { data, isLoading } = useQuery<RGradeLedgerRow[]>({
+  const { data, isLoading, isError, error, refetch } = useQuery<RGradeLedgerRow[]>({
     queryKey: ['r-grade-ledger', department, year],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.COMPLIANCE_EXT.R_GRADE_LEDGER, {
-          params: { department: department || undefined, year: year || undefined },
-        });
-        if (Array.isArray(res.data) && res.data.length > 0) {
-          return res.data as RGradeLedgerRow[];
-        }
-        return [
-          { student_id: '21B91A0545', student_name: 'Karthik Verma', department: 'AIML', year: 3, section: 'B', subject_code: 'CS301', subject_name: 'Database Systems', attendance_pct: 61.0, semester_barred: 'ODD 2024', repeat_semester: 'ODD 2025', status: 'pending' },
-        ];
-      } catch {
-        return [
-          { student_id: '21B91A0545', student_name: 'Karthik Verma', department: 'AIML', year: 3, section: 'B', subject_code: 'CS301', subject_name: 'Database Systems', attendance_pct: 61.0, semester_barred: 'ODD 2024', repeat_semester: 'ODD 2025', status: 'pending' },
-        ];
-      }
+      const res = await api.get(ENDPOINTS.COMPLIANCE_EXT.R_GRADE_LEDGER, {
+        params: { department: department || undefined, year: year || undefined },
+      });
+      return Array.isArray(res.data) ? (res.data as RGradeLedgerRow[]) : [];
     },
   });
 
@@ -174,11 +162,11 @@ function RGradeLedgerTab({ department, year }: { department: string; year: strin
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-xs font-mono">
+      <div className="flex items-center gap-3 p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs font-mono">
         <BookOpen className="w-5 h-5 text-amber-500 shrink-0" />
         <div>
           <p className="font-bold text-amber-600 dark:text-amber-300 text-sm font-sora">
-            {rows.length} subject repeat entries · {pending} registration{pending !== 1 ? 's' : ''} pending
+            {isError ? 'R-grade repeat ledger unavailable' : `${rows.length} subject repeat entries · ${pending} registration${pending !== 1 ? 's' : ''} pending`}
           </p>
           <p className="text-slate-600 dark:text-slate-300 mt-0.5">
             Students who received 'R' (Repeat) grade and must re-register for the subject in the upcoming semester.
@@ -190,6 +178,18 @@ function RGradeLedgerTab({ department, year }: { department: string; year: strin
         <div className="flex items-center gap-2 py-8 justify-center text-slate-500 text-xs font-mono">
           <Loader2 className="w-5 h-5 animate-spin text-[#0ea5e9]" /> Loading R-grade repeat ledger…
         </div>
+      ) : isError ? (
+        <GlassCard className="py-10 text-center text-rose-500 font-mono text-xs px-6">
+          <AlertTriangle className="w-10 h-10 mx-auto mb-2 opacity-60" />
+          <p className="font-bold mb-1">Could not load the R-grade repeat ledger</p>
+          <p className="text-slate-500 mb-3">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+          <button
+            onClick={() => refetch()}
+            className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors cursor-pointer"
+          >
+            Retry
+          </button>
+        </GlassCard>
       ) : rows.length === 0 ? (
         <GlassCard className="py-10 text-center text-slate-500 font-mono text-xs">
           <BookOpen className="w-10 h-10 mx-auto mb-2 opacity-30" />
@@ -316,7 +316,7 @@ export default function Compliance() {
   };
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       {/* ── 1. Hero Compliance & Governance Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -358,8 +358,8 @@ export default function Compliance() {
       </div>
 
       {/* ── 2. Summary stats with Glowing Metric Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <GlassCard glow="green" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Eligible Students (≥75%)
@@ -369,14 +369,14 @@ export default function Compliance() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {stats.eligible}
             </span>
             <span className="text-xs font-mono font-bold text-emerald-400">Hall Ticket Clear</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="amber" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Conditional (65-74%)
@@ -386,14 +386,14 @@ export default function Compliance() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {stats.conditional}
             </span>
             <span className="text-xs font-mono font-bold text-amber-400">OD / Condonation</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="red" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Barred Detained (&lt;65%)
@@ -403,14 +403,14 @@ export default function Compliance() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {stats.barred}
             </span>
             <span className="text-xs font-mono font-bold text-rose-500">R-Grade Risk</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="cyan" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Defaulter Audit Ledger
@@ -420,7 +420,7 @@ export default function Compliance() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {defaulters.length}
             </span>
             <span className="text-xs font-mono font-bold text-cyan-400">Logged Incidents</span>
@@ -465,7 +465,7 @@ export default function Compliance() {
       {/* Review Cycles tab */}
       {activeTab === 'review' && (
         <>
-          <GlassCard className="p-6">
+          <GlassCard className="p-4">
             <h2 className="text-base font-sora font-bold text-slate-900 dark:text-white mb-4">Review Cycles Execution</h2>
             {reviewCyclesQuery.isLoading && (
               <div className="space-y-3">
@@ -501,7 +501,7 @@ export default function Compliance() {
             {!reviewCyclesQuery.isLoading && !reviewCyclesQuery.data?.length && <div className="text-slate-500">No review cycles configured yet.</div>}
           </GlassCard>
 
-          <GlassCard className="p-6">
+          <GlassCard className="p-4">
             <h2 className="text-base font-sora font-bold text-slate-900 dark:text-white mb-4">Official Defaulters Ledger</h2>
             {defaultersQuery.isLoading && (
               <div className="space-y-2">

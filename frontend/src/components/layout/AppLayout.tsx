@@ -107,7 +107,7 @@ export const AppLayout = (): JSX.Element => {
             }}
           >
             {/* Content Padding Container */}
-            <div className="min-h-full p-4 md:p-6 lg:p-8">
+            <div className="min-h-full p-4 md:p-5 lg:p-6">
               <AnimatedOutlet />
             </div>
 

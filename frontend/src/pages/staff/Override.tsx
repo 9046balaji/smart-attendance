@@ -102,7 +102,7 @@ export default function Override() {
   };
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
         title="Manual Attendance Override Console"
         subtitle="HOD & Admin authorized attendance state adjustment desk with cryptographic audit logging"
@@ -144,10 +144,10 @@ export default function Override() {
         </div>
       </GlassCard>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Form Column */}
-        <div className="lg:col-span-7 space-y-6">
-          <GlassCard className="p-6">
+        <div className="lg:col-span-7 space-y-5">
+          <GlassCard className="p-4">
             <h2 className="text-sm font-sora font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
               <CheckCircle className="w-4 h-4 text-cyan-400" /> Record Verified Manual Attendance
             </h2>
@@ -252,8 +252,8 @@ export default function Override() {
         </div>
 
         {/* History Column */}
-        <div className="lg:col-span-5 space-y-6">
-          <GlassCard className="p-6">
+        <div className="lg:col-span-5 space-y-5">
+          <GlassCard className="p-4">
             <h3 className="text-base font-sora font-bold text-slate-900 dark:text-white mb-4 pb-3 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
               <span>Recent Override Audit Ledger</span>
               <span className="text-[10px] font-mono font-bold text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-full border border-cyan-500/20">

@@ -617,7 +617,7 @@ export default function Sessions() {
   };
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white">
+    <div className="space-y-5 text-slate-900 dark:text-white">
       <PageHeader
         title="Session Management"
         subtitle="Start and end live sessions · click a card to view live attendance roster"
@@ -675,8 +675,8 @@ export default function Sessions() {
       </GlassCard>
 
       {/* ── 2. Top Metric KPI Summary ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <GlassCard glow="cyan" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Active Sessions Now
@@ -686,14 +686,14 @@ export default function Sessions() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {normalizedSessions.filter((s) => s.status === 'active').length}
             </span>
             <span className="text-xs font-mono font-bold text-emerald-500">Live Telemetry</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="violet" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Total Today's Schedule
@@ -703,14 +703,14 @@ export default function Sessions() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {normalizedSessions.length}
             </span>
             <span className="text-xs font-mono font-bold text-indigo-400">Slots Allocated</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="green" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Biometric Attendance
@@ -720,14 +720,14 @@ export default function Sessions() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {normalizedSessions.reduce((acc, s) => acc + s.attendanceCount, 0)}
             </span>
             <span className="text-xs font-mono font-bold text-emerald-400">Verified Faces</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="amber" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Substitutions
@@ -737,7 +737,7 @@ export default function Sessions() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {normalizedSessions.filter((s) => Boolean(s.substitute_faculty_id)).length}
             </span>
             <span className="text-xs font-mono font-bold text-amber-500">Coverage Active</span>
@@ -747,7 +747,7 @@ export default function Sessions() {
 
       {/* My Substitute Sessions section */}
       {mySubstituteSessions.length > 0 && (
-        <div className="rounded-2xl border border-purple-500/30 bg-purple-500/10 p-5 space-y-3 font-mono text-xs shadow-md">
+        <div className="rounded-xl border border-purple-500/30 bg-purple-500/10 p-4 space-y-3 font-mono text-xs shadow-md">
           <div className="flex items-center gap-2">
             <UserCheck className="w-4 h-4 text-purple-400" />
             <h2 className="text-sm font-semibold text-purple-300 font-sora">You are covering {mySubstituteSessions.length} session{mySubstituteSessions.length > 1 ? 's' : ''} as substitute</h2>
@@ -768,7 +768,7 @@ export default function Sessions() {
 
       {/* Holiday / exam freeze banner */}
       {todayIsBlocked && (
-        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-mono text-amber-500 shadow-sm flex items-center justify-between">
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-mono text-amber-500 shadow-sm flex items-center justify-between">
           <p className="font-medium flex items-center gap-2">
             <Clock className="w-4 h-4 text-amber-400 shrink-0" />
             <span>Session creation is disabled — {blockReason}.</span>
@@ -778,7 +778,7 @@ export default function Sessions() {
       )}
 
       {/* New session form */}
-      <GlassCard className="p-6">
+      <GlassCard className="p-4">
         <h2 className="text-sm font-sora font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
           <Plus className="w-4 h-4 text-cyan-400" /> Start Live Classroom Attendance Session
         </h2>
@@ -852,7 +852,7 @@ export default function Sessions() {
 
       {isLoading && <div className="text-slate-500 font-mono text-xs">Loading sessions…</div>}
       {isError && (
-        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-mono text-rose-500 flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-mono text-rose-500 flex items-center justify-between gap-3">
           <span>Failed to load sessions.</span>
           <button
             onClick={() => void refetch()}
@@ -864,7 +864,7 @@ export default function Sessions() {
       )}
 
       {/* Session cards grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
         {filteredSessions.map((session) => {
           const pct =
             session.totalStudents > 0
@@ -876,7 +876,7 @@ export default function Sessions() {
               key={session.id}
               glow={session.status === 'active' ? 'cyan' : session.status === 'scheduled' ? 'amber' : 'none'}
               onClick={() => setActiveRosterSession(session)}
-              className="p-6 space-y-4 cursor-pointer hover:-translate-y-1 transition-all group"
+              className="p-4 space-y-3 cursor-pointer hover:-translate-y-1 transition-all group"
             >
               {/* Card header */}
               <div className="flex items-center justify-between">

@@ -20,22 +20,6 @@ interface AttendanceSectionProps {
   inputClass?: string;
 }
 
-const DEFAULT_ATTENDANCE_ROWS: AttendanceTableRow[] = [
-  { subject_name: 'Deep Learning & Neural Networks (CS401)', attended: 34, total: 37, percentage: 91.8, eligibility: 'eligible' },
-  { subject_name: 'Computer Vision & SCRFD Detection (CS402)', attended: 30, total: 34, percentage: 88.2, eligibility: 'eligible' },
-  { subject_name: 'Vector Databases & FAISS Indexing (CS403)', attended: 25, total: 32, percentage: 78.1, eligibility: 'eligible' },
-  { subject_name: 'Distributed Cloud Microservices (CS404)', attended: 21, total: 31, percentage: 67.7, eligibility: 'conditional' },
-  { subject_name: 'Natural Language Processing & LLMs (CS405)', attended: 17, total: 28, percentage: 60.7, eligibility: 'barred' },
-];
-
-const DEFAULT_DAILY_ROWS: DailyAttendanceRow[] = [
-  { date: '2026-08-20', subject: 'Deep Learning & Neural Networks', session_type: 'Lecture', status: 'present' },
-  { date: '2026-08-20', subject: 'Computer Vision & SCRFD Detection', session_type: 'Lab', status: 'present' },
-  { date: '2026-08-19', subject: 'Vector Databases & FAISS Indexing', session_type: 'Lecture', status: 'present' },
-  { date: '2026-08-19', subject: 'Distributed Cloud Microservices', session_type: 'Tutorial', status: 'od-present' },
-  { date: '2026-08-18', subject: 'Natural Language Processing & LLMs', session_type: 'Lecture', status: 'absent' },
-];
-
 const DAY_DISTRIBUTION_DATA = [
   { day: 'Mon', present: 8, absent: 1 },
   { day: 'Tue', present: 9, absent: 0 },
@@ -56,12 +40,9 @@ export function AttendanceSection({
 }: AttendanceSectionProps) {
   const [selectedDailyDate, setSelectedDailyDate] = useState<string>('');
 
-  const displayAttendance = attendanceData.length > 0 ? attendanceData : DEFAULT_ATTENDANCE_ROWS;
-  const displayDaily = dailyReportData.length > 0 ? dailyReportData : DEFAULT_DAILY_ROWS;
-
   const visibleDailyRows = selectedDailyDate
-    ? displayDaily.filter((row) => row.date === selectedDailyDate)
-    : displayDaily;
+    ? dailyReportData.filter((row) => row.date === selectedDailyDate)
+    : dailyReportData;
 
   return (
     <div className="space-y-6 text-slate-900 dark:text-white">
@@ -157,7 +138,7 @@ export function AttendanceSection({
         </div>
         <DataTable<AttendanceTableRow>
           loading={isLoading}
-          data={displayAttendance}
+          data={attendanceData}
           columns={[
             { key: 'subject_name', header: 'Subject' },
             {

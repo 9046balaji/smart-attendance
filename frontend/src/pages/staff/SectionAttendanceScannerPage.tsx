@@ -295,7 +295,7 @@ function OfflineFallbackPanel({
     : null;
 
   return (
-    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 overflow-hidden">
+    <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 overflow-hidden">
       {/* Banner */}
       <div className="flex items-start gap-3 px-6 py-4 border-b border-amber-500/20 bg-amber-500/8">
         <WifiOff className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
@@ -413,7 +413,7 @@ export default function SectionAttendanceScannerPage() {
   // No section parameter provided
   if (!sectionParam) {
     return (
-      <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+      <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
         <PageHeader
           title="Section Attendance Scanner"
           subtitle="Face recognition attendance for specific sections"
@@ -430,7 +430,7 @@ export default function SectionAttendanceScannerPage() {
           ]}
         />
         <div className="mx-auto max-w-7xl">
-          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-6 py-8 text-center text-rose-500 font-mono text-xs">
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-6 py-8 text-center text-rose-500 font-mono text-xs">
             <h2 className="text-base font-bold font-sora mb-2">No Section Selected</h2>
             <p className="leading-relaxed">
               Navigate to this page from the Attendance page by selecting a section first, or provide a{' '}
@@ -445,7 +445,7 @@ export default function SectionAttendanceScannerPage() {
   const showFallback = fallbackForced || (!sessionLoading && !hasActiveSession && !sessionError);
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
         title="Live Section Attendance Biometric Scanner"
         subtitle="Edge camera face recognition and offline QR checklist fallback console"
@@ -474,19 +474,19 @@ export default function SectionAttendanceScannerPage() {
         ].filter(Boolean)}
       />
 
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="mx-auto max-w-7xl space-y-5">
 
         {/* Session status banners — only shown when NOT in forced fallback */}
         {!fallbackForced && (
           <>
             {sessionLoading && (
-              <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-xs font-mono text-cyan-400 flex items-center gap-2 shadow-xs">
+              <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-xs font-mono text-cyan-400 flex items-center gap-2 shadow-xs">
                 <Loader2 className="w-4 h-4 animate-spin shrink-0 text-cyan-400" />
                 Connecting to edge biometric inference session…
               </div>
             )}
             {sessionError && (
-              <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-mono text-rose-500">
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-mono text-rose-500">
                 Could not reach server to check session status. Please check network connection.
               </div>
             )}
@@ -519,7 +519,7 @@ export default function SectionAttendanceScannerPage() {
 
             {/* Last Attendance Display */}
             {lastAttendance && (
-              <GlassCard glow="green" animate className="p-6">
+              <GlassCard glow="green" animate className="p-4">
                 <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-white/10 pb-3">
                   <h3 className="text-base font-bold font-sora text-slate-900 dark:text-white flex items-center gap-2">
                     <CheckCircle2 className="w-5 h-5 text-emerald-500" /> Most Recent Biometric Recognition

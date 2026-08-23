@@ -108,7 +108,7 @@ export default function Notifications() {
   const activeTabLabel = TAB_CONFIG.find((tab) => tab.key === activeTab)?.label ?? 'Notification Log'
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
         title="Parent Notification & Gateway Desk"
         subtitle="Automated low-attendance alerts, SMS & email guardian dispatches, and delivery logs"
@@ -241,31 +241,31 @@ const NotificationLogTab = ({
   }, [notifications?.total, rows])
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <GlassCard glow="cyan" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Total Notifications</span>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{stats.total}</p>
+          <p className="text-xl font-bold font-sora text-slate-900 dark:text-white">{stats.total}</p>
         </GlassCard>
-        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="green" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Delivered</span>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{stats.delivered}</p>
+          <p className="text-xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{stats.delivered}</p>
         </GlassCard>
-        <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="red" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Failed Delivery</span>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-rose-500">{stats.failed}</p>
+          <p className="text-xl font-bold font-sora text-rose-500">{stats.failed}</p>
         </GlassCard>
-        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="amber" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Queued / Pending</span>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-amber-500">{stats.pending}</p>
+          <p className="text-xl font-bold font-sora text-amber-500">{stats.pending}</p>
         </GlassCard>
       </div>
 
@@ -373,7 +373,7 @@ const GuardianManagementTab = ({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <GlassCard className="p-4 space-y-3">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
           <div className="md:col-span-4">
@@ -512,7 +512,7 @@ const SendNotificationTab = ({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <GlassCard className="p-4">
         <div className="flex flex-wrap gap-2">
           <Button
@@ -531,7 +531,7 @@ const SendNotificationTab = ({
       </GlassCard>
 
       {notificationType === 'custom' ? (
-        <GlassCard className="p-6 space-y-4">
+        <GlassCard className="p-4 space-y-4">
           <h3 className="font-sora text-lg font-semibold text-primary">Send Custom Notification</h3>
 
           <StudentSelector
@@ -596,7 +596,7 @@ const SendNotificationTab = ({
           </div>
         </GlassCard>
       ) : (
-        <GlassCard className="p-6 space-y-4">
+        <GlassCard className="p-4 space-y-4">
           <h3 className="font-sora text-lg font-semibold text-primary">Send Batch Review Notifications</h3>
 
           <div>

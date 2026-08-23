@@ -88,8 +88,8 @@ export default function HeatmapCalendar() {
   const absentDays = calendarData.filter((d) => d.status === 'absent').length;
 
   return (
-    <GlassCard className="p-6 text-slate-900 dark:text-white font-mono text-xs">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-200 dark:border-white/10">
+    <GlassCard className="p-4 text-slate-900 dark:text-white font-mono text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-200 dark:border-white/10">
         <div>
           <div className="flex items-center gap-2">
             <CalendarIcon className="w-5 h-5 text-[#0ea5e9]" />

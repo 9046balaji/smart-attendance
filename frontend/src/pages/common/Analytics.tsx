@@ -34,11 +34,11 @@ interface GlassTooltipEntry {
 const GlassTooltip = ({ active, payload, label }: { active?: boolean; payload?: GlassTooltipEntry[]; label?: string }) => {
   if (!active || !payload || !payload.length) return null
   return (
-    <div className="p-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl shadow-2xl font-mono text-xs text-slate-900 dark:text-white">
+    <div className="p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl shadow-2xl font-mono text-xs text-slate-900 dark:text-white">
       <p className="font-bold text-[10px] uppercase tracking-widest mb-3 opacity-60">{label}</p>
       <div className="space-y-2">
         {payload.map((entry, index: number) => (
-          <div key={index} className="flex items-center justify-between gap-6">
+          <div key={index} className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full shadow-xs" style={{ backgroundColor: entry.color || entry.fill }} />
               <span className="text-slate-600 dark:text-slate-300 font-medium">{entry.name}</span>
@@ -285,9 +285,9 @@ export default function Analytics() {
   }
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       <motion.div
-        className="space-y-6"
+        className="space-y-5"
         initial="hidden"
         animate="visible"
         variants={containerVariants}
@@ -339,37 +339,37 @@ export default function Analytics() {
         </GlassCard>
 
         {/* ── 2. Top Metric KPI Summary Cards ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <GlassCard glow="cyan" animate className="p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Cohort Population</span>
               <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><Users className="w-4 h-4" /></div>
             </div>
-            <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{stats?.totalStudents ?? 0}</p>
+            <p className="text-xl font-bold font-sora text-slate-900 dark:text-white">{stats?.totalStudents ?? 0}</p>
           </GlassCard>
 
-          <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+          <GlassCard glow="green" animate className="p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Mean Attendance</span>
               <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><ShieldCheck className="w-4 h-4" /></div>
             </div>
-            <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{stats?.overallAvgAtt ?? 0}%</p>
+            <p className="text-xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{stats?.overallAvgAtt ?? 0}%</p>
           </GlassCard>
 
-          <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+          <GlassCard glow="violet" animate className="p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Mean Internal Score</span>
               <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400"><BarChart3 className="w-4 h-4" /></div>
             </div>
-            <p className="text-xl sm:text-2xl font-bold font-sora text-indigo-400">{stats?.overallAvgMarks ?? 0}%</p>
+            <p className="text-xl font-bold font-sora text-indigo-400">{stats?.overallAvgMarks ?? 0}%</p>
           </GlassCard>
 
-          <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+          <GlassCard glow="red" animate className="p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">At-Risk Interventions</span>
               <div className="p-2 rounded-xl bg-rose-500/20 text-rose-500"><AlertCircle className="w-4 h-4" /></div>
             </div>
-            <p className="text-xl sm:text-2xl font-bold font-sora text-rose-500">{stats?.riskyCount ?? 0}</p>
+            <p className="text-xl font-bold font-sora text-rose-500">{stats?.riskyCount ?? 0}</p>
           </GlassCard>
         </div>
 
@@ -402,7 +402,7 @@ export default function Analytics() {
         </FilterBar>
 
         {/* Overview Tab Content */}
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <motion.div variants={itemVariants}>
             <MetricCard title="Institutional Avg Attendance" value={stats?.overallAvgAtt ?? 0} unit="%" icon={<Target />} trend={{ value: 1.2, label: 'MoM', up: true }} glow="cyan" loading={isLoading} />
           </motion.div>
@@ -445,17 +445,17 @@ export default function Analytics() {
           key={activeTab}
           initial={{ opacity: 0, x: 10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="grid grid-cols-1 lg:grid-cols-3 gap-6"
+          className="grid grid-cols-1 lg:grid-cols-3 gap-4"
         >
           {activeTab === 'overview' && (
             <>
-              <GlassCard className="lg:col-span-2 overflow-hidden p-6">
+              <GlassCard className="lg:col-span-2 overflow-hidden p-4">
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <h3 className="text-base font-sora font-bold text-slate-900 dark:text-white">Academic Performance Distribution</h3>
                     <p className="text-xs text-slate-500 mt-0.5">Statistical density of attendance and marks metrics</p>
                   </div>
-                  <div className="flex gap-6">
+                  <div className="flex gap-4">
                     <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       <div className="w-3 h-3 rounded-full bg-[#0ea5e9]" />
                       Attendance
@@ -490,7 +490,7 @@ export default function Analytics() {
                 </div>
               </GlassCard>
 
-              <GlassCard className="lg:col-span-1 p-6 space-y-4">
+              <GlassCard className="lg:col-span-1 p-4 space-y-4">
                 <h3 className="text-base font-sora font-bold text-slate-900 dark:text-white">Subject Telemetry Highlights</h3>
                 <div className="space-y-3">
                   {stats?.subjectMastery.slice(0, 4).map((sub, i) => (
@@ -518,7 +518,7 @@ export default function Analytics() {
 
           {activeTab === 'sections' && (
             <>
-              <GlassCard className="lg:col-span-2 p-6">
+              <GlassCard className="lg:col-span-2 p-4">
                 <div className="mb-4">
                   <h3 className="text-base font-sora font-bold text-slate-900 dark:text-white">Subject Proficiency Radar Matrix</h3>
                   <p className="text-xs text-slate-500 mt-0.5">Cross-subject performance and engagement indices</p>
@@ -536,7 +536,7 @@ export default function Analytics() {
                   </ResponsiveContainer>
                 </div>
               </GlassCard>
-              <GlassCard className="lg:col-span-1 p-6 space-y-4">
+              <GlassCard className="lg:col-span-1 p-4 space-y-4">
                 <h3 className="text-base font-sora font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <BrainCircuit className="w-4 h-4 text-[#6366f1]" />
                   Analytical Insights

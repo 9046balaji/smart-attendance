@@ -272,7 +272,7 @@ export const Timetable = () => {
       : 'No timetable data available yet';
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       {/* ── 1. Hero Timetable Schedule Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -326,37 +326,37 @@ export const Timetable = () => {
       </GlassCard>
 
       {/* ── 2. Top Metric KPI Summary Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <GlassCard glow="cyan" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Enrolled Students</span>
             <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><Users className="w-4 h-4" /></div>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{sectionMetrics.students}</p>
+          <p className="text-xl font-bold font-sora text-slate-900 dark:text-white">{sectionMetrics.students}</p>
         </GlassCard>
 
-        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="green" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Avg Attendance</span>
             <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><BookOpen className="w-4 h-4" /></div>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{sectionMetrics.avgAttendance}%</p>
+          <p className="text-xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{sectionMetrics.avgAttendance}%</p>
         </GlassCard>
 
-        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="violet" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Avg Internal Marks</span>
             <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400"><ChartBar className="w-4 h-4" /></div>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-indigo-400">{sectionMetrics.avgMarks}</p>
+          <p className="text-xl font-bold font-sora text-indigo-400">{sectionMetrics.avgMarks}</p>
         </GlassCard>
 
-        <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="red" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">At-Risk Students</span>
             <div className="p-2 rounded-xl bg-rose-500/20 text-rose-500"><AlertTriangle className="w-4 h-4" /></div>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-rose-500">{sectionMetrics.riskyCount}</p>
+          <p className="text-xl font-bold font-sora text-rose-500">{sectionMetrics.riskyCount}</p>
         </GlassCard>
       </div>
 
@@ -401,7 +401,7 @@ export const Timetable = () => {
 
       <div className="glass overflow-x-auto relative min-h-[400px]">
         {isLoading ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-navy/50 backdrop-blur-sm z-10 rounded-2xl">
+          <div className="absolute inset-0 flex items-center justify-center bg-navy/50 backdrop-blur-sm z-10 rounded-xl">
              <RefreshCw className="animate-spin text-cyan w-8 h-8" />
           </div>
         ) : null}
@@ -604,7 +604,7 @@ export const Timetable = () => {
                 No workbook rows found for {department} Year {year} Section {section}. Change the filters or verify the uploaded files.
               </p>
             ) : (
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 <div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-white mb-2 font-sora">Lowest Attendance (Below 75%)</p>
                   {lowAttendanceRows.length === 0 ? (

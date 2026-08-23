@@ -114,7 +114,7 @@ export const WeeklyHeatmap = ({ data, loading }: WeeklyHeatmapProps): JSX.Elemen
       </div>
 
       {/* Color Scale Legend */}
-      <div className="flex items-center justify-center gap-6 mt-6 pt-4 border-t border-slate-200 dark:border-white/5 font-mono">
+      <div className="flex items-center justify-center gap-4 mt-4 pt-4 border-t border-slate-200 dark:border-white/5 font-mono">
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded" style={{ backgroundColor: '#10b981' }} />
           <span className="text-xs text-slate-600 dark:text-slate-400">≥90%</span>

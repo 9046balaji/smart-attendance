@@ -145,77 +145,16 @@ function ResolveModal({ appeal, onClose }: ResolveModalProps) {
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
-const DEFAULT_APPEALS: MarkAppealItem[] = [
-  {
-    id: 101,
-    student_id: '21B91A0501',
-    student_name: 'Balaji G',
-    subject_code: 'CS301',
-    subject_name: 'Database Systems',
-    assessment_type: 'mid1',
-    original_marks: 24,
-    max_marks: 30,
-    appeal_reason: 'Discrepancy in Query Optimization question evaluation (Q4b). Answer matched standard textbook formulation.',
-    fee_paid: true,
-    fee_amount: 200,
-    status: 'pending',
-    submitted_at: new Date(Date.now() - 36 * 3600 * 1000).toISOString(),
-    sla_deadline: new Date(Date.now() + 36 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: 102,
-    student_id: '21B91A0512',
-    student_name: 'Ananya Sharma',
-    subject_code: 'CS302',
-    subject_name: 'Operating Systems',
-    assessment_type: 'mid2',
-    original_marks: 21,
-    max_marks: 30,
-    appeal_reason: 'Scheduler algorithm deadlock question partial credit requested due to step-by-step Gantt chart calculation.',
-    fee_paid: true,
-    fee_amount: 200,
-    status: 'under_review',
-    submitted_at: new Date(Date.now() - 50 * 3600 * 1000).toISOString(),
-    sla_deadline: new Date(Date.now() + 22 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: 103,
-    student_id: '21B91A0545',
-    student_name: 'Karthik Verma',
-    subject_code: 'AI301',
-    subject_name: 'Machine Learning',
-    assessment_type: 'lab',
-    original_marks: 18,
-    max_marks: 30,
-    appeal_reason: 'Code compilation verified by lab instructor during exam time slot.',
-    fee_paid: true,
-    fee_amount: 200,
-    status: 'resolved_revised',
-    submitted_at: new Date(Date.now() - 90 * 3600 * 1000).toISOString(),
-    resolved_at: new Date(Date.now() - 10 * 3600 * 1000).toISOString(),
-    revised_marks: 25,
-    resolver_notes: 'Lab code execution verified on backup server logs. Marks revised from 18 to 25.',
-    sla_deadline: new Date(Date.now() - 18 * 3600 * 1000).toISOString(),
-  },
-];
-
 export default function MarkAppeal() {
   const [tab, setTab] = useState<AppealTab>('pending');
   const [selected, setSelected] = useState<MarkAppealItem | null>(null);
   const [resolving, setResolving] = useState<MarkAppealItem | null>(null);
 
-  const { data, isLoading } = useQuery<MarkAppealItem[]>({
+  const { data, isLoading, isError, error, refetch } = useQuery<MarkAppealItem[]>({
     queryKey: ['mark-appeals'],
     queryFn: async () => {
-      try {
-        const res = await api.get(ENDPOINTS.COMPLIANCE_EXT.MARK_APPEALS);
-        if (Array.isArray(res.data) && res.data.length > 0) {
-          return res.data as MarkAppealItem[];
-        }
-        return DEFAULT_APPEALS;
-      } catch {
-        return DEFAULT_APPEALS;
-      }
+      const res = await api.get(ENDPOINTS.COMPLIANCE_EXT.MARK_APPEALS);
+      return Array.isArray(res.data) ? (res.data as MarkAppealItem[]) : [];
     },
   });
 
@@ -230,7 +169,7 @@ export default function MarkAppeal() {
   const overdue = all.filter((a) => a.status !== 'resolved_upheld' && a.status !== 'resolved_revised' && differenceInHours(parseISO(a.sla_deadline), new Date()) <= 0).length;
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       <PageHeader
         title="Mark Appeal & SLA Governance Dashboard"
         subtitle="Summative assessment re-evaluation appeals with 72-hour institutional SLA monitoring"
@@ -273,8 +212,8 @@ export default function MarkAppeal() {
       </GlassCard>
 
       {/* ── 2. Top Metric KPI Summary Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <GlassCard glow="amber" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Pending Evaluation
@@ -284,14 +223,14 @@ export default function MarkAppeal() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {byTab.pending.length}
             </span>
             <span className="text-xs font-mono font-bold text-amber-500">Awaiting Action</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="violet" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Under Review
@@ -301,14 +240,14 @@ export default function MarkAppeal() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {byTab.under_review.length}
             </span>
             <span className="text-xs font-mono font-bold text-indigo-400">In Faculty Review</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow="green" animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               Resolved Appeals
@@ -318,14 +257,14 @@ export default function MarkAppeal() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">
+            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
               {byTab.resolved.length}
             </span>
             <span className="text-xs font-mono font-bold text-emerald-400">Final Order Logged</span>
           </div>
         </GlassCard>
 
-        <GlassCard glow={overdue > 0 ? 'red' : 'cyan'} animate className="p-5 flex flex-col justify-between">
+        <GlassCard glow={overdue > 0 ? 'red' : 'cyan'} animate className="p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
               SLA Overdue (&gt;72h)
@@ -335,7 +274,7 @@ export default function MarkAppeal() {
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className={`text-xl sm:text-2xl font-bold font-sora ${overdue > 0 ? 'text-rose-500' : 'text-slate-900 dark:text-white'}`}>
+            <span className={`text-xl font-bold font-sora ${overdue > 0 ? 'text-rose-500' : 'text-slate-900 dark:text-white'}`}>
               {overdue}
             </span>
             <span className={`text-xs font-mono font-bold ${overdue > 0 ? 'text-rose-500' : 'text-cyan-400'}`}>
@@ -346,7 +285,7 @@ export default function MarkAppeal() {
       </div>
 
       {overdue > 0 && (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 text-xs font-mono text-rose-500 shadow-sm">
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs font-mono text-rose-500 shadow-sm">
           <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0" />
           <p className="font-semibold">{overdue} appeal{overdue > 1 ? 's have' : ' has'} exceeded the 72-hour SLA window. Immediate faculty re-evaluation required.</p>
         </div>
@@ -365,12 +304,24 @@ export default function MarkAppeal() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         {/* Appeals list */}
         <GlassCard className="xl:col-span-2 p-0 overflow-hidden">
           {isLoading ? (
             <div className="flex items-center justify-center py-16 text-slate-400">
               <Loader2 className="w-6 h-6 animate-spin mr-2" /> Loading appeals…
+            </div>
+          ) : isError ? (
+            <div className="py-16 text-center text-rose-500 px-6">
+              <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+              <p className="font-bold mb-1">Could not load mark appeals</p>
+              <p className="text-slate-500 mb-4 text-xs">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
+              <button
+                onClick={() => refetch()}
+                className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition-colors text-xs cursor-pointer"
+              >
+                Retry
+              </button>
             </div>
           ) : items.length === 0 ? (
             <div className="py-16 text-center text-slate-500">
@@ -412,7 +363,7 @@ export default function MarkAppeal() {
         {/* Detail panel */}
         <div>
           {selected ? (
-            <GlassCard className="p-5 space-y-4">
+            <GlassCard className="p-4 space-y-4">
               <h3 className="font-semibold text-primary">Appeal #{selected.id}</h3>
               <div className="space-y-3 text-sm">
                 <div><span className="text-muted text-xs block">Student</span><span className="text-slate-200 font-medium">{selected.student_name} ({selected.student_id})</span></div>
@@ -440,7 +391,7 @@ export default function MarkAppeal() {
               )}
             </GlassCard>
           ) : (
-            <GlassCard className="p-6 text-center text-slate-500">
+            <GlassCard className="p-4 text-center text-slate-500">
               <FileText className="w-8 h-8 mx-auto mb-2 opacity-30" />
               <p className="text-sm">Select an appeal to review details and take action.</p>
             </GlassCard>

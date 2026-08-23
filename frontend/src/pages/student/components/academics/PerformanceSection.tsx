@@ -32,25 +32,19 @@ interface PerformanceSectionProps {
 
 const COLORS = ['#0ea5e9', '#6366f1', '#10b981', '#f59e0b', '#ec4899'];
 
-const DEFAULT_MOCK_ACADEMIC_DATA: StudentAcademicRecord = {
-  rollNumber: '22CS1A0541',
-  studentName: 'Balaji R',
-  department: 'Computer Science & Engineering (AI & ML)',
-  year: 3,
-  section: 'A',
-  overallAttendance: 84.5,
-  averageMarks: 86.2,
-  averageRawMarks: 86.2,
+const EMPTY_ACADEMIC_DATA: StudentAcademicRecord = {
+  rollNumber: '',
+  studentName: '',
+  department: '',
+  year: 0,
+  section: '',
+  overallAttendance: 0,
+  averageMarks: 0,
+  averageRawMarks: 0,
   attendanceBySubject: [],
   marksBySubject: [],
-  sourceFlags: { hasAttendance: true, hasMarks: true },
-  subjectRows: [
-    { subject: 'Deep Learning (CS401)', subjectCode: 'CS401', attendancePercentage: 88.5, conductedClasses: 40, attendedClasses: 35, marks: 89.0, maxMarks: 100, marksPercentage: 89.0 },
-    { subject: 'Computer Vision (CS402)', subjectCode: 'CS402', attendancePercentage: 92.0, conductedClasses: 38, attendedClasses: 35, marks: 94.5, maxMarks: 100, marksPercentage: 94.5 },
-    { subject: 'Vector Databases (CS403)', subjectCode: 'CS403', attendancePercentage: 85.0, conductedClasses: 40, attendedClasses: 34, marks: 86.0, maxMarks: 100, marksPercentage: 86.0 },
-    { subject: 'Microservices (CS404)', subjectCode: 'CS404', attendancePercentage: 78.0, conductedClasses: 36, attendedClasses: 28, marks: 79.5, maxMarks: 100, marksPercentage: 79.5 },
-    { subject: 'NLP & LLMs (CS405)', subjectCode: 'CS405', attendancePercentage: 61.2, conductedClasses: 36, attendedClasses: 22, marks: 65.0, maxMarks: 100, marksPercentage: 65.0 },
-  ],
+  sourceFlags: { hasAttendance: false, hasMarks: false },
+  subjectRows: [],
 };
 
 const MONTHLY_PROGRESSION = [
@@ -62,7 +56,8 @@ const MONTHLY_PROGRESSION = [
 ];
 
 export function PerformanceSection({ academicData, isLoading, cardToneClass }: PerformanceSectionProps) {
-  const data = academicData || DEFAULT_MOCK_ACADEMIC_DATA;
+  const data = academicData ?? EMPTY_ACADEMIC_DATA;
+  const hasData = !isLoading && (data.sourceFlags.hasAttendance || data.sourceFlags.hasMarks || data.subjectRows.length > 0);
 
   const subjectChartData = (data.subjectRows || []).map((row) => ({
     subject: row.subject || 'Subject',
@@ -77,6 +72,11 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
 
   return (
     <div className="space-y-6 text-slate-900 dark:text-white">
+      {!isLoading && !hasData && (
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs font-mono text-amber-600 dark:text-amber-300">
+          No academic performance data is available for your account yet. The figures below will populate once attendance and marks records are synced.
+        </div>
+      )}
       {/* Performance Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
@@ -218,7 +218,15 @@ export function PerformanceSection({ academicData, isLoading, cardToneClass }: P
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-transparent text-slate-900 dark:text-slate-100 font-mono text-xs">
-              {data.subjectRows.map((row, idx) => {
+              {isLoading ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-8 text-center text-slate-500">Loading course performance…</td>
+                </tr>
+              ) : data.subjectRows.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-8 text-center text-slate-500">No course performance records available.</td>
+                </tr>
+              ) : data.subjectRows.map((row, idx) => {
                 const attPct = row.attendancePercentage ?? 0;
                 const attStatus = attPct >= 75 ? 'eligible' : attPct >= 65 ? 'conditional' : 'barred';
 

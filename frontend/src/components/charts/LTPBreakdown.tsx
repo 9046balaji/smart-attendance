@@ -80,7 +80,7 @@ export const LTPBreakdown = ({
 
   if (!subjects.length) {
     return (
-      <div className="glass rounded-2xl border border-slate-200 dark:border-white/10 p-4 text-xs font-mono text-slate-500 dark:text-slate-400">
+      <div className="glass rounded-xl border border-slate-200 dark:border-white/10 p-4 text-xs font-mono text-slate-500 dark:text-slate-400">
         {emptyMessage}
       </div>
     )
@@ -89,7 +89,7 @@ export const LTPBreakdown = ({
   return (
     <div className="space-y-3 font-mono text-xs">
       {subjects.map((subject) => (
-        <div key={subject.subject} className="glass rounded-2xl border border-slate-200 dark:border-white/10 p-4">
+        <div key={subject.subject} className="glass rounded-xl border border-slate-200 dark:border-white/10 p-4">
           <div className="flex items-center justify-between gap-3 mb-3">
             <h4 className="text-xs font-bold font-sora text-slate-900 dark:text-white truncate">{subject.subject}</h4>
             {subject.pendingApiField ? (

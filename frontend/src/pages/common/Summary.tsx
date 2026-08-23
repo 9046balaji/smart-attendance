@@ -92,7 +92,7 @@ function SemesterTrendSection() {
   };
 
   return (
-    <GlassCard className="p-6 space-y-5">
+    <GlassCard className="p-4 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h3 className="font-sora font-bold text-base text-slate-900 dark:text-white uppercase tracking-wider">
@@ -233,7 +233,7 @@ export const Summary = () => {
   }, [rawSummary]);
 
   return (
-    <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
+    <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       {/* ── 1. Hero Summary Banner ── */}
       <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
         <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -276,7 +276,7 @@ export const Summary = () => {
         </GlassCard>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <MetricCard
               title="Overall Attendance"
               value={summaryData.overall}
@@ -311,7 +311,7 @@ export const Summary = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-2">
               <SubjectBar data={summaryData.subjectBreakdown} />
             </div>
@@ -322,7 +322,7 @@ export const Summary = () => {
 
           <SemesterTrendSection />
           
-          <GlassCard className="p-6">
+          <GlassCard className="p-4">
             <h3 className="text-sm font-sora font-bold text-amber-600 dark:text-amber-400 mb-2 flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-500" />
               Upcoming Review Alert

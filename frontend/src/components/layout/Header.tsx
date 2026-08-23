@@ -209,7 +209,7 @@ const NotificationBell = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute right-0 top-full mt-2 w-80 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl backdrop-blur-2xl text-slate-900 dark:text-slate-100"
+            className="absolute right-0 top-full mt-2 w-80 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl backdrop-blur-2xl text-slate-900 dark:text-slate-100"
           >
             <div className="p-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
               <h3 className="font-sora font-bold text-slate-900 dark:text-white text-xs">Notifications</h3>
@@ -305,7 +305,7 @@ const UserDropdown = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="absolute right-0 top-full mt-2 w-72 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl backdrop-blur-2xl p-4 text-slate-900 dark:text-slate-100 space-y-3 font-mono text-xs"
+            className="absolute right-0 top-full mt-2 w-72 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl backdrop-blur-2xl p-4 text-slate-900 dark:text-slate-100 space-y-3 font-mono text-xs"
           >
             <div className="flex items-center gap-3 border-b border-slate-200 dark:border-white/10 pb-3">
               <UserAvatar name={user.displayName} size="lg" />

@@ -17,36 +17,6 @@ interface ODRequestsSectionProps {
   inputClass: string;
 }
 
-const DEFAULT_MOCK_OD_REQUESTS: StudentODRequest[] = [
-  {
-    id: 'od-101',
-    event_name: 'Smart India Hackathon 2026 (National Round)',
-    event_date: '2026-08-12',
-    requested_at: '2026-08-08',
-    status: 'approved',
-    reason: 'Representing VFSTR CSE-AI/ML department in national finals',
-    duration: '2 Days',
-  },
-  {
-    id: 'od-102',
-    event_name: 'Inter-University Sports Basketball Tournament',
-    event_date: '2026-08-18',
-    requested_at: '2026-08-15',
-    status: 'pending',
-    reason: 'Campus team participation in regional sports fest',
-    duration: '1 Day',
-  },
-  {
-    id: 'od-103',
-    event_name: 'IEEE Student Conference Paper Presentation',
-    event_date: '2026-07-25',
-    requested_at: '2026-07-20',
-    status: 'approved',
-    reason: 'Presenting research paper on SCRFD Face Recognition',
-    duration: '1 Day',
-  },
-];
-
 export function ODRequestsSection({
   odRequests,
   isLoading,
@@ -61,7 +31,7 @@ export function ODRequestsSection({
     duration: '1',
   });
 
-  const list = odRequests && odRequests.length > 0 ? odRequests : DEFAULT_MOCK_OD_REQUESTS;
+  const list = odRequests ?? [];
 
   const odSummary = {
     pending: list.filter((r) => r.status === 'pending').length,
