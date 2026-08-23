@@ -572,60 +572,59 @@ class Tier2PoseSynthesizer:
     # =========================================================================
 
     def _occlusion_variants(self, face: np.ndarray) -> list[tuple[str, np.ndarray]]:
-        """Generate partial occlusion variants.
+        """Generate partial occlusion variants (masks and caps).
 
         Simulates:
-        - Top occlusion: hair/forehead coverage or high-angle camera crop
-        - Left occlusion: student partially turned away
-        - Bottom occlusion: surgical mask or chin occlusion
+        - Surgical and cloth masks covering lower face
+        - Baseball caps covering forehead/upper face
 
         Args:
             face: Aligned 112x112 BGR face.
 
         Returns:
-            3 occlusion variants.
+            6 occlusion variants (3 mask colors + 3 cap colors).
         """
         h, w = face.shape[:2]
         variants = []
 
-        # Replace simple black blocks with programmatic masks and caps
-        # to realistically simulate classroom accessories.
+        # Read config ratio parameters
+        top_ratio = getattr(self.cfg, "occlusion_top_ratio", 0.20)
+        side_ratio = getattr(self.cfg, "occlusion_side_ratio", 0.30)
 
-        # 1. Mask Variants (covers from y=65 down to chin)
-        # We draw a polygon to simulate a mask over the lower face.
+        # 1. Mask Variants (covers lower face)
         mask_colors = {
-            "mask_blue": (230, 210, 170),  # Light blue surgical mask
+            "mask_blue": (230, 210, 170),   # Light blue surgical mask
             "mask_white": (240, 240, 240),  # N95 white mask
-            "mask_black": (30, 30, 30),  # Black cloth mask
+            "mask_black": (30, 30, 30),     # Black cloth mask
         }
 
+        side_margin = side_ratio * 0.5  # default ~0.15
         for name, color in mask_colors.items():
             img = face.copy()
             # Draw a polygon representing the mask
             pts = np.array(
                 [
-                    [w * 0.15, h * 0.55],  # left cheek high
-                    [w * 0.85, h * 0.55],  # right cheek high
-                    [w * 0.90, h * 0.90],  # right jaw
-                    [w * 0.50, h * 1.00],  # chin bottom
-                    [w * 0.10, h * 0.90],  # left jaw
+                    [w * side_margin, h * 0.55],         # left cheek high
+                    [w * (1.0 - side_margin), h * 0.55], # right cheek high
+                    [w * 0.90, h * 0.90],                # right jaw
+                    [w * 0.50, h * 1.00],                # chin bottom
+                    [w * 0.10, h * 0.90],                # left jaw
                 ],
                 np.int32,
             )
             pts = pts.reshape((-1, 1, 2))
-            # Draw the mask polygon
             cv2.fillPoly(img, [pts], color)
             # Add ear loops
             cv2.line(
                 img,
-                (int(w * 0.15), int(h * 0.55)),
+                (int(w * side_margin), int(h * 0.55)),
                 (0, int(h * 0.50)),
                 (200, 200, 200),
                 2,
             )
             cv2.line(
                 img,
-                (int(w * 0.85), int(h * 0.55)),
+                (int(w * (1.0 - side_margin)), int(h * 0.55)),
                 (w, int(h * 0.50)),
                 (200, 200, 200),
                 2,
@@ -644,20 +643,28 @@ class Tier2PoseSynthesizer:
 
             variants.append((name, img))
 
-        # 2. Cap Variants (covers forehead, y=0 to y=35)
+        # 2. Cap Variants (covers forehead)
         cap_colors = {
             "cap_black": (20, 20, 20),
             "cap_red": (30, 30, 180),
             "cap_blue": (180, 50, 30),
         }
 
+        # The cap dome was previously drawn at a hardcoded 0.25 of frame height.
+        # occlusion_top_ratio defaults to 0.20, so wiring it in directly would
+        # have silently reshaped every cap variant for every student and changed
+        # the embeddings of previously-reproducible bundles. Scale relative to
+        # the config default instead, so the shipped configuration reproduces
+        # the original geometry exactly and the key still acts as a knob.
+        _CAP_H_BASELINE = 0.25
+        cap_h = _CAP_H_BASELINE * (top_ratio / Tier2Config.occlusion_top_ratio)
         for name, color in cap_colors.items():
             img = face.copy()
             # Draw cap dome
             cv2.ellipse(
                 img,
-                (int(w * 0.5), int(h * 0.25)),
-                (int(w * 0.45), int(h * 0.25)),
+                (int(w * 0.5), int(h * cap_h)),
+                (int(w * 0.45), int(h * cap_h)),
                 0,
                 180,
                 360,
@@ -667,7 +674,7 @@ class Tier2PoseSynthesizer:
             # Draw cap brim
             cv2.ellipse(
                 img,
-                (int(w * 0.5), int(h * 0.25)),
+                (int(w * 0.5), int(h * cap_h)),
                 (int(w * 0.45), int(h * 0.1)),
                 0,
                 0,

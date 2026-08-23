@@ -969,7 +969,10 @@ class DatabaseManager:
                             FaceEmbedding.is_active == True,  # noqa: E712
                         )
                     )
-                    .values(is_active=False)
+                    .values(
+                        is_active=False,
+                        deactivation_reason="old_session_deactivated",
+                    )
                 )
                 result = session.execute(stmt)
                 session.commit()

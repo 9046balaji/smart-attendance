@@ -408,6 +408,12 @@ class IdentityValidator:
             FileNotFoundError: If the model file does not exist.
             RuntimeError: If the backend cannot be created.
         """
+        if isinstance(recognizer_model_path, dict):
+            raise TypeError(
+                "IdentityValidator expects a model file path string (str), but received a dict. "
+                "Did you pass the entire configuration dict instead of config['models']['recognizer']?"
+            )
+
         self.threshold = threshold
         self._backend_name = backend_name
 

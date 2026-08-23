@@ -451,7 +451,7 @@ class FacePreprocessor:
         if crop.size == 0:
             return
 
-        crop = cv2.resize(crop, (80, 80))
+        crop = cv2.resize(crop, (80, 80), interpolation=cv2.INTER_LINEAR)
         # MiniFASNet normalization: model expects [0, 1] float input, NOT [0, 255]
         # Passing raw uint8 values causes logits to be dominated by large magnitudes,
         # biasing all predictions toward the high-intensity class (typically "Real").

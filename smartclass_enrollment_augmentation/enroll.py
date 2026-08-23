@@ -66,6 +66,8 @@ if os.name == "nt":
     except Exception:
         pass
 
+# Set EAP_PROJECT_ROOT so path traversal guards have an explicit reference root
+os.environ["EAP_PROJECT_ROOT"] = os.path.dirname(os.path.abspath(__file__))
 # Add parent directory to path so eap package is importable
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

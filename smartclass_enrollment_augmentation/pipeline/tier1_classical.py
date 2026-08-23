@@ -227,7 +227,11 @@ class Tier1Augmentor:
             ("grayscale",         lambda f=face.copy(): self._to_grayscale_3ch(f)),
             ("clahe_contrast",    lambda f=face.copy(): self._apply_clahe(f)),
             ("iso_noise",         lambda f=face.copy(), s=child_seed_base+0:
-                                      self._add_iso_noise(f, np.random.RandomState(s))),
+                                      self._add_iso_noise(
+                                          f,
+                                          np.random.RandomState(s),
+                                          noise_scale=300.0 / max(self.cfg.gaussian_noise_sigma, 1.0),
+                                      )),
             ("motion_blur",       lambda f=face.copy(), s=child_seed_base+1:
                                       self._motion_blur(f, np.random.RandomState(s))),
             # --- New augmentations (audit §2.4) ---
@@ -391,7 +395,9 @@ class Tier1Augmentor:
         return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
 
     @staticmethod
-    def _add_iso_noise(img: np.ndarray, rng: np.random.RandomState) -> np.ndarray:
+    def _add_iso_noise(
+        img: np.ndarray, rng: np.random.RandomState, noise_scale: float = 30.0
+    ) -> np.ndarray:
         """Add Poisson noise to simulate high-ISO sensor grain from CCTV cameras.
 
         Uses a dedicated RandomState for reproducibility. Poisson noise models
@@ -400,13 +406,12 @@ class Tier1Augmentor:
         Args:
             img: BGR uint8 image.
             rng: Seeded RandomState for reproducibility.
+            noise_scale: Scaling factor for noise grain (controllable via gaussian_noise_sigma config).
 
         Returns:
             Noisy image with pixel values clipped to [0, 255].
         """
         img_f = img.astype(np.float32) / 255.0
-        # A scale factor of ~30.0 introduces visible but realistic ISO grain
-        noise_scale = 30.0
         noisy = rng.poisson(img_f * noise_scale) / noise_scale
         return np.clip(noisy * 255.0, 0, 255).astype(np.uint8)
 
