@@ -1,4 +1,6 @@
 import hashlib
+import json
+import logging
 from datetime import date, datetime, time, timedelta
 
 from app.core.config import settings
@@ -22,6 +24,8 @@ from app.services.reporting.report import generate_xlsx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Webhook"])
 
@@ -261,6 +265,30 @@ async def receive_event(
     )
 
     await db.commit()
+
+    # Notify live dashboards: realtime_ws subscribes to the "attendance_events"
+    # pub/sub channel. Best-effort — a Redis hiccup must never fail an event
+    # that has already been persisted.
+    try:
+        redis = await get_redis()
+        await redis.publish(
+            "attendance_events",
+            json.dumps(
+                {
+                    "device_id": event.device_id,
+                    "room_id": event.room_id,
+                    "student_id": event.student_id,
+                    "student_name": fallback_name,
+                    "session_id": event.session_id,
+                    "confidence": event.confidence,
+                    "camera_id": event.camera_id,
+                    "created_at": datetime.utcnow().isoformat(),
+                }
+            ),
+        )
+    except Exception:
+        logger.warning("attendance_events pub/sub publish failed", exc_info=True)
+
     return {"status": "accepted", "student_id": event.student_id}
 
 
