@@ -7,8 +7,11 @@ from pathlib import Path
 def test_ruff_f401_auto_fixed_in_services():
     """B-17: ruff --fix must have reduced F401 count (32 fixed on pass)."""
     import subprocess
+    import sys
+    import shutil
+    cmd = ["ruff"] if shutil.which("ruff") else [sys.executable, "-m", "ruff"]
     result = subprocess.run(
-        ["ruff", "check", "services/", "--select", "F401", "--quiet"],
+        cmd + ["check", "services/", "--select", "F401", "--quiet"],
         capture_output=True, text=True
     )
     # Count remaining F401 errors — should be minimal (only in __init__.py re-exports)
@@ -20,6 +23,9 @@ def test_ruff_f401_auto_fixed_in_services():
 def test_ruff_clean_on_modified_files():
     """B-17: Core modified files must be ruff-clean."""
     import subprocess
+    import sys
+    import shutil
+    cmd = ["ruff"] if shutil.which("ruff") else [sys.executable, "-m", "ruff"]
     modified = [
         "services/app/workers/redis_consumer.py",
         "services/app/core/rate_limiter.py",
@@ -27,7 +33,7 @@ def test_ruff_clean_on_modified_files():
         "services/app/api/routers/timetable/timetable_routes.py",
     ]
     result = subprocess.run(
-        ["ruff", "check"] + modified,
+        cmd + ["check"] + modified,
         capture_output=True, text=True
     )
     assert result.returncode == 0, f"Ruff errors in modified files:\n{result.stdout}"
