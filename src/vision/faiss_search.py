@@ -129,6 +129,25 @@ class FAISSIndex:
         self._expected_dim = (
             int(expected_embedding_dim) if expected_embedding_dim else None
         )
+        # Guard hardening: expected_model / expected_embedding_dim are the only
+        # defence against a candidate index built by the wrong model or with the
+        # wrong dimensionality silently replacing a good one during a hot-swap
+        # (verified: a glintr100-built index matches this bundle's students at
+        # cos ~0.12 and returns the wrong identity). They are kept optional so
+        # legitimate empty-index construction (tests, cold start) still works,
+        # but their absence disables validation, so warn loudly rather than fail
+        # silently. Production (main_pipeline) always passes both.
+        if self._expected_model is None or self._expected_dim is None:
+            logger.warning(
+                "FAISSIndex constructed WITHOUT %s%s%s — candidate hot-swap "
+                "validation is DISABLED. A wrong-model or wrong-dimension index "
+                "could replace the active one unchecked. Pass expected_model and "
+                "expected_embedding_dim to enable the guard. (index_path=%s)",
+                "expected_model" if self._expected_model is None else "",
+                " and " if self._expected_model is None and self._expected_dim is None else "",
+                "expected_embedding_dim" if self._expected_dim is None else "",
+                index_path,
+            )
         self._lock = threading.RLock()
         self._key_path = os.getenv("FAISS_KEY_PATH", _default_key_path())
 
