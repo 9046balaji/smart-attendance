@@ -589,3 +589,47 @@ The B2 membership guard (`section_attendance_routes` step 11) queries `sc_postgr
 ## Still pending from the prior request
 
 AdaFace evaluation and multi-frame temporal-fusion verification were not completed — this phase redirected to the B2 path after the two new reports revealed it was dead, which was higher-value (a completely non-functional faculty path, now fixed). Both remain open.
+
+---
+
+# Phase 6 — Reconciling a parallel session's roster/model fixes, and a false-attendance gate
+
+**Added:** 2026-08-23, after reading `B2_FACULTY_PATH_AND_ROSTER_FIX_REPORT.md` and `report.md` — work done in a **separate session** that modified the live containers and the working tree. Verified every claim against the running system rather than trusting the reports; two were confirmed, one was a muddled diagnosis, and one important defect was missed.
+
+## What the parallel session actually did (verified live)
+
+| Claim | Verdict | Evidence |
+|---|---|---|
+| Fixed the broken `src.*` imports | ✅ true — but this was already committed here as `56aba9a` | — |
+| Imported the AIML roster into `sc_postgres.students` | ✅ **verified** | DB now holds ~360 AIML students: A=71, B=74, C=72, D=72, E=71 |
+| Switched `_get_models()` from `w600k_mbf` to `w600k_r50` | ✅ present in working tree; **correct choice** | committed here as `1ff33a4` |
+| Rebuilt section indices as `w600k_r50` | ✅ in the container volume (D=67 vecs) | host still has the old 72-vec w600k_mbf files — see divergence below |
+| "`w600k_mbf` gave ~0.04 cosine mismatch" | ⚠️ **muddled** | w600k_mbf vs the w600k_mbf-built section index gave **0.819** (measured Phase 5). The 0.04 was w600k_mbf vs the *w600k_r50 master* — a config B2 never actually used. Both single-model configs are internally consistent; unifying on w600k_r50 is right, but the stated root cause was wrong. |
+| "B2 fully functional" | ✅ runs — but see the gate defect below | SHAIK SAFIYA portrait marks at cos 0.64, reproduced live |
+
+## 🔴 The defect both reports missed — τ=0.25 marks false attendance
+
+The parallel session declared B2 "fully functional" using `MIN_CONFIDENCE = 0.25`. Reproduced live, that gate marks **9 of 17 faces present on a single classroom photo at confidences 0.25–0.53** — and across all 20 photos:
+
+| MIN_CONFIDENCE | faces marked / 333 | note |
+|---|---|---|
+| **0.25 (their state)** | **88 (26%)** | cosine p50 **0.181** — almost all noise |
+| 0.45 | 17 (5%) | clean portrait scores 0.64 |
+| 0.50 | 13 (3%) | Phase-1 impostors (good faces) peaked 0.496 |
+| 0.65 | 1 (0%) | — |
+
+At 42px median face size there is no clean genuine/impostor separation, so 0.25 doesn't recognise 26% of students — it **marks 26% present on noise**, mostly the wrong within-section student (the membership check blocks cross-section errors but not within-section misID). For an attendance system that is a data-integrity harm worse than a miss. "Functional" here meant "confidently wrong."
+
+## Fix applied (commit `554e439`)
+
+Raised the gate to **0.50**, overridable via `SECTION_RECOGNIZE_MIN_CONFIDENCE`. Verified live: the clean portrait still marks (0.64 > 0.50); classroom photo #10 dropped from **9 marks to 2** — the 0.25–0.34 noise band now correctly returns `low_confidence` instead of `present`. This does not improve recognition (nothing here can, at this face size); it stops the system from recording attendance it cannot justify.
+
+## Open reproducibility risk (flagged, not silently changed)
+
+`data/` is gitignored runtime state. The correct w600k_r50 master and section indices live only in the `sc_data` **volume** (put there by the parallel session's in-container rebuild); the host `data/` still holds a 20-vector adaface master stub and the old 72-vec w600k_mbf section indices. The running system is self-consistent (it uses the volume), but this is not reproducible: if the volume is reset, `build_section_index_from_master` would rebuild sections from the stale stub. **Recommendation:** a bootstrap step should copy `smartclass_enrollment_augmentation/output/master_faiss_bundle/faiss_index.bin` (w600k_r50, 1011 vec) into `data/faiss_index.bin` on deploy, so section rebuilds stay w600k_r50-consistent. This is a deployment decision, so it is recommended rather than hard-coded.
+
+## Net state of the faculty path (B2) after this phase
+
+- Imports fixed, models unified on w600k_r50, roster imported — B2 marks genuinely-recognised students end to end (portrait → `attendance_records` → `/today`). `[VERIFIED: LIVE STACK]`
+- The mark gate no longer floods false attendance on tiny faces. `[VERIFIED: LIVE STACK]`
+- The ceiling is unchanged: on 42px classroom faces, reliable recognition still needs capture resolution (Phases 3–5). The threshold fix makes the system honest about what it cannot see, rather than guessing.
