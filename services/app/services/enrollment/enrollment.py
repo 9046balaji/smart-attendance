@@ -153,8 +153,8 @@ def _get_models():
         if _detector is not None and _recognizer is not None:
             return _detector, _recognizer
 
-        from src.detector import SCRFDDetector
-        from src.recognizer import MobileFaceNetRecognizer
+        from src.vision.detector import SCRFDDetector
+        from src.recognition.recognizer import MobileFaceNetRecognizer
 
         ort_cfg = {
             "providers": ["CPUExecutionProvider"],
@@ -550,7 +550,7 @@ async def process_face_enrollment(
         ValueError: If zero or multiple faces detected.
         LookupError: If student_id not found in database.
     """
-    from src.face_align import align_face
+    from src.vision.alignment import align_face
 
     # Verify student exists
     result = await db.execute(
@@ -672,7 +672,7 @@ async def process_face_enrollment_multi(
       - run batch embedding extraction
       - average and re-normalize centroid (L2)
     """
-    from src.face_align import align_face
+    from src.vision.alignment import align_face
 
     if not photos_bytes:
         raise ValueError("No photos provided for enrollment.")
