@@ -491,8 +491,21 @@ async def recognize_section_attendance(
             detail="No active session found for this section. Please start a session first.",
         )
 
-    # Minimum cosine-similarity threshold (IndexFlatIP returns inner product on L2-normed vecs)
-    MIN_CONFIDENCE = 0.25
+    # Minimum cosine-similarity to mark a student present (IndexFlatIP inner product
+    # on L2-normed w600k_r50 vectors). Overridable via SECTION_RECOGNIZE_MIN_CONFIDENCE.
+    #
+    # Was 0.25, which is a false-attendance hazard on this camera quality. Measured on
+    # the 20 AIML-3-D classroom photos (333 faces, w600k_r50 + section index):
+    #   0.25 -> 88 faces marked (26%)   <- almost all noise (cosine p50 0.181)
+    #   0.45 -> 17 (5%)                  a clean enrolled portrait scores ~0.64
+    #   0.50 -> 13 (3%)                  Phase-1 impostors (good faces) peaked at 0.496
+    #   0.65 ->  1 (0%)
+    # There is no clean genuine/impostor split at 42px median face size, so the gate
+    # trades false positives for false negatives. For attendance INTEGRITY we default
+    # to precision: 0.50 excludes the noise flood and admits only strong matches.
+    # Real recall requires larger faces (capture resolution), not a lower gate.
+    import os as _os
+    MIN_CONFIDENCE = float(_os.getenv("SECTION_RECOGNIZE_MIN_CONFIDENCE", "0.50"))
 
     # ── Decode image ──────────────────────────────────────────────────────────
     image_b64 = body.image
