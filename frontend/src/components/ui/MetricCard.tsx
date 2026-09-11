@@ -1,169 +1,238 @@
-import { ReactNode, useState, useEffect, useRef } from 'react'
-import { motion } from 'framer-motion'
-import { cn } from '@/utils/cn'
+import { isValidElement, type ReactNode } from 'react';
+import { motion } from 'framer-motion';
+import { ArrowDownRight, ArrowUpRight, Minus, type LucideIcon } from 'lucide-react';
+import { cn } from '@/utils/cn';
+import { useCountUp } from '@/hooks/useCountUp';
+import { useMotionPresets } from '@/utils/motion';
+import { Sparkline } from './Sparkline';
+import type { Tone } from '@/utils/statusTone';
 
-interface MetricCardProps {
-  title: string
-  value: number | string
-  unit?: string
-  icon: ReactNode
-  trend?: { value: number; label: string; up: boolean }
-  glow?: 'cyan' | 'violet' | 'green' | 'red' | 'amber' | 'yellow' | 'blue'
-  loading?: boolean
-  subtitle?: string
+/**
+ * T3.3 — the KPI tile, rebuilt. Roughly 120 hand-rolled variants across the app
+ * collapse into this.
+ *
+ * Information-design rules baked in, from the Surface Plan:
+ *   - The *value* is neutral. Only the delta chip and the state accent carry
+ *     semantic colour, so what needs attention reads at a glance instead of
+ *     every tile shouting.
+ *   - The corner glyph is 16px (`size-icon-control`), not a 48px medallion.
+ *   - Numbers are tabular and count up, so a refetch reads as a change.
+ */
+
+/**
+ * DEPRECATED props from the pre-token MetricCard, still used by ~40 call sites
+ * across 11 files. Mapped onto the new API below so nothing breaks mid-
+ * migration; remove once Phase 7 has converted the last caller.
+ */
+export interface LegacyMetricCardProps {
+  /** @deprecated use `label` */
+  title?: string;
+  /** @deprecated use `tone` — glow was decorative, tone is semantic */
+  glow?: 'cyan' | 'violet' | 'green' | 'red' | 'amber';
+  /** @deprecated use `delta` + `deltaLabel` */
+  trend?: { value: number; label?: string; up?: boolean };
+  /** @deprecated render a `<Skeleton/>` at the call site instead */
+  loading?: boolean;
+  /** @deprecated no direct replacement; fold into `label` or `deltaLabel` */
+  subtitle?: string;
 }
 
-export default function MetricCard({
-  title,
+export interface MetricCardProps extends LegacyMetricCardProps {
+  label?: string;
+  value: number | string;
+  /** Rendered after the value, e.g. '%' or '/ 64'. */
+  unit?: string;
+  /** Period-over-period change. Sign drives the arrow. */
+  delta?: number;
+  /** For metrics where down is good (absences, breaches, latency). */
+  invertDelta?: boolean;
+  deltaLabel?: string;
+  /** A Lucide component (preferred) or a rendered node (legacy call sites). */
+  icon?: LucideIcon | ReactNode;
+  /** Semantic state of the metric itself — drives the left rule and glyph. */
+  tone?: Tone;
+  /** Series for the sparkline. Omit for a plain tile. */
+  series?: number[];
+  /** Decimal places for numeric values. */
+  precision?: number;
+  onClick?: () => void;
+  className?: string;
+}
+
+const TONE_ACCENT: Record<Tone, string> = {
+  ok: 'text-ok',
+  attention: 'text-attention',
+  critical: 'text-critical',
+  info: 'text-info',
+  neutral: 'text-content-3',
+};
+
+const TONE_RULE: Record<Tone, string> = {
+  ok: 'bg-ok',
+  attention: 'bg-attention',
+  critical: 'bg-critical',
+  info: 'bg-info',
+  neutral: 'bg-line-strong',
+};
+
+const SPARK_TONE: Record<Tone, 'accent' | 'ok' | 'attention' | 'critical' | 'neutral'> = {
+  ok: 'ok',
+  attention: 'attention',
+  critical: 'critical',
+  info: 'accent',
+  neutral: 'neutral',
+};
+
+function formatValue(value: number | string, precision: number): string {
+  if (typeof value === 'string') return value;
+  if (!Number.isFinite(value)) return '—';
+  return value.toLocaleString(undefined, {
+    minimumFractionDigits: precision,
+    maximumFractionDigits: precision,
+  });
+}
+
+/** The decorative `glow` colours mapped to their nearest semantic meaning. */
+const GLOW_TO_TONE: Record<NonNullable<LegacyMetricCardProps['glow']>, Tone> = {
+  cyan: 'info',
+  violet: 'info',
+  green: 'ok',
+  amber: 'attention',
+  red: 'critical',
+};
+
+export function MetricCard({
+  label,
   value,
   unit,
+  delta,
+  invertDelta = false,
+  deltaLabel,
   icon,
+  tone,
+  series,
+  precision = 0,
+  onClick,
+  className,
+  // legacy
+  title,
+  glow,
   trend,
-  glow = 'cyan',
-  loading = false,
+  loading,
   subtitle,
-}: MetricCardProps) {
-  const [displayValue, setDisplayValue] = useState(0)
-  const startRef = useRef<number | null>(null)
-  const duration = 1200
-  const isNumberValue = typeof value === 'number'
+}: MetricCardProps): JSX.Element {
+  const { rise } = useMotionPresets();
 
-  useEffect(() => {
-    if (loading || !isNumberValue) return
+  // ── Legacy prop reconciliation ──────────────────────────────────────────
+  const resolvedLabel = label ?? title ?? '';
+  const resolvedTone: Tone = tone ?? (glow ? GLOW_TO_TONE[glow] : 'neutral');
+  const resolvedDelta = delta ?? (trend ? (trend.up === false ? -trend.value : trend.value) : undefined);
+  const resolvedDeltaLabel = deltaLabel ?? trend?.label ?? subtitle;
 
-    const targetValue = value
-    const startValue = 0
-    
-    const animate = (timestamp: number) => {
-      if (!startRef.current) startRef.current = timestamp
-      const progress = Math.min((timestamp - startRef.current) / duration, 1)
-      
-      const easedProgress = 1 - Math.pow(1 - progress, 3)
-      const currentValue = startValue + (targetValue - startValue) * easedProgress
-      
-      setDisplayValue(currentValue)
-      
-      if (progress < 1) {
-        requestAnimationFrame(animate)
-      }
-    }
-    
-    const raf = requestAnimationFrame(animate)
-    return () => {
-      cancelAnimationFrame(raf)
-      startRef.current = null
-    }
-  }, [value, loading, isNumberValue])
+  // `icon` accepts a Lucide component (new) or an already-rendered node (old).
+  const iconNode: ReactNode = isValidElement(icon)
+    ? icon
+    : typeof icon === 'function'
+      ? (() => {
+          const Glyph = icon as LucideIcon;
+          return <Glyph aria-hidden="true" className={cn('size-icon-control shrink-0', TONE_ACCENT[resolvedTone])} />;
+        })()
+      : null;
 
-  const colorMap: Record<string, { iconBg: string; iconText: string; iconFloat: string }> = {
-    cyan: {
-      iconBg: 'bg-cyan-50 dark:bg-[#0ea5e9]/20 ring-1 ring-cyan-200 dark:ring-[#0ea5e9]/30',
-      iconText: 'text-cyan-700 dark:text-cyan-400',
-      iconFloat: 'glow-pulse',
-    },
-    violet: {
-      iconBg: 'bg-indigo-50 dark:bg-[#6366f1]/20 ring-1 ring-indigo-200 dark:ring-[#6366f1]/30',
-      iconText: 'text-indigo-700 dark:text-indigo-400',
-      iconFloat: 'glow-pulse',
-    },
-    green: {
-      iconBg: 'bg-emerald-50 dark:bg-emerald-500/20 ring-1 ring-emerald-200 dark:ring-emerald-500/30',
-      iconText: 'text-emerald-700 dark:text-emerald-400',
-      iconFloat: 'anim-pulse',
-    },
-    red: {
-      iconBg: 'bg-rose-50 dark:bg-rose-500/20 ring-1 ring-rose-200 dark:ring-rose-500/30',
-      iconText: 'text-rose-700 dark:text-rose-400',
-      iconFloat: 'anim-pulse',
-    },
-    amber: {
-      iconBg: 'bg-amber-50 dark:bg-amber-500/20 ring-1 ring-amber-200 dark:ring-amber-500/30',
-      iconText: 'text-amber-700 dark:text-amber-400',
-      iconFloat: 'anim-pulse',
-    },
-    yellow: {
-      iconBg: 'bg-yellow-50 dark:bg-yellow-500/20 ring-1 ring-yellow-200 dark:ring-yellow-500/30',
-      iconText: 'text-yellow-700 dark:text-yellow-400',
-      iconFloat: 'anim-pulse',
-    },
-    blue: {
-      iconBg: 'bg-blue-50 dark:bg-blue-500/20 ring-1 ring-blue-200 dark:ring-blue-500/30',
-      iconText: 'text-blue-700 dark:text-blue-400',
-      iconFloat: 'glow-pulse',
-    },
-  }
+  const isNumeric = typeof value === 'number' && Number.isFinite(value);
+  const animated = useCountUp(isNumeric ? value : 0);
+  const display = formatValue(isNumeric ? animated : value, precision);
 
-  const activeColor = colorMap[glow] || colorMap.cyan
+  // "Good" depends on the metric: a rising absence count is bad, a rising
+  // attendance rate is good. Without invertDelta every delta reads as positive.
+  const deltaIsGood =
+    resolvedDelta === undefined ? null : invertDelta ? resolvedDelta < 0 : resolvedDelta > 0;
+  const DeltaIcon =
+    resolvedDelta === undefined || resolvedDelta === 0
+      ? Minus
+      : resolvedDelta > 0
+        ? ArrowUpRight
+        : ArrowDownRight;
+
+  const Wrapper = onClick ? motion.button : motion.div;
 
   if (loading) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="rounded-xl bg-white dark:bg-[#0f172a]/70 border border-slate-200 dark:border-slate-800 p-4 relative overflow-hidden"
-      >
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-slate-200/20 dark:via-white/5 to-transparent animate-shimmer" />
-        <div className="flex items-center gap-3 relative z-10">
-          <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-white/5 flex-shrink-0" />
-          <div className="flex-1 space-y-2">
-            <div className="h-3 w-20 bg-slate-200 dark:bg-white/10 rounded" />
-            <div className="h-5 w-16 bg-slate-300 dark:bg-white/20 rounded" />
-          </div>
-        </div>
-      </motion.div>
-    )
+      <div
+        className={cn(
+          'shimmer relative h-[104px] overflow-hidden rounded-card border border-line bg-surface',
+          className
+        )}
+        aria-busy="true"
+        aria-label={`${resolvedLabel} loading`}
+      />
+    );
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: 'easeOut' }}
+    <Wrapper
+      variants={rise}
+      {...(onClick ? { type: 'button' as const, onClick } : {})}
       className={cn(
-        "rounded-xl bg-white dark:bg-[#0f172a]/70 border border-slate-200 dark:border-slate-800/80 p-4 relative overflow-hidden shadow-xs text-slate-900 dark:text-white transition-all duration-200"
+        'relative flex flex-col justify-between overflow-hidden rounded-card border border-line bg-surface p-s4 text-left shadow-e1',
+        onClick &&
+          'cursor-pointer transition-shadow duration-micro ease-out hover:border-line-strong hover:shadow-e2',
+        className
       )}
     >
-      <div className="flex items-center gap-3">
-        <div
-          className={cn(
-            'w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0',
-            activeColor.iconBg,
-            activeColor.iconFloat
-          )}
-        >
-          <div className={cn('w-5 h-5', activeColor.iconText)}>{icon}</div>
-        </div>
+      {/* Semantic rule — the tile's state without colouring the number. */}
+      <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-0.5', TONE_RULE[resolvedTone])} />
 
-        <div className="flex-1 min-w-0 font-mono">
-          <h3 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-            {title}
-          </h3>
-
-          <div className="flex items-baseline gap-2 mt-0.5">
-            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
-              {isNumberValue ? Math.floor(displayValue) : value}
-              {unit && <span className="text-xs font-mono text-slate-500 dark:text-slate-400 ml-1">{unit}</span>}
-            </span>
-            
-            {trend && (
-              <div
-                className={cn(
-                  'flex items-center gap-1 text-xs px-2 py-0.5 rounded-md font-bold',
-                  trend.up ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/20 text-rose-600 dark:text-rose-400'
-                )}
-              >
-                <span>{trend.up ? '↑' : '↓'}</span>
-                <span>{trend.value}%</span>
-                <span className="text-slate-400">• {trend.label}</span>
-              </div>
-            )}
-          </div>
-          
-          {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">{subtitle}</p>}
-        </div>
+      <div className="flex items-start justify-between gap-s2">
+        <span className="eyebrow">{resolvedLabel}</span>
+        {iconNode && (
+          <span className={cn('shrink-0 [&>svg]:size-icon-control', TONE_ACCENT[resolvedTone])}>
+            {iconNode}
+          </span>
+        )}
       </div>
-    </motion.div>
-  )
+
+      <div className="mt-s3 flex items-end justify-between gap-s3">
+        <div className="min-w-0">
+          <p className="font-display text-2xl font-bold leading-none text-content tabular">
+            {display}
+            {unit && <span className="ml-1 text-lg font-semibold text-content-3">{unit}</span>}
+          </p>
+
+          {resolvedDelta !== undefined ? (
+            <p
+              className={cn(
+                'mt-s2 inline-flex items-center gap-1 font-data text-2xs font-semibold',
+                deltaIsGood === null ? 'text-content-3' : deltaIsGood ? 'text-ok' : 'text-critical'
+              )}
+            >
+              <DeltaIcon aria-hidden="true" className="size-icon-inline" />
+              {Math.abs(resolvedDelta).toLocaleString(undefined, { maximumFractionDigits: 1 })}
+              {resolvedDeltaLabel && (
+                <span className="font-normal text-content-3">{resolvedDeltaLabel}</span>
+              )}
+            </p>
+          ) : (
+            resolvedDeltaLabel && (
+              <p className="mt-s2 text-2xs text-content-3">{resolvedDeltaLabel}</p>
+            )
+          )}
+        </div>
+
+        {series && series.length > 1 && (
+          <Sparkline
+            data={series}
+            tone={SPARK_TONE[resolvedTone]}
+            width={92}
+            height={30}
+            ariaLabel={`${resolvedLabel} trend`}
+            className="shrink-0"
+          />
+        )}
+      </div>
+    </Wrapper>
+  );
 }
 
-MetricCard.displayName = 'MetricCard'
+MetricCard.displayName = 'MetricCard';
+export default MetricCard;
