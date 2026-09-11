@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import GlassCard from '@/components/ui/GlassCard';
+import PageHeader from '@/components/ui/PageHeader';
 import HeatmapCalendar from '@/components/charts/HeatmapCalendar';
 import SubjectBars from '@/components/charts/SubjectBars';
 import ScheduleItem from '@/components/features/ScheduleItem';
@@ -10,8 +11,6 @@ import {
   Calendar,
   CheckCircle2,
   Bell,
-  Sparkles,
-  CloudSun,
   ShieldCheck,
   Award,
   FileText,
@@ -59,13 +58,6 @@ export default function DashboardPage({
     return () => clearInterval(timer);
   }, [overallAttendance]);
 
-  const currentDateStr = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-
   // Calculate buffer classes or classes needed to hit 75%
   const totalEstimatedConducted = 120;
   const attendedCount = Math.round((overallAttendance / 100) * totalEstimatedConducted);
@@ -78,64 +70,25 @@ export default function DashboardPage({
 
   return (
     <div className="space-y-6 text-slate-900 dark:text-white font-mono text-xs">
-      {/* ── 1. Hero Student Welcome Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                {studentName ? studentName.charAt(0).toUpperCase() : 'B'}
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-100 dark:bg-indigo-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-400/30 flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-cyan-500 dark:text-cyan-400" />
-                  Semester 4 • CSE-AI/ML
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  <CloudSun className="w-3 h-3 text-amber-500" />
-                  VFSTR Campus • 28°C Clear
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-500" />
-                  R22 Regulation Compliant
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Welcome back, {studentName} 👋
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono flex items-center gap-2">
-                <span>{currentDateStr}</span>
-                <span>•</span>
-                <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  All AI Edge Sensors Active
-                </span>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onNavigateNotifications}
-              className="relative p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all cursor-pointer shadow-xs group"
-              title="View Circulars & Notifications"
-            >
-              <Bell className="w-5 h-5 text-amber-500 dark:text-amber-400 group-hover:scale-110 transition-transform" />
-              <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold flex items-center justify-center border-2 border-white dark:border-[#0A0E1A] shadow-md animate-pulse">
-                3
-              </span>
-            </button>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion replaced by PageHeader. The student portal renders
+          outside the app shell (no sidebar, no Header), so this is the only
+          place the page names itself — the greeting stays, the decoration goes. */}
+      <PageHeader
+        title={`Welcome back, ${studentName}`}
+        actions={
+          <button
+            type="button"
+            onClick={onNavigateNotifications}
+            className="relative p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all cursor-pointer shadow-xs group"
+            title="View Circulars & Notifications"
+          >
+            <Bell className="w-5 h-5 text-amber-500 dark:text-amber-400 group-hover:scale-110 transition-transform" />
+            <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold flex items-center justify-center border-2 border-white dark:border-[#0A0E1A] shadow-md animate-pulse">
+              3
+            </span>
+          </button>
+        }
+      />
 
       {/* ── 2. Top 4 Metric KPI Cards with Radial Ring & Badges ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">

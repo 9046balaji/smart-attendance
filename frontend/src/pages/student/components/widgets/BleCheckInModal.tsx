@@ -97,7 +97,7 @@ export function BleCheckInModal({ isOpen, onClose }: BleCheckInModalProps) {
         {isCheckedIn ? (
           <div className="py-6 text-center space-y-3 font-mono text-xs">
             <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-[#00E896] border border-emerald-500/40 flex items-center justify-center mx-auto shadow-md">
-              <CheckCircle2 className="w-10 h-10" />
+              <CheckCircle2 className="size-icon-state" />
             </div>
             <h4 className="font-sora font-bold text-base text-slate-900 dark:text-white">Attendance Verified!</h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">

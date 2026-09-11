@@ -214,7 +214,7 @@ export function CertificatesSection({
             </p>
 
             <div className="border-2 border-dashed border-slate-300 dark:border-white/10 rounded-xl p-6 text-center hover:border-[#0ea5e9] transition-colors bg-slate-100 dark:bg-white/5 font-mono">
-              <UploadCloud className="w-10 h-10 mx-auto text-[#0ea5e9] mb-2 opacity-70" />
+              <UploadCloud className="size-icon-state mx-auto text-[#0ea5e9] mb-2 opacity-70" />
               <p className="text-xs text-slate-700 dark:text-slate-300 font-medium mb-1">Drag & drop files or click to browse</p>
               <p className="text-[11px] text-slate-500 mb-3">Supports PDF, PNG, JPG (Max 10MB per file)</p>
               <input

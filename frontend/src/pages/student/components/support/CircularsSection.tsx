@@ -107,7 +107,7 @@ export function CircularsSection({ circulars, isLoading, cardToneClass, inputCla
       <div className="space-y-4 font-mono">
         {filtered.length === 0 ? (
           <GlassCard className={`p-8 text-center text-slate-500 ${cardToneClass}`}>
-            <Bell className="w-10 h-10 mx-auto mb-2 opacity-40 text-slate-400" />
+            <Bell className="size-icon-state mx-auto mb-2 opacity-40 text-slate-400" />
             <p className="text-xs font-medium">No official circulars match your query</p>
           </GlassCard>
         ) : (

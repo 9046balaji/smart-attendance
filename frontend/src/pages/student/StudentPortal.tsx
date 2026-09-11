@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ENDPOINTS } from '@/api/endpoints';
 import { api } from '@/api/client';
@@ -48,14 +48,11 @@ import {
   LogOut,
   ShieldCheck,
   Search,
-  PanelLeftClose,
   PanelLeft,
-  ChevronRight,
   Sun,
   Moon,
   RefreshCw,
   Settings,
-  Camera,
   Scale,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -89,6 +86,18 @@ import {
 
 import type { UploadedCertificate, PortalSection } from './types';
 import { SECTION_LABELS } from './types';
+import { PortalSidebar } from './components/shell/PortalSidebar';
+
+
+/**
+ * Narrows a raw URL segment to a real section.
+ *
+ * An unrecognised segment (a typo, a stale bookmark, a link from an older
+ * build) falls back to the overview rather than rendering an empty shell.
+ */
+function isPortalSection(value: string | undefined): value is PortalSection {
+  return value != null && (SECTION_LABELS as Record<string, string>)[value] !== undefined;
+}
 
 const SECTION_ICONS: Record<PortalSection, React.ReactNode> = {
   overview: <LayoutDashboard className="w-4 h-4" />,
@@ -105,7 +114,30 @@ const SECTION_ICONS: Record<PortalSection, React.ReactNode> = {
 };
 
 export default function StudentPortal() {
-  const [activeSection, setActiveSection] = useState<PortalSection>('overview');
+  // T7.3 — the section is URL state, not component state.
+  //
+  // Previously a student could not link anyone to a section, could not use the
+  // browser's Back button between sections, and lost their place on every
+  // refresh — all eleven sections shared the single URL /student/portal.
+  //
+  // `setActiveSection` keeps its name and signature so the ~20 existing call
+  // sites (including the cross-section jumps from the overview cards) need no
+  // change; it now pushes a route instead of setting state.
+  const { section: sectionParam } = useParams<{ section: string }>();
+  const navigate = useNavigate();
+
+  const activeSection: PortalSection = isPortalSection(sectionParam)
+    ? sectionParam
+    : 'overview';
+
+  const setActiveSection = useCallback(
+    (next: PortalSection) => {
+      // `replace` would make Back skip the whole portal; push is what makes the
+      // browser's own navigation work between sections.
+      navigate(`/student/portal/${next}`);
+    },
+    [navigate],
+  );
   const [isLoadingScreen, setIsLoadingScreen] = useState<boolean>(true);
   const [loadingProgress, setLoadingProgress] = useState<number>(0);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
@@ -263,7 +295,6 @@ export default function StudentPortal() {
     'bg-slate-100 dark:bg-slate-900/90 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none';
   const removeActionClass = 'text-xs text-rose-500 dark:text-rose-400 hover:underline font-mono cursor-pointer';
 
-  const navigate = useNavigate();
   const { logout } = useAuthStore();
 
   const [time, setTime] = useState('');
@@ -289,36 +320,44 @@ export default function StudentPortal() {
     navigate('/login?tab=student', { replace: true });
   };
 
+  // Labels come from SECTION_LABELS so the sidebar and the header cannot drift
+  // apart again — this list decides grouping, order and icon only.
+  const navItem = (id: PortalSection, icon: React.ReactNode) => ({
+    id,
+    label: SECTION_LABELS[id],
+    icon,
+  });
+
   const navCategories = [
     {
       title: 'Academics & Analytics',
       items: [
-        { id: 'overview' as PortalSection, label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
-        { id: 'academics' as PortalSection, label: 'Marks & Syllabus', icon: <BookOpenCheck className="w-4 h-4" /> },
-        { id: 'performance' as PortalSection, label: 'Academic Progress', icon: <BarChart3 className="w-4 h-4" /> },
+        navItem('overview', <LayoutDashboard className="w-4 h-4" />),
+        navItem('academics', <BookOpenCheck className="w-4 h-4" />),
+        navItem('performance', <BarChart3 className="w-4 h-4" />),
       ],
     },
     {
       title: 'Attendance & Vision',
       items: [
-        { id: 'attendance' as PortalSection, label: 'Attendance Ledger', icon: <CalendarCheck className="w-4 h-4" /> },
-        { id: 'certificates' as PortalSection, label: 'Co-Curricular & Hackathons', icon: <Award className="w-4 h-4" /> },
+        navItem('attendance', <CalendarCheck className="w-4 h-4" />),
+        navItem('certificates', <Award className="w-4 h-4" />),
       ],
     },
     {
       title: 'Exams & Administration',
       items: [
-        { id: 'hall-ticket' as PortalSection, label: 'Hall Ticket & Seating', icon: <FileText className="w-4 h-4 text-cyan-400" /> },
-        { id: 'fees' as PortalSection, label: 'Fee Dues & Receipts', icon: <CreditCard className="w-4 h-4 text-emerald-400" /> },
-        { id: 'od-requests' as PortalSection, label: 'OD & Leave Requests', icon: <FileText className="w-4 h-4 text-amber-400" /> },
+        navItem('hall-ticket', <FileText className="w-4 h-4 text-cyan-400" />),
+        navItem('fees', <CreditCard className="w-4 h-4 text-emerald-400" />),
+        navItem('od-requests', <FileText className="w-4 h-4 text-amber-400" />),
       ],
     },
     {
       title: 'Support & AI',
       items: [
-        { id: 'ai-assistant' as PortalSection, label: 'SmartClass AI Bot', icon: <Bot className="w-4 h-4 text-cyan-400" /> },
-        { id: 'mentor' as PortalSection, label: 'Faculty Mentor Desk', icon: <UserCheck className="w-4 h-4 text-indigo-400" /> },
-        { id: 'circulars' as PortalSection, label: 'Circulars & Notices', icon: <Bell className="w-4 h-4 text-amber-400" /> },
+        navItem('ai-assistant', <Bot className="w-4 h-4 text-cyan-400" />),
+        navItem('mentor', <UserCheck className="w-4 h-4 text-indigo-400" />),
+        navItem('circulars', <Bell className="w-4 h-4 text-amber-400" />),
       ],
     },
   ];
@@ -336,108 +375,22 @@ export default function StudentPortal() {
   };
 
   // Render Sidebar Navigation
+  // T7.2 — the sidebar moved to components/shell/PortalSidebar.tsx. It was a
+  // ~100-line closure over eight pieces of component state; a closure re-runs on
+  // every parent render, cannot be memoised and cannot be tested on its own.
   const renderSidebarNav = (collapsed = false) => (
-    <div className="flex flex-col h-full bg-white/90 dark:bg-[#0a0f1e]/95 backdrop-blur-2xl border-r border-slate-200 dark:border-white/10 p-3 space-y-4">
-      {/* Sidebar Header Brand */}
-      <div className="flex items-center justify-between px-2 py-2 border-b border-slate-200 dark:border-white/10">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-400 p-0.5 shadow-md shadow-indigo-500/20">
-            <div className="w-full h-full bg-white dark:bg-[#070a14] rounded-[10px] flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5 text-cyan-400" />
-            </div>
-          </div>
-          {!collapsed && (
-            <div>
-              <h3 className="text-xs font-bold font-sora text-slate-900 dark:text-white tracking-tight">SMARTCLASS AI</h3>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Student Intelligence</p>
-            </div>
-          )}
-        </div>
-
-        {/* Toggle Button Inside Sidebar Header */}
-        <button
-          type="button"
-          onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          className="hidden xl:flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer transition-colors"
-          title={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-        >
-          {isSidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeft className="w-4 h-4" />}
-        </button>
-      </div>
-
-      {/* Navigation Links Grouped by Category */}
-      <nav className="flex-1 space-y-4 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-white/10 pr-1">
-        {navCategories.map((cat, catIdx) => (
-          <div key={catIdx} className="space-y-1">
-            {!collapsed && (
-              <p className="px-3 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {cat.title}
-              </p>
-            )}
-            {cat.items.map((item) => {
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSectionSelect(item.id)}
-                  title={item.label}
-                  className={sectionButtonClass(isActive)}
-                >
-                  <div className="shrink-0">{item.icon}</div>
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                  {isActive && !collapsed && (
-                    <motion.div
-                      layoutId="studentNavActive"
-                      className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-cyan-400 rounded-r-full"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-
-      {/* Quick Face Onboarding Wizard Trigger */}
-      {!collapsed && (
-        <div className="p-3 rounded-2xl bg-gradient-to-r from-indigo-500/10 to-cyan-500/10 border border-cyan-500/20 text-xs font-mono space-y-2">
-          <div className="font-bold font-sora text-slate-900 dark:text-white flex items-center gap-1.5">
-            <Camera className="w-4 h-4 text-cyan-400" /> Face Biometrics
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">SCRFD AI Recognition Profile</p>
-          <button
-            type="button"
-            onClick={() => setIsWizardOpen(true)}
-            className="w-full py-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-sora font-semibold text-[11px] cursor-pointer hover:opacity-90 transition-opacity shadow-xs"
-          >
-            Update Photo Embeddings
-          </button>
-        </div>
-      )}
-
-      {/* Student Profile Quick Tile */}
-      {!collapsed && (
-        <div className="pt-3 border-t border-slate-200 dark:border-white/10">
-          <button
-            type="button"
-            onClick={() => handleSectionSelect('mentor')}
-            className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 flex items-center justify-between text-xs font-mono text-slate-700 dark:text-slate-300 hover:border-cyan-500/40 cursor-pointer transition-all shadow-xs"
-          >
-            <div className="flex items-center gap-2.5 truncate">
-              <div className="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 flex items-center justify-center font-sora font-bold text-xs shrink-0">
-                {meQuery.data?.name?.charAt(0) || 'S'}
-              </div>
-              <div className="text-left truncate">
-                <div className="text-slate-900 dark:text-white font-bold truncate font-sora">{meQuery.data?.name || 'Student Portal'}</div>
-                <div className="text-[10px] text-cyan-600 dark:text-cyan-400 font-mono font-bold">{meQuery.data?.roll_number || '22CS1A0541'}</div>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-          </button>
-        </div>
-      )}
-    </div>
+    <PortalSidebar
+      collapsed={collapsed}
+      activeSection={activeSection}
+      onSelectSection={handleSectionSelect}
+      sectionButtonClass={sectionButtonClass}
+      isSidebarOpen={isSidebarOpen}
+      setIsSidebarOpen={setIsSidebarOpen}
+      studentName={meQuery.data?.name}
+      studentRoll={meQuery.data?.roll_number}
+      navCategories={navCategories}
+      onOpenFaceWizard={() => setIsWizardOpen(true)}
+    />
   );
 
   const renderSection = () => {
@@ -586,7 +539,7 @@ export default function StudentPortal() {
         >
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#6366f1] to-[#0ea5e9] p-0.5 shadow-xl shadow-[#6366f1]/30">
             <div className="w-full h-full bg-white dark:bg-[#070a14] rounded-[14px] flex items-center justify-center">
-              <ShieldCheck className="w-8 h-8 text-[#0ea5e9] animate-pulse" />
+              <ShieldCheck className="size-icon-tile text-[#0ea5e9] animate-pulse" />
             </div>
           </div>
         </motion.div>

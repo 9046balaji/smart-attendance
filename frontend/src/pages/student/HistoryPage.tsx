@@ -78,7 +78,7 @@ export default function HistoryPage() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           <div className="md:col-span-6 space-y-2">
             <div className="flex items-center gap-2">
-              <CalendarCheck className="w-6 h-6 text-cyan-600 dark:text-[#00D4FF]" />
+              <CalendarCheck className="size-icon-section text-cyan-600 dark:text-[#00D4FF]" />
               <h2 className="text-xl font-sora font-bold text-slate-900 dark:text-white">Attendance History & Audit</h2>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 font-mono leading-relaxed">

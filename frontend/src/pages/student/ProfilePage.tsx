@@ -312,7 +312,7 @@ export default function ProfilePage() {
       <Modal isOpen={isWebcamModalOpen} onClose={() => setIsWebcamModalOpen(false)} title="Webcam Face Embedding Capture">
         <div className="text-center space-y-4 font-mono text-xs">
           <div className="w-48 h-48 mx-auto rounded-2xl bg-slate-950 border-2 border-dashed border-[#0ea5e9]/40 flex items-center justify-center relative overflow-hidden">
-            <Camera className="w-12 h-12 text-[#0ea5e9] animate-pulse" />
+            <Camera className="size-icon-state text-[#0ea5e9] animate-pulse" />
           </div>
           <p className="text-slate-600 dark:text-slate-300">
             Ensure clear lighting and face forward without glasses for optimal MobileFaceNet extraction.
@@ -330,7 +330,7 @@ export default function ProfilePage() {
       {/* Deregister Confirmation Modal */}
       <Modal isOpen={isDeregisterModalOpen} onClose={() => setIsDeregisterModalOpen(false)} title="Confirm Face Vector Purge">
         <div className="space-y-4 text-center font-mono text-xs">
-          <ShieldAlert className="w-12 h-12 text-rose-500 mx-auto animate-pulse" />
+          <ShieldAlert className="size-icon-state text-rose-500 mx-auto animate-pulse" />
           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
             Are you sure you want to deregister your face data? You will need manual advisor override for future classroom attendance.
           </p>

@@ -60,7 +60,7 @@ export function MentorSection({ mentorData, isLoading, cardToneClass, inputClass
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 className="text-lg sm:text-xl font-sora font-bold text-slate-900 dark:text-white flex items-center gap-2 justify-center md:justify-start">
-                  <UserCheck className="w-6 h-6 text-[#0ea5e9]" />
+                  <UserCheck className="size-icon-section text-[#0ea5e9]" />
                   {mentor.mentor_name}
                 </h2>
                 <p className="text-sm font-medium text-[#0ea5e9] mt-0.5">{mentor.designation}</p>

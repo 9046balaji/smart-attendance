@@ -43,18 +43,31 @@ export type UploadedCertificate = {
   uploadedAt: string;
 };
 
+/**
+ * The one name each portal section has.
+ *
+ * There used to be two sets, and all eleven entries disagreed: this map fed the
+ * header while StudentPortal's `navCategories` hardcoded its own wording for
+ * the sidebar. So the sidebar read "Attendance Ledger" while the header
+ * directly above it read "Attendance & Daily Logs" — for the same section, on
+ * screen at the same time.
+ *
+ * The sidebar's wording won, because it is what students actually navigate by
+ * and it is written for a narrow column. `navCategories` now reads from here,
+ * so a rename happens once.
+ */
 export const SECTION_LABELS: Record<PortalSection, string> = {
-  overview: 'Dashboard Overview',
-  attendance: 'Attendance & Daily Logs',
-  performance: 'Academic Performance',
-  academics: 'Marks & Grade Sheets',
-  'od-requests': 'On-Duty (OD) Requests',
-  certificates: 'MOOCs & Certificates',
-  'hall-ticket': 'Exam Hall Ticket',
-  fees: 'Fees & Payments',
-  mentor: 'Faculty Mentor',
-  circulars: 'Notices & Circulars',
-  'ai-assistant': 'Smart AI Assistant',
+  overview: 'Dashboard',
+  attendance: 'Attendance Ledger',
+  performance: 'Academic Progress',
+  academics: 'Marks & Syllabus',
+  'od-requests': 'OD & Leave Requests',
+  certificates: 'Co-Curricular & Hackathons',
+  'hall-ticket': 'Hall Ticket & Seating',
+  fees: 'Fee Dues & Receipts',
+  mentor: 'Faculty Mentor Desk',
+  circulars: 'Circulars & Notices',
+  'ai-assistant': 'SmartClass AI Bot',
 };
 
 export const GRADE_POINTS: Record<string, number> = {

@@ -95,7 +95,7 @@ export function AIAssistantSection({ cardToneClass, inputClass }: AIAssistantSec
       <GlassCard className={`p-6 ${cardToneClass}`}>
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#6366f1] to-[#0ea5e9] flex items-center justify-center text-white shadow-lg">
-            <Bot className="w-6 h-6" />
+            <Bot className="size-icon-section" />
           </div>
           <div>
             <h2 className="text-xl font-sora font-bold text-slate-900 dark:text-white flex items-center gap-2">

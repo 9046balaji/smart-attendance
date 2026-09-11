@@ -109,9 +109,9 @@ export function HallTicketSection({ hallTicket, isLoading, cardToneClass }: Hall
       >
         <div className="flex items-start gap-3">
           {isEligible ? (
-            <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <CheckCircle2 className="size-icon-section text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle className="w-6 h-6 text-rose-500 shrink-0 mt-0.5" />
+            <AlertCircle className="size-icon-section text-rose-500 shrink-0 mt-0.5" />
           )}
           <div>
             <h4 className="text-sm font-semibold font-sora text-slate-900 dark:text-white">
@@ -152,7 +152,7 @@ export function HallTicketSection({ hallTicket, isLoading, cardToneClass }: Hall
           </div>
           <div className="text-center md:text-right font-mono text-xs text-slate-500">
             <div className="inline-block p-2 bg-white rounded-lg mb-1 border border-slate-200">
-              <QrCode className="w-12 h-12 text-slate-900" />
+              <QrCode className="size-icon-state text-slate-900" />
             </div>
             <p className="tracking-widest font-bold text-[10px] text-slate-500 print:text-black">{ticket.barcode}</p>
           </div>

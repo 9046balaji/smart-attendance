@@ -84,7 +84,7 @@ export default function NotificationsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-3 rounded-2xl bg-[#6366f1]/15 text-[#0ea5e9] border border-[#0ea5e9]/30 shadow-md">
-              <Bell className="w-6 h-6 animate-bounce" />
+              <Bell className="size-icon-section animate-bounce" />
             </div>
             <div>
               <h2 className="text-xl font-sora font-bold text-slate-900 dark:text-white">SmartClass Notifications</h2>

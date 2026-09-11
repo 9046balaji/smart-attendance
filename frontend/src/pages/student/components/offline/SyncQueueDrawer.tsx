@@ -108,7 +108,7 @@ export default function SyncQueueDrawer({ isOpen, onClose }: SyncQueueDrawerProp
             </div>
           ) : (
             <div className="p-8 text-center text-slate-500 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-              <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+              <CheckCircle2 className="size-icon-tile text-emerald-500 mx-auto mb-2" />
               All offline records are 100% synced with server.
             </div>
           )}

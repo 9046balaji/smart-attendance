@@ -118,7 +118,7 @@ export default function CoCurricularModule() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Trophy className="w-6 h-6 text-amber-500" />
+              <Trophy className="size-icon-section text-amber-500" />
               <h2 className="text-xl font-sora font-bold">Co-Curricular & Activity Points</h2>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 font-mono">

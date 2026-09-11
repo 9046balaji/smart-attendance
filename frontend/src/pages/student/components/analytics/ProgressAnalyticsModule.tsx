@@ -41,7 +41,7 @@ export default function ProgressAnalyticsModule() {
       <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-rose-500/20 to-slate-900 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-500 shrink-0">
-            <AlertTriangle className="w-6 h-6 animate-pulse" />
+            <AlertTriangle className="size-icon-section animate-pulse" />
           </div>
           <div>
             <h3 className="text-sm font-sora font-bold text-slate-900 dark:text-white">
