@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import { useDevices } from '@/hooks/useDevices';
 import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
+import { FleetView, type FleetNode } from '@/components/three/FleetView';
+import { StatStrip, MetricCard } from '@/components/ui';
 
 export default function Devices() {
   const { devices, isLoading, isError, refetch } = useDevices();
@@ -20,6 +22,33 @@ export default function Devices() {
     const newest = new Date(Math.max(...timestamps));
     return `${formatDistanceToNow(newest, { addSuffix: true })}`;
   }, [devices]);
+
+  // The API's device shape is wider than the scene needs; map to exactly the
+  // fields the cluster renders so the scene never depends on optional data.
+  const fleetNodes = useMemo<FleetNode[]>(
+    () =>
+      devices.map((device, index) => {
+        const raw = device as unknown as Record<string, unknown>;
+        // The Device type declares only online|offline, but the API also
+        // returns 'degraded' — read the raw value so that third state is not
+        // silently collapsed into 'offline'.
+        const rawStatus = String(raw.status ?? 'offline');
+        const status: FleetNode['status'] =
+          rawStatus === 'online' ? 'online' : rawStatus === 'degraded' ? 'degraded' : 'offline';
+        return {
+          id: String(raw.device_id ?? raw.id ?? `EDGE-${index}`),
+          name: String(raw.name ?? raw.room ?? `Node ${index + 1}`),
+          status,
+          campus_name: String(raw.campus_name ?? 'Main Campus'),
+          room: String(raw.room ?? '—'),
+          uptime_pct: Number(raw.uptime_pct ?? 0),
+          queue_depth: Number(raw.queue_depth ?? 0),
+          lat: Number(raw.lat ?? 0),
+          lng: Number(raw.lng ?? 0),
+        };
+      }),
+    [devices]
+  );
 
   const handleRefresh = async () => {
     const result = await refetch();
@@ -46,76 +75,43 @@ export default function Devices() {
         ]}
       />
 
-      {/* ── 1. Hero Edge Fleet Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
+      {/* Replaces the decorative hero medallion: the fleet's defining number
+          and its live state, in the same footprint. */}
+      <StatStrip
+        icon={Server}
+        headline={{
+          label: 'Nodes offline',
+          value: offlineCount,
+          tone: offlineCount > 0 ? 'critical' : 'ok',
+        }}
+        stats={[
+          { label: 'Online', value: onlineCount, tone: 'ok' },
+          { label: 'Fleet size', value: devices.length },
+          { label: 'Last heartbeat', value: lastSeenSummary },
+        ]}
+        status={{ value: 'online', label: 'Telemetry streaming', tone: 'ok', pulse: true }}
+        note="Firmware v2.4.1 · SCRFD frame pipeline"
+      />
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-500 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                <Server className="w-5 h-5 text-cyan-400" />
-              </div>
-            </div>
+      {/* T6.2 — the fleet as a cluster. 64 nodes across 3 campuses with their
+          sync links: a table says 5 are offline, the cluster shows they are all
+          in one building. Falls back to a status grid without WebGL. */}
+      <FleetView nodes={fleetNodes} height={340} />
 
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  {onlineCount} Nodes Active
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  OTA Firmware v2.4.1
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Edge Camera Hardware Infrastructure
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Real-time Raspberry Pi 5 & NUC node health, SCRFD frame processing latencies, and encrypted Redis event sender pipelines.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
-
-      {/* ── 2. Top Metric KPI Summary Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Online Edge Nodes</span>
-            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><Server className="w-4 h-4" /></div>
-          </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{onlineCount}</p>
-        </GlassCard>
-
-        <GlassCard glow="red" animate className="p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Offline / Degraded</span>
-            <div className="p-2 rounded-xl bg-rose-500/20 text-rose-500"><WifiOff className="w-4 h-4" /></div>
-          </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-rose-500">{offlineCount}</p>
-        </GlassCard>
-
-        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Latest Heartbeat</span>
-            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><Activity className="w-4 h-4" /></div>
-          </div>
-          <p className="text-sm sm:text-base font-bold font-sora text-cyan-400 mt-2 truncate">{lastSeenSummary}</p>
-        </GlassCard>
-
-        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Total Events Today</span>
-            <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400"><Activity className="w-4 h-4" /></div>
-          </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-indigo-400">
-            {devices.reduce((acc, d) => acc + (d.events_today ?? 0), 0)}
-          </p>
-        </GlassCard>
+      <div className="grid grid-cols-1 gap-s4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label="Online edge nodes" value={onlineCount} icon={Server} tone="ok" />
+        <MetricCard
+          label="Offline / degraded"
+          value={offlineCount}
+          icon={WifiOff}
+          tone={offlineCount > 0 ? 'critical' : 'neutral'}
+        />
+        <MetricCard label="Latest heartbeat" value={lastSeenSummary} icon={Activity} tone="info" />
+        <MetricCard
+          label="Events today"
+          value={devices.reduce((acc, d) => acc + (d.events_today ?? 0), 0)}
+          icon={Activity}
+        />
       </div>
 
       {isLoading && (
@@ -206,7 +202,7 @@ export default function Devices() {
 
       {!isLoading && !devices.length && !isError && (
         <GlassCard className="p-12 text-center text-slate-500 font-mono text-xs">
-          <Server className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <Server className="size-icon-state mx-auto mb-3 opacity-30" />
           <p>No edge node devices registered in system database.</p>
         </GlassCard>
       )}
