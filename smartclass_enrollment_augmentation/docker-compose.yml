@@ -27,7 +27,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-eap_hub}
       POSTGRES_USER: ${POSTGRES_USER:-eap_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eap_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_INITDB_ARGS: "-c max_connections=200 -c shared_buffers=256MB"
       TZ: UTC
     ports:
@@ -127,7 +127,7 @@ services:
           cpus: '1'
           memory: 1G
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:-eap_password}@hub-db:5432/${POSTGRES_DB:-eap_hub}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@hub-db:5432/${POSTGRES_DB:-eap_hub}
       API_PORT: 8000
       API_HOST: 0.0.0.0
       BUNDLE_CACHE_DIR: /cache/bundles
@@ -220,6 +220,22 @@ services:
     image: smartclass/eap-enrollment:${VERSION:-latest}
     container_name: eap-enrollment
     restart: "no"
+    # This is a one-shot batch job, not a service. Without a profile, a plain
+    # `docker compose up` started it alongside the long-running services and it
+    # immediately ran the `command:` below — loading every model and building a
+    # FAISS bundle unattended, against a hardcoded test CSV. `up --build` also
+    # built this image (~10.9 GB) even when only the API tier was wanted.
+    #
+    # With a profile, Compose leaves it out of `up`, `build` and `pull` unless
+    # the profile is enabled or the service is named explicitly:
+    #
+    #   docker compose up                          # services only, no enrollment
+    #   docker compose run --rm enrollment ...     # run a job (preferred)
+    #   docker compose --profile enroll up         # opt in to the batch job
+    #
+    # Naming the service still works — Compose auto-enables the profile of a
+    # service you target directly — so existing invocations are unaffected.
+    profiles: ["enroll"]
     depends_on:
       hub-db:
         condition: service_healthy
@@ -240,7 +256,7 @@ services:
               count: all
               capabilities: [gpu]
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:-eap_password}@hub-db:5432/${POSTGRES_DB:-eap_hub}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@hub-db:5432/${POSTGRES_DB:-eap_hub}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       # Keys the HMAC used to pseudonymise student ids in the audit trail.
       # Student ids are a small, highly structured space (e.g. 221FA18101), so
@@ -254,7 +270,18 @@ services:
     # which needs libGLESv2.so.2 from the libgles2 package now installed in
     # Dockerfile.enrollment. Without that library the landmarker fails to load
     # and Tier-2 silently produces nothing.
-    command: ["enroll.py", "--input", "/input/students_test.csv", "--output", "/output/faiss_bundle", "--gpu"]
+    # Defaults to usage output, not to running a job.
+    #
+    # This previously defaulted to a real enrollment against students_test.csv
+    # (a fixture) with --gpu, so anything that started this container -- an
+    # `up`, a restart, a `compose run` with no arguments -- immediately loaded
+    # every model and built a FAISS bundle. Combined with the missing profile
+    # above, that is what made `docker compose up` kick off an enrollment.
+    #
+    # Pass the real arguments explicitly instead:
+    #   docker compose run --rm enrollment enroll.py     #     --input /input/<your>.csv --output /output/faiss_bundle
+    # add --gpu only on a host with the NVIDIA container runtime available.
+    command: ["enroll.py", "--help"]
     volumes:
       - ./pipeline:/app/pipeline:ro
       - ./utils:/app/utils:ro

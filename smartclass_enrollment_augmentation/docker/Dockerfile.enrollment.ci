@@ -23,13 +23,19 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
 
 COPY requirements.txt .
 
+# Cache mounts added: without them every CI rebuild re-downloaded the whole
+# dependency set. The mount lives outside the layer, so the image stays exactly
+# as small as --no-cache-dir made it while downloads are reused between builds.
+
 # Layer 1: numpy alone (almost never changes, stays cached independently)
-RUN pip install --no-cache-dir --target=/app/deps numpy==1.26.4
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install --target=/app/deps numpy==1.26.4
 
 # Layer 2: rest of requirements (changes when packages are added/updated)
-RUN grep -v -E "nvidia-cu|onnxruntime-gpu" requirements.txt > /tmp/requirements_ci.txt && \
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    grep -v -E "nvidia-cu|onnxruntime-gpu" requirements.txt > /tmp/requirements_ci.txt && \
     echo "onnxruntime==1.19.0" >> /tmp/requirements_ci.txt && \
-    pip install --no-cache-dir --target=/app/deps -r /tmp/requirements_ci.txt
+    pip install --target=/app/deps -r /tmp/requirements_ci.txt
 
 # ============================================================================
 # Stage 2: Runtime — Minimal CI validation image

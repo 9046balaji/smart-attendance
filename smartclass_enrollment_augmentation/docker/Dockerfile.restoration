@@ -29,10 +29,13 @@ USER root
 # CUDA build so restoration can honour `restoration.device: cuda`.
 # torchvision is pinned alongside torch because CodeFormer's transforms follow
 # torchvision's API, and a mismatched pair fails at import rather than at use.
-RUN pip install --no-cache-dir --target=/app/deps \
+# The CUDA torch wheel is roughly 2.5 GB. With no cache mount it was pulled from
+# download.pytorch.org on every single rebuild, which dominated build time here.
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install --target=/app/deps \
         torch==2.4.1 torchvision==0.19.1 \
         --index-url https://download.pytorch.org/whl/cu121 && \
-    pip install --no-cache-dir --target=/app/deps codeformer-pip==0.0.4 && \
+    pip install --target=/app/deps codeformer-pip==0.0.4 && \
     find /app/deps -name '__pycache__' -type d -prune -exec rm -rf {} + && \
     chown -R 65532:65532 /app/deps
 

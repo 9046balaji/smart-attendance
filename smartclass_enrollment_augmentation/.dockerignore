@@ -22,3 +22,32 @@ coverage.xml
 .gitignore
 .env*
 README.md
+
+# Heavy local artefacts that no docker/Dockerfile.* copies. These are all in
+# .gitignore already, so they exist only on developer machines — but Docker
+# does not read .gitignore, so without these lines every EAP image build
+# uploaded them to the daemon as build context.
+faiss_bundle/
+faiss_bundle_*/
+variants_output/
+variants_output_*/
+edge_bundles/
+handoff/
+test_photos/
+assets/classroom_refs/
+.venv/
+venv/
+node_modules/
+
+# Docs and CI definitions are never build inputs.
+docs/
+*.md
+.github/
+backup/
+system_docs/
+
+# NOT excluded deliberately: data/ (~25 MB). Every EAP Dockerfile does
+# `COPY . /app/`, so anything left here lands in the image — but the pipeline
+# may read reference files from data/ at runtime, and dropping it would fail
+# silently at run time rather than at build time. Confirm what data/ holds
+# before excluding it.

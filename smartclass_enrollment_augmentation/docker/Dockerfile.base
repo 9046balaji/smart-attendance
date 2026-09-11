@@ -15,11 +15,20 @@ RUN apt-get update --quiet && apt-get install -y --no-install-recommends \
 
 COPY requirements.txt .
 
+# --no-cache-dir with no BuildKit cache mount meant every rebuild re-downloaded
+# the entire GPU dependency set (torch, transformers, mediapipe, ...) over the
+# network, even when requirements.txt had not changed. A cache mount keeps pip's
+# download cache OUTSIDE the image layer, so downloads are reused across builds
+# without being baked into the image — which is the only thing --no-cache-dir
+# was achieving. Both goals are met, and --no-cache-dir is now redundant.
+
 # Layer 1: numpy alone (almost never changes, stays cached independently)
-RUN pip install --no-cache-dir --target=/app/deps numpy==1.26.4
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install --target=/app/deps numpy==1.26.4
 
 # Layer 2: full GPU requirements
-RUN pip install --no-cache-dir --target=/app/deps -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install --target=/app/deps -r requirements.txt
 
 FROM python:3.11-slim AS base-runtime
 

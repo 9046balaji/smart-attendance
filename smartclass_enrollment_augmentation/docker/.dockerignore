@@ -1,3 +1,11 @@
+# NOTE: this file is NEVER read. The EAP images are built with
+# `context: smartclass_enrollment_augmentation` (see docker-compose.yml and
+# .github/workflows/eap-ci-cd.yml), and Docker only honours the .dockerignore
+# at the root of the build context — that is ../.dockerignore.
+#
+# Worth knowing before moving these rules up a level: they exclude `docker/`,
+# `Dockerfile*` and `lib/`, which would be wrong for the real context.
+
 # Git
 .git
 .gitignore

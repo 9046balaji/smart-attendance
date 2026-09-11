@@ -27,7 +27,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-eap_hub}
       POSTGRES_USER: ${POSTGRES_USER:-eap_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eap_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_INITDB_ARGS: "-c max_connections=200 -c shared_buffers=256MB"
       TZ: UTC
     ports:
@@ -75,7 +75,7 @@ services:
           cpus: '1'
           memory: 1G
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:-eap_password}@hub-db:5432/${POSTGRES_DB:-eap_hub}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-eap_admin}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@hub-db:5432/${POSTGRES_DB:-eap_hub}
       API_PORT: 8000
       API_HOST: 0.0.0.0
       BUNDLE_CACHE_DIR: /cache/bundles
