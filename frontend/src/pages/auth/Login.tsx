@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ParticleField } from '@/components/auth/ParticleField';
 import { useForm } from 'react-hook-form';
 import { Camera, User, Lock, Eye, EyeOff, Calendar, Fingerprint, ShieldCheck, Sparkles, ChevronDown } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -208,6 +209,13 @@ export default function Login() {
           transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
           className="absolute -bottom-[20%] -right-[10%] w-[55%] h-[55%] rounded-full bg-[#00D4FF] opacity-25 blur-[140px]"
         />
+
+        {/* T6.6 — ambient particle field. Canvas 2D rather than WebGL on
+            purpose: this is the first route an unauthenticated user loads, and
+            pulling the ~206KB `three` chunk before anyone can sign in would be
+            the worst place in the app to spend it. Respects reduced motion and
+            stops when the tab is hidden. */}
+        <ParticleField />
       </div>
 
       <div className="relative z-10 w-full max-w-6xl m-4 lg:m-8 grid grid-cols-1 lg:grid-cols-12 bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl shadow-2xl overflow-hidden min-h-[640px]">
@@ -216,7 +224,7 @@ export default function Login() {
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#6C63FF] to-[#00D4FF] p-0.5 shadow-lg shadow-[#6C63FF]/30">
               <div className="w-full h-full bg-[#0A0E1A] rounded-[14px] flex items-center justify-center">
-                <Camera className="w-6 h-6 text-[#00D4FF]" />
+                <Camera className="size-icon-section text-[#00D4FF]" />
               </div>
             </div>
             <div>
@@ -240,7 +248,7 @@ export default function Login() {
               />
 
               <div className="relative z-10 p-6 bg-[#0A0E1A]/80 border border-[#00D4FF]/50 rounded-2xl shadow-2xl flex flex-col items-center">
-                <ShieldCheck className="w-16 h-16 text-[#00D4FF] mb-2 drop-shadow-[0_0_15px_#00D4FF]" />
+                <ShieldCheck className="size-icon-state text-[#00D4FF] mb-2 drop-shadow-[0_0_15px_#00D4FF]" />
                 <span className="font-mono text-xs font-bold text-white tracking-widest">ADAFACE ENCODING</span>
                 <span className="font-mono text-[10px] text-[#00E896] mt-1 flex items-center gap-1">
                   <Sparkles className="w-3 h-3" /> 99.8% Precision
