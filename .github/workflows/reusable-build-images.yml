@@ -18,7 +18,16 @@ jobs:
   build:
     name: Build, Tag & Verify Docker Images
     runs-on: ubuntu-latest
-    
+
+    # Was unset, so the job inherited whatever the caller had. Pushing to GHCR
+    # needs packages:write and uploading Trivy findings needs
+    # security-events:write — without them those steps fail with an opaque 403.
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+
+
     strategy:
       fail-fast: false
       matrix:
@@ -112,16 +121,57 @@ jobs:
       - name: Execute Container Smoke Tests
         if: ${{ !inputs.push_images }}
         run: |
-          echo "Running basic container inspection smoke test..."
-          docker inspect ${{ steps.first_tag.outputs.tag }} > /dev/null
-          echo "✅ Container inspection succeeded"
+          set -euo pipefail
+          tag='${{ steps.first_tag.outputs.tag }}'
+
+          # `docker inspect` alone only proves the image exists locally — it
+          # cannot fail for a broken image, so it was not a smoke test.
+          docker inspect "$tag" > /dev/null
+          echo "Image present: $tag"
+
+          # An image whose configured entrypoint/cmd is empty will never start.
+          entrypoint="$(docker inspect -f '{{json .Config.Entrypoint}}{{json .Config.Cmd}}' "$tag")"
+          if [ "$entrypoint" = "nullnull" ]; then
+            echo "::error::$tag declares neither ENTRYPOINT nor CMD; it cannot start"
+            exit 1
+          fi
+          echo "Start command: $entrypoint"
+
+      - name: Enforce Image Size Budget
+        if: ${{ !inputs.push_images }}
+        run: |
+          set -euo pipefail
+          tag='${{ steps.first_tag.outputs.tag }}'
+          budget='${{ matrix.max_size_mb }}'
+
+          # `max_size_mb` has been declared in the matrix all along but nothing
+          # ever read it, so the budget silently passed no matter how large an
+          # image grew.
+          bytes="$(docker image inspect "$tag" --format '{{.Size}}')"
+          mb=$(( bytes / 1024 / 1024 ))
+          echo "${{ matrix.name }}: ${mb} MB (budget ${budget} MB)"
+          if [ "$mb" -gt "$budget" ]; then
+            echo "::error::${{ matrix.name }} image is ${mb} MB, over its ${budget} MB budget"
+            exit 1
+          fi
 
       - name: Run Trivy Vulnerability Scan
         if: ${{ inputs.run_trivy }}
-        uses: aquasecurity/trivy-action@master
+        # Pinned: @master is a moving target, so a change upstream could alter
+        # or break scanning without any commit here.
+        uses: aquasecurity/trivy-action@v0.36.0
         continue-on-error: true
         with:
           image-ref: ${{ steps.first_tag.outputs.tag }}
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'HIGH,CRITICAL'
+
+      - name: Publish Trivy Findings to Code Scanning
+        # Previously the SARIF file was written and then discarded, so the scan
+        # reported nothing and could never surface a vulnerability to anyone.
+        if: ${{ inputs.run_trivy && hashFiles('trivy-results.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-results.sarif'
+          category: 'trivy-${{ matrix.image }}'
