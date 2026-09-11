@@ -125,8 +125,13 @@
 * **Functionality:** Comprehensive PostgreSQL database bootstrap SQL script. Configures required extensions (`pgcrypto`, `uuid-ossp`), defines complete schema DDL for all system tables (extended with `substitute_faculty_id` in `sessions`, `condonation_ground` in `condonation_requests`, `mark_appeals`, `fee_status`, `r_grade_ledger`, and `faculty_workload`), default values, indices, and seeds initial reference data for campuses, departments, demo edge API keys, and demo mark appeal records.
 * **Key Dependencies:** PostgreSQL 14+ / 15+, `pgcrypto`, `uuid-ossp`
 
+### 📍 `services/scripts/seed_demo_data.py`
+* **Functionality:** Comprehensive demo data seeding script. Populates mock academic data including students, faculty, sections, timetables, and demo attendance events for development and integration environments.
+* **Key Dependencies:** `sqlalchemy.ext.asyncio`, `app.core.database`, `app.models`, `random`, `datetime`
+
 ### 📍 `services/scripts/seed_vfstr_data.py`
 * **Functionality:** Python data seeding script for VFSTR Phase 1 reference data. Populates standard campus records (Guntur Main `GNT`, Hyderabad `HYD`), inserts all 18 academic department codes, and creates the default superadmin user account.
 * **Key Dependencies:** `sqlalchemy.ext.asyncio`, `app.core.constants`, `os`, `sys`, `logging`
 * **Functions:**
   * `seed()`: Connects to PostgreSQL via AsyncSession and executes idempotent `ON CONFLICT DO NOTHING` inserts for campuses, departments, and superadmin credentials.
+

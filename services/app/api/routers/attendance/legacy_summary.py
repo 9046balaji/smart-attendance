@@ -19,7 +19,16 @@ from app.services.attendance.summary import (
     set_cached_summary,
 )
 from app.services.enrollment.enrollment import FAISS_INDEX_PATH, STUDENT_MAP_PATH
-from app.services.reporting.report import generate_summary_report
+# Deferred: importing this report module executes its module-level openpyxl
+# style constants (Font/PatternFill/...), which pulls in openpyxl -- ~31 MB
+# and 0.4s -- in every uvicorn worker at startup, for an endpoint most
+# workers never serve. The call sites already run inside asyncio.to_thread,
+# so the first import happens off the event loop too.
+from app.core.lazy import lazy_callable
+
+generate_summary_report = lazy_callable(
+    "app.services.reporting.report", "generate_summary_report"
+)
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -138,7 +147,13 @@ async def attendance_alerts(
     threshold: float = Query(75.0, ge=0, le=100),
     from_date: date | None = None,
     to_date: date | None = None,
-    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    # `viewer` is a read-only audit/accreditation role. The frontend already
+    # grants it the Overview, Attendance, Summary and Analytics pages and masks
+    # PII for it (see VIEWER_BLOCKED_FIELDS / useViewerPIIFilter), but this
+    # endpoint refused it — so those pages rendered with every value blank and
+    # a "Required role" toast. Read-only access only; the write and export
+    # paths below stay closed to viewer.
+    current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
     db: AsyncSession = Depends(get_db),
 ):
     """List students whose overall attendance is below the given threshold."""

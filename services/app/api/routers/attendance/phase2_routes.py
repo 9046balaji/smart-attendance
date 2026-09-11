@@ -59,11 +59,21 @@ from app.models.schemas_phase2 import (
     StudentFullSummaryResponse,
 )
 from app.services.attendance.calculator import AttendanceCalculator
-from app.services.reporting.report_phase2 import (
-    generate_defaulter_report,
-    generate_faculty_load_report,
-    generate_section_attendance_report,
-    generate_semester_summary_report,
+# Deferred: importing this report module executes its module-level openpyxl
+# style constants (Font/PatternFill/...), which pulls in openpyxl -- ~31 MB
+# and 0.4s -- in every uvicorn worker at startup, for an endpoint most
+# workers never serve. The call sites already run inside asyncio.to_thread,
+# so the first import happens off the event loop too.
+from app.core.lazy import lazy_callable
+
+_RP2 = "app.services.reporting.report_phase2"
+generate_defaulter_report = lazy_callable(_RP2, "generate_defaulter_report")
+generate_faculty_load_report = lazy_callable(_RP2, "generate_faculty_load_report")
+generate_section_attendance_report = lazy_callable(
+    _RP2, "generate_section_attendance_report"
+)
+generate_semester_summary_report = lazy_callable(
+    _RP2, "generate_semester_summary_report"
 )
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse

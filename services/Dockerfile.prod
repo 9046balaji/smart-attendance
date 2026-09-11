@@ -84,6 +84,17 @@ ENV PATH="/app/deps/bin:$PATH" \
     ENABLE_PROFILING=${ENABLE_PROFILING}
 
 # Copy service application code
+#
+# src/ is required, not optional: app/main.py imports langgraph_router, which
+# imports app.ai.agents, whose __init__ does `from src.core.edge_daemon import
+# edge_daemon_graph` at module level. Without it the image raises
+# ModuleNotFoundError: No module named 'src' before serving a single request.
+#
+# It only appeared to work because docker-compose bind-mounts ./src:/app/src
+# from the host. The image CI builds and pushes to GHCR had no such mount, so
+# the published "production" artifact could never start on any other machine.
+# 1.9 MB of pure Python — it belongs in the image.
+COPY --chown=65532:65532 src/ /app/src/
 COPY --chown=65532:65532 services/app/ /app/app/
 COPY --chown=65532:65532 services/alembic/ /app/alembic/
 COPY --chown=65532:65532 services/alembic.ini /app/

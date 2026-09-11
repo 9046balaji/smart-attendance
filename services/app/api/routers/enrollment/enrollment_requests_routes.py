@@ -265,7 +265,10 @@ async def mark_notifications_read(
 @router.get("/api/v1/students/stats", response_model=DashboardStatsOut)
 async def get_student_enrollment_stats(
     db: AsyncSession = Depends(get_db),
-    current_user=Depends(require_role("admin", "superadmin")),
+    # Counts only — total / active / inactive / enrolled. No PII, no rows.
+    # Faculty and viewer both render these on Overview, so gating them to admin
+    # left those tiles showing "—" with no explanation.
+    current_user=Depends(require_role("admin", "superadmin", "faculty", "viewer")),
 ):
     total = await db.scalar(text("SELECT COUNT(*) FROM students")) or 0
     active = await db.scalar(text("SELECT COUNT(*) FROM students WHERE is_active = true")) or 0

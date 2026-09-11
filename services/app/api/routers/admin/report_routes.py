@@ -28,7 +28,9 @@ class CustomReportRequest(BaseModel):
 async def get_naac_report(
     department: str | None = Query(default=None),
     academic_year: str | None = Query(default=None, alias="academicYear"),
-    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    # Accreditation reviewers are exactly who the read-only `viewer` role
+    # exists for — NAAC metrics are aggregate and carry no PII.
+    current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
 ):
     """Return NAAC Criteria metrics (Criterion 2: Teaching-Learning and Evaluation)."""
     return {
@@ -67,7 +69,7 @@ async def get_naac_report(
 async def export_naac_report(
     department: str | None = Query(default=None),
     academic_year: str | None = Query(default=None, alias="academicYear"),
-    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
 ):
     """Export NAAC report as CSV blob."""
     csv_content = (

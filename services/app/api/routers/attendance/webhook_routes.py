@@ -20,7 +20,14 @@ from app.models.schemas import (
     AttendanceOverrideOut,
 )
 from app.services.attendance.summary import invalidate_summary_cache
-from app.services.reporting.report import generate_xlsx
+# Deferred: importing this report module executes its module-level openpyxl
+# style constants (Font/PatternFill/...), which pulls in openpyxl -- ~31 MB
+# and 0.4s -- in every uvicorn worker at startup, for an endpoint most
+# workers never serve. The call sites already run inside asyncio.to_thread,
+# so the first import happens off the event loop too.
+from app.core.lazy import lazy_callable
+
+generate_xlsx = lazy_callable("app.services.reporting.report", "generate_xlsx")
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

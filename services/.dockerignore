@@ -1,3 +1,9 @@
+# NOTE: this file is NEVER read. docker-compose.yml and the CI matrix both
+# build services/Dockerfile.prod with `context: .` (the repository root), and
+# Docker only honours the .dockerignore at the root of the build context.
+# The rules that actually apply to the api image live in /.dockerignore.
+# Kept for reference; edit the root file to change what the api build sees.
+
 # Keep API image build context minimal.
 __pycache__/
 *.pyc
