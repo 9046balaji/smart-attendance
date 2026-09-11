@@ -9,10 +9,15 @@ import { ENDPOINTS } from '@/api/endpoints';
 import { toast } from 'react-hot-toast';
 import type { FaissLockStatus } from '@/types/api';
 import PageHeader from '@/components/ui/PageHeader';
+import { StateBlock } from '@/components/ui/StateBlock';
+import { TopologyView, type TopologyNode } from '@/components/three/TopologyView';
 import GlassCard from '@/components/ui/GlassCard';
 
 interface HealthData {
   status?: string;
+  db?: string;
+  redis?: string;
+  edge_nodes?: Array<{ device_id: string; room_id?: string; online?: boolean }>;
   [key: string]: unknown;
 }
 
@@ -26,40 +31,12 @@ export default function AgentOps() {
         subtitle="Manage Smolagents tools, FAISS vector life-cycle, disaster recovery backups, and biometric quality"
       />
 
-      {/* ── 1. Hero AI Agent Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                <Activity className="w-5 h-5 text-cyan-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                  Smolagents Multi-Agent Runtime Active
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  DPDP Act 2023 Compliant
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                AI Autonomous Operations Desk
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Execute automated vector indexing, inspect biometric restoration filters, and monitor multi-node disaster recovery pipelines.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion block replaced by PageHeader. The gradient card,
+          blurred colour orbs and 40px icon tile carried no information. */}
+      <PageHeader
+        title="AI Autonomous Operations Desk"
+        subtitle="Execute automated vector indexing, inspect biometric restoration filters, and monitor multi-node disaster recovery pipelines."
+      />
 
       {/* ── 2. Tab Segmented Bar ── */}
       <div className="flex space-x-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10 w-fit flex-wrap gap-1 font-sora">
@@ -106,31 +83,41 @@ function HealthTab() {
   });
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-slate-500">
-        <Loader2 className="w-8 h-8 animate-spin text-[#0ea5e9] mb-3" />
-        <p className="font-mono text-xs">Running system diagnostics telemetry…</p>
-      </div>
-    );
+    // T7.7 — StateBlock instead of a hand-rolled centred spinner: one shape for
+    // loading/empty/error/denied across every page, on the 32px icon ceiling.
+    return <StateBlock kind="loading" title="Running system diagnostics" />;
   }
 
   if (error || !data) {
+    // StateBlock requires a cause and a way forward, which this state already
+    // had; it just said them in a bespoke red box.
     return (
-      <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-500 text-xs font-mono">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" />
-            <span>Agent Operations API endpoint unreachable</span>
-          </div>
-          <button onClick={() => refetch()} className="px-3 py-1 bg-rose-500/20 hover:bg-rose-500/30 rounded-lg font-sora font-semibold cursor-pointer">
-            Retry
-          </button>
-        </div>
-      </div>
+      <StateBlock
+        kind="error"
+        title="Agent operations are unreachable"
+        description="The agent telemetry endpoint did not respond. Nothing has been changed."
+        action={{ label: 'Retry', onClick: () => void refetch() }}
+      />
     );
   }
 
   const systemStatus = data.status || 'healthy';
+
+  // T6.5 — the topology is derived from the health payload the pills below
+  // already render. No extra request: the same four facts, arranged so the
+  // *shape* of a failure is visible (stream down but cameras fine, or the
+  // reverse) instead of four independent green/red rows.
+  const topologyNodes: TopologyNode[] = [
+    { id: 'api', label: 'Central API', kind: 'hub', health: systemStatus === 'ok' || systemStatus === 'healthy' ? 'ok' : 'down' },
+    { id: 'db', label: 'PostgreSQL', kind: 'store', health: data.db === 'connected' ? 'ok' : 'down' },
+    { id: 'redis', label: 'Redis streams', kind: 'stream', health: data.redis === 'connected' ? 'ok' : 'down' },
+    ...(data.edge_nodes ?? []).map((n) => ({
+      id: n.device_id,
+      label: n.room_id ? `${n.device_id} · ${n.room_id}` : n.device_id,
+      kind: 'edge' as const,
+      health: (n.online ? 'ok' : 'down') as TopologyNode['health'],
+    })),
+  ];
 
   return (
     <div className="space-y-6">
@@ -150,6 +137,8 @@ function HealthTab() {
           Refresh Status
         </button>
       </div>
+
+      <TopologyView nodes={topologyNodes} />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
         <div className="p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100/50 dark:bg-white/5">
