@@ -1,12 +1,22 @@
 node_modules
-docs
-scripts
 dist
-# e2e
+test-results
+
+# Anchored with a leading slash so these only match frontend/docs and
+# frontend/data. Unanchored, `data` also matched src/data (the TypeScript
+# loaders) — those files stayed in git only because they were committed
+# before the rule existed; any NEW file added there was silently untracked.
+/docs
+/data
+
+# `scripts` used to be here, which ignored frontend/scripts entirely — the
+# directory package.json invokes for `verify:demo-data`, `verify:handlers`,
+# `verify:navigation`, `verify:styles` and `lint:endpoints`. A fresh clone had
+# no scripts/ at all, so every one of those npm scripts failed with ENOENT.
 
 # PII data files — must not be committed (DPDP compliance)
 *.csv
 *.xlsx
 !attandance/*.xlsx
-data
-test-results
+e2e/.auth/
+test-results/

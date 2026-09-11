@@ -1,4 +1,12 @@
 # Exclude local artifacts from frontend Docker context.
+#
+# NOTE: the spreadsheets and CSVs in this directory are deliberately NOT
+# excluded. Dockerfile.prod does `COPY . .` and then `vite build`, and the app
+# imports them as build inputs:
+#   src/data/studentAcademicLoader.ts   -> marks_module1.xlsx, attandance/*.xlsx
+#   src/data/timetableWorkbookLoader.ts -> timetable_acse.xlsx
+#   src/dataLoader.ts                   -> enrollment_20*.csv
+# Ignoring them here would break the image build with unresolved imports.
 node_modules
 npm-debug.log*
 yarn-debug.log*
@@ -6,10 +14,28 @@ yarn-error.log*
 pnpm-debug.log*
 .git
 .gitignore
-dist
-coverage
 .vscode
 .env
 .env.*
 README.md
 docs
+
+# Build output — regenerated inside the builder stage; shipping the host's copy
+# only risks a stale dist/ and a larger context.
+dist
+
+# Test and audit artefacts: never inputs to `vite build`.
+coverage
+e2e
+test-results
+playwright-report
+playwright-results.json
+FRONTEND_REVAMP_TODO.md
+
+# Standalone tooling invoked by `npm run verify:*` / `lint:endpoints`, not by
+# the `build` script the image runs.
+scripts
+
+# Source workbook for the one-off timetable parser (src/scripts/), not a build
+# input — the app reads the generated timetable_acse.xlsx instead.
+ACSE TIMETABLE (V10)-  W.e.f 05-03-2026.xlsx

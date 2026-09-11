@@ -59,6 +59,29 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 # Copy nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
+# Run unprivileged.
+#
+# The stock nginx image runs its master process as root. Nothing here needs
+# that: the only listener is port 3000, well above the privileged range, and
+# the container serves static files it never writes. Root in the master process
+# just means a bug in nginx or in a proxied response is a bug with root.
+#
+# Everything nginx writes at runtime has to be relocated or made writable
+# first, otherwise it fails to start rather than falling back:
+#   - the pid file defaults to /var/run/nginx.pid, which the nginx user cannot
+#     create; it is moved into /tmp,
+#   - the proxy/fastcgi/etc. cache and temp paths under /var/cache/nginx are
+#     handed to the nginx user,
+#   - the `user` directive in the main config is dropped, since a non-root
+#     master cannot switch users and nginx warns on every start if it is left.
+RUN sed -i \
+        -e '/^user /d' \
+        -e 's#^pid .*#pid /tmp/nginx.pid;#' \
+        /etc/nginx/nginx.conf \
+ && chown -R nginx:nginx /var/cache/nginx /usr/share/nginx/html /etc/nginx/conf.d
+
+USER nginx
+
 EXPOSE 3000 8080
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
