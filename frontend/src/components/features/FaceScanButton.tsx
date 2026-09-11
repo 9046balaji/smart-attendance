@@ -113,7 +113,7 @@ export default function FaceScanButton({ onSuccess, className = '' }: FaceScanBu
                     animate={{ scale: 1, opacity: 1 }}
                     className="absolute inset-0 bg-[#00E896]/20 backdrop-blur-sm flex flex-col items-center justify-center text-[#00E896]"
                   >
-                    <CheckCircle2 className="w-16 h-16 mb-2 drop-shadow-[0_0_15px_#00E896]" />
+                    <CheckCircle2 className="size-icon-state mb-2 drop-shadow-[0_0_15px_#00E896]" />
                     <span className="font-bold text-sm tracking-wide text-white">Identity Verified</span>
                     <span className="text-xs text-[#00E896] font-mono mt-1">Balaji R (99.8% Match)</span>
                   </motion.div>

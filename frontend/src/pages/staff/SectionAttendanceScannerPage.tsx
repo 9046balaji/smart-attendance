@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import SectionAttendanceScanner, { AttendanceScanResult } from '@/components/camera/SectionAttendanceScanner';
+import { StateBlock } from '@/components/ui/StateBlock';
 import {
   ArrowLeft, Calendar, CheckCircle2, Clock, WifiOff, QrCode,
   ClipboardList, CheckSquare, Square, Send, AlertTriangle, Loader2,
@@ -38,7 +39,7 @@ function InlineQRDisplay({ url }: { url: string }) {
     <div className="flex flex-col items-center gap-4">
       {/* Visual placeholder mimicking a QR block */}
       <div className="w-52 h-52 rounded-2xl border-4 border-cyan-400/40 bg-[#0a0f1e] flex flex-col items-center justify-center gap-3 shadow-[0_0_40px_rgba(0,212,255,0.12)]">
-        <QrCode className="w-16 h-16 text-cyan-400/70" strokeWidth={1.5} />
+        <QrCode className="size-icon-state text-cyan-400/70" strokeWidth={1.5} />
         <span className="text-xs text-slate-400 text-center px-3">
           Share this link with students or display on projector
         </span>
@@ -145,17 +146,14 @@ function ManualChecklist({ sessionId, department, year, section }: ManualCheckli
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-12 text-slate-400">
-        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-        Loading student roster…
-      </div>
+      <StateBlock kind="loading" title="Loading student roster" />
     );
   }
 
   if (students.length === 0) {
     return (
       <div className="text-center py-12 text-slate-400">
-        <ClipboardList className="w-10 h-10 mx-auto mb-3 opacity-30" />
+        <ClipboardList className="size-icon-state mx-auto mb-3 opacity-30" />
         <p className="text-sm">No students found for this section.</p>
         <p className="text-xs mt-1 opacity-60">Ensure department, year, and section are correctly set.</p>
       </div>
@@ -165,7 +163,7 @@ function ManualChecklist({ sessionId, department, year, section }: ManualCheckli
   if (submitted) {
     return (
       <div className="text-center py-12">
-        <CheckCircle2 className="w-14 h-14 mx-auto mb-4 text-emerald-400" />
+        <CheckCircle2 className="size-icon-state mx-auto mb-4 text-emerald-400" />
         <h3 className="text-lg font-semibold text-emerald-300 mb-1">Attendance Submitted</h3>
         <p className="text-sm text-slate-400">{checked.size} students marked present · {students.length - checked.size} absent</p>
         <button
@@ -357,7 +355,7 @@ function OfflineFallbackPanel({
               <InlineQRDisplay url={selfCheckInUrl} />
             ) : (
               <div className="text-center py-8 text-amber-300/60">
-                <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-50" />
+                <AlertTriangle className="size-icon-state mx-auto mb-3 opacity-50" />
                 <p className="text-sm">A session must be created before students can self-check-in.</p>
                 <p className="text-xs mt-2 opacity-70">Start a session via Session Management, then return here.</p>
               </div>

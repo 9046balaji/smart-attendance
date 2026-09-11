@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { ScanSequence, type DetectedFace } from '@/components/camera/ScanSequence';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
@@ -17,11 +18,33 @@ import PageHeader from '@/components/ui/PageHeader';
 
 interface ScanResultItem {
   status: string;
+  /** [x, y, w, h] in source-image pixels. Null when the detector gave no box. */
+  bbox?: [number, number, number, number] | null;
+  face_index?: number;
+  /** Which photo of the batch this face came from. */
+  photo_index?: number;
   student_name?: string;
   studentName?: string;
   name?: string;
   student_section?: string;
   confidence?: number;
+}
+
+/** One student's verdict for the whole batch, not one face. */
+interface StudentVerdict {
+  student_id: string;
+  student_name: string;
+  confidence: number;
+  status: string;
+  seen_in_photos?: number[];
+  student_section?: string;
+  message?: string;
+}
+
+interface PhotoSummary {
+  photo_index: number;
+  faces_detected: number;
+  error?: string;
 }
 
 export interface AttendanceScanResult {
@@ -33,7 +56,20 @@ export interface AttendanceScanResult {
   marked_count?: number;
   scan_count?: number;
   results?: ScanResultItem[];
+  // Batch aggregates. Optional because the same component still renders
+  // responses from the single-image path and from older deployments.
+  photos_processed?: number;
+  total_faces_detected?: number;
+  wrong_section_count?: number;
+  unknown_count?: number;
+  photos?: PhotoSummary[];
+  marked?: StudentVerdict[];
+  wrong_section?: StudentVerdict[];
+  errors?: string[];
 }
+
+/** Max photos per scan — mirrors MAX_IMAGES_PER_REQUEST on the server. */
+const MAX_BATCH_PHOTOS = 12;
 
 interface SectionAttendanceScannerProps {
   sectionId: string;
@@ -49,9 +85,16 @@ export default function SectionAttendanceScanner({
   const [showCamera, setShowCamera] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<AttendanceScanResult | null>(null);
+  // T5.6 — the frame that produced the current result, kept so ScanSequence can
+  // draw the server's boxes over the actual photo. Cleared with the result.
+  const [capturedFrame, setCapturedFrame] = useState<
+    { src: string; width: number; height: number } | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string>('');
+  /** Object URLs for the current batch's thumbnails. Revoked on replace. */
+  const [previews, setPreviews] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [pendingManualStudentId, setPendingManualStudentId] = useState<string | null>(null);
@@ -99,6 +142,12 @@ export default function SectionAttendanceScanner({
     const currentTimers = timerRef.current;
     return () => { currentTimers.forEach(clearTimeout); };
   }, []);
+
+  // Release the last batch's object URLs when the scanner unmounts. Navigating
+  // away mid-scan would otherwise leave them pinned for the page's lifetime.
+  const previewsRef = useRef<string[]>([]);
+  previewsRef.current = previews;
+  useEffect(() => () => { previewsRef.current.forEach(URL.revokeObjectURL); }, []);
 
   const scheduleReset = useCallback((ms: number, fn: () => void) => {
     const id = setTimeout(fn, ms);
@@ -170,6 +219,21 @@ export default function SectionAttendanceScanner({
     setError(null);
     setScanResult(null);
 
+    // Measure the frame once, here: the server's boxes are in source-image
+    // pixels, so the overlay needs the natural size to scale them. Failing to
+    // decode is not fatal — the scan still runs, we just skip the overlay.
+    try {
+      const size = await new Promise<{ width: number; height: number }>((resolve, reject) => {
+        const probe = new Image();
+        probe.onload = () => resolve({ width: probe.naturalWidth, height: probe.naturalHeight });
+        probe.onerror = reject;
+        probe.src = imageData;
+      });
+      setCapturedFrame({ src: imageData, ...size });
+    } catch {
+      setCapturedFrame(null);
+    }
+
     try {
       const response = await api.post(
         ENDPOINTS.SECTION_ATTENDANCE.RECOGNIZE(sectionId),
@@ -217,119 +281,209 @@ export default function SectionAttendanceScanner({
     }
   }, [sectionId, sessionId, onAttendanceMarked, geoCoords, scheduleReset]);
 
+  // Only faces the server actually located. A result without a bbox is still
+  // shown in the list below — it just cannot be drawn on the photo.
+  const faceOverlay: DetectedFace[] = (scanResult?.results ?? [])
+    .filter((r): r is ScanResultItem & { bbox: [number, number, number, number] } => Array.isArray(r.bbox))
+    .map((r, i) => ({
+      id: `${r.face_index ?? i}`,
+      bbox: r.bbox,
+      confidence: r.confidence ?? 0,
+      student_name: r.student_name ?? r.studentName ?? r.name,
+    }));
+
   const handleCancelCapture = useCallback(() => {
     setShowCamera(false);
     setScanResult(null);
     setError(null);
   }, []);
 
-  const handleImageUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please select an image file');
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Image size must be less than 10MB');
-      return;
-    }
-
-    if (geoStatus !== 'allowed') {
-      toast.error(
-        geoStatus === 'out_of_range'
-          ? `You are off campus (${geoDistance ? Math.round(geoDistance) + 'm' : 'unknown distance'}). Move on campus to mark attendance.`
-          : geoStatus === 'denied'
-          ? 'Location permission required for attendance marking.'
-          : 'Verifying your location. Please wait.'
-      );
-      return;
-    }
-
-    setUploadingImage(true);
-    setUploadProgress('Reading image file...');
-    setError(null);
-    setScanResult(null);
-
-    try {
+  /** Read one File as a data URL. */
+  const readAsDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = async (e) => {
-        const imageData = e.target?.result as string;
-        
-        try {
-          setUploadProgress('Uploading to server...');
-          const response = await api.post(
-            ENDPOINTS.SECTION_ATTENDANCE.RECOGNIZE(sectionId),
-            {
-              image: imageData,
-              section_id: sectionId,
-              session_id: sessionId ?? null,
-              ...(geoCoords ? { latitude: geoCoords.lat, longitude: geoCoords.lon } : {}),
-            }
-          );
+      reader.onload = (e) => resolve(e.target?.result as string);
+      reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+      reader.readAsDataURL(file);
+    });
 
-          const result = response.data;
-          setScanResult(result);
-          setUploadProgress(`Processing ${result.scan_count || 0} detected faces...`);
-          
-          if (result.status === "marked" || result.marked_count > 0) {
-            const count = result.marked_count || 0;
-            if (count > 1) {
-              toast.success(`Attendance marked for ${count} students!`);
-            } else if (result.student_name) {
-              toast.success(`Attendance marked for ${result.student_name}`);
-            } else {
-              toast.success('Attendance marked successfully!');
-            }
-            
-            if (onAttendanceMarked) {
-              onAttendanceMarked(result);
-            }
-          } else if (result.status === "wrong_section") {
-            toast.error(result.message || 'Student belongs to another section');
-          } else if (result.status === "no_face") {
-            toast.error('No face detected in the image');
-          } else if (result.status === "not_recognized") {
-            toast.error(result.message || 'No matching students found');
-          } else {
-            toast.error(result.message || 'Recognition failed. Please try again.');
+  /**
+   * Send a batch of photos as ONE request.
+   *
+   * A classroom is not covered by a single frame — faces at the back are too
+   * small to embed and the front row occludes the second. Faculty shoot several
+   * angles, so the whole set has to be one scan: sending them one at a time
+   * would mark the same student repeatedly, and could not tell "seen in four
+   * photos" from "four different people".
+   *
+   * The server does the aggregation (peak confidence per identity) because only
+   * it knows who each face is.
+   */
+  const submitBatch = useCallback(
+    async (images: string[]) => {
+      if (images.length === 0) return;
+
+      if (geoStatus !== 'allowed') {
+        toast.error(
+          geoStatus === 'out_of_range'
+            ? `You are off campus (${geoDistance ? Math.round(geoDistance) + 'm' : 'unknown distance'}). Move on campus to mark attendance.`
+            : geoStatus === 'denied'
+              ? 'Location permission required for attendance marking.'
+              : 'Verifying your location. Please wait.',
+        );
+        return;
+      }
+
+      setUploadingImage(true);
+      setError(null);
+      setScanResult(null);
+      setUploadProgress(
+        images.length === 1
+          ? 'Scanning photo…'
+          : `Scanning ${images.length} photos…`,
+      );
+
+      try {
+        const response = await api.post(
+          ENDPOINTS.SECTION_ATTENDANCE.RECOGNIZE(sectionId),
+          {
+            images,
+            section_id: sectionId,
+            session_id: sessionId ?? null,
+            ...(geoCoords ? { latitude: geoCoords.lat, longitude: geoCoords.lon } : {}),
+          },
+        );
+
+        const result: AttendanceScanResult = response.data;
+        setScanResult(result);
+
+        const marked = result.marked_count ?? 0;
+        const wrongSection = result.wrong_section_count ?? 0;
+
+        if (marked > 0) {
+          const who =
+            marked === 1
+              ? (result.marked?.[0]?.student_name ?? result.student_name ?? '1 student')
+              : `${marked} students`;
+          toast.success(`Attendance marked for ${who}`);
+          // Out-of-section faces are a warning, not a failure — the scan still
+          // did its job for everyone who belonged in the room.
+          if (wrongSection > 0) {
+            toast(
+              `${wrongSection} recognised face${wrongSection === 1 ? '' : 's'} from another section — not marked`,
+              { icon: '⚠️' },
+            );
           }
-
-          scheduleReset(6000, () => {
-            setScanResult(null);
-          });
-
-        } catch (err) {
-          console.error('Scan error:', err);
-          const errorMessage = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail || 'Recognition failed. Please try again.';
-          setError(errorMessage);
-          
-          scheduleReset(3000, () => {
-            setError(null);
-          });
-        } finally {
-          setUploadingImage(false);
-          setUploadProgress('');
+          onAttendanceMarked?.(result);
+        } else if (result.status === 'wrong_section') {
+          toast.error(result.message || 'Recognised students belong to another section');
+        } else if (result.status === 'no_face') {
+          toast.error('No face detected');
+        } else {
+          toast.error(result.message || 'No matching students found');
         }
-      };
-      
-      reader.onerror = () => {
-        toast.error('Failed to read image file');
+
+        scheduleReset(8000, () => setScanResult(null));
+      } catch (err) {
+        console.error('Scan error:', err);
+        const errorMessage =
+          (err as { response?: { data?: { detail?: string } } }).response?.data?.detail ||
+          'Recognition failed. Please try again.';
+        setError(errorMessage);
+        scheduleReset(3000, () => setError(null));
+      } finally {
         setUploadingImage(false);
         setUploadProgress('');
-      };
-      
-      reader.readAsDataURL(file);
-      
-    } catch (err) {
-      console.error('Image upload error:', err);
-      toast.error('Failed to process image');
-      setUploadingImage(false);
-      setUploadProgress('');
-    }
-  }, [sectionId, sessionId, onAttendanceMarked, geoCoords, scheduleReset, geoStatus, geoDistance]);
+      }
+    },
+    [
+      sectionId,
+      sessionId,
+      onAttendanceMarked,
+      geoCoords,
+      scheduleReset,
+      geoStatus,
+      geoDistance,
+    ],
+  );
+
+  /**
+   * Accumulate a burst, then submit the whole run as ONE scan.
+   *
+   * Submitting each frame separately would defeat the point: the server can
+   * only keep peak confidence per student, and tell "seen in three frames" from
+   * "three different people", if it sees the frames together.
+   */
+  const burstBuffer = useRef<string[]>([]);
+  const handleBurstFrame = useCallback(
+    (imageData: string, index: number, total: number) => {
+      if (index === 0) burstBuffer.current = [];
+      burstBuffer.current.push(imageData);
+      setUploadProgress(`Captured ${index + 1} of ${total}…`);
+      if (index === total - 1) {
+        const frames = burstBuffer.current;
+        burstBuffer.current = [];
+        setShowCamera(false);
+        void submitBatch(frames);
+      }
+    },
+    [submitBatch],
+  );
+
+  const handleImageUpload = useCallback(
+    async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const fileList = Array.from(event.target.files ?? []);
+      // Clearing the input here means selecting the SAME files again still
+      // fires a change event; without it a re-scan after a failure silently
+      // does nothing.
+      event.target.value = '';
+      if (fileList.length === 0) return;
+
+      const images = fileList.filter((f) => f.type.startsWith('image/'));
+      const skippedType = fileList.length - images.length;
+      const oversized = images.filter((f) => f.size > 10 * 1024 * 1024);
+      const usable = images.filter((f) => f.size <= 10 * 1024 * 1024);
+
+      if (skippedType > 0) {
+        toast.error(`${skippedType} file${skippedType === 1 ? '' : 's'} skipped — not an image`);
+      }
+      if (oversized.length > 0) {
+        toast.error(
+          `${oversized.length} photo${oversized.length === 1 ? '' : 's'} skipped — over 10MB`,
+        );
+      }
+      if (usable.length === 0) return;
+
+      // Report the truncation rather than silently dropping photos: a teacher
+      // who selected 20 needs to know only the first 12 were scanned.
+      let batch = usable;
+      if (batch.length > MAX_BATCH_PHOTOS) {
+        toast(`Only the first ${MAX_BATCH_PHOTOS} photos will be scanned`, { icon: '⚠️' });
+        batch = batch.slice(0, MAX_BATCH_PHOTOS);
+      }
+
+      setUploadingImage(true);
+      setUploadProgress(`Reading ${batch.length} photo${batch.length === 1 ? '' : 's'}…`);
+      // Revoke the previous batch before replacing it. Object URLs pin the
+      // whole file in memory until revoked, and a teacher re-scanning a dozen
+      // 8MB photos several times would otherwise leak tens of megabytes.
+      setPreviews((old) => {
+        old.forEach(URL.revokeObjectURL);
+        return batch.map((f) => URL.createObjectURL(f));
+      });
+
+      try {
+        const encoded = await Promise.all(batch.map(readAsDataUrl));
+        await submitBatch(encoded);
+      } catch (err) {
+        console.error('Image read error:', err);
+        toast.error('Failed to read one or more photos');
+        setUploadingImage(false);
+        setUploadProgress('');
+      }
+    },
+    [submitBatch],
+  );
 
   const handleManualEntry = async (studentId: string) => {
     if (!studentId.trim()) return;
@@ -427,6 +581,7 @@ export default function SectionAttendanceScanner({
     return (
       <CameraCapture
         onCapture={handleCapture}
+        onBurstFrame={handleBurstFrame}
         onCancel={handleCancelCapture}
         sectionId={sectionId}
         label="Attendance Scanner"
@@ -543,11 +698,11 @@ export default function SectionAttendanceScanner({
               <div className="relative z-10">
                 <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 border border-white/20">
                   {geoStatus === 'checking' ? (
-                    <Loader2 className="h-6 w-6 text-white animate-spin" />
+                    <Loader2 className="size-icon-section text-white animate-spin" />
                   ) : geoStatus === 'out_of_range' || geoStatus === 'denied' || geoStatus === 'unavailable' ? (
-                    <MapPinOff className="h-6 w-6 text-rose-200" />
+                    <MapPinOff className="size-icon-section text-rose-200" />
                   ) : (
-                    <Camera className="h-6 w-6 text-white" />
+                    <Camera className="size-icon-section text-white" />
                   )}
                 </div>
                 <h3 className="text-sm font-sora font-bold text-white">Live Camera Recognition</h3>
@@ -571,9 +726,9 @@ export default function SectionAttendanceScanner({
               <div className="relative z-10">
                 <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 border border-white/20">
                   {uploadingImage ? (
-                    <Loader2 className="h-6 w-6 text-white animate-spin" />
+                    <Loader2 className="size-icon-section text-white animate-spin" />
                   ) : (
-                    <Upload className="h-6 w-6 text-white" />
+                    <Upload className="size-icon-section text-white" />
                   )}
                 </div>
                 <h3 className="text-sm font-sora font-bold text-white">Group Photo Upload</h3>
@@ -589,9 +744,10 @@ export default function SectionAttendanceScanner({
               ref={fileInputRef}
               type="file"
               accept="image/*"
+              multiple
               onChange={handleImageUpload}
               className="hidden"
-              aria-label="Select image file for attendance recognition"
+              aria-label="Select one or more classroom photos for attendance recognition"
             />
 
             <div className="rounded-2xl bg-slate-100 dark:bg-white/5 p-5 border border-slate-200 dark:border-white/10">
@@ -611,6 +767,94 @@ export default function SectionAttendanceScanner({
                 disabled={scanning || uploadingImage}
               />
             </div>
+          </div>
+        )}
+
+        {/* Batch thumbnails — shown as soon as the photos are picked, so the
+            teacher can see WHAT is being scanned while it happens. */}
+        {previews.length > 0 && (
+          <div className="mt-4">
+            <p className="mb-2 font-mono text-2xs uppercase tracking-wide text-content-3">
+              {previews.length} photo{previews.length === 1 ? '' : 's'} in this scan
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {previews.map((src, i) => {
+                const faces = scanResult?.photos?.find((p) => p.photo_index === i)?.faces_detected;
+                return (
+                  <div key={src} className="relative">
+                    <img
+                      src={src}
+                      alt={`Scan photo ${i + 1}`}
+                      className="h-16 w-16 rounded-lg border border-line object-cover"
+                    />
+                    {/* Per-photo face count, so a photo that contributed
+                        nothing is visibly distinguishable from one that did. */}
+                    {faces !== undefined && (
+                      <span
+                        className={`absolute -bottom-1 -right-1 rounded-full px-1.5 py-0.5 font-mono text-2xs ${
+                          faces > 0
+                            ? 'bg-ok-soft text-ok border border-ok-line'
+                            : 'bg-attention-soft text-attention border border-attention-line'
+                        }`}
+                      >
+                        {faces}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Aggregated batch summary. Deliberately reports faces and students as
+            separate numbers: one student photographed four times is four faces
+            but one attendance record, and collapsing them hides both the
+            recognition rate and the duplicate handling. */}
+        {scanResult && (scanResult.photos_processed ?? 0) > 0 && (
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: 'Photos', value: scanResult.photos_processed ?? 0, tone: 'neutral' },
+              { label: 'Faces found', value: scanResult.total_faces_detected ?? 0, tone: 'neutral' },
+              { label: 'Marked present', value: scanResult.marked_count ?? 0, tone: 'ok' },
+              { label: 'Wrong section', value: scanResult.wrong_section_count ?? 0, tone: 'warn' },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className={`rounded-xl border p-3 ${
+                  stat.tone === 'ok' && stat.value > 0
+                    ? 'border-ok-line bg-ok-soft'
+                    : stat.tone === 'warn' && stat.value > 0
+                      ? 'border-attention-line bg-attention-soft'
+                      : 'border-line bg-surface-2'
+                }`}
+              >
+                <p className="font-data text-xl text-content">{stat.value}</p>
+                <p className="font-mono text-2xs uppercase tracking-wide text-content-3">
+                  {stat.label}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Out-of-section detail. These students were correctly identified and
+            deliberately NOT marked — naming them is the point, otherwise the
+            teacher cannot tell a protection event from a recognition failure. */}
+        {scanResult?.wrong_section && scanResult.wrong_section.length > 0 && (
+          <div className="mt-3 rounded-xl border border-attention-line bg-attention-soft p-3">
+            <p className="mb-2 flex items-center gap-2 font-mono text-2xs uppercase tracking-wide text-attention">
+              <AlertCircle className="h-3.5 w-3.5" />
+              Recognised but not marked — belongs to another section
+            </p>
+            <ul className="space-y-1">
+              {scanResult.wrong_section.map((w) => (
+                <li key={w.student_id} className="flex justify-between font-mono text-xs text-content">
+                  <span>{w.student_name}</span>
+                  <span className="text-content-3">{w.student_section}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -639,6 +883,28 @@ export default function SectionAttendanceScanner({
           </div>
         ) : scanResult && ((scanResult.marked_count ?? 0) > 1 || (scanResult.results && scanResult.results.length > 1)) ? (
           <div className="mt-4 rounded-xl bg-emerald-500/10 p-5 border border-emerald-500/30 font-mono text-xs">
+            {/* T5.6 — the scan overlay, now that the API returns a bbox per
+                detected face. Only rendered when the server actually gave
+                boxes: drawing invented rectangles over a real classroom photo
+                would tell a teacher "we found this person *here*" when we do
+                not know that. Ring weight encodes confidence, so the faces
+                needing a human decision are the ones that stay visible. */}
+            {capturedFrame && faceOverlay.length > 0 && (
+              <div className="relative mb-4 overflow-hidden rounded-control">
+                <img
+                  src={capturedFrame.src}
+                  alt="Scanned classroom frame"
+                  className="w-full"
+                />
+                <ScanSequence
+                  phase="settled"
+                  faces={faceOverlay}
+                  frameWidth={capturedFrame.width}
+                  frameHeight={capturedFrame.height}
+                />
+              </div>
+            )}
+
             <div className="flex items-center gap-3 mb-4">
               <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-[#00E896] shrink-0" />
               <div>
@@ -714,7 +980,7 @@ export default function SectionAttendanceScanner({
 
         {loadingStudents ? (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-[#0ea5e9]" />
+            <Loader2 className="size-icon-tile animate-spin text-[#0ea5e9]" />
           </div>
         ) : (
           <div className="max-h-96 overflow-y-auto rounded-xl">
@@ -779,7 +1045,7 @@ export default function SectionAttendanceScanner({
               </div>
             ) : (
               <div className="py-12 text-center text-slate-500 font-mono">
-                <User className="mx-auto h-10 w-10 text-slate-400 mb-2" />
+                <User className="mx-auto size-icon-state text-slate-400 mb-2" />
                 <p>No students found in this section roster.</p>
               </div>
             )}
