@@ -7,6 +7,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import type { Student } from '@/types/api';
 import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
+import { StudentKpiRow } from './components/StudentKpiRow';
 
 type TabId = 'list' | 'import' | 'status';
 
@@ -543,77 +544,16 @@ export default function Students() {
         subtitle="Manage student demographic records, CSV bulk provisioning, and 512-D SCRFD / AdaFace vector enrollment"
       />
 
-      {/* ── 1. Hero Registry Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                <Users className="w-5 h-5 text-cyan-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                  FAISS HNSW Index Synchronized
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  AES-256 Vector Vault
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Institutional Student Biometric Directory
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Provision campus identity records, calibrate face embedding quality scores, and synchronize edge cache vector bundles.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion block replaced by PageHeader. The gradient card,
+          blurred colour orbs and 40px icon tile carried no information. */}
+      <PageHeader
+        title="Institutional Student Biometric Directory"
+        subtitle="Provision campus identity records, calibrate face embedding quality scores, and synchronize edge cache vector bundles."
+      />
 
       {/* ── 2. Top Metric KPI Summary Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <GlassCard glow="cyan" animate className="p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Total Enrolled Students</span>
-            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400"><Users className="w-4 h-4" /></div>
-          </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-slate-900 dark:text-white">{statCards.total}</p>
-        </GlassCard>
-
-        <GlassCard glow="green" animate className="p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Vector Enrolled</span>
-            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400"><CheckCircle className="w-4 h-4" /></div>
-          </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-emerald-600 dark:text-[#00E896]">{statCards.faceEnrolled}</p>
-        </GlassCard>
-
-        <GlassCard glow="amber" animate className="p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Pending Biometrics</span>
-            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400"><Camera className="w-4 h-4" /></div>
-          </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-amber-500">{statCards.pendingEnrollment}</p>
-        </GlassCard>
-
-        <GlassCard glow="violet" animate className="p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">Enrollment Coverage</span>
-            <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400"><UploadCloud className="w-4 h-4" /></div>
-          </div>
-          <p className="text-xl sm:text-2xl font-bold font-sora text-indigo-400">
-            {statCards.total ? Math.round((statCards.faceEnrolled / statCards.total) * 100) : 0}%
-          </p>
-        </GlassCard>
-      </div>
+      {/* T7.2 — KPI row moved to components/StudentKpiRow.tsx. */}
+      <StudentKpiRow statCards={statCards} />
 
       {/* ── 3. Tab Segmented Bar ── */}
       <div className="flex gap-1 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-1 rounded-xl w-fit">

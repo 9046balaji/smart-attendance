@@ -20,8 +20,24 @@ export interface EnrollFacePayload {
   imageFile: File;
 }
 
+/**
+ * `viewer` is an audit/accreditation role and must not receive student rows:
+ * they carry name, phone, email and guardian contact. `canViewStudentRows`
+ * already states this, and `useViewerPIIFilter` masks the fields — but masking
+ * in the browser is not a control, because the PII has already crossed the
+ * wire. The backend correctly refuses this endpoint for viewer, so the fix is
+ * to stop asking rather than to widen the API.
+ *
+ * Skipping the request also removes the 403 that made every viewer page look
+ * like it had failed to load.
+ */
+function canRequestStudentRows(role: string | null | undefined): boolean {
+  return role !== 'viewer';
+}
+
 export function useStudents(filters: StudentFilters) {
-  const { hasHydrated } = useAuthStore();
+  const { hasHydrated, role, user } = useAuthStore();
+  const effectiveRole = user?.role ?? role;
   const cleanParams: Record<string, unknown> = {};
   if (filters.page) cleanParams.page = filters.page;
   if (filters.per_page) cleanParams.per_page = filters.per_page;
@@ -34,7 +50,7 @@ export function useStudents(filters: StudentFilters) {
     queryKey: ['students', cleanParams],
     queryFn: async () => (await api.get(ENDPOINTS.STUDENTS.LIST, { params: cleanParams })).data,
     select: (raw) => adaptPaginatedStudents(raw),
-    enabled: hasHydrated,
+    enabled: hasHydrated && canRequestStudentRows(effectiveRole),
     staleTime: 30000,
     refetchOnWindowFocus: false,
   });

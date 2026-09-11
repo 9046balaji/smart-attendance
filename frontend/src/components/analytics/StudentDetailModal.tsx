@@ -105,7 +105,7 @@ export default function StudentDetailModal({ isOpen, onClose, student }: Student
             <div>
               <div className="flex items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 backdrop-blur-md">
-                  <GraduationCap className="h-6 w-6 text-cyan-400" />
+                  <GraduationCap className="size-icon-section text-cyan-400" />
                 </div>
                 <div>
                   <h3 className="text-2xl font-bold tracking-tight">{student.studentName}</h3>
