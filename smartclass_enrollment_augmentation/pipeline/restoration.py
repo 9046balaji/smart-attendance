@@ -26,6 +26,34 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
+
+def _load_checkpoint(torch, model_path, device):
+    """Load a restoration checkpoint, preferring the non-executing path.
+
+    `torch.load(..., weights_only=False)` unpickles, which means loading a
+    checkpoint runs whatever the file's author put in it. These weights are
+    fetched over the network by download_models.py, so "the file is ours" is
+    not an assumption worth making.
+
+    `weights_only=True` restricts unpickling to tensors and plain containers.
+    Every checkpoint this pipeline actually uses (CodeFormer, CodeFormer++) is
+    exactly that, so the safe path is the normal path. The fallback exists so a
+    non-conforming local checkpoint still loads rather than hard-failing an
+    enrolment run — but it says so loudly, because at that point the file is
+    executing code.
+    """
+    try:
+        return torch.load(model_path, map_location=device, weights_only=True)
+    except Exception as e:
+        logger.warning(
+            "Checkpoint %s could not be loaded in weights-only mode (%s); "
+            "falling back to full unpickling, which EXECUTES code embedded in "
+            "the file. Only proceed if you trust its origin.",
+            model_path,
+            e,
+        )
+        return torch.load(model_path, map_location=device, weights_only=False)  # nosec B614 - weights-only attempted first; see warning above
+
 # Lazy import — restoration is optional
 
 _CODEFORMER_AVAILABLE = importlib.util.find_spec("torch") is not None
@@ -155,7 +183,7 @@ class FaceRestorer:
             connect_list=["32", "64", "128", "256"],
         ).to(device)
 
-        checkpoint = torch.load(model_path, map_location=device, weights_only=False)
+        checkpoint = _load_checkpoint(torch, model_path, device)
         if "params_ema" in checkpoint:
             self._net.load_state_dict(checkpoint["params_ema"])
         elif "params" in checkpoint:
@@ -293,7 +321,7 @@ class RestoreFormerPlusPlusRestorer(FaceRestorer):
                 ex_multi_scale_num=1,
             ).to(device)
 
-            checkpoint = torch.load(model_path, map_location=device, weights_only=False)
+            checkpoint = _load_checkpoint(torch, model_path, device)
             if "state_dict" in checkpoint:
                 state_dict = checkpoint["state_dict"]
             elif "params_ema" in checkpoint:

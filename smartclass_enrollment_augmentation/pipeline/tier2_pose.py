@@ -119,7 +119,10 @@ class Tier2PoseSynthesizer:
                     model_path = os.path.join(tempfile.gettempdir(), "face_landmarker.task")
                     if not os.path.isfile(model_path):
                         logger.info("Downloading MediaPipe FaceLandmarker model to temp...")
-                        urllib.request.urlretrieve(model_url, model_path)
+                        # model_url is the https constant defined immediately
+                        # above and never derived from input, so the scheme
+                        # audit B310 raises does not apply here.
+                        urllib.request.urlretrieve(model_url, model_path)  # nosec B310 - hardcoded https constant
 
                 base_options = mp_tasks.BaseOptions(model_asset_path=model_path)
                 options = mp_vision.FaceLandmarkerOptions(

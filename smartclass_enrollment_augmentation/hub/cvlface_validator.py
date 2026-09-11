@@ -84,6 +84,18 @@ class CVLFaceValidator:
     # HuggingFace model ID for CVLFace ViT-Base
     _MODEL_ID = "minchul/cvlface_adaface_vit_base_kprpe_webface12m"
 
+    # Pinned commit, not a branch name. This matters more here than anywhere
+    # else in the repo: CVLFace ships custom modeling code, so the loads below
+    # pass trust_remote_code=True. Unpinned, that combination executes whatever
+    # Python the repo owner has at HEAD on the day the model is first pulled —
+    # inside the enrolment pipeline, with filesystem and network access.
+    # Pinning turns "run their latest code" into "run exactly this reviewed
+    # commit".
+    #
+    # Refresh deliberately:
+    #   curl -s https://huggingface.co/api/models/minchul/cvlface_adaface_vit_base_kprpe_webface12m | jq -r .sha
+    _MODEL_REVISION = "daefd5012d369588bd214fbaf4cc6b1d286e7066"
+
     def __init__(
         self,
         model_cache_dir: str = "./models/cvlface/",
@@ -312,6 +324,7 @@ class CVLFaceValidator:
                     model_source = self._MODEL_ID
                     model = AutoModel.from_pretrained(
                         self._MODEL_ID,
+                        revision=self._MODEL_REVISION,
                         cache_dir=hf_cache_dir,
                         trust_remote_code=True,
                     )
@@ -324,6 +337,7 @@ class CVLFaceValidator:
                 with self._legacy_wrapper_context(support_dir):
                     model = AutoModel.from_pretrained(
                         self._MODEL_ID,
+                        revision=self._MODEL_REVISION,
                         cache_dir=hf_cache_dir,
                         trust_remote_code=True,  # CVLFace uses custom modeling code
                     )
@@ -354,6 +368,7 @@ class CVLFaceValidator:
                     with self._legacy_wrapper_context(support_dir):
                         self._transform = AutoFeatureExtractor.from_pretrained(
                             self._MODEL_ID,
+                            revision=self._MODEL_REVISION,
                             cache_dir=hf_cache_dir,
                             trust_remote_code=True,
                         )
@@ -361,6 +376,7 @@ class CVLFaceValidator:
                 with self._legacy_wrapper_context(support_dir):
                     self._transform = AutoFeatureExtractor.from_pretrained(
                         self._MODEL_ID,
+                        revision=self._MODEL_REVISION,
                         cache_dir=hf_cache_dir,
                         trust_remote_code=True,
                     )

@@ -94,8 +94,17 @@ def _preload_dotenv(dotenv_path: str) -> None:
 _preload_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 from config.config_loader import load_config
-from pipeline.orchestrator import EnrollmentOrchestrator
 from utils.audit_logger import AuditLogger
+
+# EnrollmentOrchestrator is imported inside main(), after arguments are parsed
+# and validated -- not here. Importing it pulls in the entire pipeline chain
+# (cvlface_validator -> torch/safetensors, restoration -> CodeFormer,
+# tier2_pose -> MediaPipe), several seconds and hundreds of MB, before argparse
+# has even looked at argv. `enroll.py --help`, a bad --input path or a typo'd
+# flag should not pay that cost.
+#
+# Model weights themselves are loaded in EnrollmentOrchestrator.__init__, so
+# nothing is read from disk until an actual run is about to start.
 
 
 def main() -> None:
@@ -379,6 +388,12 @@ Examples:
 
     # Normalise the tri-state back to a bool for the rest of the program.
     args.compile_edge = bool(args.compile_edge)
+
+    # Deferred until here: arguments are parsed and validated by this point, so
+    # `--help` or a bad flag never pays for the torch/MediaPipe import chain.
+    # Kept outside the try below so an import failure surfaces as itself rather
+    # than being reported as a configuration error.
+    from pipeline.orchestrator import EnrollmentOrchestrator
 
     # Load configuration
     try:
