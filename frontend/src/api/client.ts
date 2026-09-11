@@ -15,6 +15,13 @@ export const getToken = (): string | null => localStorage.getItem('access_token'
 export const setToken = (token: string): void => localStorage.setItem('access_token', token);
 export const clearToken = (): void => localStorage.removeItem('access_token');
 
+// Guardian session, issued by the parent OTP flow. Deliberately a separate key
+// from `access_token`: a parent and a staff member can share a browser, and the
+// two realms must not overwrite one another.
+export const getParentToken = (): string | null => localStorage.getItem('parent_token');
+export const setParentToken = (token: string): void => localStorage.setItem('parent_token', token);
+export const clearParentToken = (): void => localStorage.removeItem('parent_token');
+
 export const getRefreshToken = (): string | null => localStorage.getItem('refresh_token');
 export const setRefreshToken = (token: string): void => localStorage.setItem('refresh_token', token);
 export const clearRefreshToken = (): void => localStorage.removeItem('refresh_token');
@@ -41,7 +48,28 @@ function processQueue(error: unknown, token: string | null): void {
   failedQueue = [];
 }
 
-const PUBLIC_ENDPOINTS = [ENDPOINTS.AUTH.LOGIN, ENDPOINTS.STUDENT_PORTAL.LOGIN];
+const PUBLIC_ENDPOINTS = [
+  ENDPOINTS.AUTH.LOGIN,
+  ENDPOINTS.STUDENT_PORTAL.LOGIN,
+  // The parent OTP exchange is itself the login: requesting a code and
+  // verifying it must go out unauthenticated. Without this, a stale staff
+  // token from a shared browser would ride along on a guardian's login.
+  ENDPOINTS.PARENT_PORTAL.LOGIN,
+];
+
+/**
+ * Guardians authenticate through a separate realm — student ID + phone, then an
+ * OTP — and receive their own token, not an `access_token`. Requests to the
+ * parent endpoints must carry that token instead of the staff one.
+ *
+ * This was the missing half of the parent portal: ParentPortal.tsx wrote
+ * `parent_token` to localStorage on successful verification, but nothing ever
+ * read it, so the attendance request went out with either no Authorization
+ * header or an unrelated staff token. The backend correctly rejected it
+ * (`get_current_parent_or_staff`), which meant the portal showed its
+ * authenticated view and then failed to load any data.
+ */
+const PARENT_ENDPOINT_PREFIX = '/api/v1/parent/';
 
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
@@ -50,11 +78,18 @@ apiClient.interceptors.request.use(
     }
 
     const isPublic = PUBLIC_ENDPOINTS.some((ep) => config.url?.includes(ep));
-    if (!isPublic) {
-      const token = getToken();
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
+    if (isPublic) {
+      return config;
+    }
+
+    // Parent endpoints prefer the guardian token, falling back to a staff token
+    // so that staff viewing a guardian summary keep working — the API accepts
+    // either (`get_current_parent_or_staff`) and scopes a parent to their own
+    // student.
+    const isParentScoped = config.url?.includes(PARENT_ENDPOINT_PREFIX);
+    const token = isParentScoped ? getParentToken() ?? getToken() : getToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },

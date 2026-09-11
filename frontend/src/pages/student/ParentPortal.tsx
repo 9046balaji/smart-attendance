@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { api } from '@/api/client';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api, setParentToken, clearParentToken } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
 import GlassCard from '@/components/ui/GlassCard';
 import PageHeader from '@/components/ui/PageHeader';
@@ -41,6 +41,7 @@ export default function ParentPortal() {
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [authenticatedStudentId, setAuthenticatedStudentId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const requestOtp = useMutation({
     mutationFn: async () => {
@@ -69,7 +70,7 @@ export default function ParentPortal() {
     },
     onSuccess: (data) => {
       if (data?.access_token) {
-        localStorage.setItem('parent_token', data.access_token);
+        setParentToken(data.access_token);
       }
       toast.success('Authenticated successfully!');
       setAuthenticatedStudentId(data?.student_id || rollNumber);
@@ -90,6 +91,11 @@ export default function ParentPortal() {
   });
 
   const handleLogout = () => {
+    // Clear the guardian token too. Previously only component state was reset,
+    // so the token survived logout in localStorage and the next visitor to this
+    // browser inherited an authenticated guardian session.
+    clearParentToken();
+    queryClient.removeQueries({ queryKey: ['parent-student-report'] });
     setAuthenticatedStudentId(null);
     setOtpSent(false);
     setOtpCode('');
@@ -126,7 +132,7 @@ export default function ParentPortal() {
 
         {isLoading ? (
           <div className="py-20 flex flex-col items-center justify-center text-slate-500 gap-3">
-            <Loader2 className="w-8 h-8 animate-spin text-[#0ea5e9]" />
+            <Loader2 className="size-icon-tile animate-spin text-[#0ea5e9]" />
             <p className="text-xs font-mono">Retrieving real-time attendance registers...</p>
           </div>
         ) : !report ? (
@@ -234,7 +240,7 @@ export default function ParentPortal() {
         
         <div className="text-center space-y-2">
           <div className="p-3 bg-[#0ea5e9]/15 rounded-full w-fit mx-auto border border-[#0ea5e9]/30">
-            <Lock className="w-6 h-6 text-[#0ea5e9]" />
+            <Lock className="size-icon-section text-[#0ea5e9]" />
           </div>
           <h2 className="text-lg font-bold font-sora text-slate-900 dark:text-white">Guardian Access Console</h2>
           <p className="text-xs text-slate-500">Marked registers & eligibility check under R22 syllabus</p>
