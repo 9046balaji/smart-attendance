@@ -11,8 +11,29 @@ import os
 import threading
 from typing import Any
 
-import faiss
 import numpy as np
+
+# Deferred import. smartclass_common/__init__.py re-exports FAISSIndex from this
+# module, so *any* `from smartclass_common... import ...` — including
+# api_client, which the agent tools import at startup — dragged faiss (+36 MB,
+# 0.32s) into every process that touched this package, whether or not it ever
+# opened an index.
+#
+# This package is installed standalone and cannot import app.core.lazy, so the
+# proxy is inlined. Attribute access resolves the real module exactly once.
+class _LazyFaiss:
+    _mod = None
+
+    def __getattr__(self, attr):
+        mod = _LazyFaiss._mod
+        if mod is None:
+            import faiss as _faiss
+
+            mod = _LazyFaiss._mod = _faiss
+        return getattr(mod, attr)
+
+
+faiss = _LazyFaiss()
 
 try:
     from .crypto import (
