@@ -6,6 +6,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useDeviceStatus } from '@/hooks/useRealtime';
 import { cn } from '@/utils/cn';
 import { getRoleLabel } from '@/utils/roleGuard';
+import { ReadOnlyNotice } from '@/components/ui/ReadOnlyNotice';
 import {
   Menu,
   Bell,
@@ -19,8 +20,23 @@ import {
   Moon,
 } from 'lucide-react';
 import type { Role } from '@/types/api';
+import { ALL_NAV_ENTRIES } from '@/config/navigation';
 
+/**
+ * Longer, more descriptive titles for the header, where the map has one.
+ *
+ * This map used to be the ONLY source, and it silently fell back to
+ * "Dashboard Console" for every route it had not been updated with — so the
+ * header read "Dashboard Console" while the page below it read "Grievance
+ * Desk". Anything missing here now resolves from the navigation config
+ * instead of a generic fallback.
+ */
 const PAGE_TITLES: Record<string, string> = {
+  // Alias routes: App.tsx serves the scanner at two paths, and only one of
+  // them is a nav entry — so the alias fell through to the generic fallback.
+  '/attendance/scan': 'Section Attendance Scanner',
+  '/section-attendance': 'Section Attendance Scanner',
+
   '/overview': 'Overview Dashboard',
   '/attendance': 'Attendance Logs',
   '/sessions': 'Live Class Sessions',
@@ -223,7 +239,7 @@ const NotificationBell = ({
             <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
               {notifications.length === 0 ? (
                 <div className="p-8 text-center text-slate-500">
-                  <Bell className="w-8 h-8 mx-auto mb-3 opacity-40" />
+                  <Bell className="size-icon-tile mx-auto mb-3 opacity-40" />
                   <p className="text-xs font-medium">No notifications</p>
                 </div>
               ) : (
@@ -341,7 +357,10 @@ export const Header = (): JSX.Element => {
   const time = useClock();
   const { offlineAlerts } = useDeviceStatus();
 
-  const pageTitle = PAGE_TITLES[location.pathname] || 'Dashboard Console';
+  const pageTitle =
+    PAGE_TITLES[location.pathname] ??
+    ALL_NAV_ENTRIES.find((entry) => entry.path === location.pathname)?.label ??
+    'Dashboard Console';
 
   useEffect(() => {
     setAlerts(offlineAlerts);
@@ -375,6 +394,12 @@ export const Header = (): JSX.Element => {
           >
             {pageTitle}
           </motion.h1>
+
+          {/* T7.6 — read-only is a property of the SESSION, not of a page, so it
+              lives here rather than in PageShell: the header is the one element
+              every route passes through. Renders nothing for roles that can
+              write. */}
+          <ReadOnlyNotice />
         </div>
 
         <div className="flex items-center gap-3">
