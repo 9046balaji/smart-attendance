@@ -12,6 +12,12 @@ on:
         type: string
         default: "22"
 
+# Least privilege. Without this block the workflow inherits the caller's
+# (or the repository default) token scopes, which on older repositories
+# is read/write across the whole repo.
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Lint Source Code
@@ -54,7 +60,7 @@ jobs:
 
       - name: Run Bandit Python Security Analyzer
         if: matrix.language == 'python'
-        run: bandit -r ${{ matrix.path }} -s B104,B108 -q || true
+        run: bandit -r ${{ matrix.path }} -s B104,B108 -q --severity-level high
 
       # JavaScript Linting
       - name: Set Up Node.js Environment
@@ -79,4 +85,9 @@ jobs:
       - name: Run ESLint JavaScript Linter
         if: matrix.language == 'javascript'
         working-directory: ${{ matrix.path }}
-        run: npm run lint || true
+        # `|| true` meant the lint gate reported success no matter what ESLint
+        # found. Measured against this tree first: 856 warnings, 0 errors,
+        # exit 0 — so enforcing costs nothing today while making any future
+        # error actually fail the build. Warnings stay non-blocking (no
+        # --max-warnings) until that backlog is worked down.
+        run: npm run lint

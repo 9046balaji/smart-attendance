@@ -11,6 +11,12 @@ on:
       CODECOV_TOKEN:
         required: false
 
+# Least privilege. Without this block the workflow inherits the caller's
+# (or the repository default) token scopes, which on older repositories
+# is read/write across the whole repo.
+permissions:
+  contents: read
+
 jobs:
   test-unit:
     name: Execute Python Unit Tests

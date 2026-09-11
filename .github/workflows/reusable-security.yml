@@ -8,6 +8,12 @@ on:
         type: string
         default: "3.11"
 
+# Least privilege. Without this block the workflow inherits the caller's
+# (or the repository default) token scopes, which on older repositories
+# is read/write across the whole repo.
+permissions:
+  contents: read
+
 jobs:
   security:
     name: Execute Security & Vulnerability Scans
@@ -26,10 +32,18 @@ jobs:
       # B-1 fix: bandit must gate CI — remove || true. Only skip B104/B108
       # (binding to 0.0.0.0 in container contexts is intentional).
       # Exit code 1 = issues found → job fails → CI blocks merge.
+      #
+      # smartclass_enrollment_augmentation was outside the scanned paths, so the
+      # gate reported clean while that package carried unpinned HuggingFace
+      # downloads combined with trust_remote_code=True — the highest-risk code
+      # in the repo, and the only part CI never looked at. It is scanned now.
+      # `backup/` is excluded: it is retired scripts kept for reference, not
+      # anything that runs.
       - name: Run Bandit Security Analysis (CI-gating)
         run: |
           python -m pip install bandit
-          bandit -r src services edge smartclass_common \
+          bandit -r src services edge smartclass_common smartclass_enrollment_augmentation \
+            --exclude smartclass_enrollment_augmentation/backup \
             -s B104,B108 \
             -ll -ii \
             -f json -o /tmp/bandit-report.json

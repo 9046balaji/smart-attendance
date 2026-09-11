@@ -8,6 +8,12 @@ on:
         type: string
         default: "3.11"
 
+# Least privilege. Without this block the workflow inherits the caller's
+# (or the repository default) token scopes, which on older repositories
+# is read/write across the whole repo.
+permissions:
+  contents: read
+
 jobs:
   test-integration:
     name: Execute Integration Tests
