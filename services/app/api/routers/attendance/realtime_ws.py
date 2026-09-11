@@ -65,6 +65,10 @@ async def websocket_attendance_endpoint(websocket: WebSocket):
     # died immediately, silently disabling the live feed.
     redis_client = await get_redis()
     pubsub = None
+    # Bound before the try so `finally` can always cancel them, even if the
+    # subscribe below raises before they are created.
+    listener_task: asyncio.Task | None = None
+    heartbeat_task: asyncio.Task | None = None
 
     try:
         # Subscribe to Redis pub/sub channel for live events
@@ -87,11 +91,24 @@ async def websocket_attendance_endpoint(websocket: WebSocket):
                         logger.warning("Error parsing Redis pubsub message: %s", exc)
 
         async def heartbeat():
-            while True:
-                await asyncio.sleep(30)
-                await websocket.send_json({"type": "HEARTBEAT", "status": "alive"})
+            # A client that goes away mid-sleep makes send_json raise
+            # WebSocketDisconnect. Unhandled, that killed the task and left its
+            # exception unretrieved, so every disconnect logged an asyncio
+            # "Task exception was never retrieved" traceback. Disconnect is the
+            # normal way this loop ends, not an error.
+            try:
+                while True:
+                    await asyncio.sleep(30)
+                    await websocket.send_json({"type": "HEARTBEAT", "status": "alive"})
+            except (WebSocketDisconnect, RuntimeError):
+                return
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.debug("Heartbeat stopped: %s", exc)
 
-        # Run listener and heartbeat concurrently
+        # Run listener and heartbeat concurrently. Both are cancelled in the
+        # `finally` block below when the connection ends.
         listener_task = asyncio.create_task(listen_redis())
         heartbeat_task = asyncio.create_task(heartbeat())
 
@@ -107,8 +124,34 @@ async def websocket_attendance_endpoint(websocket: WebSocket):
         logger.warning("WebSocket handler exception: %s", exc)
         manager.disconnect(websocket)
     finally:
+        # Both tasks used to outlive the connection: nothing cancelled them, so
+        # every connect/disconnect cycle leaked a heartbeat loop and a Redis
+        # listener still holding a closed pubsub. Reconnects accumulated them.
+        pending = [t for t in (heartbeat_task, listener_task) if t is not None]
+        for task in pending:
+            if not task.done():
+                task.cancel()
+        if pending:
+            # gather(return_exceptions=True) retrieves each task's outcome — so
+            # a task that already failed no longer logs "Task exception was
+            # never retrieved" — while still letting a cancellation of *this*
+            # coroutine propagate, which a bare `except CancelledError: pass`
+            # around each await would have swallowed during server shutdown.
+            await asyncio.gather(*pending, return_exceptions=True)
+
         if pubsub:
             try:
                 await pubsub.unsubscribe("attendance_events")
+            except Exception:
+                pass
+            try:
+                # Releases the connection back to the pool; unsubscribe alone
+                # leaves it checked out.
+                await pubsub.aclose()
+            except AttributeError:
+                try:
+                    await pubsub.close()
+                except Exception:
+                    pass
             except Exception:
                 pass
