@@ -95,8 +95,10 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# Anchored: unanchored `lib/` matches any lib/ directory at any depth, which on
+# a case-insensitive filesystem would hide a frontend/src/lib or src/lib.
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -317,7 +319,10 @@ secring.*
 .idea/
 
 # others
-migrations/
+# Anchored to the repo root. Unanchored this matched any migrations/ directory
+# — database migrations are source and must be committed, or a deployment
+# cannot reproduce the schema. services/alembic/versions/ is the live one.
+/migrations/
 
 # BBDD
 *.db
@@ -381,22 +386,22 @@ __pycache__/
 *.pyd
 
 # 3. Virtual Environments
+#
+# Ignoring the venv directory itself already covers everything inside it, so
+# the old bin/ Include/ Lib/ Scripts/ entries were redundant AND actively
+# harmful: git's ignore matching is case-insensitive on Windows and macOS, so
+# `**/Lib/` matched any `lib/`, `**/Scripts/` any `scripts/`, `**/bin/` any
+# `bin/` and `**/ENV/` any `env/` — anywhere in the tree.
+#
+# That silently untracked services/scripts/ (seed_demo_data.py,
+# seed_vfstr_data.py) and frontend/src/scripts/, and would have swallowed any
+# future src/lib/ or */bin/ directory without a word.
 .venv/
 **/.venv/
 venv/
 **/venv/
-env/
-**/env/
-ENV/
-**/ENV/
-bin/
-**/bin/
-Include/
-**/Include/
-Lib/
-**/Lib/
-Scripts/
-**/Scripts/
+/env/
+/ENV/
 pyvenv.cfg
 **/pyvenv.cfg
 
@@ -471,3 +476,15 @@ services_backup/
 
 # Ignore local backups
 monitoring_backup/
+
+# Previously swept up by the over-broad venv patterns above. Now that those are
+# anchored, these need to be named explicitly or they would start appearing as
+# untracked noise:
+#   bin/     — local audit/report markdown, deliberately untracked (see
+#              "chore: remove report markdown files from git tracking")
+#   scratch/ — one-off benchmark and model-inspection scripts
+/bin/
+/scratch/
+
+# Captured container log dumps (*.log already covered; these are .txt)
+/logs*.txt

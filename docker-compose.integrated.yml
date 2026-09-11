@@ -91,7 +91,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-smartclass}
       POSTGRES_USER: ${POSTGRES_USER:-sc_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sc_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./services/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -132,10 +132,16 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://sc_user:sc_password@postgres:5432/smartclass}
+      # Derived from the same POSTGRES_* variables the postgres service uses, so
+      # the two can never drift. The old literal default embedded sc_password,
+      # which would now silently disagree with the required POSTGRES_PASSWORD.
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-sc_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-smartclass}}
       REDIS_URL: redis://redis:6379
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-default_development_secret_key_32_bytes_long}
-      CORS_ORIGINS: ${CORS_ORIGINS:-["*"]}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (32+ random bytes)}
+      # Defaulted to ["*"]. With credentialed requests a wildcard origin lets any
+      # site drive the API as a signed-in user. Defaults to the local dev origin;
+      # set explicitly for any real deployment.
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173"]}
       DISABLE_BUILTIN_WORKER: "True"
       LOG_LEVEL: ${LOG_LEVEL:-info}
       ENABLE_METRICS: "true"
@@ -191,15 +197,27 @@ services:
     environment:
       WORKER_MODE: "true"
       ENVIRONMENT: ${ENVIRONMENT:-development}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://sc_user:sc_password@postgres:5432/smartclass}
+      # Derived from the same POSTGRES_* variables the postgres service uses, so
+      # the two can never drift. The old literal default embedded sc_password,
+      # which would now silently disagree with the required POSTGRES_PASSWORD.
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-sc_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-smartclass}}
       REDIS_URL: redis://redis:6379
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-default_development_secret_key_32_bytes_long}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (32+ random bytes)}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       ENABLE_METRICS: "true"
       METRICS_PORT: "8001"
       DISABLE_BUILTIN_WORKER: "True"
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import sys; sys.exit(0)\""]
+      # Exited 0 unconditionally, so the worker reported "healthy" even when its
+      # Redis consumer had died — a dead worker looked identical to a live one.
+      # This actually opens the Redis connection the consumer depends on.
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import os,socket,urllib.parse as u;
+          r=u.urlparse(os.environ.get('REDIS_URL','redis://redis:6379'));
+          s=socket.create_connection((r.hostname or 'redis', r.port or 6379), timeout=3);
+          s.close()"
       interval: 15s
       timeout: 5s
       retries: 3
@@ -254,7 +272,7 @@ services:
       REDIS_PASSWORD: ""
       EDGE_CONFIG_PATH: /opt/smartclass/config/edge_config.yaml
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-default_development_secret_key_32_bytes_long}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (32+ random bytes)}
     volumes:
       - ./config:/opt/smartclass/config:ro
       - ./models:/opt/smartclass/models:ro
@@ -370,7 +388,7 @@ services:
     hostname: postgres_exporter
     restart: unless-stopped
     environment:
-      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-sc_user}:${POSTGRES_PASSWORD:-sc_password}@postgres:5432/${POSTGRES_DB:-smartclass}?sslmode=disable"
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-sc_user}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-smartclass}?sslmode=disable"
     ports:
       - "127.0.0.1:9187:9187"
     depends_on:
@@ -445,7 +463,7 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       GF_INSTALL_PLUGINS: "grafana-piechart-panel"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"

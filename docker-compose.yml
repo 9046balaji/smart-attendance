@@ -39,7 +39,8 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-smartclass}
       POSTGRES_USER: ${POSTGRES_USER:-sc_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sc_password}
+      # Also unset by design — `sc_password` is in this repo's history.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./services/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -75,10 +76,20 @@ services:
       - ./services/alembic:/app/alembic:ro
       - ./models:/app/models:ro
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://sc_user:sc_password@postgres:5432/smartclass}
+      # Derived from the same variables postgres itself uses, so the two can
+      # never drift. The old literal default embedded `sc_password`, which
+      # would now silently disagree with the required POSTGRES_PASSWORD.
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-sc_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-smartclass}}
       REDIS_URL: redis://redis:6379
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-default_development_secret_key_32_bytes_long}
-      CORS_ORIGINS: ${CORS_ORIGINS:-["*"]}
+      # No fallback on purpose. A baked-in default meant a stack brought up
+      # without .env silently signed tokens with a value published in this
+      # repo — anyone could forge a superadmin JWT. Failing to start is the
+      # correct behaviour.
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (32+ random bytes)}
+      # Defaulted to ["*"]. With credentialed requests a wildcard origin lets
+      # any site drive the API as a signed-in user. Defaults to the local dev
+      # origin instead; set explicitly for any real deployment.
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173"]}
       DISABLE_BUILTIN_WORKER: "True"
     depends_on:
       redis:
@@ -119,16 +130,33 @@ services:
       - ./models:/app/models:ro
     environment:
       WORKER_MODE: "true"
-      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://sc_user:sc_password@postgres:5432/smartclass}
+      # Derived from the same variables postgres itself uses, so the two can
+      # never drift. The old literal default embedded `sc_password`, which
+      # would now silently disagree with the required POSTGRES_PASSWORD.
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-sc_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-smartclass}}
       REDIS_URL: redis://redis:6379
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-default_development_secret_key_32_bytes_long}
+      # No fallback on purpose. A baked-in default meant a stack brought up
+      # without .env silently signed tokens with a value published in this
+      # repo — anyone could forge a superadmin JWT. Failing to start is the
+      # correct behaviour.
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (32+ random bytes)}
       DISABLE_BUILTIN_WORKER: "True"
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import sys; sys.exit(0)\""]
+      # Was `python -c "import sys; sys.exit(0)"`, which exits 0 unconditionally
+      # — the worker reported "healthy" even when its Redis consumer had died,
+      # so a dead worker looked identical to a live one. This actually opens the
+      # Redis connection the consumer depends on.
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import os,socket,urllib.parse as u;
+          r=u.urlparse(os.environ.get('REDIS_URL','redis://redis:6379'));
+          s=socket.create_connection((r.hostname or 'redis', r.port or 6379), timeout=3);
+          s.close()"
       interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 20s
     depends_on:
       redis:
         condition: service_healthy
@@ -165,7 +193,11 @@ services:
       REDIS_URL: redis://redis:6379
       REDIS_PASSWORD: ""
       EDGE_CONFIG_PATH: /opt/smartclass/config/edge_config.yaml
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-default_development_secret_key_32_bytes_long}
+      # No fallback on purpose. A baked-in default meant a stack brought up
+      # without .env silently signed tokens with a value published in this
+      # repo — anyone could forge a superadmin JWT. Failing to start is the
+      # correct behaviour.
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (32+ random bytes)}
     ports:
       - "127.0.0.1:9100:9100"
       - "127.0.0.1:8090:8080"

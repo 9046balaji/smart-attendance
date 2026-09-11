@@ -70,3 +70,32 @@ photos testing/
 data/
 test_output/
 tests/
+
+# Sibling projects that no image in this compose file builds from.
+# services/Dockerfile.prod copies only services/ and smartclass_common/;
+# edge/Dockerfile.prod copies only edge/ and src/. Without these lines ~2.2 GB
+# was uploaded to the Docker daemon on every api/edge build.
+smartclass_enrollment_augmentation/
+smartclass/
+faiss_bundle/
+evals/
+scratch/
+plan/
+system_docs/
+review_crops/
+migrations/
+monitoring/grafana/
+deployment/
+bin/
+edge_adapters/
+.agents/
+agents/
+.github/
+.claude/
+.ruff_cache/
+.pytest_cache/
+
+# Build outputs from the frontend (built in its own context)
+frontend/dist/
+frontend/node_modules/
+frontend/test-results/
