@@ -132,7 +132,7 @@ export const TimetableUploadModal = ({ isOpen, onClose, onSuccess }: TimetableUp
           <div className="flex flex-col items-center gap-3">
             {file ? (
               <>
-                <FileSpreadsheet className="w-12 h-12 text-emerald-500" />
+                <FileSpreadsheet className="size-icon-state text-emerald-500" />
                 <div>
                   <p className="font-medium text-slate-900 dark:text-white font-sora">{file.name}</p>
                   <p className="text-sm text-slate-600 dark:text-slate-400 font-mono">
@@ -153,7 +153,7 @@ export const TimetableUploadModal = ({ isOpen, onClose, onSuccess }: TimetableUp
               </>
             ) : (
               <>
-                <Upload className="w-12 h-12 text-slate-400" />
+                <Upload className="size-icon-state text-slate-400" />
                 <div>
                   <p className="font-medium text-slate-900 dark:text-white font-sora">
                     {isDragActive ? 'Drop the file here' : 'Drag & drop your timetable file'}

@@ -8,6 +8,7 @@ import { useHolidays } from '@/hooks/useHolidays';
 import { useStudentAcademicAnalytics } from '@/hooks/useStudentAcademicAnalytics';
 import { TimetableUploadModal } from '@/components/timetable/TimetableUploadModal';
 import GlassCard from '@/components/ui/GlassCard';
+import PageHeader from '@/components/ui/PageHeader';
 import MetricCard from '@/components/ui/MetricCard';
 import { AlertTriangle, ChartBar, Users } from 'lucide-react';
 import {
@@ -273,57 +274,33 @@ export const Timetable = () => {
 
   return (
     <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
-      {/* ── 1. Hero Timetable Schedule Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                <Clock className="w-5 h-5 text-cyan-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                  {timetableSourceLabel}
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  Academic Calendar Interlock
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Institutional Timetable Master Matrix
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Staff classroom schedule with live synchronizer data and uploaded workbook fallback.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 font-sora shrink-0">
+      {/* T7.7 — hero medallion replaced by PageHeader; the two controls move
+          into the `actions` slot, where every other page's controls live. */}
+      <PageHeader
+        title="Institutional Timetable Master Matrix"
+        subtitle="Staff classroom schedule with live synchronizer data and uploaded workbook fallback."
+        badge={timetableSourceLabel}
+        actions={
+          <>
             <button
+              type="button"
               disabled={todayIsBlocked}
               title={todayIsBlocked ? `Session creation blocked: ${todayBlockReason}` : 'Create sessions'}
               onClick={() => navigate('/sessions')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 cursor-pointer transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-s1 rounded-control border border-line bg-surface-2 px-s3 py-s1 text-xs font-semibold text-content-2 transition-colors duration-micro hover:bg-surface-3 disabled:opacity-50"
             >
               Create Session
             </button>
-            <button 
+            <button
+              type="button"
               onClick={() => setIsUploadModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white text-xs font-semibold shadow-sm hover:scale-[1.02] cursor-pointer transition-all"
+              className="inline-flex items-center gap-s1 rounded-control bg-accent px-s3 py-s1 text-xs font-semibold text-accent-text transition-colors duration-micro hover:bg-accent-hover"
             >
-              <Upload className="h-3.5 w-3.5"/> Import Timetable
+              <Upload className="size-icon-inline" /> Import Timetable
             </button>
-          </div>
-        </div>
-      </GlassCard>
+          </>
+        }
+      />
 
       {/* ── 2. Top Metric KPI Summary Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -401,8 +378,8 @@ export const Timetable = () => {
 
       <div className="glass overflow-x-auto relative min-h-[400px]">
         {isLoading ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-navy/50 backdrop-blur-sm z-10 rounded-xl">
-             <RefreshCw className="animate-spin text-cyan w-8 h-8" />
+          <div className="absolute inset-0 flex items-center justify-center bg-overlay backdrop-blur-sm z-10 rounded-xl">
+             <RefreshCw className="animate-spin text-cyan size-icon-tile" />
           </div>
         ) : null}
         
@@ -526,7 +503,7 @@ export const Timetable = () => {
                       <div className={`h-full rounded-lg p-2 flex flex-col gap-1
                          ${cell.type === 'L' ? 'bg-cyan/10 border border-cyan/20' :
                            cell.type === 'P' ? 'bg-violet/10 border border-violet/20' :
-                           'bg-success/10 border border-success/20'}
+                           'bg-ok-soft border border-ok-line'}
                       `}>
                         {/* Subject code */}
                         <div className="text-xs font-bold text-slate-100 leading-tight">{cell.subjectCode}</div>
@@ -544,7 +521,7 @@ export const Timetable = () => {
                         <div className={`mt-auto inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-semibold self-start
                             ${cell.type === 'L' ? 'bg-cyan/20 text-cyan' :
                               cell.type === 'P' ? 'bg-violet/20 text-violet' :
-                              'bg-success/20 text-success'}
+                              'bg-ok-soft text-ok'}
                         `}>
                           {cell.type === 'L' ? 'Lecture' : cell.type === 'P' ? 'Practical' : 'Tutorial'}
                           {span > 1 && <span className="ml-1 opacity-70">×{span}p</span>}
@@ -565,7 +542,7 @@ export const Timetable = () => {
           <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-slate-700 border border-slate-500" />Holiday / Exam freeze cell</span>
           <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-cyan/30 border border-cyan/40" />Lecture slot</span>
           <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-violet/30 border border-violet/40" />Practical / Lab (spans 2 periods)</span>
-          <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-success/30 border border-success/40" />Tutorial slot</span>
+          <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-ok-soft border border-ok-line" />Tutorial slot</span>
           <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-amber-900/40 border border-amber-600/40" />Break</span>
           <span className="inline-flex items-center"><span className="w-3 h-3 rounded mr-2 bg-green-900/40 border border-green-600/40" />Lunch break</span>
         </div>
