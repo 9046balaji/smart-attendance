@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import GlassCard from '@/components/ui/GlassCard';
+import { LeaveOdKpiRow } from './components/LeaveOdKpiRow';
+import PageHeader from '@/components/ui/PageHeader';
 import DataTable from '@/components/ui/DataTable';
 import Badge from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -310,7 +312,7 @@ function VCQueueTab({ page, onPageChange }: VCQueueTabProps) {
         />
         {!isLoading && items.length === 0 && (
           <div className="py-12 text-center text-slate-500">
-            <GraduationCap className="w-10 h-10 mx-auto mb-3 opacity-30" />
+            <GraduationCap className="size-icon-state mx-auto mb-3 opacity-30" />
             <p className="text-sm">No condonations awaiting VC committee decision.</p>
           </div>
         )}
@@ -401,7 +403,7 @@ function VCQueueTab({ page, onPageChange }: VCQueueTabProps) {
 
         {!selected && (
           <GlassCard className="p-4 text-center text-slate-500">
-            <Clock className="w-8 h-8 mx-auto mb-2 opacity-30" />
+            <Clock className="size-icon-tile mx-auto mb-2 opacity-30" />
             <p className="text-sm">Select a condonation request to review details and make the final VC committee decision.</p>
           </GlassCard>
         )}
@@ -583,112 +585,21 @@ export default function LeaveOD() {
 
   return (
     <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
-      {/* ── 1. Hero Governance Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-500 p-0.5 shadow-md shadow-indigo-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-indigo-600 dark:text-white">
-                <GraduationCap className="w-5 h-5 text-indigo-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-400/30 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-indigo-400" />
-                  R22 Regulation Compliant
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-cyan-400" />
-                  Live Review Queue Active
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Attendance Leave & Condonation Workflow
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Authorize verified academic duty exemptions, evaluate medical condonations, and submit high-priority cases to the Vice-Chancellor committee.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion block replaced by PageHeader. The gradient card,
+          blurred colour orbs and 40px icon tile carried no information. */}
+      <PageHeader
+        title="Attendance Leave & Condonation Workflow"
+        subtitle="Authorize verified academic duty exemptions, evaluate medical condonations, and submit high-priority cases to the Vice-Chancellor committee."
+      />
 
       {/* ── 2. Top Metric KPI Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <GlassCard glow="cyan" animate className="p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
-              Active OD Requests
-            </span>
-            <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
-              {odQuery.data?.total ?? 0}
-            </span>
-            <span className="text-xs font-mono font-bold text-cyan-400">Pending Review</span>
-          </div>
-        </GlassCard>
-
-        <GlassCard glow="violet" animate className="p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
-              Condonation Petitions
-            </span>
-            <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400">
-              <GraduationCap className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
-              {condonationQuery.data?.total ?? 0}
-            </span>
-            <span className="text-xs font-mono font-bold text-indigo-400">Under Evaluation</span>
-          </div>
-        </GlassCard>
-
-        <GlassCard glow="amber" animate className="p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
-              VC Escalation Queue
-            </span>
-            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400">
-              <AlertTriangle className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
-              {condonationItems.filter((c) => c.status === 'hod_approved').length}
-            </span>
-            <span className="text-xs font-mono font-bold text-amber-500">Awaiting Final Order</span>
-          </div>
-        </GlassCard>
-
-        <GlassCard glow="green" animate className="p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
-              Academic Holidays
-            </span>
-            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
-              <Clock className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-xl font-bold font-sora text-slate-900 dark:text-white">
-              {holidaysQuery.data?.length ?? 0}
-            </span>
-            <span className="text-xs font-mono font-bold text-emerald-400">Approved Dates</span>
-          </div>
-        </GlassCard>
-      </div>
+      {/* T7.2 — KPI row moved to components/LeaveOdKpiRow.tsx. */}
+      <LeaveOdKpiRow
+        odTotal={odQuery.data?.total}
+        condonationTotal={condonationQuery.data?.total}
+        holidayCount={holidaysQuery.data?.length}
+        awaitingVcCount={condonationItems.filter((c) => c.status === 'hod_approved').length}
+      />
 
       {/* ── 3. Tab Segmented Bar ── */}
       <div className="flex gap-1 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-1 rounded-xl w-fit">

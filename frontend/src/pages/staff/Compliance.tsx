@@ -6,6 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDefaulterList, useEligibility, useReviewCycles, useRunReview } from '@/hooks/useCompliance';
 import { VFSTR_BRANCHES, YEARS } from '@/utils/constants';
 import { ReviewWeekBadge } from '@/components/common/ReviewWeekBadge';
+import { StateBlock } from '@/components/ui/StateBlock';
+import PageHeader from '@/components/ui/PageHeader';
 import { track } from '@/utils/telemetry';
 import { api } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
@@ -74,7 +76,7 @@ function FeeStatusTab({ department, year }: { department: string; year: string }
         </div>
       ) : isError ? (
         <GlassCard className="py-10 text-center text-rose-500 font-mono text-xs px-6">
-          <AlertTriangle className="w-10 h-10 mx-auto mb-2 opacity-60" />
+          <AlertTriangle className="size-icon-state mx-auto mb-2 opacity-60" />
           <p className="font-bold mb-1">Could not load the fee compliance ledger</p>
           <p className="text-slate-500 mb-3">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
           <button
@@ -85,10 +87,11 @@ function FeeStatusTab({ department, year }: { department: string; year: string }
           </button>
         </GlassCard>
       ) : rows.length === 0 ? (
-        <GlassCard className="py-10 text-center text-slate-500 font-mono text-xs">
-          <CreditCard className="w-10 h-10 mx-auto mb-2 opacity-30" />
-          <p>No fee barred records available for selected criteria.</p>
-        </GlassCard>
+        <StateBlock
+          kind="empty"
+          title="No fee-barred records"
+          description="No student matches the selected criteria — which may simply mean nobody is barred."
+        />
       ) : (
         <GlassCard className="p-0 overflow-hidden">
           <div className="overflow-x-auto">
@@ -180,7 +183,7 @@ function RGradeLedgerTab({ department, year }: { department: string; year: strin
         </div>
       ) : isError ? (
         <GlassCard className="py-10 text-center text-rose-500 font-mono text-xs px-6">
-          <AlertTriangle className="w-10 h-10 mx-auto mb-2 opacity-60" />
+          <AlertTriangle className="size-icon-state mx-auto mb-2 opacity-60" />
           <p className="font-bold mb-1">Could not load the R-grade repeat ledger</p>
           <p className="text-slate-500 mb-3">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
           <button
@@ -192,7 +195,7 @@ function RGradeLedgerTab({ department, year }: { department: string; year: strin
         </GlassCard>
       ) : rows.length === 0 ? (
         <GlassCard className="py-10 text-center text-slate-500 font-mono text-xs">
-          <BookOpen className="w-10 h-10 mx-auto mb-2 opacity-30" />
+          <BookOpen className="size-icon-state mx-auto mb-2 opacity-30" />
           <p>No R-grade repeat entries found.</p>
         </GlassCard>
       ) : (
@@ -317,41 +320,12 @@ export default function Compliance() {
 
   return (
     <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
-      {/* ── 1. Hero Compliance & Governance Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-indigo-600 p-0.5 shadow-md shadow-emerald-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-emerald-600 dark:text-white">
-                <CheckCircle className="w-5 h-5 text-emerald-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1">
-                  <CheckCircle className="w-3 h-3 text-emerald-500" />
-                  R22 Regulation Enforcement Engine
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-cyan-400" />
-                  Semester V • Bi-weekly Audit Active
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Academic Compliance & Review Ledger
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Institutional R22 attendance threshold gating (75% Cutoff), fee clearance verification, and R-grade repeat registrations.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion block replaced by PageHeader. The gradient card,
+          blurred colour orbs and 40px icon tile carried no information. */}
+      <PageHeader
+        title="Academic Compliance & Review Ledger"
+        subtitle="Institutional R22 attendance threshold gating (75% Cutoff), fee clearance verification, and R-grade repeat registrations."
+      />
 
       <div className="sticky top-16 z-20">
         <ReviewWeekBadge semesterStartDate={semesterStartDate} completedWeeks={completedWeeks} />
