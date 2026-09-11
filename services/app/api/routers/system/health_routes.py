@@ -88,6 +88,21 @@ async def detailed_health(
     except Exception as exc:
         report["model_registry"] = {"status": "error", "detail": str(exc)}
 
+    # ── Resident ML models (in-process) ───────────────────────────────────────
+    # Distinct from "model_registry" above, which is the database table of
+    # approved model versions. This reports what THIS worker currently holds in
+    # memory, so an operator can see whether a model is loaded, borrowed, or has
+    # been evicted for being idle. Reads counters only — never triggers a load.
+    #
+    # Note this is per-worker: with uvicorn --workers 4 the request is answered
+    # by whichever worker received it, so repeated calls can legitimately differ.
+    try:
+        from app.core.model_registry import registry as _resident
+
+        report["resident_models"] = {"status": "ok", "models": _resident.stats()}
+    except Exception as exc:
+        report["resident_models"] = {"status": "error", "detail": str(exc)}
+
     # ── Edge Nodes ────────────────────────────────────────────────────────────
     try:
         result = await db.execute(

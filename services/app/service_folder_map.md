@@ -49,6 +49,22 @@
 * **Functions:**
   * `get_db() -> AsyncGenerator[AsyncSession, None]`: Async generator yielding a database session for FastAPI endpoints.
 
+### 📍 `services/app/core/lazy.py`
+* **Functionality:** Provides thread-safe deferred module loading proxies (`lazy_import`) and callable stubs (`lazy_callable`) to prevent heavy native libraries (`cv2`, `faiss`, `pandas`, `openpyxl`) from allocating memory at startup across Uvicorn worker processes.
+* **Key Dependencies:** `importlib`, `types`, `threading`
+* **Functions:**
+  * `lazy_import(name: str)`: Wraps a module in a `_LazyModuleProxy` loaded upon first attribute lookup.
+  * `lazy_callable(module_name: str, callable_name: str)`: Returns a wrapper deferring callable resolution until execution.
+
+### 📍 `services/app/core/model_registry.py`
+* **Functionality:** Manages process-local in-memory lifecycle for deep learning models (ONNX Runtime sessions for SCRFD and MobileFaceNet/AdaFace) with reference-counted active leases, automated idle TTL eviction (600s), and glibc heap defragmentation (`malloc_trim`).
+* **Key Dependencies:** `asyncio`, `time`, `logging`, `ctypes`
+* **Functions:**
+  * `get_model_registry()`: Singleton getter for the active process model registry.
+  * `acquire(model_id: str)`: Increments lease count and retrieves active model instance.
+  * `release(model_id: str)`: Decrements lease count and marks last used timestamp for eviction sweeper.
+  * `start_idle_sweeper()`: Background task periodically evicting expired models and trimming native heap.
+
 ### 📍 `services/app/core/rate_limiter.py`
 * **Functionality:** Configures the application-wide SlowAPI rate limiter instance using remote client IP addressing.
 * **Key Dependencies:** `slowapi`

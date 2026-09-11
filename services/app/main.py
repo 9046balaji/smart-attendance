@@ -107,12 +107,23 @@ async def lifespan(app: FastAPI):
 
     # M-4 fix: preload enrollment ML models before serving requests to avoid
     # blocking the asyncio event loop (1-5 seconds) on the first enrollment request.
-    try:
-        from app.services.enrollment.enrollment import preload_models
+    #
+    # Now opt-in. This ran unconditionally in every uvicorn worker, and each one
+    # costs ~475 MB resident — measured in the container: 142 MB after imports,
+    # 617 MB after preload_models(). With --workers 4 that is ~1.9 GB against a
+    # 2 GiB limit, leaving the API permanently at ~96% of its ceiling to hold a
+    # model that only photo enrollment uses.
+    #
+    # The event loop is still protected: the two enrollment entry points now
+    # load through asyncio.to_thread on first use, so the cost is paid once, in
+    # a thread, and only by a worker that actually receives an enrollment.
+    if settings.PRELOAD_ENROLLMENT_MODELS:
+        try:
+            from app.services.enrollment.enrollment import preload_models
 
-        await asyncio.to_thread(preload_models)
-    except Exception as _preload_exc:
-        logger.warning("Enrollment model preload skipped (non-fatal): %s", _preload_exc)
+            await asyncio.to_thread(preload_models)
+        except Exception as _preload_exc:
+            logger.warning("Enrollment model preload skipped (non-fatal): %s", _preload_exc)
 
     # Q-1 fix: start section FAISS subscriber so section indices rebuild immediately
     # when enrollment.py publishes a new enrollment to the 'faiss_update' channel.
@@ -137,6 +148,12 @@ async def lifespan(app: FastAPI):
         _scheduler_task.cancel()
     await close_redis()
     await engine.dispose()
+    # Stop the eviction reaper and drop any resident ML sessions. Without this a
+    # reload leaves the old process holding several hundred MB until the OS
+    # reaps it.
+    from app.core.model_registry import registry as _model_registry
+
+    _model_registry.shutdown()
     logger.info("Server shut down.")
 
 
@@ -249,7 +266,12 @@ async def security_headers(request: Request, call_next):
 
 @app.get("/api/v1/devices", response_model=list[DeviceOut])
 async def list_devices(
-    current_user=Depends(require_role("superadmin", "admin", "faculty")),
+    # The frontend shell polls this on every page, so refusing `viewer` here
+    # produced a 403 toast on all six pages that role can open — which is what
+    # made the app look like nothing was loading. Device rows are operational
+    # health (status, firmware, heartbeat) and carry no student PII, so
+    # read-only access is safe. Device *writes* remain admin-only.
+    current_user=Depends(require_role("superadmin", "admin", "faculty", "viewer")),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(

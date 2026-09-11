@@ -41,6 +41,21 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"
     DISABLE_BUILTIN_WORKER: bool = False
 
+    # Load the enrollment detector + recognizer during startup instead of on
+    # first use. Off by default: uvicorn runs 4 worker processes and each one
+    # that preloads costs ~475 MB resident (det_500m + w600k_r50 plus the ONNX
+    # Runtime CPU arena), so preloading everywhere consumed the container's
+    # entire 2 GiB limit for a model only photo enrollment touches.
+    # Enable only on a dedicated enrollment instance with headroom to match.
+    PRELOAD_ENROLLMENT_MODELS: bool = False
+
+    # How long a loaded ML model may sit unused before app.core.model_registry
+    # frees it and returns the pages to the OS. Long enough that a batch of
+    # enrollments done back to back reuses one warm load; short enough that an
+    # idle worker does not hold ~475 MB indefinitely. Set to 0 to disable
+    # eviction and keep models resident once loaded.
+    MODEL_IDLE_TTL_SECONDS: float = 600.0
+
     # ── Feature Flags ──────────────────────────────────────────────────────────
     ENABLE_CODEFORMER: bool = False
     ENABLE_INSTANTID: bool = False
