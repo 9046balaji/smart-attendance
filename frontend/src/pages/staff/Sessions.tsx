@@ -6,7 +6,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import {
   Calendar, CheckCircle, Circle, Clock, Loader2,
-  Play, Plus, Square, Users, X, RefreshCw, UserCog, UserCheck,
+  Play, Square, Users, X, RefreshCw, UserCog, UserCheck,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +19,9 @@ import { useAuthStore } from '@/store/authStore';
 import type { Session } from '@/types/api';
 import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
+import { NewSessionForm } from './components/NewSessionForm';
+import { ClassroomView } from '@/components/three/ClassroomView';
+import { seatsFromRoster } from '@/utils/seating';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -314,6 +317,30 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
   const totalCount = roster.length;
   const percentage = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0;
 
+  // T6.3 — the roster as a room. A list says 8 are absent; the seating plan
+  // shows the back two rows are empty, which is what a lecturer acts on.
+  // Low-confidence matches are surfaced as 'unrecognised' so they read as
+  // needing a decision rather than as a settled result.
+  const seats = useMemo(
+    () =>
+      seatsFromRoster(
+        roster.map((student) => ({
+          id: student.id,
+          name: student.name,
+          roll_no: student.roll_number ?? student.id,
+          confidence: student.confidence,
+          state: !student.isPresent
+            ? ('absent' as const)
+            : student.confidence !== undefined && student.confidence < 0.68
+              ? ('unrecognised' as const)
+              : student.isOD || student.isOverride
+                ? ('late' as const)
+                : ('present' as const),
+        }))
+      ),
+    [roster]
+  );
+
   useEffect(() => {
     if (session?.status !== 'active') return;
     const interval = setInterval(() => void refetchEvents(), 10_000);
@@ -406,6 +433,14 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
           </div>
         </div>
 
+        {/* Occupancy — the roster as a room. Hidden while loading so seats do
+            not animate in from an empty set and then re-animate with data. */}
+        {!isLoading && seats.length > 0 && (
+          <div className="border-b border-slate-200 px-6 py-4 dark:border-white/10">
+            <ClassroomView seats={seats} height={260} />
+          </div>
+        )}
+
         {/* Roster list */}
         <div className="flex-1 overflow-y-auto">
           {isLoading && (
@@ -417,7 +452,7 @@ function SessionRosterDrawer({ session, onClose }: RosterDrawerProps) {
 
           {!isLoading && roster.length === 0 && (
             <div className="flex flex-col items-center justify-center py-16 text-slate-500 text-xs">
-              <Users className="w-10 h-10 mb-3 opacity-30" />
+              <Users className="size-icon-state mb-3 opacity-30" />
               <p className="text-sm">No students found for this section.</p>
               <p className="text-xs mt-1 opacity-60">Check department / year / section on the session.</p>
             </div>
@@ -623,56 +658,22 @@ export default function Sessions() {
         subtitle="Start and end live sessions · click a card to view live attendance roster"
       />
 
-      {/* ── 1. Hero Faculty & Session Command Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                <Play className="w-5 h-5 text-cyan-400 fill-cyan-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-100 dark:bg-indigo-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-400/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                  Live Edge Fleet Active
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-indigo-400" />
-                  {format(new Date(), 'EEEE, dd MMM yyyy')}
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1">
-                  <CheckCircle className="w-3 h-3 text-emerald-500" />
-                  SCRFD AdaFace Ready
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Live Classroom Session Operations
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Initiate automated attendance runs, view real-time biometric feeds, and assign verified faculty substitutions.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="p-3 rounded-2xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all cursor-pointer shadow-sm group"
-              title="Refresh Live Session States"
-            >
-              <RefreshCw className="w-5 h-5 text-cyan-400 group-hover:rotate-180 transition-transform duration-500" />
-            </button>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion replaced by PageHeader; the refresh control moves
+          into `actions`, restyled onto tokens so it follows the theme. */}
+      <PageHeader
+        title="Live Classroom Session Operations"
+        subtitle="Initiate automated attendance runs, view real-time biometric feeds, and assign verified faculty."
+        actions={
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            title="Refresh live session states"
+            className="group rounded-control border border-line bg-surface-2 p-s2 text-content-2 transition-colors duration-micro hover:bg-surface-3"
+          >
+            <RefreshCw className="size-icon-control transition-transform duration-500 group-hover:rotate-180" />
+          </button>
+        }
+      />
 
       {/* ── 2. Top Metric KPI Summary ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -778,49 +779,18 @@ export default function Sessions() {
       )}
 
       {/* New session form */}
-      <GlassCard className="p-4">
-        <h2 className="text-sm font-sora font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-          <Plus className="w-4 h-4 text-cyan-400" /> Start Live Classroom Attendance Session
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 font-mono text-xs">
-          <input
-            id="session-room-id"
-            name="room_id"
-            value={newRoomId}
-            onChange={(e) => setNewRoomId(e.target.value)}
-            placeholder="Room ID (e.g. A101 / LAB-2)"
-            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-cyan-400 transition-colors"
-          />
-          <input
-            id="session-class-id"
-            name="class_id"
-            value={newClassId}
-            onChange={(e) => setNewClassId(e.target.value)}
-            placeholder="Class ID (e.g. AIML-Y2-A)"
-            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-cyan-400 transition-colors"
-          />
-          <input
-            id="session-subject"
-            name="subject"
-            value={newSubject}
-            onChange={(e) => setNewSubject(e.target.value)}
-            placeholder="Subject Name (e.g. Deep Learning)"
-            className="bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:border-cyan-400 transition-colors"
-          />
-          <button
-            onClick={handleCreateSession}
-            disabled={createSession.isPending || blockSessionCreation}
-            className="flex items-center justify-center rounded-xl bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white font-sora font-semibold px-4 py-2.5 disabled:opacity-50 cursor-pointer shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all"
-          >
-            {createSession.isPending ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Plus className="w-4 h-4 mr-2" />
-            )}
-            {createSession.isPending ? 'Starting…' : 'Start Session'}
-          </button>
-        </div>
-      </GlassCard>
+      {/* T7.2 — the create form moved to components/NewSessionForm.tsx. */}
+      <NewSessionForm
+        roomId={newRoomId}
+        onRoomIdChange={setNewRoomId}
+        classId={newClassId}
+        onClassIdChange={setNewClassId}
+        subject={newSubject}
+        onSubjectChange={setNewSubject}
+        onSubmit={handleCreateSession}
+        isPending={createSession.isPending}
+        blocked={blockSessionCreation}
+      />
 
       {/* Filter tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1022,7 +992,7 @@ export default function Sessions() {
       {/* Empty state */}
       {!isLoading && filteredSessions.length === 0 && (
         <GlassCard className="text-center py-16">
-          <Users className="w-12 h-12 mx-auto mb-3 opacity-30 text-slate-400" />
+          <Users className="size-icon-state mx-auto mb-3 opacity-30 text-slate-400" />
           <p className="text-sm font-mono text-slate-500">No {filter !== 'all' ? filter : ''} sessions found.</p>
         </GlassCard>
       )}
