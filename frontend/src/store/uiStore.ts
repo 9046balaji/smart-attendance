@@ -1,18 +1,21 @@
 import { create } from 'zustand'
 import { persist, devtools } from 'zustand/middleware'
+import { applyTheme, applyDensity, type ThemeMode, type Density } from '@/utils/theme'
 
-export type ThemeMode = 'dark' | 'light'
+export type { ThemeMode } from '@/utils/theme'
 
 interface UIState {
   sidebarCollapsed: boolean
   theme: ThemeMode
+  density: Density
   activeAlerts: number
   notifications: Notification[]
-  
+
   toggleSidebar: () => void
   setSidebarCollapsed: (collapsed: boolean) => void
   toggleTheme: () => void
   setTheme: (theme: ThemeMode) => void
+  setDensity: (density: Density) => void
   setActiveAlerts: (count: number) => void
   setAlerts: (count: number) => void
   incrementAlerts: () => void
@@ -36,6 +39,7 @@ export const useUIStore = create<UIState>()(
       (set, get) => ({
         sidebarCollapsed: false,
         theme: 'dark',
+        density: 'comfortable',
         activeAlerts: 0,
         notifications: [],
         
@@ -47,31 +51,22 @@ export const useUIStore = create<UIState>()(
           sidebarCollapsed: collapsed 
         }),
 
+        // Both theme setters route through applyTheme so the .dark class and
+        // the [data-theme] attribute can never drift apart.
         toggleTheme: () => {
-          const nextTheme = get().theme === 'dark' ? 'light' : 'dark'
-          if (typeof document !== 'undefined') {
-            if (nextTheme === 'dark') {
-              document.documentElement.classList.add('dark')
-              document.documentElement.classList.remove('light')
-            } else {
-              document.documentElement.classList.remove('dark')
-              document.documentElement.classList.add('light')
-            }
-          }
+          const nextTheme: ThemeMode = get().theme === 'dark' ? 'light' : 'dark'
+          applyTheme(nextTheme)
           set({ theme: nextTheme })
         },
 
         setTheme: (nextTheme: ThemeMode) => {
-          if (typeof document !== 'undefined') {
-            if (nextTheme === 'dark') {
-              document.documentElement.classList.add('dark')
-              document.documentElement.classList.remove('light')
-            } else {
-              document.documentElement.classList.remove('dark')
-              document.documentElement.classList.add('light')
-            }
-          }
+          applyTheme(nextTheme)
           set({ theme: nextTheme })
+        },
+
+        setDensity: (density: Density) => {
+          applyDensity(density)
+          set({ density })
         },
         
         setActiveAlerts: (count: number) => set({ 
@@ -104,10 +99,18 @@ export const useUIStore = create<UIState>()(
       }),
       {
         name: 'ui-storage',
-        partialize: (state) => ({ 
+        partialize: (state) => ({
           sidebarCollapsed: state.sidebarCollapsed,
           theme: state.theme,
+          density: state.density,
         }),
+        // Storage is the source of truth on reload; re-apply it to the document
+        // so a rehydrated theme survives without a second effect.
+        onRehydrateStorage: () => (state) => {
+          if (!state) return
+          applyTheme(state.theme)
+          applyDensity(state.density ?? 'comfortable')
+        },
       }
     )
   )
