@@ -13,6 +13,8 @@ import {
   Tooltip as RechartsTooltip, ResponsiveContainer, Legend,
 } from 'recharts';
 import GlassCard from '@/components/ui/GlassCard';
+import PageHeader from '@/components/ui/PageHeader';
+import { StateBlock } from '@/components/ui/StateBlock';
 import type { AttendanceSummaryRow } from '@/types/api';
 
 interface SemesterTrendPoint {
@@ -234,46 +236,19 @@ export const Summary = () => {
 
   return (
     <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
-      {/* ── 1. Hero Summary Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                <ShieldCheck className="w-5 h-5 text-cyan-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  R22 Compliance Engine Active
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  Semester Cumulative Matrix
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Academic Performance & Attendance Summary
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Track campus-wide student eligibility, review subject-wise lecture/lab distributions, and forecast semester-end condonation lists.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — the hero medallion block is replaced by PageHeader. The gradient
+          card, two blurred colour orbs and 40px icon tile carried no information:
+          the status pills said the engine was on (it always is) and the medallion
+          repeated the page's own icon. The title and subtitle are the content;
+          the numbers below are the summary. */}
+      <PageHeader
+        title="Academic Performance & Attendance Summary"
+        subtitle="Track campus-wide student eligibility, review subject-wise lecture/lab distributions, and forecast semester-end condonation lists."
+        badge="R22"
+      />
 
       {isLoading ? (
-        <GlassCard className="p-12 text-center text-slate-500">
-          <RefreshCw className="animate-spin text-cyan-400 w-8 h-8 mx-auto mb-3" />
-          <p className="font-sora font-semibold text-slate-700 dark:text-slate-300">Loading summary metrics...</p>
-        </GlassCard>
+        <StateBlock kind="loading" title="Loading summary metrics" />
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">

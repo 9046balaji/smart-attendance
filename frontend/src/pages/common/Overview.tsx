@@ -10,7 +10,10 @@ import { useHolidays } from '@/hooks/useHolidays';
 import { useDevices } from '@/hooks/useDevices';
 import { useAttendanceAlerts } from '@/hooks/useAttendance';
 import { ReviewWeekBadge } from '@/components/common/ReviewWeekBadge';
+import PageHeader from '@/components/ui/PageHeader';
 import GlassCard from '@/components/ui/GlassCard';
+import { ControlTower } from '@/components/overview/ControlTower';
+import { useAuthStore } from '@/store/authStore';
 import MetricCard from '@/components/ui/MetricCard';
 import type { ActivityEvent } from '@/hooks/useDashboardStats';
 
@@ -59,6 +62,7 @@ const RadialGauge = ({ value, label, color = "#0ea5e9", loading = false, unavail
 };
 
 export default function Overview() {
+  const role = useAuthStore((s) => s.role);
   const semesterStartDate = import.meta.env.VITE_SEMESTER_START_DATE ?? '';
   const activeSemester = Number(import.meta.env.VITE_ACTIVE_SEMESTER ?? 5);
 
@@ -104,45 +108,19 @@ export default function Overview() {
 
   return (
     <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
-      {/* ── 1. Hero Command Center Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
+      {/* T7.5 — governance first for a superadmin. Everyone landed on the same
+          operational Overview, so the three surfaces only a superadmin can reach
+          (Users, Audit, Campus Config) had no representation here at all.
+          Rendered above, not instead of: the operational picture is still
+          needed, just not first. */}
+      {role === 'superadmin' && <ControlTower />}
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                <Activity className="w-5 h-5 text-cyan-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Live Edge Vision Stream Active
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  Semester {activeSemester} • VFSTR Vadlamudi
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Institutional Executive Operations Command
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Real-time campus-wide attendance telemetry, edge camera fleet health, and department-level biometrics.
-              </p>
-            </div>
-          </div>
-
-          <div className="text-right shrink-0 hidden md:block">
-            <p className="text-cyan-400 font-bold font-sora text-sm">{format(time, 'hh:mm:ss a')}</p>
-            <p className="text-slate-500 text-[11px] font-mono">{format(time, 'EEEE, dd MMM yyyy')}</p>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion block replaced by PageHeader. The gradient card,
+          blurred colour orbs and 40px icon tile carried no information. */}
+      <PageHeader
+        title="Institutional Executive Operations Command"
+        subtitle="Real-time campus-wide attendance telemetry, edge camera fleet health, and department-level biometrics."
+      />
 
       {statsIsError && (
         <div className="bg-rose-500/10 border border-rose-500/30 text-rose-500 rounded-xl p-3.5 flex items-center justify-between text-xs font-mono">
@@ -313,7 +291,7 @@ export default function Overview() {
             )}
             {!eventsLoading && eventsIsError && (
               <div className="py-10 text-center text-rose-500 font-mono text-xs px-6">
-                <AlertTriangle className="w-8 h-8 mx-auto mb-2 opacity-60" />
+                <AlertTriangle className="size-icon-tile mx-auto mb-2 opacity-60" />
                 <p className="font-bold mb-1">Could not load the live recognition feed</p>
                 <p className="text-slate-500 mb-3">{eventsError instanceof Error ? eventsError.message : 'The server rejected this request.'}</p>
                 <button
@@ -326,7 +304,7 @@ export default function Overview() {
             )}
             {!eventsLoading && !eventsIsError && (feed?.length ?? 0) === 0 && (
               <div className="py-10 text-center text-slate-500 font-mono text-xs">
-                <Activity className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                <Activity className="size-icon-tile mx-auto mb-2 opacity-30" />
                 <p>No recognition events recorded yet.</p>
               </div>
             )}
