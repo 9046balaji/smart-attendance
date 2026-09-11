@@ -739,13 +739,17 @@ class ExtractEmbeddingTool(Tool):
     EMBEDDING_DIM = 512
 
     def setup(self, model_path: str = ""):
-        from app.ai.models import MobileFaceNetClient
-        model_path = model_path or "models/w600k_mbf.onnx"
-        self.client = MobileFaceNetClient(model_path)
-        try:
-            self.client.setup()
-        except Exception:
-            self.client = None
+        # Intentionally does not build or hold a session.
+        #
+        # This used to construct a MobileFaceNetClient and call setup(), pinning
+        # an ONNX session on the tool instance for the lifetime of the worker --
+        # in a long-running API process, for a tool that may be invoked once.
+        # It also swallowed load failures into `self.client = None`, which then
+        # surfaced as a misleading "model not found" message.
+        #
+        # The session now comes from app.core.model_registry via get_client(),
+        # which loads on demand and evicts it once it has been idle.
+        self._model_path = model_path or None
 
     def forward(
         self, aligned_face_path: str, model_path: str = "", normalize: bool = True
@@ -753,12 +757,13 @@ class ExtractEmbeddingTool(Tool):
         if not os.path.exists(aligned_face_path):
             return f"[FAIL] Aligned face not found: {aligned_face_path}"
 
-        model_path = model_path or "models/w600k_mbf.onnx"
+        from app.ai.models.embeddings import DEFAULT_MODEL_PATH, get_client
 
-        if not hasattr(self, "client") or self.client is None:
-            self.setup(model_path)
+        model_path = (
+            model_path or getattr(self, "_model_path", None) or DEFAULT_MODEL_PATH
+        )
 
-        if self.client is None or not os.path.exists(model_path):
+        if not os.path.exists(model_path):
             return (
                 f"[FAIL] ONNX model not found: {model_path}\n\n"
                 f"Please ensure the MobileFaceNet model is available.\n"
@@ -766,7 +771,8 @@ class ExtractEmbeddingTool(Tool):
             )
 
         try:
-            embedding = self.client.extract(aligned_face_path, normalize=normalize)
+            client = get_client(model_path)
+            embedding = client.extract(aligned_face_path, normalize=normalize)
 
             # Save embedding
             output_dir = "data/embeddings"

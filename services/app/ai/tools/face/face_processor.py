@@ -8,14 +8,26 @@ augmentation for robustness, and embedding extraction.
 import os
 import sys
 
-import cv2
 import numpy as np
+from app.core.lazy import lazy_import
+
+# Deferred: +39 MB / 0.32s per worker at import time, and this module is
+# reachable from app.main via the agent tool registry.
+cv2 = lazy_import("cv2")
 
 # Add workspace src and src/vision to path to import SCRFD detector
 _cur_dir = os.path.dirname(os.path.abspath(__file__))
 _workspace_root = os.path.abspath(os.path.join(_cur_dir, "../../../../.."))
 sys.path.append(os.path.join(_workspace_root, "src"))
 sys.path.append(os.path.join(_workspace_root, "src", "vision"))
+
+# Absolute model paths, resolved from the repository root rather than the
+# process working directory.
+MODELS_DIR = os.path.join(_workspace_root, "models")
+DEFAULT_DETECTOR_MODEL = os.path.join(MODELS_DIR, "det_500m.onnx")
+# w600k_r50 is the recognizer used by the enrollment pipeline and the edge node;
+# keeping this consistent means embeddings are mutually comparable.
+DEFAULT_EMBEDDING_MODEL = os.path.join(MODELS_DIR, "w600k_r50.onnx")
 
 try:
     from detector import SCRFDDetector
@@ -412,11 +424,25 @@ class EmbeddingExtractor:
         self.embedding_dim = embedding_dim
         self.session = None
 
-        if os.path.exists(model_path):
-            self._load_model()
+        # Deliberately does NOT load here. Construction used to build the ONNX
+        # session eagerly whenever the file happened to exist, so merely creating
+        # a FaceProcessor cost a few hundred MB that was never released. The
+        # session is now built on first extract() and freed with the instance.
+        #
+        # The old code also swallowed a missing file: `if os.path.exists(...)`
+        # left self.session as None and the failure only surfaced later as an
+        # opaque "Model not loaded" from extract(). Missing files now raise at
+        # the point of use, naming the path.
 
     def _load_model(self):
-        """Load ONNX model."""
+        """Build the ONNX session. Idempotent; called on first use."""
+        if self.session is not None:
+            return
+        if not os.path.exists(self.model_path):
+            raise FileNotFoundError(
+                f"Embedding model not found: {self.model_path}. "
+                "Set model_path explicitly or place the model in the models/ directory."
+            )
         try:
             import onnxruntime as ort
 
@@ -424,7 +450,11 @@ class EmbeddingExtractor:
             self.input_name = self.session.get_inputs()[0].name
             self.output_name = self.session.get_outputs()[0].name
         except Exception as e:
-            raise RuntimeError(f"Failed to load ONNX model: {e}")
+            raise RuntimeError(f"Failed to load ONNX model {self.model_path}: {e}") from e
+
+    def close(self) -> None:
+        """Release the ONNX session and its arena."""
+        self.session = None
 
     def preprocess(self, image: np.ndarray) -> np.ndarray:
         """
@@ -459,8 +489,7 @@ class EmbeddingExtractor:
         Returns:
             Embedding vector (512-dim)
         """
-        if self.session is None:
-            raise RuntimeError("Model not loaded")
+        self._load_model()
 
         # Preprocess
         input_data = self.preprocess(image)
@@ -509,11 +538,27 @@ class FaceProcessor:
 
     def __init__(
         self,
-        model_path: str = "models/adaface_ir_18.onnx",  # Updated to use AdaFace
-        detector_path: str = "models/det_500m.onnx",  # SCRFD model path
+        model_path: str | None = None,
+        detector_path: str | None = None,
         output_size: int = 112,
         embedding_dim: int = 512,
     ):
+        # The defaults used to be the literals "models/adaface_ir_18.onnx" and
+        # "models/det_500m.onnx". Two problems with that:
+        #
+        # 1. adaface_ir_18.onnx does not exist. The file shipped in models/ is
+        #    adaface_ir_18.pt — a PyTorch checkpoint — and this image has no
+        #    torch. Nothing caught it because EmbeddingExtractor silently
+        #    tolerated a missing file.
+        # 2. Both were relative paths, so they resolved against the process
+        #    working directory rather than the repository.
+        #
+        # Now resolved absolutely against MODELS_DIR, and defaulted to the
+        # recognizer the rest of the system actually uses (w600k_r50.onnx via
+        # app.services.enrollment), so embeddings from this path are comparable
+        # with the ones already in the FAISS index.
+        model_path = str(model_path or DEFAULT_EMBEDDING_MODEL)
+        detector_path = str(detector_path or DEFAULT_DETECTOR_MODEL)
         """
         Initialize face processor.
 

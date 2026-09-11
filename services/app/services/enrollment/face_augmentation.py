@@ -9,7 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-import cv2
+# Deferred import: this module sits on the `import app.main` path, so the
+# cost below was paid by every uvicorn worker at startup regardless of
+# whether it ever ran this code. See app/core/lazy.py for the measurements.
+# cv2: +39 MB, 0.32s
+from app.core.lazy import lazy_import
+
+cv2 = lazy_import("cv2")
 import numpy as np
 
 

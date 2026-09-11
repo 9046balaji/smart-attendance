@@ -24,20 +24,30 @@ import threading
 # MI-2 fix: duplicate 'import threading' removed
 from pathlib import Path
 
-import cv2
-import faiss
 import numpy as np
-import pandas as pd
+from app.core.config import settings
 from app.core.crypto import encrypt_file
+from app.core.lazy import lazy_callable, lazy_import
+from app.core.model_registry import registry
 from app.core.runtime import get_redis
 from app.models.schemas import StudentImport
 from app.services.enrollment.face_augmentation import (
     compute_quality_weighted_embedding,
     generate_enrollment_fallback_variants,
 )
-from openpyxl import load_workbook
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+# Deferred: this module is on the import path of `app.main` (routers ->
+# services), so every uvicorn worker used to pay ~160 MB and ~1.7s at startup
+# for cv2 + faiss + pandas + openpyxl — even a worker that never handles an
+# enrollment or a spreadsheet import. The proxies import on first attribute
+# access, so call sites below are unchanged. numpy stays eager: it is small
+# next to these and used by nearly everything.
+cv2 = lazy_import("cv2")
+faiss = lazy_import("faiss")
+pd = lazy_import("pandas")
+load_workbook = lazy_callable("openpyxl", "load_workbook")
 
 logger = logging.getLogger(__name__)
 
@@ -66,10 +76,16 @@ FAISS_INDEX_PATH = DATA_DIR / "faiss_index.bin"
 STUDENT_MAP_PATH = DATA_DIR / "student_map.json"
 MODELS_DIR = PROJECT_ROOT / "models"
 
-# Lazy-loaded ML model singletons
-_detector = None
-_recognizer = None
-_model_lock = threading.Lock()
+# ONNX Runtime intra-op thread count. Residency and lifetime of the models
+# themselves are handled by app.core.model_registry, not by module globals here
+# (the old _detector/_recognizer/_model_lock singletons pinned both sessions for
+# the life of the process).
+#
+# Sized against the container's CPU allowance rather than hardcoded: with
+# uvicorn --workers 4, the previous fixed value of 4 meant up to 16 compute
+# threads on a 2-CPU container, which oversubscribes the scheduler and makes
+# inference slower, not faster.
+_ORT_INTRA_OP_THREADS = max(1, (os.cpu_count() or 2) // 2)
 
 # Thread lock for all FAISS index write operations
 _faiss_lock = threading.Lock()
@@ -144,42 +160,63 @@ def _encrypt_faiss_artifacts_if_configured() -> None:
 # ═════════════════════════════════════════════════════════════════════════════
 
 
+#: Registry key for the enrollment detector + recognizer pair.
+ENROLLMENT_MODELS = "enrollment.face"
+
+
+def _load_enrollment_models():
+    """Build the (detector, recognizer) pair. Called by the registry on demand."""
+    from src.vision.detector import SCRFDDetector
+    from src.recognition.recognizer import InsightFaceRecognizer
+
+    # intra_op_num_threads is deliberately below the old value of 4. uvicorn runs
+    # 4 worker processes, so 4 intra-op threads each meant up to 16 compute
+    # threads competing for the container's 2 CPUs — oversubscription that slows
+    # inference down rather than speeding it up.
+    ort_cfg = {
+        "providers": ["CPUExecutionProvider"],
+        "session_options": {
+            "intra_op_num_threads": _ORT_INTRA_OP_THREADS,
+            "inter_op_num_threads": 1,
+            "graph_optimization_level": "ORT_ENABLE_ALL",
+            "enable_mem_pattern": True,
+            "enable_cpu_mem_arena": True,
+        },
+    }
+    detector = SCRFDDetector(str(MODELS_DIR / "det_500m.onnx"), ort_cfg)
+    rec_model = MODELS_DIR / "w600k_r50.onnx"
+    if not rec_model.exists():
+        rec_model = MODELS_DIR / "w600k_mbf.onnx"
+    recognizer = InsightFaceRecognizer(str(rec_model), ort_cfg)
+    logger.info(
+        "ML models loaded for enrollment pipeline (recognizer: %s).", rec_model.name
+    )
+    return detector, recognizer
+
+
+registry.register(
+    ENROLLMENT_MODELS,
+    _load_enrollment_models,
+    idle_ttl=settings.MODEL_IDLE_TTL_SECONDS,
+)
+
+
 def _get_models():
-    """Lazily load and return (detector, recognizer) singleton instances."""
-    global _detector, _recognizer
-    if _detector is not None and _recognizer is not None:
-        return _detector, _recognizer
-    with _model_lock:
-        if _detector is not None and _recognizer is not None:
-            return _detector, _recognizer
+    """Return the (detector, recognizer) pair, loading it if not resident.
 
-        from src.vision.detector import SCRFDDetector
-        from src.recognition.recognizer import InsightFaceRecognizer
-
-        ort_cfg = {
-            "providers": ["CPUExecutionProvider"],
-            "session_options": {
-                "intra_op_num_threads": 4,
-                "inter_op_num_threads": 1,
-                "graph_optimization_level": "ORT_ENABLE_ALL",
-                "enable_mem_pattern": True,
-                "enable_cpu_mem_arena": True,
-            },
-        }
-        _detector = SCRFDDetector(str(MODELS_DIR / "det_500m.onnx"), ort_cfg)
-        rec_model = MODELS_DIR / "w600k_r50.onnx"
-        if not rec_model.exists():
-            rec_model = MODELS_DIR / "w600k_mbf.onnx"
-        _recognizer = InsightFaceRecognizer(str(rec_model), ort_cfg)
-        logger.info("ML models loaded for enrollment pipeline (recognizer: %s).", rec_model.name)
-        return _detector, _recognizer
+    Blocking and CPU-bound on a cold load. Async callers must go through
+    `asyncio.to_thread`; see the call sites in `process_face_enrollment*`.
+    """
+    return registry.get(ENROLLMENT_MODELS)
 
 
 def preload_models() -> None:
-    """M-4 fix: Call at application startup to preload ML models before serving requests.
+    """Warm the enrollment models ahead of the first request.
 
-    Avoids blocking the asyncio event loop on the first photo enrollment request.
-    Should be invoked via asyncio.to_thread(preload_models) in the lifespan context.
+    Opt-in via settings.PRELOAD_ENROLLMENT_MODELS — see the note in the app
+    lifespan. The models are evicted again after
+    settings.MODEL_IDLE_TTL_SECONDS of inactivity regardless of how they were
+    first loaded, so preloading only affects who pays for the *first* load.
     """
     _get_models()
     logger.info("Enrollment ML models preloaded at startup.")
@@ -570,7 +607,10 @@ async def process_face_enrollment(
         raise ValueError("Could not decode image — invalid or corrupted file.")
 
     # Detect faces
-    detector, recognizer = _get_models()
+    # Loaded in a thread: _get_models() builds two ONNX Runtime sessions and
+    # blocks for 1-5s on a cold worker. This is an async handler, so calling it
+    # directly would stall the event loop for every other in-flight request.
+    detector, recognizer = await asyncio.to_thread(_get_models)
     faces = detector.detect(image, conf_threshold=0.4, nms_threshold=0.4)
 
     if len(faces) == 0:
@@ -687,7 +727,10 @@ async def process_face_enrollment_multi(
         raise LookupError(f"Student '{student_id}' not found in database.")
 
     student_name = student_row["name"]
-    detector, recognizer = _get_models()
+    # Loaded in a thread: _get_models() builds two ONNX Runtime sessions and
+    # blocks for 1-5s on a cold worker. This is an async handler, so calling it
+    # directly would stall the event loop for every other in-flight request.
+    detector, recognizer = await asyncio.to_thread(_get_models)
 
     aligned_faces: list[np.ndarray] = []
     first_valid_image: np.ndarray | None = None
@@ -831,7 +874,10 @@ def _save_student_map(smap: list[dict]) -> None:
     _encrypt_faiss_artifacts_if_configured()
 
 
-def _save_faiss_index(index: faiss.Index) -> None:
+# Annotation is quoted: an unquoted `faiss.Index` is evaluated when the def
+# executes, which resolves the lazy proxy and imports faiss at module import
+# time — exactly what the deferral above is avoiding.
+def _save_faiss_index(index: "faiss.Index") -> None:
     """Atomically write faiss_index.bin."""
     tmp_path = str(FAISS_INDEX_PATH) + ".tmp"
     faiss.write_index(index, tmp_path)

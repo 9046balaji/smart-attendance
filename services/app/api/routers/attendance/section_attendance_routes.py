@@ -13,7 +13,7 @@ from app.core.database import get_db
 from app.core.security import require_role, write_audit_log
 from app.services.faiss.section_faiss import search_in_section
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
@@ -140,13 +140,40 @@ class SectionMarkRequest(BaseModel):
 
 
 class RecognizeRequest(BaseModel):
-    """Payload for face-recognition-based attendance in a section."""
+    """Payload for face-recognition-based attendance in a section.
 
-    image: str  # base64-encoded JPEG/PNG (may include data-URL prefix)
+    Accepts either a single `image` or a list of `images`. A classroom is rarely
+    covered by one frame — faces at the back are too small to embed and people
+    are occluded by the row in front — so faculty shoot several angles. Both
+    fields are kept because edge scripts and the mobile bridge already post
+    `image`, and breaking them to add a list would be a gratuitous API break.
+    """
+
+    image: str | None = None  # legacy single base64 JPEG/PNG (may be a data URL)
+    images: list[str] = Field(default_factory=list)  # multi-photo batch
     session_id: str | None = None  # UUID string; will look up active session if omitted
     section_id: str | None = None  # optional echo of path param
     latitude: float | None = None  # device latitude for geofence validation
     longitude: float | None = None  # device longitude for geofence validation
+
+    def collect_images(self) -> list[str]:
+        """Return every supplied image, `images` first, without duplicates.
+
+        A client that sends both fields (for example one that adds `images` but
+        leaves the old `image` assignment in place) would otherwise have its
+        first photo processed twice, inflating the face count.
+        """
+        out: list[str] = []
+        seen: set[int] = set()
+        for candidate in [*self.images, self.image]:
+            if not candidate:
+                continue
+            key = hash(candidate)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(candidate)
+        return out
 
 
 # ── Helper ────────────────────────────────────────────────────────────────────
@@ -429,6 +456,30 @@ async def verify_section_attendance(
     }
 
 
+def _face_bbox_xywh(face) -> list[int] | None:
+    """Return a detected face's box as [x, y, width, height] in image pixels.
+
+    The detector emits either a mapping with a "bbox" key or a bare sequence,
+    and in both cases the box is [x1, y1, x2, y2]. Returns None rather than a
+    guess when neither shape is present, so the client can tell "no box" from
+    "box at the origin".
+
+    NOTE: this helper must stay ABOVE the @router.post decorator below. It was
+    once defined between that decorator and its handler, which silently bound
+    the recognize route to this function — the endpoint advertised a `face`
+    query parameter, took no request body, and never marked anyone present.
+    """
+    raw = None
+    if isinstance(face, dict):
+        raw = face.get("bbox")
+    elif hasattr(face, "__len__") and len(face) >= 4:
+        raw = face[:4]
+    if raw is None or len(raw) < 4:
+        return None
+    x1, y1, x2, y2 = (float(v) for v in raw[:4])
+    return [int(x1), int(y1), int(max(0.0, x2 - x1)), int(max(0.0, y2 - y1))]
+
+
 @router.post("/api/v1/sections/{section_id}/attendance/recognize")
 async def recognize_section_attendance(
     section_id: str,
@@ -437,21 +488,42 @@ async def recognize_section_attendance(
     db=Depends(get_db),
 ):
     """
-    Recognize a student's face from an image and mark attendance in the section.
+    Recognize students across one or more photos and mark section attendance.
 
     Flow:
     1. Validate geolocation (if coordinates supplied, device must be on campus)
-    2. Decode base64 image
-    3. Detect face & extract 512-D embedding via MobileFaceNet
-    4. Search section-specific FAISS index (students enrolled in *this* section only)
-    5. If top match confidence >= threshold AND student is a member of the section → mark present
-    6. If student belongs to a different section → return 403 (not marked)
+    2. Resolve the active session for the section
+    3. For every supplied photo: decode, detect faces, align, embed
+    4. Resolve each face's TRUE identity against the GLOBAL master index
+    5. Aggregate across photos, keeping each student's peak confidence
+    6. Authorise: mark only students whose DB record is in this section; anyone
+       else is reported as `wrong_section` and never written to the database
+    7. Bulk-upsert the authorised students in one statement
+
+    On step 4 — why global, not section-scoped:
+
+    This endpoint used to search a FAISS index built from this section alone.
+    Such an index cannot answer "who is this?", only "which member of this
+    section is nearest?", and it answers that even for a face belonging to
+    nobody in the room. Any visitor, any student from another section, any
+    poster on the wall returned the closest section member, and if that score
+    cleared the threshold an innocent student was marked present without ever
+    being in the building.
+
+    The section membership check that followed could not catch it: the candidate
+    came from a section-only index, so `is_member` was tautologically true. The
+    check only appeared to protect the endpoint.
+
+    Resolving identity globally first makes the membership check meaningful — it
+    is now comparing an independently-determined identity against the roster,
+    which is what authorisation means.
     """
     from base64 import b64decode
 
     import cv2
     import numpy as np
     from app.services.enrollment.enrollment import _get_models
+    from app.services.faiss.section_faiss import search_master_faiss
     from app.utils.face_align import align_face
 
     canonical_section_id = _canonicalize_section_id(section_id)
@@ -507,217 +579,343 @@ async def recognize_section_attendance(
     import os as _os
     MIN_CONFIDENCE = float(_os.getenv("SECTION_RECOGNIZE_MIN_CONFIDENCE", "0.50"))
 
-    # ── Decode image ──────────────────────────────────────────────────────────
-    image_b64 = body.image
-    if image_b64.startswith("data:image"):
-        image_b64 = image_b64.split(",", 1)[1]
-
-    try:
-        image_bytes = b64decode(image_b64)
-        nparr = np.frombuffer(image_bytes, np.uint8)
-        image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-    except Exception:
-        raise HTTPException(status_code=422, detail="Could not decode image data.")
-
-    if image is None:
-        raise HTTPException(status_code=422, detail="Could not decode image data.")
-
-    # ── Detect & embed ────────────────────────────────────────────────────────
-    detector, recognizer = _get_models()
-    faces = detector.detect(image, conf_threshold=0.3, nms_threshold=0.3)
-
-    if len(faces) == 0:
-        raise HTTPException(status_code=422, detail="No face detected in the photo.")
-
-    # ── Cap face count to prevent timeout on very large group photos ─────────
-    MAX_FACES_PER_REQUEST = 100
-    if len(faces) > MAX_FACES_PER_REQUEST:
-        logger.warning(
-            "Detected %d faces — capping to %d for this request",
-            len(faces),
-            MAX_FACES_PER_REQUEST,
+    # ── Collect the batch ─────────────────────────────────────────────────────
+    raw_images = body.collect_images()
+    if not raw_images:
+        raise HTTPException(
+            status_code=422, detail="No image supplied. Send `image` or `images`."
         )
 
-        def face_area(f):
-            bbox = f.get("bbox", f[:4] if hasattr(f, "__len__") else [0, 0, 1, 1])
-            return (bbox[2] - bbox[0]) * (bbox[3] - bbox[1])
+    # A hard ceiling on the batch. Each photo costs a full detect+embed pass, and
+    # this handler is synchronous inside the request; without a cap a client
+    # could hold a worker for minutes.
+    MAX_IMAGES_PER_REQUEST = 12
+    if len(raw_images) > MAX_IMAGES_PER_REQUEST:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Too many photos ({len(raw_images)}). "
+                f"Send at most {MAX_IMAGES_PER_REQUEST} per scan."
+            ),
+        )
 
-        faces = sorted(faces, key=face_area, reverse=True)[:MAX_FACES_PER_REQUEST]
-
-    scan_details = []
-    marked_count = 0
-    errors = []
-    seen_student_ids: set[str] = set()
-
-    # ── Process each detected face ───────────────────────────────────────────
-    for i, face in enumerate(faces):
+    def _decode(image_b64: str):
+        if image_b64.startswith("data:image"):
+            image_b64 = image_b64.split(",", 1)[1]
         try:
-            aligned = align_face(image, face)
-            embedding = recognizer.get_embedding(aligned)
+            nparr = np.frombuffer(b64decode(image_b64), np.uint8)
+            return cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        except Exception:
+            return None
 
-            # ── Section-scoped FAISS search ───────────────────────────────────
-            results = search_in_section(canonical_section_id, embedding, top_k=1)
+    detector, recognizer = _get_models()
 
-            if not results:
-                scan_details.append(
-                    {
-                        "face_index": i,
-                        "status": "not_recognized",
-                        "message": "No matching student found.",
-                    }
-                )
-                continue
+    MAX_FACES_PER_REQUEST = 100
 
-            top_match = results[0]
-            matched_student_id = top_match["student_id"]
-            confidence = float(top_match["distance"])
+    def face_area(f):
+        bbox = f.get("bbox", f[:4] if hasattr(f, "__len__") else [0, 0, 1, 1])
+        return (bbox[2] - bbox[0]) * (bbox[3] - bbox[1])
 
-            if confidence < MIN_CONFIDENCE:
-                scan_details.append(
-                    {
-                        "face_index": i,
-                        "status": "low_confidence",
-                        "confidence": confidence,
-                        "message": f"Confidence too low ({confidence:.2f}).",
-                    }
-                )
-                continue
+    # ── Pass 1: detect, embed and resolve identity across every photo ─────────
+    #
+    # Nothing is written to the database in this pass. Identity resolution and
+    # authorisation are kept strictly apart: first work out who is in the
+    # photos, then decide who is allowed to be marked. Interleaving them is how
+    # the previous version ended up with a membership check that could not fail.
+    scan_details: list[dict] = []
+    errors: list[str] = []
+    photos: list[dict] = []
+    total_faces = 0
 
-            # ── Deduplication check ───────────────────────────────────────────
-            if matched_student_id in seen_student_ids:
-                scan_details.append(
-                    {
-                        "face_index": i,
-                        "status": "duplicate",
-                        "student_id": matched_student_id,
-                        "message": "Already marked in this scan.",
-                    }
-                )
-                continue
-            seen_student_ids.add(matched_student_id)
+    # student_id -> best observation of that student anywhere in the batch
+    aggregated: dict[str, dict] = {}
 
-            # ── Verify DB section membership ──────────────────────────────────
-            res = await db.execute(
-                text(
-                    """
-                    SELECT id, name, department, year, section
-                    FROM students
-                    WHERE id = :id AND is_active = TRUE
-                """
-                ),
-                {"id": matched_student_id},
-            )
-            student_row = res.mappings().first()
-
-            if not student_row:
-                scan_details.append(
-                    {
-                        "face_index": i,
-                        "status": "error",
-                        "student_id": matched_student_id,
-                        "message": "Student not found in database.",
-                    }
-                )
-                continue
-
-            expected_dept, expected_year, expected_sec = _parse_section(
-                canonical_section_id
-            )
-            actual_dept = student_row["department"]
-            actual_year = student_row["year"]
-            actual_sec = student_row["section"]
-
-            dept_match = expected_dept == actual_dept
-            year_match = expected_year is None or expected_year == actual_year
-            sec_match = expected_sec == actual_sec
-            is_member = dept_match and year_match and sec_match
-
-            if not is_member:
-                scan_details.append(
-                    {
-                        "face_index": i,
-                        "status": "wrong_section",
-                        "student_id": matched_student_id,
-                        "student_name": student_row["name"],
-                        "student_section": f"{actual_dept}-{actual_year}-{actual_sec}",
-                        "message": f"Belongs to {actual_dept}-{actual_year}-{actual_sec}.",
-                    }
-                )
-                continue
-
-            # ── Upsert attendance record ──────────────────────────────────────
-            await db.execute(
-                text(
-                    """
-                    INSERT INTO attendance_records (
-                        student_id, session_id, status,
-                        marked_via, face_confidence, marked_at
-                    )
-                    VALUES (
-                        :student_id, CAST(:session_id AS uuid), 'present',
-                        'face_recognition', :confidence, NOW()
-                    )
-                    ON CONFLICT (student_id, session_id) DO UPDATE SET
-                        status = 'present',
-                        marked_via = 'face_recognition',
-                        face_confidence = GREATEST(
-                            COALESCE(attendance_records.face_confidence, 0),
-                            COALESCE(EXCLUDED.face_confidence, 0)
-                        ),
-                        marked_at = NOW()
-                """
-                ),
+    for photo_index, image_b64 in enumerate(raw_images):
+        image = _decode(image_b64)
+        if image is None:
+            errors.append(f"Photo {photo_index}: could not decode image data.")
+            photos.append(
                 {
-                    "student_id": matched_student_id,
-                    "session_id": session_id,
-                    "confidence": confidence,
-                },
-            )
-
-            scan_details.append(
-                {
-                    "face_index": i,
-                    "status": "marked",
-                    "student_id": matched_student_id,
-                    "student_name": student_row["name"],
-                    "confidence": confidence,
+                    "photo_index": photo_index,
+                    "faces_detected": 0,
+                    "error": "decode_failed",
                 }
             )
-            marked_count += 1
+            continue
 
-            await write_audit_log(
-                db,
-                current_user["id"],
-                "section_attendance_recognize",
-                "attendance",
-                resource_id=matched_student_id,
-                details={
-                    "section_id": canonical_section_id,
-                    "session_id": session_id,
-                    "confidence": confidence,
-                    "face_index": i,
-                },
-                request=None,
+        try:
+            faces = detector.detect(image, conf_threshold=0.3, nms_threshold=0.3)
+        except Exception as e:
+            logger.exception("Detection failed on photo %d", photo_index)
+            errors.append(f"Photo {photo_index}: detection failed ({e!s})")
+            photos.append(
+                {
+                    "photo_index": photo_index,
+                    "faces_detected": 0,
+                    "error": "detect_failed",
+                }
+            )
+            continue
+
+        # Cap per photo, keeping the largest faces: a face too small to embed
+        # reliably is also the one least likely to be a real classroom subject.
+        if len(faces) > MAX_FACES_PER_REQUEST:
+            logger.warning(
+                "Photo %d: detected %d faces — capping to %d",
+                photo_index,
+                len(faces),
+                MAX_FACES_PER_REQUEST,
+            )
+            faces = sorted(faces, key=face_area, reverse=True)[:MAX_FACES_PER_REQUEST]
+
+        photos.append({"photo_index": photo_index, "faces_detected": len(faces)})
+        total_faces += len(faces)
+
+        for face_index, face in enumerate(faces):
+            # The detector already knows where each face is; the response simply
+            # never carried it, so the UI could not draw a detection overlay
+            # without inventing coordinates. Surfaced as [x, y, w, h] in source-
+            # image pixels so the client can scale it to whatever size it renders
+            # the frame at.
+            face_bbox = _face_bbox_xywh(face)
+            detail = {
+                "photo_index": photo_index,
+                "face_index": face_index,
+                "bbox": face_bbox,
+            }
+            try:
+                aligned = align_face(image, face)
+                embedding = recognizer.get_embedding(aligned)
+
+                # GLOBAL identity resolution — see the docstring. top_k=1 is the
+                # true nearest identity across every enrolled student, not the
+                # nearest member of this section.
+                matches = search_master_faiss(embedding, top_k=1)
+
+                if not matches:
+                    detail.update(
+                        {
+                            "status": "not_recognized",
+                            "message": "No matching student found.",
+                        }
+                    )
+                    scan_details.append(detail)
+                    continue
+
+                top = matches[0]
+                confidence = float(top["distance"])
+
+                if confidence < MIN_CONFIDENCE:
+                    # Deliberately does not name the low-confidence candidate.
+                    # Below the gate the identity is not trustworthy, and showing
+                    # a name invites a human to "confirm" a guess.
+                    detail.update(
+                        {
+                            "status": "low_confidence",
+                            "confidence": confidence,
+                            "message": f"Confidence too low ({confidence:.2f}).",
+                        }
+                    )
+                    scan_details.append(detail)
+                    continue
+
+                student_id = top["student_id"]
+                detail.update(
+                    {
+                        "status": "recognized",
+                        "student_id": student_id,
+                        "student_name": top["student_name"],
+                        "confidence": confidence,
+                    }
+                )
+                scan_details.append(detail)
+
+                # Cross-photo aggregation: one identity, best evidence. A student
+                # photographed four times is one attendance record, and the
+                # confidence we keep is their clearest shot.
+                prior = aggregated.get(student_id)
+                seen = prior["seen_in_photos"] if prior else set()
+                if prior is None or confidence > prior["confidence"]:
+                    aggregated[student_id] = {
+                        "student_id": student_id,
+                        "student_name": top["student_name"],
+                        "confidence": confidence,
+                        "photo_index": photo_index,
+                        "face_index": face_index,
+                        "seen_in_photos": seen,
+                    }
+                aggregated[student_id]["seen_in_photos"].add(photo_index)
+
+            except Exception as e:
+                logger.exception(
+                    "Error processing photo %d face %d", photo_index, face_index
+                )
+                errors.append(f"Photo {photo_index} face {face_index}: {e!s}")
+                detail.update({"status": "error", "message": str(e)})
+                scan_details.append(detail)
+
+    if total_faces == 0 and not errors:
+        raise HTTPException(
+            status_code=422, detail="No face detected in the supplied photo(s)."
+        )
+
+    # ── Pass 2: authorise each resolved identity against the section roster ───
+    expected_dept, expected_year, expected_sec = _parse_section(canonical_section_id)
+
+    to_mark: list[dict] = []
+    wrong_section: list[dict] = []
+    unknown_students: list[dict] = []
+
+    if aggregated:
+        # One query for the whole batch rather than one per student.
+        res = await db.execute(
+            text(
+                """
+                SELECT id, name, department, year, section
+                FROM students
+                WHERE id = ANY(:ids) AND is_active = TRUE
+                """
+            ),
+            {"ids": list(aggregated.keys())},
+        )
+        roster = {r["id"]: r for r in res.mappings().all()}
+    else:
+        roster = {}
+
+    for student_id, obs in aggregated.items():
+        student_row = roster.get(student_id)
+        if not student_row:
+            # Recognised against the FAISS bundle but absent (or inactive) in the
+            # database. Never marked — the roster, not the index, is the
+            # authority on who is currently a student.
+            unknown_students.append({**obs, "status": "unknown_student"})
+            continue
+
+        actual_dept = student_row["department"]
+        actual_year = student_row["year"]
+        actual_sec = student_row["section"]
+
+        dept_match = expected_dept == actual_dept
+        year_match = expected_year is None or expected_year == actual_year
+        sec_match = expected_sec == actual_sec
+
+        if dept_match and year_match and sec_match:
+            to_mark.append({**obs, "student_name": student_row["name"]})
+        else:
+            wrong_section.append(
+                {
+                    **obs,
+                    "student_name": student_row["name"],
+                    "student_section": f"{actual_dept}-{actual_year}-{actual_sec}",
+                    "message": f"Belongs to {actual_dept}-{actual_year}-{actual_sec}.",
+                }
             )
 
-        except Exception as e:
-            logger.exception("Error processing face %d", i)
-            errors.append(f"Face {i}: {e!s}")
+    # ── Pass 3: one bulk upsert for everyone authorised ──────────────────────
+    if to_mark:
+        await db.execute(
+            text(
+                """
+                INSERT INTO attendance_records (
+                    student_id, session_id, status,
+                    marked_via, face_confidence, marked_at
+                )
+                SELECT
+                    x.student_id, CAST(:session_id AS uuid), 'present',
+                    'face_recognition', x.confidence, NOW()
+                FROM UNNEST(
+                    CAST(:student_ids AS text[]),
+                    CAST(:confidences AS real[])
+                ) AS x(student_id, confidence)
+                ON CONFLICT (student_id, session_id) DO UPDATE SET
+                    status = 'present',
+                    marked_via = 'face_recognition',
+                    face_confidence = GREATEST(
+                        COALESCE(attendance_records.face_confidence, 0),
+                        COALESCE(EXCLUDED.face_confidence, 0)
+                    ),
+                    marked_at = NOW()
+                """
+            ),
+            {
+                "session_id": session_id,
+                "student_ids": [m["student_id"] for m in to_mark],
+                "confidences": [float(m["confidence"]) for m in to_mark],
+            },
+        )
+
+        await write_audit_log(
+            db,
+            current_user["id"],
+            "section_attendance_recognize",
+            "attendance",
+            resource_id=canonical_section_id,
+            details={
+                "section_id": canonical_section_id,
+                "session_id": session_id,
+                "photos_processed": len(raw_images),
+                "total_faces_detected": total_faces,
+                "marked": [
+                    {"student_id": m["student_id"], "confidence": m["confidence"]}
+                    for m in to_mark
+                ],
+                "wrong_section": [w["student_id"] for w in wrong_section],
+            },
+            request=None,
+        )
+
+    marked_count = len(to_mark)
 
     await db.commit()
 
-    # Determine overall response status
+    # ── Response ─────────────────────────────────────────────────────────────
+    #
+    # `results` is per-face and per-photo, so the UI can draw overlays. The
+    # per-student verdicts are reported separately: a student seen in three
+    # photos is three faces but one attendance decision, and conflating the two
+    # is what made the old single-image response impossible to summarise.
+    marked_results = [
+        {
+            "student_id": m["student_id"],
+            "student_name": m["student_name"],
+            "confidence": m["confidence"],
+            "status": "marked",
+            "seen_in_photos": sorted(m["seen_in_photos"]),
+        }
+        for m in sorted(to_mark, key=lambda m: m["confidence"], reverse=True)
+    ]
+    wrong_section_results = [
+        {
+            "student_id": w["student_id"],
+            "student_name": w["student_name"],
+            "student_section": w["student_section"],
+            "confidence": w["confidence"],
+            "status": "wrong_section",
+            "message": w["message"],
+            "seen_in_photos": sorted(w["seen_in_photos"]),
+        }
+        for w in sorted(wrong_section, key=lambda w: w["confidence"], reverse=True)
+    ]
+
     if marked_count > 0:
         main_status = "marked"
-        student_name = (
-            scan_details[0].get("student_name")
+        who = (
+            marked_results[0]["student_name"]
             if marked_count == 1
             else f"{marked_count} students"
         )
-        message = f"Attendance marked for {student_name}."
-    elif any(d["status"] == "wrong_section" for d in scan_details):
+        message = f"Attendance marked for {who}."
+        if wrong_section_results:
+            message += (
+                f" {len(wrong_section_results)} recognised face(s) belong to "
+                "another section and were not marked."
+            )
+    elif wrong_section_results:
         main_status = "wrong_section"
-        message = "Recognized student(s) from other sections."
+        message = (
+            f"{len(wrong_section_results)} recognised student(s) belong to another "
+            "section. No attendance was marked."
+        )
     elif any(d["status"] == "low_confidence" for d in scan_details):
         main_status = "low_confidence"
         message = "Recognition confidence too low. Please try again."
@@ -728,21 +926,29 @@ async def recognize_section_attendance(
     return {
         "status": main_status,
         "message": message,
+        # Aggregate batch counters
+        "photos_processed": len(raw_images),
+        "total_faces_detected": total_faces,
         "marked_count": marked_count,
-        "scan_count": len(faces),
+        "wrong_section_count": len(wrong_section_results),
+        "unknown_count": len(unknown_students),
+        "photos": photos,
+        # Per-student verdicts
+        "marked": marked_results,
+        "wrong_section": wrong_section_results,
+        # Per-face detail, for bounding-box overlays
         "results": scan_details,
+        "scan_count": total_faces,
         "section_id": canonical_section_id,
         "session_id": session_id,
-        # Add legacy fields for backward compatibility with existing single-person UI
-        "student_id": (
-            scan_details[0].get("student_id") if len(scan_details) > 0 else None
-        ),
-        "student_name": (
-            scan_details[0].get("student_name") if len(scan_details) > 0 else None
-        ),
-        "confidence": (
-            scan_details[0].get("confidence") if len(scan_details) > 0 else None
-        ),
+        "errors": errors,
+        # Legacy single-student fields. These describe the BEST MARKED student,
+        # not scan_details[0] — the old code reported whatever face happened to
+        # be first, which was routinely a "not_recognized" entry with a null
+        # name even when the scan had successfully marked somebody.
+        "student_id": marked_results[0]["student_id"] if marked_results else None,
+        "student_name": marked_results[0]["student_name"] if marked_results else None,
+        "confidence": marked_results[0]["confidence"] if marked_results else None,
     }
 
 
