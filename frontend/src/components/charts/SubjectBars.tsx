@@ -40,7 +40,7 @@ export default function SubjectBars({ subjects = [], loading = false }: SubjectB
         </div>
       ) : subjects.length === 0 ? (
         <div className="py-10 text-center text-slate-500">
-          <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-30" />
+          <BookOpen className="size-icon-tile mx-auto mb-2 opacity-30" />
           <p>No subject attendance data available yet.</p>
         </div>
       ) : (

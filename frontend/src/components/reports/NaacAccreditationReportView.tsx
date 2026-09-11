@@ -15,7 +15,7 @@ export const NaacAccreditationReportView: React.FC<NaacAccreditationReportViewPr
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4 p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10">
-        <Award className="w-8 h-8 text-emerald-500 shrink-0" />
+        <Award className="size-icon-tile text-emerald-500 shrink-0" />
         <div>
           <p className="font-semibold text-emerald-800 dark:text-emerald-300 text-sm font-sora">
             NAAC/NBA Accreditation Alignment Ledger (Criteria 2.2.1 & 2.6.3 Audit Compliance)
@@ -28,7 +28,7 @@ export const NaacAccreditationReportView: React.FC<NaacAccreditationReportViewPr
 
       {attendanceLoading ? (
         <div className="flex flex-col items-center justify-center py-12">
-          <Loader2 className="w-8 h-8 text-emerald-500 animate-spin mb-4" />
+          <Loader2 className="size-icon-tile text-emerald-500 animate-spin mb-4" />
           <p className="text-slate-600 dark:text-slate-400 font-mono text-xs">Calculating accreditation audit compliance metrics...</p>
         </div>
       ) : (

@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import GlassCard from '@/components/ui/GlassCard';
+import PageHeader from '@/components/ui/PageHeader';
 import MetricCard from '@/components/ui/MetricCard';
 import FilterBar from '@/components/ui/FilterBar';
 import { useStudents } from '@/hooks/useStudents';
@@ -36,49 +37,49 @@ const REPORT_TYPES: ReportConfig[] = [
     id: 'enrollment',
     title: 'Enrollment Report',
     description: 'Complete student biometric enrollment status & photo verification ledger',
-    icon: <UserCheck className="w-6 h-6" />,
+    icon: <UserCheck className="size-icon-section" />,
     color: 'cyan',
   },
   {
     id: 'branch',
     title: 'Branch-wise Report',
     description: 'Departmental student capacity allocation & attendance comparison matrix',
-    icon: <GraduationCap className="w-6 h-6" />,
+    icon: <GraduationCap className="size-icon-section" />,
     color: 'green',
   },
   {
     id: 'year',
     title: 'Year-wise Report',
     description: 'Academic cohort progression, retention, & at-risk student distribution',
-    icon: <BarChart3 className="w-6 h-6" />,
+    icon: <BarChart3 className="size-icon-section" />,
     color: 'violet',
   },
   {
     id: 'section',
     title: 'Section-wise Report',
     description: 'Classroom capacity threshold monitoring & section load analysis',
-    icon: <Users className="w-6 h-6" />,
+    icon: <Users className="size-icon-section" />,
     color: 'orange',
   },
   {
     id: 'summary',
     title: 'Summary Report',
     description: 'Executive multi-metric dashboard & high-level campus brief',
-    icon: <FileText className="w-6 h-6" />,
+    icon: <FileText className="size-icon-section" />,
     color: 'blue',
   },
   {
     id: 'attendance',
     title: 'Attendance & Condonation',
     description: 'Hall ticket eligibility audit, shortage classes, & condonation fee estimates',
-    icon: <AlertTriangle className="w-6 h-6" />,
+    icon: <AlertTriangle className="size-icon-section" />,
     color: 'red',
   },
   {
     id: 'naac',
     title: 'NAAC/NBA Accreditation',
     description: 'Accreditation compliance audit ledger & criteria 2.2.1 / 2.6.3 metrics',
-    icon: <Award className="w-6 h-6" />,
+    icon: <Award className="size-icon-section" />,
     color: 'emerald',
   },
 ];
@@ -380,41 +381,14 @@ export default function StudentReports() {
   return (
     <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
-        {/* ── 1. Hero Student Reports Banner ── */}
-        <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-          <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-          <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-500 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-                <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                  <Award className="w-5 h-5 text-cyan-400" />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                  <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    NAAC & NBA Compliance Engine Active
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                    Statutory Roster Generator
-                  </span>
-                </div>
-
-                <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                  Student Reports & Statutory Accreditation Ledger
-                </h1>
-                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                  Generate, preview, and export statutory NAAC/NBA accreditation and biometric compliance reports.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-2 font-sora text-xs shrink-0">
-              <button 
+        {/* T7.7 — hero medallion replaced by PageHeader. The export controls keep
+          their existing markup and handlers; only their home changes. */}
+      <PageHeader
+        title="Student Reports & Statutory Accreditation Ledger"
+        subtitle="Generate, preview, and export statutory NAAC/NBA accreditation and biometric compliance reports."
+        actions={
+          <>
+            <button 
                 onClick={handleExportCSV}
                 disabled={!selectedReport}
                 className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-semibold transition-all shadow-sm ${
@@ -438,9 +412,9 @@ export default function StudentReports() {
                 <Printer className="w-3.5 h-3.5" />
                 Print PDF
               </button>
-            </div>
-          </div>
-        </GlassCard>
+          </>
+        }
+      />
 
       {/* Filters */}
       <FilterBar onReset={() => setFilters({ department: '', year: 0, section: '', search: '', page: 1, per_page: 1000 })}>

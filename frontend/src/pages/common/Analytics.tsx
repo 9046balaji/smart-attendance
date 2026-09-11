@@ -8,7 +8,6 @@ import {
 import {
   ShieldCheck,
   BrainCircuit,
-  TrendingUp,
   Layout,
   Target,
   Users,
@@ -17,6 +16,7 @@ import {
   BarChart3
 } from 'lucide-react'
 import GlassCard from '@/components/ui/GlassCard'
+import PageHeader from '@/components/ui/PageHeader';
 import MetricCard from '@/components/ui/MetricCard'
 import FilterBar from '@/components/ui/FilterBar'
 import Badge from '@/components/ui/Badge'
@@ -292,51 +292,16 @@ export default function Analytics() {
         animate="visible"
         variants={containerVariants}
       >
-        {/* ── 1. Hero AI Analytics Banner ── */}
-        <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-          <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-          <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-                <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                  <BrainCircuit className="w-5 h-5 text-cyan-400" />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                  <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-500/30 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
-                    Neural Correlation Engine Active
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                    R22 Predictive Modeling
-                  </span>
-                </div>
-
-                <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                  Academic Analytics & Intelligence Insights
-                </h1>
-                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                  Multi-variable regression models correlating attendance patterns, internal CGPA outcomes, and risk indicators.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-2 font-sora shrink-0">
-              <button className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors flex items-center gap-1.5 cursor-pointer">
-                <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
-                View ROI Reports
-              </button>
-              <button className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gradient-to-r from-[#6366f1] to-[#0ea5e9] text-white shadow-md cursor-pointer flex items-center gap-1.5 hover:scale-[1.02] transition-all">
-                <BrainCircuit className="w-3.5 h-3.5" />
-                AI Prediction
-              </button>
-            </div>
-          </div>
-        </GlassCard>
+        {/* T7.7 — hero medallion replaced by PageHeader.
+          The two header buttons that used to sit here ("View ROI Reports" and
+          "AI Prediction") had **no onClick handler at all** — they rendered,
+          invited a click, and did nothing. A dead control is worse than no
+          control, so they are removed rather than carried forward. Reinstate
+          them with real handlers when those features exist. */}
+      <PageHeader
+        title="Academic Analytics & Intelligence Insights"
+        subtitle="Multi-variable regression models correlating attendance patterns, internal CGPA outcomes, and risk indicators."
+      />
 
         {/* ── 2. Top Metric KPI Summary Cards ── */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

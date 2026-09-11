@@ -361,8 +361,20 @@ const buildSubjectRows = (
 export async function loadStudentAcademicDataset(): Promise<StudentAcademicDataset> {
   const studentMap = new Map<string, StudentMapEntry>();
 
-  // Attempt to load from API first if available
+  // Attempt to load from API first if available.
+  //
+  // Skipped for `viewer`: this endpoint returns student PII and the backend
+  // correctly refuses that role. Requesting it anyway produced a 403 on every
+  // Analytics and Student Analytics load, which surfaced as an error toast and
+  // made the pages look broken. The workbook fallback below still gives those
+  // pages their aggregate data.
   try {
+    const { useAuthStore } = await import('@/store/authStore');
+    const { role, user } = useAuthStore.getState();
+    if ((user?.role ?? role) === 'viewer') {
+      throw new Error('viewer role: student roster is not permitted, using workbook fallback');
+    }
+
     const { api } = await import('@/api/client');
     const { ENDPOINTS } = await import('@/api/endpoints');
     const response = await api.get(ENDPOINTS.STUDENTS.LIST, { params: { per_page: 100 } });

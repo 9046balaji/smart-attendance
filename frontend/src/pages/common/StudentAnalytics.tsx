@@ -23,6 +23,8 @@ import {
 } from 'lucide-react';
 
 import GlassCard from '@/components/ui/GlassCard';
+import { StateBlock } from '@/components/ui/StateBlock';
+import PageHeader from '@/components/ui/PageHeader';
 import MetricCard from '@/components/ui/MetricCard';
 import FilterBar from '@/components/ui/FilterBar';
 import Badge from '@/components/ui/Badge';
@@ -211,40 +213,12 @@ export default function StudentAnalytics() {
 
   return (
     <div className="space-y-5 text-slate-900 dark:text-white font-mono text-xs">
-      {/* ── 1. Hero Student Analytics Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                <GraduationCap className="w-5 h-5 text-cyan-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                  R22 Risk Model Active
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  Safe • Watchlist • Critical Cohorts
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Student Risk Classification Desk
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Inspect individualized student attendance curves, evaluate grade distributions, and trigger early remediation alerts.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion block replaced by PageHeader. The gradient card,
+          blurred colour orbs and 40px icon tile carried no information. */}
+      <PageHeader
+        title="Student Risk Classification Desk"
+        subtitle="Inspect individualized student attendance curves, evaluate grade distributions, and trigger early remediation alerts."
+      />
 
       <FilterBar
         onReset={() => {
@@ -322,7 +296,7 @@ export default function StudentAnalytics() {
 
       {datasetQuery.error ? (
         <GlassCard className="p-12 text-center text-rose-500">
-          <AlertTriangle className="h-10 w-10 mx-auto mb-3 opacity-70" />
+          <AlertTriangle className="size-icon-state mx-auto mb-3 opacity-70" />
           <h3 className="text-base font-bold font-sora">Dataset Processing Error</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
             Failed to build analytics dataset from backend. Please retry or check server logs.
@@ -450,10 +424,21 @@ export default function StudentAnalytics() {
                 </tbody>
               </table>
               {filteredStudents.length === 0 && (
-                <div className="py-16 text-center text-slate-500">
-                  <Search className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                  <p className="text-xs">No students found matching current criteria.</p>
-                </div>
+                <StateBlock
+                  kind="empty"
+                  compact
+                  title="No students match these filters"
+                  description="Every student was excluded by the current criteria."
+                  action={{
+                    label: 'Clear filters',
+                    onClick: () => {
+                      setDepartment('');
+                      setYear('');
+                      setSection('');
+                      setQuery('');
+                    },
+                  }}
+                />
               )}
             </div>
           </GlassCard>

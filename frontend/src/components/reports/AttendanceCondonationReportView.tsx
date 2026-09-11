@@ -35,12 +35,12 @@ export const AttendanceCondonationReportView: React.FC<AttendanceCondonationRepo
 
       {attendanceLoading ? (
         <div className="flex flex-col items-center justify-center py-12">
-          <Loader2 className="w-8 h-8 text-cyan-500 animate-spin mb-4" />
+          <Loader2 className="size-icon-tile text-cyan-500 animate-spin mb-4" />
           <p className="text-slate-600 dark:text-slate-400 font-mono text-xs">Loading attendance audit data...</p>
         </div>
       ) : !attendanceData || attendanceData.length === 0 ? (
         <div className="text-center py-12">
-          <AlertTriangle className="w-16 h-16 text-amber-500 mx-auto mb-4" />
+          <AlertTriangle className="size-icon-state text-amber-500 mx-auto mb-4" />
           <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2 font-sora">No Data Available</h3>
           <p className="text-slate-600 dark:text-slate-400 font-mono text-xs">No attendance records found for the current filters.</p>
         </div>
