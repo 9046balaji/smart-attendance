@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PoseDomeView } from '@/components/three/PoseDomeView';
 import Modal from '@/components/ui/Modal';
 import { Camera, CheckCircle2, ShieldCheck, Sparkles, User, Bell, ArrowRight, ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -85,7 +86,7 @@ export default function FaceRegistrationWizard({
           <div className="space-y-4 text-slate-900 dark:text-white">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-2xl bg-[#6366f1]/15 text-[#0ea5e9]">
-                <User className="w-6 h-6" />
+                <User className="size-icon-section" />
               </div>
               <div>
                 <h3 className="text-base font-sora font-bold">Step 1: Confirm Profile Details</h3>
@@ -127,7 +128,7 @@ export default function FaceRegistrationWizard({
             <div className="relative w-full h-56 rounded-2xl bg-slate-950 border-2 border-dashed border-[#0ea5e9]/50 flex flex-col items-center justify-center overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-slate-950/40" />
               <div className="w-32 h-40 rounded-full border-2 border-cyan-400/80 animate-pulse relative flex items-center justify-center">
-                <Camera className="w-8 h-8 text-cyan-400" />
+                <Camera className="size-icon-tile text-cyan-400" />
               </div>
 
               <div className="absolute bottom-3 text-center z-10">
@@ -139,6 +140,15 @@ export default function FaceRegistrationWizard({
                 </p>
               </div>
             </div>
+
+            {/* T6.4 — pose coverage. The chips below say which angles are done;
+                the dome also says *where to turn next*, because a marker's
+                position is the instruction. Falls back to a list without
+                WebGL. */}
+            <PoseDomeView
+              markers={anglesList.map((a) => ({ id: a.id, captured: Boolean(capturedAngles[a.id]) }))}
+              active={currentAngle}
+            />
 
             {/* Angle Selection Chips */}
             <div className="grid grid-cols-5 gap-1.5">
@@ -186,7 +196,7 @@ export default function FaceRegistrationWizard({
           <div className="space-y-4 text-slate-900 dark:text-white">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-2xl bg-[#6366f1]/15 text-[#0ea5e9]">
-                <Bell className="w-6 h-6" />
+                <Bell className="size-icon-section" />
               </div>
               <div>
                 <h3 className="text-base font-sora font-bold">Step 3: Notification Preferences</h3>
@@ -234,7 +244,7 @@ export default function FaceRegistrationWizard({
         {step === 4 && (
           <div className="space-y-4 text-center text-slate-900 dark:text-white">
             <div className="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 text-emerald-500 flex items-center justify-center border border-emerald-500/40">
-              <ShieldCheck className="w-8 h-8 animate-bounce" />
+              <ShieldCheck className="size-icon-tile animate-bounce" />
             </div>
 
             <div>
