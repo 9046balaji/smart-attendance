@@ -1,0 +1,299 @@
+/* ============================================================================
+   SmartClass Design Tokens — single source of truth
+   ----------------------------------------------------------------------------
+   Consumed by tailwind.config.ts. Never hardcode a hex in src/pages/**.
+
+   Theming has THREE states, not two:
+     :root                                    -> complete light palette
+     @media (prefers-color-scheme: dark)      -> OS dark, guarded so an explicit
+       :root:not([data-theme="light"])           light choice still wins
+     :root[data-theme="dark"]                 -> explicit dark choice
+
+   Rule: every colour is defined on bare :root first. A token whose only
+   definition lives inside a media query renders one theme's text on the other
+   theme's ground in the un-stamped default state.
+   ========================================================================== */
+
+:root {
+  /* ── Ground & surfaces ─────────────────────────────────────────────────
+     Light neutrals carry a slight cool-blue bias toward the accent so they
+     read as chosen rather than inherited mid-grey.                        */
+  --sc-ground:        #EEF1F6;
+  --sc-surface:       #FFFFFF;
+  --sc-surface-2:     #F4F6FA;
+  --sc-surface-3:     #E8ECF4;
+  --sc-overlay:       rgba(15, 20, 33, 0.42);
+
+  /* ── Lines ─────────────────────────────────────────────────────────── */
+  --sc-line:          #D3DAE7;
+  --sc-line-soft:     #E3E8F1;
+  --sc-line-strong:   #B6C0D4;
+
+  /* ── Text ──────────────────────────────────────────────────────────── */
+  --sc-text:          #131A2A;
+  --sc-text-2:        #4A566E;
+  --sc-text-3:        #74809A;
+  --sc-text-inverse:  #FFFFFF;
+
+  /* ── Brand accent ──────────────────────────────────────────────────────
+     #6C63FF is the product's identity but fails AA at body size on white,
+     so light mode steps it down. -accent-2 is a gradient stop ONLY; it is
+     never a state and never a standalone fill.                            */
+  --sc-accent:        #4F46D6;
+  --sc-accent-hover:  #4038BE;
+  --sc-accent-2:      #0E9CC9;
+  --sc-accent-soft:   rgba(79, 70, 214, 0.10);
+  --sc-accent-line:   rgba(79, 70, 214, 0.30);
+  --sc-accent-text:   #FFFFFF;
+
+  /* ── Semantic state ────────────────────────────────────────────────────
+     Structurally separate from brand. Violet is never a status; these four
+     are never a brand accent.                                             */
+  --sc-ok:            #10794F;
+  --sc-ok-soft:       rgba(16, 121, 79, 0.10);
+  --sc-ok-line:       rgba(16, 121, 79, 0.28);
+
+  --sc-attention:     #9A6208;
+  --sc-attention-soft:rgba(154, 98, 8, 0.11);
+  --sc-attention-line:rgba(154, 98, 8, 0.28);
+
+  --sc-critical:      #C0322B;
+  --sc-critical-soft: rgba(192, 50, 43, 0.10);
+  --sc-critical-line: rgba(192, 50, 43, 0.28);
+
+  --sc-neutral:       #6B7688;
+  --sc-neutral-soft:  rgba(107, 118, 136, 0.11);
+  --sc-neutral-line:  rgba(107, 118, 136, 0.28);
+
+  --sc-info:          #0B6E9B;
+  --sc-info-soft:     rgba(11, 110, 155, 0.10);
+  --sc-info-line:     rgba(11, 110, 155, 0.28);
+
+  /* ── Data-viz ramp ─────────────────────────────────────────────────────
+     Categorical series for Recharts. Ordered for maximum separation at the
+     first four, which is all most charts use.                             */
+  --sc-viz-1:         #4F46D6;
+  --sc-viz-2:         #0E9CC9;
+  --sc-viz-3:         #10794F;
+  --sc-viz-4:         #9A6208;
+  --sc-viz-5:         #B5387E;
+  --sc-viz-6:         #5B6478;
+  --sc-viz-grid:      rgba(19, 26, 42, 0.08);
+  --sc-viz-axis:      #74809A;
+
+  /* ── Elevation ─────────────────────────────────────────────────────────
+     Four levels. Glass (backdrop-blur) belongs only to e3/e4 — when every
+     card is glass, nothing is emphasised.                                 */
+  --sc-e1: 0 1px 2px rgba(19, 26, 42, 0.05);
+  --sc-e2: 0 1px 2px rgba(19, 26, 42, 0.05), 0 4px 12px rgba(19, 26, 42, 0.06);
+  --sc-e3: 0 2px 4px rgba(19, 26, 42, 0.06), 0 12px 28px rgba(19, 26, 42, 0.10);
+  --sc-e4: 0 4px 8px rgba(19, 26, 42, 0.08), 0 24px 56px rgba(19, 26, 42, 0.16);
+  --sc-glass-bg:     rgba(255, 255, 255, 0.72);
+  --sc-glass-line:   rgba(19, 26, 42, 0.08);
+  --sc-glass-blur:   16px;
+
+  /* ── Focus ─────────────────────────────────────────────────────────── */
+  --sc-focus-ring:   0 0 0 2px var(--sc-surface), 0 0 0 4px var(--sc-accent);
+
+  /* ── Type scale (fixed across themes) ─────────────────────────────────
+     Body minimum is 14px. Mono is for values that benefit from tabular
+     alignment — IDs, timestamps, percentages — never for sentences.       */
+  --sc-font-display: 'Sora', 'Segoe UI', system-ui, sans-serif;
+  --sc-font-body:    'Inter', 'Segoe UI', system-ui, sans-serif;
+  --sc-font-data:    'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --sc-text-3xl: 2rem;      /* 32 — page title            */
+  --sc-text-2xl: 1.5rem;    /* 24 — section title, KPI    */
+  --sc-text-xl:  1.25rem;   /* 20 — card title            */
+  --sc-text-lg:  1.0625rem; /* 17 — lede                  */
+  --sc-text-md:  0.9375rem; /* 15 — body                  */
+  --sc-text-sm:  0.875rem;  /* 14 — body min, table cell  */
+  --sc-text-xs:  0.8125rem; /* 13 — data, caption         */
+  --sc-text-2xs: 0.75rem;   /* 12 — pill, eyebrow         */
+
+  --sc-leading-tight: 1.15;
+  --sc-leading-snug:  1.35;
+  --sc-leading-base:  1.55;
+
+  /* ── Space scale ───────────────────────────────────────────────────── */
+  --sc-space-1:  0.25rem;   /*  4 */
+  --sc-space-2:  0.5rem;    /*  8 */
+  --sc-space-3:  0.75rem;   /* 12 */
+  --sc-space-4:  1rem;      /* 16 */
+  --sc-space-6:  1.5rem;    /* 24 */
+  --sc-space-8:  2rem;      /* 32 */
+  --sc-space-12: 3rem;      /* 48 */
+
+  /* ── Radius ────────────────────────────────────────────────────────────
+     Tighter than the old 16/24 — dense data screens read as toys when
+     everything is heavily rounded.                                        */
+  --sc-radius-control: 8px;
+  --sc-radius-card:    12px;
+  --sc-radius-modal:   16px;
+  --sc-radius-pill:    999px;
+
+  /* ── Icon scale — hard ceiling of 32px ─────────────────────────────── */
+  --sc-icon-inline:  14px;  /* in text, in badges          */
+  --sc-icon-control: 16px;  /* buttons, nav, KPI corner    */
+  --sc-icon-section: 20px;  /* card + section headers      */
+  --sc-icon-tile:    24px;  /* module tiles                */
+  --sc-icon-state:   32px;  /* empty/error states — MAX    */
+
+  /* ── Motion — 4 tiers ──────────────────────────────────────────────── */
+  --sc-dur-micro:      120ms;
+  --sc-dur-transition: 220ms;
+  --sc-dur-entrance:   280ms;
+  --sc-dur-ambient:    3000ms;
+  --sc-stagger:        30ms;
+  --sc-ease-out:       cubic-bezier(0.16, 1, 0.3, 1);
+  --sc-ease-inout:     cubic-bezier(0.65, 0, 0.35, 1);
+  --sc-ease-spring:    cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* ── Layout ────────────────────────────────────────────────────────── */
+  --sc-sidebar-w:           260px;
+  --sc-sidebar-w-collapsed: 76px;
+  --sc-header-h:            64px;
+  --sc-page-max:            1600px;
+}
+
+/* ── OS dark, only when the user has not explicitly chosen light ─────── */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sc-ground:        #080C15;
+    --sc-surface:       #111827;
+    --sc-surface-2:     #171F30;
+    --sc-surface-3:     #1E293B;
+    --sc-overlay:       rgba(3, 6, 13, 0.66);
+
+    --sc-line:          #263143;
+    --sc-line-soft:     #1C2536;
+    --sc-line-strong:   #38445A;
+
+    --sc-text:          #E9EDF5;
+    --sc-text-2:        #A3AFC4;
+    --sc-text-3:        #76839B;
+    --sc-text-inverse:  #0B1020;
+
+    --sc-accent:        #8B85FF;
+    --sc-accent-hover:  #A29DFF;
+    --sc-accent-2:      #00D4FF;
+    --sc-accent-soft:   rgba(139, 133, 255, 0.14);
+    --sc-accent-line:   rgba(139, 133, 255, 0.34);
+    --sc-accent-text:   #0B1020;
+
+    --sc-ok:            #34D89B;
+    --sc-ok-soft:       rgba(52, 216, 155, 0.13);
+    --sc-ok-line:       rgba(52, 216, 155, 0.30);
+
+    --sc-attention:     #F0B44A;
+    --sc-attention-soft:rgba(240, 180, 74, 0.13);
+    --sc-attention-line:rgba(240, 180, 74, 0.30);
+
+    --sc-critical:      #FF8078;
+    --sc-critical-soft: rgba(255, 128, 120, 0.13);
+    --sc-critical-line: rgba(255, 128, 120, 0.30);
+
+    --sc-neutral:       #8C99AF;
+    --sc-neutral-soft:  rgba(140, 153, 175, 0.13);
+    --sc-neutral-line:  rgba(140, 153, 175, 0.30);
+
+    --sc-info:          #4CC2F0;
+    --sc-info-soft:     rgba(76, 194, 240, 0.13);
+    --sc-info-line:     rgba(76, 194, 240, 0.30);
+
+    --sc-viz-1:         #8B85FF;
+    --sc-viz-2:         #00D4FF;
+    --sc-viz-3:         #34D89B;
+    --sc-viz-4:         #F0B44A;
+    --sc-viz-5:         #F07AC0;
+    --sc-viz-6:         #8C99AF;
+    --sc-viz-grid:      rgba(233, 237, 245, 0.07);
+    --sc-viz-axis:      #76839B;
+
+    --sc-e1: 0 1px 2px rgba(0, 0, 0, 0.34);
+    --sc-e2: 0 1px 2px rgba(0, 0, 0, 0.34), 0 4px 12px rgba(0, 0, 0, 0.30);
+    --sc-e3: 0 2px 4px rgba(0, 0, 0, 0.38), 0 12px 28px rgba(0, 0, 0, 0.38);
+    --sc-e4: 0 4px 8px rgba(0, 0, 0, 0.42), 0 24px 56px rgba(0, 0, 0, 0.50);
+    --sc-glass-bg:     rgba(23, 31, 48, 0.66);
+    --sc-glass-line:   rgba(233, 237, 245, 0.09);
+  }
+}
+
+/* ── Explicit dark choice wins over an OS light preference ───────────── */
+:root[data-theme="dark"] {
+  --sc-ground:        #080C15;
+  --sc-surface:       #111827;
+  --sc-surface-2:     #171F30;
+  --sc-surface-3:     #1E293B;
+  --sc-overlay:       rgba(3, 6, 13, 0.66);
+
+  --sc-line:          #263143;
+  --sc-line-soft:     #1C2536;
+  --sc-line-strong:   #38445A;
+
+  --sc-text:          #E9EDF5;
+  --sc-text-2:        #A3AFC4;
+  --sc-text-3:        #76839B;
+  --sc-text-inverse:  #0B1020;
+
+  --sc-accent:        #8B85FF;
+  --sc-accent-hover:  #A29DFF;
+  --sc-accent-2:      #00D4FF;
+  --sc-accent-soft:   rgba(139, 133, 255, 0.14);
+  --sc-accent-line:   rgba(139, 133, 255, 0.34);
+  --sc-accent-text:   #0B1020;
+
+  --sc-ok:            #34D89B;
+  --sc-ok-soft:       rgba(52, 216, 155, 0.13);
+  --sc-ok-line:       rgba(52, 216, 155, 0.30);
+
+  --sc-attention:     #F0B44A;
+  --sc-attention-soft:rgba(240, 180, 74, 0.13);
+  --sc-attention-line:rgba(240, 180, 74, 0.30);
+
+  --sc-critical:      #FF8078;
+  --sc-critical-soft: rgba(255, 128, 120, 0.13);
+  --sc-critical-line: rgba(255, 128, 120, 0.30);
+
+  --sc-neutral:       #8C99AF;
+  --sc-neutral-soft:  rgba(140, 153, 175, 0.13);
+  --sc-neutral-line:  rgba(140, 153, 175, 0.30);
+
+  --sc-info:          #4CC2F0;
+  --sc-info-soft:     rgba(76, 194, 240, 0.13);
+  --sc-info-line:     rgba(76, 194, 240, 0.30);
+
+  --sc-viz-1:         #8B85FF;
+  --sc-viz-2:         #00D4FF;
+  --sc-viz-3:         #34D89B;
+  --sc-viz-4:         #F0B44A;
+  --sc-viz-5:         #F07AC0;
+  --sc-viz-6:         #8C99AF;
+  --sc-viz-grid:      rgba(233, 237, 245, 0.07);
+  --sc-viz-axis:      #76839B;
+
+  --sc-e1: 0 1px 2px rgba(0, 0, 0, 0.34);
+  --sc-e2: 0 1px 2px rgba(0, 0, 0, 0.34), 0 4px 12px rgba(0, 0, 0, 0.30);
+  --sc-e3: 0 2px 4px rgba(0, 0, 0, 0.38), 0 12px 28px rgba(0, 0, 0, 0.38);
+  --sc-e4: 0 4px 8px rgba(0, 0, 0, 0.42), 0 24px 56px rgba(0, 0, 0, 0.50);
+  --sc-glass-bg:     rgba(23, 31, 48, 0.66);
+  --sc-glass-line:   rgba(233, 237, 245, 0.09);
+}
+
+/* ── Density: admins scanning 2,000-row tables want compact ──────────── */
+:root[data-density="compact"] {
+  --sc-space-4: 0.75rem;
+  --sc-space-6: 1rem;
+  --sc-space-8: 1.5rem;
+}
+
+/* ── Reduced motion: ambient loops and stagger switch off entirely ───── */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sc-dur-micro:      1ms;
+    --sc-dur-transition: 1ms;
+    --sc-dur-entrance:   1ms;
+    --sc-dur-ambient:    1ms;
+    --sc-stagger:        0ms;
+  }
+}

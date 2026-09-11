@@ -1,49 +1,93 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=swap');
+/* Three faces, deliberately. DM Sans was declared in the old Tailwind config
+   but never imported here, so every `font-dmsans` silently fell back. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sora:wght@600;700&display=swap');
+
+@import './styles/tokens.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Base Styles */
-* {
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html, body {
-  font-family: 'Inter', sans-serif;
-  background-color: #070a14;
-  color: #F1F5F9;
+html {
+  /* Anchor/scroll targets clear the sticky header. */
+  scroll-padding-top: calc(var(--sc-header-h) + var(--sc-space-4));
+}
+
+html,
+body {
   margin: 0;
   padding: 0;
+  /* Explicit ground from a token — a transparent body borrows the host's. */
+  background-color: var(--sc-ground);
+  color: var(--sc-text);
+  font-family: var(--sc-font-body);
+  font-size: var(--sc-text-md);
+  line-height: var(--sc-leading-base);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-html.light, body.light, .light body {
-  background-color: #f8fafc;
-  color: #0f172a;
 }
 
 #root {
-  background: transparent;
   min-height: 100vh;
+  background: transparent;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: 'Inter', sans-serif;
-  color: inherit;
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--sc-font-display);
+  color: var(--sc-text);
+  line-height: var(--sc-leading-tight);
+  text-wrap: balance;
+  margin: 0;
 }
 
-.font-data {
-  font-family: 'JetBrains Mono', monospace;
+/* Mono is for values that benefit from tabular alignment — IDs, timestamps,
+   percentages — never for sentences. */
+.font-data,
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--sc-font-data);
 }
 
-/* Custom Scrollbar */
+/* ==========================================================================
+   Focus — every interactive element gets a visible keyboard state
+   ========================================================================== */
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--sc-focus-ring);
+  border-radius: var(--sc-radius-control);
+}
+
+/* Pointer users don't get the ring, keyboard users always do. */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ==========================================================================
+   Scrollbars
+   ========================================================================== */
+
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
@@ -51,75 +95,192 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #6366f1;
-  border-radius: 4px;
+  background: var(--sc-line-strong);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: var(--sc-radius-pill);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #0ea5e9;
+  background: var(--sc-text-3);
+  background-clip: content-box;
 }
 
-/* Selection */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sc-line-strong) transparent;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 ::selection {
-  background: rgba(99, 102, 241, 0.3);
+  background: var(--sc-accent-soft);
   color: inherit;
 }
 
-/* Pulse Red Border for Attendance < 75% */
-.risk-pulse-red {
-  animation: pulseRedBorder 2s infinite;
+/* ==========================================================================
+   Form controls — inherit the type system instead of the UA default
+   ========================================================================== */
+
+input,
+textarea,
+select,
+button {
+  font: inherit;
+  color: inherit;
 }
 
-@keyframes pulseRedBorder {
-  0%, 100% {
-    border-color: rgba(244, 63, 94, 0.9);
-    box-shadow: 0 0 15px rgba(244, 63, 94, 0.3);
+input::placeholder,
+textarea::placeholder {
+  color: var(--sc-text-3);
+}
+
+/* ==========================================================================
+   Utilities used across the app shell
+   ========================================================================== */
+
+/* Wide content — tables, charts, code — scrolls inside its own container so
+   the page body never scrolls sideways. */
+.scroll-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.risk-pulse {
+  animation: sc-pulse var(--sc-dur-ambient) var(--sc-ease-inout) infinite;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   T5.7 — CSS 3D card tilt.
+
+   Pointer-tracked depth without WebGL. Two custom properties (--tilt-x,
+   --tilt-y) are set by useCardTilt; everything else is GPU-composited
+   transform, so this costs nothing next to a Three.js scene and works on the
+   tablets faculty actually use.
+
+   8deg is deliberate — past ~10 the text edges start to shimmer.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.tilt-scene {
+  perspective: 900px;
+}
+
+.tilt-card {
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transform-style: preserve-3d;
+  transition: transform var(--sc-dur-transition) var(--sc-ease-out);
+  will-change: transform;
+}
+
+/* Lifts inner content off the card face so the tilt reads as depth. */
+.tilt-layer {
+  transform: translateZ(18px);
+}
+
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
+  /* Touch devices have no hover to track, and reduced motion opts out. */
+  .tilt-card {
+    transform: none;
+    transition: none;
   }
-  50% {
-    border-color: rgba(244, 63, 94, 0.3);
-    box-shadow: 0 0 5px rgba(244, 63, 94, 0.1);
+  .tilt-layer {
+    transform: none;
   }
 }
 
-/* Button Shimmer */
-.btn-shimmer {
+/* T5.8 — extruded heatmap surface. The tilt is set from JS via --hm-angle so
+   the component can expose it, but it flattens on narrow screens where a
+   rotated grid is simply unreadable, and under reduced motion. */
+.heatmap-surface {
+  --hm-angle: 52deg;
+  transform: rotateX(var(--hm-angle)) rotateZ(-38deg);
+  transform-style: preserve-3d;
+  transform-origin: center;
+}
+
+@media (max-width: 640px), (prefers-reduced-motion: reduce) {
+  .heatmap-surface {
+    transform: none;
+  }
+  /* Without the tilt, extrusion reads as misalignment — drop it too. */
+  .heatmap-surface > div > span {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Skeleton shimmer — respects the reduced-motion token collapse. */
+.shimmer {
   position: relative;
   overflow: hidden;
 }
 
-.btn-shimmer::after {
+.shimmer::after {
   content: '';
   position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
+  inset: 0;
+  transform: translateX(-100%);
   background: linear-gradient(
-    60deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.25) 50%,
-    transparent 70%
+    90deg,
+    transparent,
+    var(--sc-surface-3),
+    transparent
   );
-  transform: rotate(30deg);
-  transition: all 0.6s ease;
-  opacity: 0;
+  animation: sc-shimmer 1.4s var(--sc-ease-inout) infinite;
 }
 
-.btn-shimmer:hover::after {
-  animation: shimmerMove 1.2s ease-out;
-  opacity: 1;
+@keyframes sc-shimmer {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100%); }
 }
 
-@keyframes shimmerMove {
-  0% { transform: translateX(-100%) rotate(30deg); }
-  100% { transform: translateX(100%) rotate(30deg); }
+@keyframes sc-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.45; }
 }
 
-/* Hide scrollbar for tab sliders */
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
+/* ==========================================================================
+   Reduced motion — ambient loops stop entirely, transitions collapse to
+   opacity. The token file already zeroes the durations; this catches
+   animations declared outside the token system.
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .shimmer::after {
+    display: none;
+  }
 }
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+
+/* ==========================================================================
+   Print — reports and hall tickets are printed constantly in this product
+   ========================================================================== */
+
+@media print {
+  :root {
+    --sc-ground: #ffffff;
+    --sc-surface: #ffffff;
+    --sc-text: #000000;
+  }
+
+  .no-print {
+    display: none !important;
+  }
 }
