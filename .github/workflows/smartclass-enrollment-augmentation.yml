@@ -8,6 +8,12 @@ env:
   REGISTRY_DOCKER_HUB: docker.io
   IMAGE_NAME: balu98578/eap
 
+# Least privilege. Without this block the workflow inherits the caller's
+# (or the repository default) token scopes, which on older repositories
+# is read/write across the whole repo.
+permissions:
+  contents: read
+
 jobs:
   # ============================================================================
   # STAGE 1: Validate Code Quality & Style
@@ -40,7 +46,7 @@ jobs:
           ruff check pipeline/ hub/ edge/ utils/ monitoring/ --ignore E501
       
       - name: Run Bandit Security Scan
-        run: bandit -r pipeline/ hub/ edge/ utils/ monitoring/ -s B104,B108 -q || true
+        run: bandit -r pipeline/ hub/ edge/ utils/ monitoring/ -s B104,B108 -q --severity-level high
 
   # ============================================================================
   # STAGE 2: Run Unit & Integration Tests

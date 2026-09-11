@@ -19,6 +19,12 @@ defaults:
 env:
   PYTHON_VERSION: "3.11"
 
+# Least privilege. Without this block the workflow inherits the caller's
+# (or the repository default) token scopes, which on older repositories
+# is read/write across the whole repo.
+permissions:
+  contents: read
+
 jobs:
   # ──────────────────────────────────────────────────────────────────────
   # Job 1: Lint + Static Analysis
@@ -42,13 +48,13 @@ jobs:
         run: pip install ruff bandit mypy
 
       - name: Run Ruff Linter
-        run: ruff check pipeline/ hub/ edge/ utils/ monitoring/ --ignore E501 || true
+        run: ruff check pipeline/ hub/ edge/ utils/ monitoring/ --ignore E501
 
       - name: Run Bandit Security Analyzer
-        run: bandit -r pipeline/ hub/ edge/ utils/ monitoring/ -s B104,B108 -q || true
+        run: bandit -r pipeline/ hub/ edge/ utils/ monitoring/ -s B104,B108 -q --severity-level high
 
       - name: Run MyPy Type Checking
-        run: mypy pipeline/ --ignore-missing-imports || true
+        run: mypy pipeline/ --ignore-missing-imports --explicit-package-bases
 
   # ──────────────────────────────────────────────────────────────────────
   # Job 2: V&V Test Suite

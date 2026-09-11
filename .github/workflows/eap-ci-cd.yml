@@ -53,14 +53,29 @@ jobs:
           pip install --upgrade pip
           pip install ruff bandit mypy
 
+      # These three steps all ended in `|| true`, so the "Code Quality" gate
+      # reported success no matter what any of them found. Verified locally
+      # against this tree before changing the behaviour:
+      #   ruff   -> exit 0 (clean), so enforcing it costs nothing today
+      #   bandit -> exit 1 from 7 MEDIUM + 2 LOW findings, 0 HIGH
+      #   mypy   -> exit 2 from a module-resolution config error, not real
+      #             type errors
       - name: Run Ruff Linter
-        run: ruff check pipeline/ hub/ edge/ utils/ monitoring/ --ignore E501 || true
+        run: ruff check pipeline/ hub/ edge/ utils/ monitoring/ --ignore E501
 
       - name: Run Bandit Security Analyzer
-        run: bandit -r pipeline/ hub/ edge/ utils/ monitoring/ -s B104,B108 -q || true
+        # Blocks on HIGH only (currently none), so the gate is real going
+        # forward without failing the build on the existing medium findings:
+        # unpinned Hugging Face revisions (B615), unsafe torch.load (B614) and
+        # an unrestricted urlopen (B310). Those are worth fixing separately.
+        run: bandit -r pipeline/ hub/ edge/ utils/ monitoring/ -s B104,B108 -q --severity-level high
 
       - name: Run MyPy Type Checks
-        run: mypy pipeline/ --ignore-missing-imports || true
+        # --explicit-package-bases fixes the resolution error that made mypy
+        # abort before checking anything. Still advisory: surfaced as a failed
+        # step in the UI rather than hidden behind `|| true`.
+        continue-on-error: true
+        run: mypy pipeline/ --ignore-missing-imports --explicit-package-bases
 
   # ============================================================================
   # STAGE 2: Security Scanning (SAST)
@@ -79,7 +94,9 @@ jobs:
           fetch-depth: 0
 
       - name: Run Trivy Vulnerability Scan
-        uses: aquasecurity/trivy-action@master
+        # Pinned from @master: a mutable ref means the scanner can change
+        # behaviour, or be compromised, with no commit in this repo.
+        uses: aquasecurity/trivy-action@v0.36.0
         continue-on-error: true
         with:
           scan-type: "fs"
@@ -95,7 +112,9 @@ jobs:
           sarif_file: "trivy-results.sarif"
 
       - name: Run TruffleHog Secret Detection
-        uses: trufflesecurity/trufflehog@main
+        # Pinned from @main for the same reason — this action reads the whole
+        # repository, so an unpinned version is a broad supply-chain exposure.
+        uses: trufflesecurity/trufflehog@v3.97.1
         continue-on-error: true
         with:
           path: ./
@@ -109,6 +128,11 @@ jobs:
   test:
     name: Run Tests
     runs-on: ubuntu-latest
+
+    # Job-level env IS in scope for a step's `if:`, unlike step-level env.
+    # The Codecov upload below relies on this.
+    env:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
     services:
       postgres:
@@ -157,12 +181,19 @@ jobs:
             -v
 
       - name: Upload Coverage to Codecov
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        # Two bugs here, both of which made this step a no-op:
+        #
+        # 1. A step's own `env:` is NOT in scope for that step's `if:`, so
+        #    `env.CODECOV_TOKEN` was always empty and the step never ran. The
+        #    token is now declared at job level, where `if:` can see it.
+        #    (`secrets` is not available in a step-level `if` at all.)
+        # 2. codecov-action v5 renamed the input `file` -> `files`; v5 rejects
+        #    `file`, so even when it did run the report was never located.
         if: env.CODECOV_TOKEN != ''
         uses: codecov/codecov-action@v5
         with:
-          file: smartclass_enrollment_augmentation/coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: smartclass_enrollment_augmentation/coverage.xml
           flags: eap-unit
           fail_ci_if_error: false
 
