@@ -25,8 +25,30 @@ interface FacultyWorkloadRow {
   expected_weekly_hours: number;
   conducted_hours: number;
   variance_pct: number;    // positive = overloaded, negative = underloaded
-  subjects: string[];
+  /**
+   * The API returns EITHER plain codes or `{subject_code, attendance_rate}`
+   * objects depending on the endpoint version. The type used to claim
+   * `string[]`, so rendering one straight into JSX threw React error #31
+   * ("Objects are not valid as a React child") and blanked the entire app.
+   */
+  subjects: Array<string | { subject_code?: string; code?: string; name?: string }>;
   sessions_this_month: number;
+}
+
+/** Coerces either shape to a display label, dropping anything unusable. */
+function subjectLabels(
+  subjects: FacultyWorkloadRow['subjects'] | null | undefined
+): string[] {
+  if (!Array.isArray(subjects)) return [];
+  return subjects
+    .map((subject) => {
+      if (typeof subject === 'string') return subject;
+      if (subject && typeof subject === 'object') {
+        return subject.subject_code ?? subject.code ?? subject.name ?? '';
+      }
+      return '';
+    })
+    .filter((label) => label.length > 0);
 }
 
 // ── Variance badge ─────────────────────────────────────────────────────────────
@@ -104,40 +126,12 @@ export default function FacultyWorkload() {
         ]}
       />
 
-      {/* ── 1. Hero Faculty Workload Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-500 p-0.5 shadow-md shadow-indigo-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-indigo-600 dark:text-white">
-                <BarChart3 className="w-5 h-5 text-indigo-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-400/30 flex items-center gap-1">
-                  <Users className="w-3 h-3 text-indigo-400" />
-                  UGC Workload Norms Active
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  16 Hours Standard / Week
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Academic Faculty Workload Analytics
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Monitor classroom teaching commitments, detect departmental scheduling imbalances, and prevent instructor burnout.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion block replaced by PageHeader. The gradient card,
+          blurred colour orbs and 40px icon tile carried no information. */}
+      <PageHeader
+        title="Academic Faculty Workload Analytics"
+        subtitle="Monitor classroom teaching commitments, detect departmental scheduling imbalances, and prevent instructor burnout."
+      />
 
       {/* ── 2. Top Metric KPI Summary Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -215,11 +209,11 @@ export default function FacultyWorkload() {
       <GlassCard className="p-0 overflow-hidden">
         {isLoading ? (
           <div className="flex items-center justify-center py-16 text-slate-500">
-            <Loader2 className="w-6 h-6 animate-spin mr-2 text-[#0ea5e9]" /> Loading workload data…
+            <Loader2 className="size-icon-section animate-spin mr-2 text-[#0ea5e9]" /> Loading workload data…
           </div>
         ) : isError ? (
           <div className="py-16 text-center text-rose-500 px-6">
-            <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+            <AlertTriangle className="size-icon-state mx-auto mb-3 opacity-60" />
             <p className="font-bold mb-1">Could not load faculty workload data</p>
             <p className="text-slate-500 mb-4">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
             <button
@@ -231,7 +225,7 @@ export default function FacultyWorkload() {
           </div>
         ) : rows.length === 0 ? (
           <div className="py-16 text-center text-slate-500">
-            <Users className="w-10 h-10 mx-auto mb-3 opacity-30" />
+            <Users className="size-icon-state mx-auto mb-3 opacity-30" />
             <p className="text-sm">No faculty workload entries recorded for current filters.</p>
           </div>
         ) : (
@@ -264,8 +258,8 @@ export default function FacultyWorkload() {
                     <td className="px-5 py-3"><VarianceBadge value={row.variance_pct} /></td>
                     <td className="px-5 py-3">
                       <div className="flex flex-wrap gap-1">
-                        {row.subjects.slice(0, 3).map((s) => <span key={s} className="text-[10px] bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 px-2 py-0.5 rounded-full font-bold">{s}</span>)}
-                        {row.subjects.length > 3 && <span className="text-[10px] text-slate-500">+{row.subjects.length - 3}</span>}
+                        {subjectLabels(row.subjects).slice(0, 3).map((label) => <span key={label} className="text-[10px] bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 px-2 py-0.5 rounded-full font-bold">{label}</span>)}
+                        {subjectLabels(row.subjects).length > 3 && <span className="text-[10px] text-slate-500">+{subjectLabels(row.subjects).length - 3}</span>}
                       </div>
                     </td>
                   </tr>

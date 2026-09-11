@@ -92,40 +92,12 @@ export default function ArchivalConsole() {
         subtitle="Manage database table volumes, export historical attendance registers, and run DPDP-compliant data retention cleanups"
       />
 
-      {/* ── 1. Hero Archival Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-500 p-0.5 shadow-md shadow-indigo-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-indigo-600 dark:text-white">
-                <Archive className="w-5 h-5 text-indigo-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-400/30 flex items-center gap-1">
-                  <Database className="w-3 h-3 text-indigo-400" />
-                  GZIP 9-Level Cold Storage
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  Retention Policy Active
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Historical Attendance Ledger Archival
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Compress concluded semester records, free production PostgreSQL disk storage, and retain cryptographically verifiable archives.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion block replaced by PageHeader. The gradient card,
+          blurred colour orbs and 40px icon tile carried no information. */}
+      <PageHeader
+        title="Historical Attendance Ledger Archival"
+        subtitle="Compress concluded semester records, free production PostgreSQL disk storage, and retain cryptographically verifiable archives."
+      />
 
       {/* ── 2. Top Metric KPI Summary Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -236,7 +208,7 @@ export default function ArchivalConsole() {
               </div>
             ) : sizeError ? (
               <div className="py-16 text-center text-rose-500 font-mono text-xs px-6">
-                <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+                <AlertTriangle className="size-icon-state mx-auto mb-3 opacity-60" />
                 <p className="font-bold mb-1">Could not load database size analysis</p>
                 <p className="text-slate-500 mb-4">{sizeErrorObj instanceof Error ? sizeErrorObj.message : 'The server rejected this request.'}</p>
                 <button
@@ -287,7 +259,7 @@ export default function ArchivalConsole() {
               </div>
             ) : historyError ? (
               <div className="py-16 text-center text-rose-500 font-mono text-xs px-6">
-                <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+                <AlertTriangle className="size-icon-state mx-auto mb-3 opacity-60" />
                 <p className="font-bold mb-1">Could not load archival job history</p>
                 <p className="text-slate-500 mb-4">{historyErrorObj instanceof Error ? historyErrorObj.message : 'The server rejected this request.'}</p>
                 <button

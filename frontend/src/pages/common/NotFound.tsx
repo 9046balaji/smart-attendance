@@ -29,7 +29,7 @@ export const NotFound = () => {
         <GlassCard glow="cyan" className="p-8 space-y-6">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-xl shadow-cyan-500/20">
             <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[14px] flex items-center justify-center">
-              <AlertCircle className="w-8 h-8 text-cyan-400" />
+              <AlertCircle className="size-icon-tile text-cyan-400" />
             </div>
           </div>
 

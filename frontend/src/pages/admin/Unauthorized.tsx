@@ -49,7 +49,7 @@ export default function Unauthorized() {
           transition={{ delay: 0.2, duration: 0.4 }}
           className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center"
         >
-          <Lock className="w-10 h-10 text-rose-500" />
+          <Lock className="size-icon-state text-rose-500" />
         </motion.div>
 
         <motion.h1

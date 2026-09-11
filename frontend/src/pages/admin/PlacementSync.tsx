@@ -75,40 +75,12 @@ export default function PlacementSync() {
         subtitle="Verify off-campus placement drives, detect proxy OD claims, and synchronize verified interview participation"
       />
 
-      {/* ── 1. Hero Placement Sync Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 p-0.5 shadow-md shadow-cyan-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-cyan-600 dark:text-white">
-                <FileSpreadsheet className="w-5 h-5 text-cyan-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                  Training & Placement Cell Sync
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  Automated OD Reconciliation
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                Placement Drive Attendance Coordinator
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Cross-reference placement cell entrance attendance rosters against student OD submissions to prevent proxy approvals.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion block replaced by PageHeader. The gradient card,
+          blurred colour orbs and 40px icon tile carried no information. */}
+      <PageHeader
+        title="Placement Drive Attendance Coordinator"
+        subtitle="Cross-reference placement cell entrance attendance rosters against student OD submissions to prevent proxy approvals."
+      />
 
       {/* ── 2. Top Metric KPI Summary Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -175,7 +147,7 @@ export default function PlacementSync() {
                   onChange={handleFileChange}
                   className="absolute inset-0 opacity-0 cursor-pointer"
                 />
-                <FileSpreadsheet className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                <FileSpreadsheet className="size-icon-tile text-slate-400 mx-auto mb-2" />
                 <span className="text-xs text-slate-900 dark:text-white font-bold block truncate">
                   {csvFile ? csvFile.name : 'Choose CSV file to upload'}
                 </span>
@@ -212,7 +184,7 @@ export default function PlacementSync() {
             </div>
           ) : isError ? (
             <div className="py-16 text-center text-rose-500 px-6">
-              <AlertTriangle className="w-10 h-10 mx-auto mb-3 opacity-60" />
+              <AlertTriangle className="size-icon-state mx-auto mb-3 opacity-60" />
               <p className="font-bold mb-1">Could not load discrepancy log</p>
               <p className="text-slate-500 mb-4">{error instanceof Error ? error.message : 'The server rejected this request.'}</p>
               <button
@@ -224,7 +196,7 @@ export default function PlacementSync() {
             </div>
           ) : rows.length === 0 ? (
             <div className="py-16 text-center text-slate-500">
-              <CheckCircle className="w-10 h-10 mx-auto mb-3 text-emerald-500/50" />
+              <CheckCircle className="size-icon-state mx-auto mb-3 text-emerald-500/50" />
               <p className="text-xs">No verification anomalies found. All logs match!</p>
             </div>
           ) : (

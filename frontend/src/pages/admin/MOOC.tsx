@@ -92,7 +92,7 @@ const EMPTY_MOOC_STATS: MOOCStats = {
 
 // Platform colors and badges
 const PLATFORM_CONFIG = {
-  swayam: { color: '#f59e0b', bg: 'bg-warning/15', text: 'text-warning', label: 'Swayam' },
+  swayam: { color: '#f59e0b', bg: 'bg-attention-soft', text: 'text-attention', label: 'Swayam' },
   nptel: { color: '#003087', bg: 'bg-[#003087]/30', text: 'text-[#60a5fa]', label: 'NPTEL' },
   coursera: { color: '#00d4ff', bg: 'bg-cyan/15', text: 'text-cyan', label: 'Coursera' },
   other: { color: '#94a3b8', bg: 'bg-white/10', text: 'text-muted', label: 'Other' },
@@ -285,7 +285,7 @@ const ImportModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
               >
                 <input {...getInputProps()} />
                 <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-white/5 flex items-center justify-center">
-                  <Upload className="w-8 h-8 text-muted" />
+                  <Upload className="size-icon-tile text-muted" />
                 </div>
                 <p className="text-primary font-medium mb-2">
                   {isDragActive ? 'Drop the file here' : 'Drag & drop Excel file here'}
@@ -311,7 +311,7 @@ const ImportModal = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
             <div className="space-y-4">
               <div className="flex items-center justify-between p-4 rounded-xl bg-white/5 border border-white/10">
                 <div className="flex items-center gap-3">
-                  <FileSpreadsheet className="w-8 h-8 text-success" />
+                  <FileSpreadsheet className="size-icon-tile text-success" />
                   <div>
                     <p className="text-sm font-medium text-primary">{file.name}</p>
                     <p className="text-xs text-muted">{(file.size / 1024).toFixed(2)} KB</p>
@@ -586,40 +586,12 @@ export default function MOOC() {
         }
       />
 
-      {/* ── 1. Hero MOOC Banner ── */}
-      <GlassCard className="py-3 px-4 sm:py-3.5 sm:px-5 relative overflow-hidden bg-gradient-to-r from-cyan-500/10 via-indigo-500/5 to-slate-100 dark:from-slate-900/90 dark:via-[#0a0f1e]/95 dark:to-slate-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-xl">
-        <div className="absolute -right-10 -top-10 w-36 h-36 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -left-10 -bottom-10 w-36 h-36 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-500 p-0.5 shadow-md shadow-indigo-500/20 shrink-0">
-              <div className="w-full h-full bg-white dark:bg-[#0a0f1e] rounded-[10px] flex items-center justify-center font-sora font-extrabold text-base text-indigo-600 dark:text-white">
-                <BookOpen className="w-5 h-5 text-indigo-400" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-400/30 flex items-center gap-1">
-                  <Award className="w-3 h-3 text-indigo-400" />
-                  UGC / AICTE Approved Platforms
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-medium bg-slate-200/60 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 flex items-center gap-1">
-                  Automated Credit Transfer
-                </span>
-              </div>
-
-              <h1 className="text-base sm:text-lg font-bold font-sora text-slate-900 dark:text-white tracking-tight leading-tight">
-                MOOC Credit Equivalency Ledger
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono">
-                Track external academic coursework, verify e-certificates, and compute department credit waiver balances.
-              </p>
-            </div>
-          </div>
-        </div>
-      </GlassCard>
+      {/* T7.7 — hero medallion block replaced by PageHeader. The gradient card,
+          blurred colour orbs and 40px icon tile carried no information. */}
+      <PageHeader
+        title="MOOC Credit Equivalency Ledger"
+        subtitle="Track external academic coursework, verify e-certificates, and compute department credit waiver balances."
+      />
 
       {/* ── 2. Stats Row with Glowing Metric Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
