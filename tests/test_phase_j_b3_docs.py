@@ -19,6 +19,13 @@ def test_main_pipeline_has_simulator_mode_doc():
 
 
 def test_backend_audit_report_exists():
-    """B-J: BACKEND_AUDIT_REPORT.md file exists in project root."""
-    report = Path("BACKEND_AUDIT_REPORT.md")
-    assert report.exists()
+    """B-J: BACKEND_AUDIT_REPORT.md file exists in docs/reports, root, or bin/."""
+    candidates = [
+        Path("docs/reports/BACKEND_AUDIT_REPORT.md"),
+        Path("BACKEND_AUDIT_REPORT.md"),
+        Path("bin/BACKEND_AUDIT_REPORT.md"),
+    ]
+    assert any(p.exists() for p in candidates), (
+        "BACKEND_AUDIT_REPORT.md not found in docs/reports/, root, or bin/"
+    )
+

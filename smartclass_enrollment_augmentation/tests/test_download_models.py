@@ -25,11 +25,20 @@ def test_download_file_new(mock_request, mock_urlopen, tmp_path):
     mock_resp.read.side_effect = [b"dummy bytes chunk", b""]
     mock_urlopen.return_value.__enter__.return_value = mock_resp
 
-    download_file("http://fake-url.com/test.task", str(dest))
+    download_file("https://fake-url.com/test.task", str(dest))
 
     assert os.path.exists(dest)
     with open(dest, "rb") as f:
         assert f.read() == b"dummy bytes chunk"
+
+
+def test_download_file_refuses_non_https(tmp_path, capsys):
+    """Verify download_file refuses insecure non-HTTPS URLs."""
+    dest = tmp_path / "insecure.task"
+    download_file("http://fake-url.com/insecure.task", str(dest))
+    assert not os.path.exists(dest)
+    captured = capsys.readouterr()
+    assert "[ERROR] Refusing non-HTTPS model URL" in captured.out
 
 @patch("download_models.importlib.util.find_spec")
 @patch("download_models.download_file")

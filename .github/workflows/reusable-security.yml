@@ -61,11 +61,13 @@ jobs:
 
       # Safety check is best-effort (network + API key dependent) — allowed to
       # warn but not hard-block. Results are uploaded for review regardless.
+      # Note: safety returns exit code 64 when vulnerabilities are found. We capture
+      # it so the JSON report is always written, displayed, and uploaded.
       - name: Run Safety Dependency Check (advisory)
         continue-on-error: true
         run: |
           python -m pip install "safety<3.0.0"
-          safety check --json > /tmp/safety-report.json
+          safety check --json > /tmp/safety-report.json || true
           cat /tmp/safety-report.json
 
       - name: Upload Safety Results
