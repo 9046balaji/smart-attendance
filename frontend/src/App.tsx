@@ -128,12 +128,28 @@ function AuthListener() {
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error) => {
-      if (axios.isAxiosError(error)) {
-        // Skip 401 (handled by auth interceptor) and 404 (expected/handled locally)
-        if (error.response?.status === 401 || error.response?.status === 404) return;
-        const detail = (error.response?.data as { detail?: unknown })?.detail;
-        toast.error(extractErrorDetail(detail, 'Failed to load data. Please refresh.'));
+      if (!axios.isAxiosError(error)) return;
+
+      const status = error.response?.status;
+      // Skip 401 (handled by auth interceptor) and 404 (expected/handled locally)
+      if (status === 401 || status === 404) return;
+
+      const detail = (error.response?.data as { detail?: unknown })?.detail;
+
+      // A page fires several queries at once, so a role that is blocked from an
+      // endpoint produced one identical toast per query — three or four stacked
+      // "Required role: …" messages that buried the actual page. Keying the
+      // toast by message collapses them into one.
+      if (status === 403) {
+        toast.error(
+          'Your role does not have permission to load this data. Some values may be blank.',
+          { id: 'forbidden' }
+        );
+        return;
       }
+
+      const message = extractErrorDetail(detail, 'Failed to load data. Please refresh.');
+      toast.error(message, { id: `query-error:${message}` });
     },
   }),
   defaultOptions: {
@@ -148,12 +164,18 @@ const queryClient = new QueryClient({
       onError: (error) => {
         if (axios.isAxiosError(error) && error.response?.status !== 404) {
           const detail = (error.response?.data as { detail?: unknown })?.detail;
-          toast.error(extractErrorDetail(detail, 'An error occurred. Please try again.'));
+          const message = extractErrorDetail(detail, 'An error occurred. Please try again.');
+          toast.error(message, { id: `mutation-error:${message}` });
         }
       },
     },
   },
 });
+
+// Demo-mode controls. Lazy + flag-gated so neither the panel nor the fixtures
+// reach a production bundle.
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === '1';
+const DemoPanel = lazy(() => import('@/mocks/DemoPanel').then(m => ({ default: m.DemoPanel })));
 
 const DEV_BYPASS_KEY = 'SMARTCLASS_DEV_BYPASS_LOGIN';
 const DEV_ROLE_KEY = 'SMARTCLASS_DEV_ROLE';
@@ -217,7 +239,10 @@ function App() {
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         <AuthListener />
-        <ErrorBoundary>
+        {/* Outer safety net for failures above the layout (routing, providers).
+            Page-level errors are caught by the route-scoped boundary inside
+            AppLayout, which keeps the sidebar and header alive. */}
+        <ErrorBoundary variant="page">
           <Suspense fallback={<AppLoadingFallback />}>
             <Routes>
               {/* ── Public Routes ── */}
@@ -228,7 +253,16 @@ function App() {
               } />
               
               {/* ── Student Portal (special layout — no sidebar) ── */}
+              {/* T7.3 — the portal's 11 sections live in the URL, not in
+                  component state. Two entries rather than an optional param so
+                  the bare /student/portal keeps working for every existing link,
+                  bookmark and redirect (PrivateRoute's own redirectTo included). */}
               <Route path="/student/portal" element={
+                <PrivateRoute pageId="student/portal" redirectTo="/login?tab=student">
+                  <StudentPortal />
+                </PrivateRoute>
+              } />
+              <Route path="/student/portal/:section" element={
                 <PrivateRoute pageId="student/portal" redirectTo="/login?tab=student">
                   <StudentPortal />
                 </PrivateRoute>
@@ -422,6 +456,13 @@ function App() {
           }}
         />
         
+        {/* Demo state switcher (Ctrl+Shift+D) — demo builds only */}
+        {DEMO_MODE && (
+          <Suspense fallback={null}>
+            <DemoPanel />
+          </Suspense>
+        )}
+
         {/* React Query Devtools (dev only) */}
         {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
         

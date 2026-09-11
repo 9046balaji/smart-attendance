@@ -47,7 +47,12 @@ export const ROLES = {
 
 export const ROLE_PAGES: Record<Role, string[]> = {
   superadmin: ['overview', 'attendance', 'section-attendance', 'sessions', 'override', 'students', 'student-hierarchy', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-analytics', 'student-reports', 'mooc', 'users', 'audit', 'agents', 'mark-appeal', 'timetable-author', 'faculty-workload', 'placement-sync', 'hostel-sync', 'archival', 'curriculum', 'sabbatical', 'exam-console', 'grievances', 'library-gating', 'campus-config'],
-  admin: ['overview', 'attendance', 'section-attendance', 'sessions', 'override', 'students', 'student-hierarchy', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-analytics', 'student-reports', 'mooc', 'users', 'agents', 'mark-appeal', 'timetable-author', 'faculty-workload', 'placement-sync', 'hostel-sync', 'archival', 'curriculum', 'sabbatical', 'exam-console', 'grievances', 'library-gating'],
+  // NOTE: 'users' is superadmin-only. The backend gates GET/POST /auth/users on
+  // require_role("superadmin") — "List all users (superadmin only)" — but this
+  // list used to grant the page to admin as well, so admins and HODs could open
+  // User Management and then hit a 403 with an empty table. Narrowed to match
+  // the backend rather than widening API access to user accounts.
+  admin: ['overview', 'attendance', 'section-attendance', 'sessions', 'override', 'students', 'student-hierarchy', 'timetable', 'summary', 'devices', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-analytics', 'student-reports', 'mooc', 'agents', 'mark-appeal', 'timetable-author', 'faculty-workload', 'placement-sync', 'hostel-sync', 'archival', 'curriculum', 'sabbatical', 'exam-console', 'grievances', 'library-gating'],
   faculty: ['overview', 'attendance', 'section-attendance', 'sessions', 'override', 'timetable', 'summary', 'compliance', 'leave-od', 'notifications', 'analytics', 'student-analytics', 'student-reports', 'mark-appeal'],
   viewer: ['overview', 'attendance', 'summary', 'analytics', 'student-analytics', 'student-reports'],
   student: ['student/portal'],
