@@ -40,7 +40,7 @@ tqdm>=4.68.4
 # Database — Hub storage (P1-2: PostgreSQL migration)
 SQLAlchemy>=2.0.38
 psycopg2-binary>=2.9.10
-pgvector==0.3.2
+pgvector==0.5.1
 
 # Testing
 pytest>=9.0.3
