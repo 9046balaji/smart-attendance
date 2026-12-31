@@ -4,7 +4,7 @@
 # Computer Vision & Image Processing
 opencv-python-headless>=4.10.0.84
 numpy==1.26.4
-Pillow>=12.2.0
+Pillow>=13.0.0
 
 # ONNX Runtime (GPU support via PyPI CUDA 12 runtime wheels)
 onnxruntime-gpu==1.19.0
