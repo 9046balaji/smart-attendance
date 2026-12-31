@@ -32,7 +32,7 @@ faiss-cpu==1.7.4
 scikit-learn>=1.5.2
 
 # Configuration
-PyYAML>=6.0.2
+PyYAML>=6.0.5
 
 # Progress Bars
 tqdm>=4.68.4
