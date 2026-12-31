@@ -35,7 +35,7 @@ scikit-learn>=1.5.2
 PyYAML>=6.0.2
 
 # Progress Bars
-tqdm>=4.68.4
+tqdm>=4.70.2
 
 # Database — Hub storage (P1-2: PostgreSQL migration)
 SQLAlchemy>=2.0.38
