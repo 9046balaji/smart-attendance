@@ -31,7 +31,7 @@ psutil>=5.9.0
 # ── INT8 quantization (run on build machine only, not on RPi5) ────────────
 # onnxruntime-tools>=1.17.0  # uncomment on build machine for quantize_models.py
 aiofiles>=24.1.0
-jinja2>=3.1.5
+jinja2>=3.1.6
 
 # Reports Generation
 fpdf2>=2.7
